@@ -4,136 +4,185 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Login - AssemblyLab</title>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/animations.css">
 
 <style>
-* { margin:0; padding:0; box-sizing:border-box; font-family:'Inter',sans-serif; }
-body { 
-  background: radial-gradient(circle at 8% 12%, rgba(37, 99, 235, 0.16), transparent 36%),
-              radial-gradient(circle at 88% 18%, rgba(249, 115, 22, 0.13), transparent 34%),
-              linear-gradient(145deg, #eef2ff, #eff6ff 42%, #ffffff);
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
-  opacity: 0;
-  transition: opacity 320ms ease;
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Inter',sans-serif;}
+body{
+  min-height:100vh;
+  display:flex;
+  flex-direction:column;
+  background:linear-gradient(145deg,#eef2ff 0%,#f8fafc 48%,#fff7ed 100%);
+  color:#0f172a;
+  opacity:0;
+  transition:opacity 320ms ease;
 }
-.content{display:flex;justify-content:center;align-items:center;flex:1;padding:24px;}
-.container{position:relative;display:flex;width:min(1000px,100%);border-radius:24px;overflow:hidden;box-shadow: 0 24px 60px rgba(30, 64, 175, 0.16);background:white;animation: card-in 0.6s ease forwards;}
-.back-btn{position:absolute;top:18px;left:18px;z-index:2;display:inline-flex;align-items:center;gap:8px;padding:10px 15px;border-radius:999px;background:linear-gradient(135deg, rgba(255,255,255,0.92), rgba(239,246,255,0.92));border:1px solid rgba(37,99,235,0.14);color:#0f172a;text-decoration:none;font-size:13px;font-weight:600;box-shadow:0 12px 28px rgba(15,23,42,0.08);backdrop-filter:blur(10px);transition:transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease, color 0.2s ease;}
-.back-btn:hover{transform:translateY(-1px);border-color:#93c5fd;color:#2563eb;box-shadow:0 16px 32px rgba(37,99,235,0.12);}
-
-.left{flex:1;background:linear-gradient(135deg,#0f172a 0%,#1e3a8a 50%,#2563eb 100%);color:white;padding:60px;display:flex;flex-direction:column;justify-content:center;}
-.left h1{font-size:38px;margin:20px 0;}
-.left p{opacity:0.9;line-height:1.6;}
-.circle-group{display:flex;margin-top:30px;gap:10px;}
-.circle{width:14px;height:14px;border-radius:50%;background:#bfdbfe;}
-.circle:nth-child(2){background:#93c5fd;}
-.circle:nth-child(3){background:#60a5fa;}
-
-.login-card{flex:1;padding:60px;animation: slide-left 0.6s ease 0.1s forwards;opacity: 0;}
-.login-card h2{font-size:28px;}
-.sub{color:#64748b;margin-bottom:20px;}
-
-.input-group{position:relative;margin-bottom:15px;}
-.input-group input{width:100%;padding:14px 14px 14px 40px;border-radius:12px;border:1px solid #e5e7eb;}
+.content{display:flex;justify-content:center;align-items:center;flex:1;padding:20px;}
+.container{
+  position:relative;
+  width:min(420px,100%);
+  border:1px solid rgba(148,163,184,0.24);
+  border-radius:18px;
+  background:#fff;
+  box-shadow:0 24px 60px rgba(15,23,42,0.14);
+  animation:card-in 0.6s ease forwards;
+}
+.back-btn{
+  position:absolute;
+  top:18px;
+  left:18px;
+  z-index:2;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  width:34px;
+  height:34px;
+  border:1px solid #e2e8f0;
+  border-radius:10px;
+  color:#475569;
+  text-decoration:none;
+  font-size:20px;
+  line-height:1;
+}
+.back-btn:hover{background:#eff6ff;border-color:#93c5fd;color:#2563eb;}
+.login-card{padding:38px 36px 32px;animation:fade-in 0.6s ease 0.1s forwards;opacity:0;}
+.brand{display:flex;align-items:center;justify-content:center;gap:9px;margin-bottom:22px;font-size:13px;font-weight:700;}
+.brand img{width:40px;height:29px;object-fit:contain;}
+.login-card h2{font-size:24px;letter-spacing:0;}
+.sub{margin:7px 0 21px;color:#64748b;font-size:13px;}
+.input-group{position:relative;margin-bottom:14px;}
+.field-label{display:block;margin-bottom:6px;color:#334155;font-size:12px;font-weight:600;}
+.input-group input{
+  width:100%;
+  padding:12px 13px;
+  border:1px solid #cbd5e1;
+  border-radius:10px;
+  background:#fff;
+  color:#0f172a;
+  font-size:14px;
+  transition:border-color 0.2s ease,box-shadow 0.2s ease;
+}
+.input-group input::placeholder{color:#94a3b8;}
 .input-group input:focus{outline:none;border-color:#2563eb;box-shadow:0 0 0 3px #dbeafe;}
-.icon{position:absolute;left:12px;top:12px;font-size:14px;color:#64748b;}
+.password-wrapper input{padding-right:48px;}
+.toggle-eye{
+  position:absolute;
+  right:10px;
+  bottom:9px;
+  display:grid;
+  place-items:center;
+  width:28px;
+  height:28px;
+  border:0;
+  border-radius:7px;
+  background:transparent;
+  color:#64748b;
+  cursor:pointer;
+}
+.toggle-eye:hover{background:#f1f5f9;color:#2563eb;}
+.extra{display:flex;justify-content:flex-end;margin:-2px 0 15px;font-size:12px;}
+.extra a{color:#2563eb;text-decoration:none;font-weight:500;}
+.extra a:hover{text-decoration:underline;}
+.login-btn{
+  position:relative;
+  width:100%;
+  padding:12px;
+  overflow:hidden;
+  border:0;
+  border-radius:10px;
+  background:linear-gradient(135deg,#1e3a8a,#2563eb);
+  box-shadow:0 10px 28px rgba(30,58,138,0.28);
+  color:#fff;
+  font-weight:700;
+  cursor:pointer;
+  transition:filter 0.2s ease,transform 0.2s ease;
+}
+.login-btn::after{content:"";position:absolute;inset:0;background:rgba(255,255,255,0.1);opacity:0;}
+.login-btn:hover{filter:brightness(1.05);transform:translateY(-1px);}
+.login-btn:hover::after{opacity:1;}
+.login-btn:focus-visible,.back-btn:focus-visible,.toggle-eye:focus-visible{outline:3px solid #bfdbfe;outline-offset:2px;}
+.access-note{margin-top:15px;color:#94a3b8;text-align:center;font-size:11px;line-height:1.5;}
 
-.password-wrapper{position:relative;}
-.toggle-eye{position:absolute;right:12px;top:12px;cursor:pointer;}
-
-.extra{display:flex;justify-content:space-between;font-size:13px;margin-bottom:15px;}
-.extra a{color:#2563eb;text-decoration:none;}
-
-.login-btn{width:100%;padding:14px;border:none;border-radius:999px;background:linear-gradient(135deg,#1e3a8a,#2563eb);color:white;font-weight:600;cursor:pointer;position: relative; overflow: hidden;}
-.login-btn::after{content: ""; position: absolute; inset: 0; background: rgba(255,255,255,0.15); opacity: 0;}
-.login-btn:hover::after {opacity: 1;}
-
-.divider{display:flex;align-items:center;margin:20px 0;color:#94a3b8;font-size:12px;}
-.divider::before,.divider::after{content:"";flex:1;height:1px;background:#e5e7eb;margin:0 10px;}
-
-.google-btn{width:100%;padding:12px;border-radius:999px;border:1px solid #e5e7eb;background:white;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;font-weight:500;}
-.google-btn:hover{background:#f8fafc;}
-
-.register-link{text-align:center;margin-top:15px;font-size:14px;}
-
-/* Role Modal */
-.role-modal{position:fixed;inset:0;background:rgba(0,0,0,0.6);display:flex;justify-content:center;align-items:center;opacity:0;pointer-events:none;transition:opacity 0.3s ease;z-index:1000;}
+.role-modal{position:fixed;inset:0;background:rgba(15,23,42,0.64);display:flex;justify-content:center;align-items:center;padding:20px;opacity:0;pointer-events:none;transition:opacity 0.3s ease;z-index:1000;}
 .role-modal.show{opacity:1;pointer-events:all;}
-.role-modal-content{background:white;padding:40px;border-radius:24px;width:320px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,0.15);transform:translateY(-20px);transition:transform 0.3s ease;position:relative;}
+.role-modal-content{position:relative;width:min(360px,100%);padding:36px 30px;border-radius:16px;background:#fff;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,0.15);transform:translateY(-20px);transition:transform 0.3s ease;}
 .role-modal.show .role-modal-content{transform:translateY(0);}
-.close-modal{position:absolute;top:12px;right:16px;font-size:24px;cursor:pointer;color:#64748b;transition:color 0.2s ease;}
+.role-modal-content h3{margin-bottom:8px;}
+.role-modal-content p{color:#64748b;font-size:14px;line-height:1.5;}
+.close-modal{position:absolute;top:12px;right:16px;color:#64748b;font-size:24px;cursor:pointer;transition:color 0.2s ease;}
 .close-modal:hover{color:#111827;}
-.role-buttons{display:flex;justify-content:space-between;gap:15px;margin-top:15px;}
-.role-btn{flex:1;padding:12px;border:none;border-radius:999px;font-weight:600;cursor:pointer;color:white;transition: all 0.2s ease;}
-.role-btn.student{background:linear-gradient(135deg, #1e3a8a, #2563eb);}
-.role-btn.professor{background:linear-gradient(135deg, #f97316, #f43f5e);}
+.role-buttons{display:flex;gap:12px;margin-top:18px;}
+.role-btn{flex:1;padding:12px;border:0;border-radius:10px;color:#fff;font-weight:600;cursor:pointer;transition:opacity 0.2s ease;}
+.role-btn.student{background:#1e3a8a;}
+.role-btn.professor{background:#ea580c;}
 .role-btn:hover{opacity:0.9;}
-.loading-spinner{border:4px solid #f3f3f3;border-top:4px solid #2563eb;border-radius:50%;width:24px;height:24px;margin:15px auto 0 auto;animation:spin 1s linear infinite;}
+.loading-spinner{width:24px;height:24px;margin:15px auto 0;border:4px solid #f3f3f3;border-top-color:#2563eb;border-radius:50%;animation:spin 1s linear infinite;}
 .loading-spinner.hidden{display:none;}
-@keyframes spin{0%{transform:rotate(0deg);}100%{transform:rotate(360deg);}}
-.error-msg{color:#ef4444;font-size:13px;margin-top:5px;}
+.error-msg{margin-top:6px;color:#dc2626;font-size:13px;}
+@keyframes spin{to{transform:rotate(360deg);}}
 
-@media (max-width: 860px) {
-  .container{flex-direction:column;width:100%;}
-  .left{padding:36px 28px;}
-  .left h1{font-size:26px;}
-  .login-card{padding:36px 28px;animation:none;opacity:1;}
+@media (max-width:520px){
+  .content{padding:12px;}
+  .container{border-radius:16px;}
+  .back-btn{top:14px;left:14px;width:32px;height:32px;}
+  .login-card{padding:36px 22px 24px;}
+  .brand{margin-bottom:18px;}
+  .sub{margin-bottom:18px;}
+  .input-group{margin-bottom:12px;}
+  .extra{margin-bottom:13px;}
+  .access-note{margin-top:13px;}
+  .role-buttons{flex-direction:column;}
+}
+
+@media (max-width:360px){
+  .login-card{padding:34px 18px 22px;}
+  .login-card h2{font-size:22px;}
 }
 </style>
 </head>
 
 <body>
-<div class="content">
-  <div class="container">
-    <a class="back-btn" href="landingPage.html" aria-label="Back">&lt;</a>
-
-    <div class="left">
-
-      <div>🚀</div>
-      <h1>Elevate your academic journey.</h1>
-      <p>The unified workspace where students collaborate and teachers lead with cutting-edge digital tools.</p>
-      <div class="circle-group">
-        <div class="circle"></div><div class="circle"></div><div class="circle"></div>
-      </div>
-    </div>
+<main class="content">
+  <section class="container" aria-labelledby="loginTitle">
+    <a class="back-btn" href="landingPage.html" aria-label="Back to home">&larr;</a>
 
     <div class="login-card">
-      <h2>Welcome back</h2>
-      <p class="sub">Log in to your academic dashboard</p>
+      <div class="brand">
+        <img src="assets/images/assemblylab-logo.png" alt="">
+        <span>AssemblyLab</span>
+      </div>
+
+      <h2 id="loginTitle">Welcome back</h2>
+      <p class="sub">Sign in to your academic dashboard.</p>
 
       <div class="input-group">
-        <span class="icon">✉</span>
-        <input type="email" id="loginEmail" placeholder="name@university.edu">
+        <label class="field-label" for="loginEmail">Email address</label>
+        <input type="email" id="loginEmail" placeholder="name@university.edu" autocomplete="email">
       </div>
 
       <div class="input-group password-wrapper">
-        <span class="icon">🔒</span>
-        <input type="password" id="loginPassword" placeholder="Password">
-        <span class="toggle-eye" onclick="toggleLoginPassword()">👁</span>
+        <label class="field-label" for="loginPassword">Password</label>
+        <input type="password" id="loginPassword" placeholder="Enter your password" autocomplete="current-password">
+        <button type="button" class="toggle-eye" onclick="toggleLoginPassword()" aria-label="Show password">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"></path>
+            <circle cx="12" cy="12" r="2.5"></circle>
+          </svg>
+        </button>
       </div>
 
-      <div class="extra">
-        
-        <a href="#">Forgot password?</a>
-      </div>
-
+      <div class="extra"><a href="#">Forgot password?</a></div>
       <button id="loginBtn" onclick="loginUser()" class="login-btn">Sign In</button>
 
-      <p style="text-align:center;margin-top:20px;font-size:13px;color:#94a3b8;">
-        Accounts are provisioned by your administrator. Contact them if you need access.
-      </p>
+      <p class="access-note">Accounts are provisioned by your administrator. Contact them if you need access.</p>
     </div>
+  </section>
+</main>
 
-  </div>
-</div>
-
-<!-- Role Selection Modal -->
 <div id="roleModal" class="role-modal">
   <div class="role-modal-content">
-    <span id="closeRoleModal" class="close-modal">×</span>
+    <span id="closeRoleModal" class="close-modal">&times;</span>
     <h3>Select Your Role</h3>
     <p>This is your first login. Please select your role:</p>
     <div id="roleError" class="error-msg"></div>
@@ -145,10 +194,9 @@ body {
   </div>
 </div>
 
-<!-- Dual Role Selection Modal (for users who already have teacher role) -->
 <div id="dualRoleModal" class="role-modal">
   <div class="role-modal-content">
-    <span id="closeDualRoleModal" class="close-modal">×</span>
+    <span id="closeDualRoleModal" class="close-modal">&times;</span>
     <h3>Choose Your Dashboard</h3>
     <p>You have both Student and Teacher access. Which dashboard would you like to use?</p>
     <div class="role-buttons">
@@ -158,10 +206,9 @@ body {
   </div>
 </div>
 
-<!-- Replace your script tags at the bottom with this: -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.29.0/dist/umd/supabase.min.js"></script>
-  <script src="supabase-config.js"></script>
-  <script src="js/auth.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.29.0/dist/umd/supabase.min.js"></script>
+<script src="supabase-config.js"></script>
+<script src="js/auth.js"></script>
 <script src="js/page-transitions.js"></script>
-
+</body>
 </html>
