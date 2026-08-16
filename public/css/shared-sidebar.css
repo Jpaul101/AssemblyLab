@@ -1,0 +1,854 @@
+.student-theme .emulator-app .student-nav a i {
+  width: 20px !important;
+  min-width: 20px !important;
+  max-width: 20px !important;
+  height: 20px !important;
+  min-height: 20px !important;
+  max-height: 20px !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  text-align: center;
+  font-size: 16px;
+}
+
+.student-theme .emulator-app .student-profile-avatar {
+  width: 34px !important;
+  min-width: 34px !important;
+  max-width: 34px !important;
+  height: 34px !important;
+  min-height: 34px !important;
+  max-height: 34px !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  font-weight: 600;
+  font-size: 13px;
+  box-shadow: none;
+}
+
+.student-theme .emulator-app .student-profile-btn {
+  min-height: 50px !important;
+}
+.student-theme .emulator-app.sidebar-collapsed .student-brand .sidebar-logo-container {
+  width: 40px !important;
+  height: 40px !important;
+  min-width: 40px !important;
+  min-height: 40px !important;
+  max-width: 40px !important;
+  max-height: 40px !important;
+}
+.student-theme .emulator-app {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100vh;
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  transition: none;
+  overflow: hidden;
+}
+
+.student-theme .emulator-app.sidebar-collapsed {
+  grid-template-columns: 76px minmax(0, 1fr);
+}
+
+.student-theme .emulator-app.sidebar-expanded {
+  grid-template-columns: 280px minmax(0, 1fr);
+}
+
+.student-theme .emulator-app .student-sidebar {
+  display: flex;
+  flex-direction: column;
+  padding: 18px 10px;
+  align-items: stretch;
+  position: sticky;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  transition: none;
+  z-index: 40;
+  gap: 0;
+}
+
+/* Keep sidebar top items and profile/actions separated so profile stays visible
+   without needing to scroll (useful for professor pages with long side content). */
+.student-theme .student-app .student-sidebar,
+.student-theme .emulator-app .student-sidebar,
+.professor-app .student-sidebar {
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: space-between !important;
+}
+
+/* Ensure professor and student app wrappers inherit the same emulator sidebar behavior
+   so the teacher side's sidebar looks and behaves like the student/emulator side. */
+.student-theme .student-app,
+.student-theme .professor-app {
+  min-height: 100vh !important;
+  display: grid !important;
+  grid-template-columns: 76px minmax(0, 1fr) !important;
+  transition: none !important;
+}
+
+.student-theme .student-app.sidebar-expanded,
+.student-theme .professor-app.sidebar-expanded {
+  grid-template-columns: 280px minmax(0, 1fr) !important;
+}
+
+.student-theme .student-app .student-sidebar,
+.student-theme .professor-app .student-sidebar {
+  display: flex !important;
+  flex-direction: column !important;
+  padding: 18px 10px !important;
+  align-items: stretch !important;
+  position: sticky !important;
+  top: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  overflow: visible !important;
+  z-index: 40 !important;
+}
+
+.student-theme .student-app .student-brand-title,
+.student-theme .student-app .student-brand-sub,
+.student-theme .student-app .student-profile-meta,
+.student-theme .student-app .student-nav span,
+.student-theme .student-app .profile-caret,
+.student-theme .professor-app .student-brand-title,
+.student-theme .professor-app .student-brand-sub,
+.student-theme .professor-app .student-profile-meta,
+.student-theme .professor-app .student-nav span,
+.student-theme .professor-app .profile-caret {
+  visibility: hidden;
+  opacity: 0;
+  transition: none;
+}
+
+.student-theme .student-app.sidebar-expanded .student-brand-title,
+.student-theme .student-app.sidebar-expanded .student-brand-sub,
+.student-theme .student-app.sidebar-expanded .student-profile-meta,
+.student-theme .student-app.sidebar-expanded .student-nav span,
+.student-theme .student-app.sidebar-expanded .profile-caret,
+.student-theme .professor-app.sidebar-expanded .student-brand-title,
+.student-theme .professor-app.sidebar-expanded .student-brand-sub,
+.student-theme .professor-app.sidebar-expanded .student-profile-meta,
+.student-theme .professor-app.sidebar-expanded .student-nav span,
+.student-theme .professor-app.sidebar-expanded .profile-caret {
+  visibility: visible;
+  width: auto;
+  opacity: 1;
+}
+
+
+.student-theme .emulator-app .student-brand {
+  justify-content: flex-start;
+  padding: 6px 6px 16px;
+  min-height: 56px;
+  width: 100%;
+  display: flex;
+  align-items: center;
+}
+
+
+.student-theme .emulator-app .student-brand .sidebar-logo-container {
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  min-height: 40px;
+  max-width: 40px;
+  max-height: 40px;
+  display: inline-block;
+  overflow: hidden;
+  margin-right: 10px;
+  flex-shrink: 0;
+}
+
+.student-theme .emulator-app .student-brand {
+  flex-shrink: 0;
+}
+
+.student-theme .emulator-app .student-brand .sidebar-logo-container img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.student-theme .emulator-app .student-brand-chip {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  font-size: 11px;
+}
+
+.student-theme .emulator-app .student-brand-title,
+.student-theme .emulator-app .student-brand-sub,
+.student-theme .emulator-app .student-profile-meta,
+.student-theme .emulator-app .student-nav span,
+.student-theme .emulator-app .profile-caret {
+  visibility: hidden;
+  opacity: 0;
+  transition: none;
+}
+
+.student-theme .emulator-app.sidebar-expanded .student-brand-title,
+.student-theme .emulator-app.sidebar-expanded .student-brand-sub,
+.student-theme .emulator-app.sidebar-expanded .student-profile-meta,
+.student-theme .emulator-app.sidebar-expanded .student-nav span,
+.student-theme .emulator-app.sidebar-expanded .profile-caret {
+  visibility: visible;
+  width: auto;
+  opacity: 1;
+}
+
+.student-theme .emulator-app .student-nav {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  align-items: stretch;
+}
+
+.student-theme .emulator-app .student-nav a {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  justify-content: flex-start;
+  padding: 10px 10px;
+  min-height: 40px;
+  box-sizing: border-box;
+  text-decoration: none;
+  color: inherit;
+}
+
+.student-theme .emulator-app .student-nav a i {
+  width: 20px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  text-align: center;
+  font-size: 16px;
+}
+
+.student-theme .emulator-app .student-side-actions {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  align-items: stretch;
+  position: relative;
+  left: auto;
+  right: auto;
+  bottom: auto;
+  overflow: visible;
+  gap: 10px;
+}
+
+/* Ensure the profile block doesn't push beyond sidebar; allow it to shrink if needed. */
+.student-theme .student-side-actions {
+  margin-top: 0 !important;
+  flex: 0 0 auto !important;
+}
+
+/* Make the sidebar itself scrollable when content exceeds viewport and
+   keep the side-actions/profile pinned to the bottom using auto margin. */
+.student-theme .student-app .student-sidebar,
+.student-theme .dashboard-dynamic .student-sidebar,
+.professor-app .student-sidebar {
+  position: sticky !important;
+  top: 0 !important;
+  height: 100vh !important;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch !important;
+}
+
+.student-theme .student-side-actions {
+  margin-top: auto !important;
+}
+
+/* Normalize sidebar profile button and avatar so teacher sidebar matches emulator/student look */
+.student-theme .student-sidebar .student-profile-btn.card,
+.student-theme .professor-app .student-profile-btn.card,
+.student-theme .student-app .student-profile-btn.card {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 6px 0 !important;
+  justify-content: center !important;
+}
+
+.student-theme .student-sidebar .student-profile-avatar,
+.student-theme .professor-app .student-profile-avatar,
+.student-theme .student-app .student-profile-avatar {
+  margin: 0 auto !important;
+  display: block !important;
+}
+
+/* Align nav icons and spacing consistently */
+.student-theme .student-sidebar .student-nav a {
+  padding-left: 12px !important;
+  padding-right: 12px !important;
+}
+
+/* Ensure logo and brand spacing matches emulator layout */
+.student-theme .student-sidebar .student-brand {
+  padding: 8px 10px 12px !important;
+}
+
+/* Make professor sidebar fully match emulator collapsed/expanded behavior */
+.student-theme .professor-app,
+.student-theme .professor-app .student-app {
+  min-height: 100vh !important;
+  display: grid !important;
+  grid-template-columns: 76px minmax(0, 1fr) !important;
+}
+.student-theme .professor-app.sidebar-expanded {
+  grid-template-columns: 280px minmax(0, 1fr) !important;
+}
+
+.student-theme .professor-app .student-sidebar {
+  display: flex !important;
+  flex-direction: column !important;
+  padding: 18px 10px !important;
+  align-items: stretch !important;
+  position: sticky !important;
+  top: 0 !important;
+  height: 100vh !important;
+  overflow-y: auto !important;
+  gap: 0 !important;
+}
+
+/* Active nav item appearance matching emulator */
+.student-theme .student-sidebar .student-nav a.is-active,
+.student-theme .professor-app .student-sidebar .student-nav a.is-active {
+  background: color-mix(in srgb, var(--accent) 12%, transparent) !important;
+  border-radius: 12px !important;
+  color: inherit !important;
+}
+
+/* Icon-only collapsed view: center icons and hide labels */
+.student-theme .professor-app.sidebar-collapsed .student-brand-title,
+.student-theme .professor-app.sidebar-collapsed .student-brand-sub,
+.student-theme .professor-app.sidebar-collapsed .student-profile-meta,
+.student-theme .professor-app.sidebar-collapsed .student-nav span,
+.student-theme .professor-app.sidebar-collapsed .profile-caret {
+  display: none !important;
+  opacity: 0 !important;
+}
+
+.student-theme .professor-app.sidebar-expanded .student-brand-title,
+.student-theme .professor-app.sidebar-expanded .student-brand-sub,
+.student-theme .professor-app.sidebar-expanded .student-profile-meta,
+.student-theme .professor-app.sidebar-expanded .student-nav span,
+.student-theme .professor-app.sidebar-expanded .profile-caret {
+  display: block !important;
+  opacity: 1 !important;
+}
+
+.student-theme .emulator-app .student-profile-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 100%;
+  justify-content: flex-start;
+  padding: 8px 10px;
+  min-height: 50px;
+  cursor: pointer;
+  height: auto;
+  box-sizing: border-box;
+  overflow: hidden;
+  text-align: left;
+  transition: none;
+}
+
+.student-theme .emulator-app .student-profile-btn:hover {
+  transform: none;
+}
+
+.student-theme .emulator-app .student-profile-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  min-height: 34px;
+  border-radius: 50%;
+  font-weight: 600;
+  font-size: 13px;
+  box-shadow: none;
+}
+
+/* Improve visibility for avatar fallbacks (initials) in light mode and generally.
+   Target avatar elements that do NOT have a photo (renderAvatar sets data-has-photo="true"). */
+.student-theme .student-sidebar .student-profile-avatar[data-has-photo="false"],
+.student-theme .professor-app .student-profile-avatar[data-has-photo="false"],
+.student-theme .emulator-app .student-profile-avatar[data-has-photo="false"],
+#profileAvatar[data-has-photo="false"],
+#sidebarAvatar[data-has-photo="false"] {
+  background: linear-gradient(135deg, var(--accent, #2563eb), var(--accent-deep, #1d4ed8)) !important;
+  color: #ffffff !important;
+  box-shadow: 0 6px 18px rgba(37, 99, 235, 0.12) !important;
+  border: 1px solid color-mix(in srgb, var(--accent, #2563eb) 14%, transparent) !important;
+  font-weight: 700 !important;
+  font-size: 13px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+/* Slightly larger initials in profile modal preview for readability */
+#profileAvatar.profile-large[data-has-photo="false"] {
+  width: 56px !important;
+  height: 56px !important;
+  font-size: 18px !important;
+}
+
+.student-theme .emulator-app .student-profile-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 0 1 auto;
+  font-size: 13px;
+  line-height: 1.2;
+}
+
+.student-theme .emulator-app .profile-menu {
+  position: absolute;
+  left: 0;
+  top: auto;
+  bottom: calc(100% + 8px);
+  /* fixed width to match emulator/dashboard sizing */
+  width: 220px;
+  z-index: 120;
+}
+
+/* Ensure consistent sizing and item padding for the profile menu across pages
+   (more specific selector to reliably override dashboard.css defaults). */
+.student-theme .student-app.emulator-app .profile-menu,
+.student-theme .emulator-app .profile-menu {
+  width: 220px !important;
+  box-sizing: border-box;
+  font-size: 13px;
+}
+
+.student-theme .student-app.emulator-app .profile-menu .profile-menu-item,
+.student-theme .emulator-app .profile-menu .profile-menu-item {
+  padding: 8px 12px;
+  font-size: 13px;
+}
+
+/* Theme flyout (light/dark) sizing — match profile menu item sizing */
+.student-theme .student-app.emulator-app .profile-theme-flyout,
+.student-theme .emulator-app .profile-theme-flyout {
+  min-width: 160px !important;
+  box-sizing: border-box;
+  font-size: 13px;
+}
+
+.student-theme .student-app.emulator-app .profile-theme-flyout .profile-menu-item,
+.student-theme .emulator-app .profile-theme-flyout .profile-menu-item {
+  padding: 8px 12px !important;
+  font-size: 13px !important;
+}
+
+.student-theme .emulator-app .profile-theme-flyout {
+  position: absolute;
+  /* position to the left of the sidebar toggle to avoid expanding page width */
+  /* position to the right of the sidebar but use transform to avoid layout overflow */
+  left: 100%;
+  transform: translateX(12px);
+  top: auto;
+  bottom: calc(100% + 8px);
+  z-index: 130;
+  /* avoid causing horizontal overflow on narrow layouts */
+  max-width: calc(100vw - 56px);
+  box-sizing: border-box;
+  overflow: visible;
+  will-change: transform;
+}
+
+.student-theme .emulator-app .sidebar-toggle-btn {
+  width: 34px;
+  min-width: 34px;
+  height: 34px;
+  padding: 0;
+  margin: 0 0 8px;
+  align-self: flex-start;
+}
+
+.student-theme .emulator-app .student-main,
+.student-theme .emulator-app .emulator-main {
+  min-width: 0;
+  min-height: 0;
+  height: 100vh;
+  overflow-y: auto;
+}
+
+@media (max-width: 420px) {
+  .student-theme .emulator-app {
+    position: relative;
+    inset: auto;
+    height: auto;
+    min-height: 100vh;
+    overflow: visible;
+    grid-template-columns: 1fr;
+  }
+
+  .student-theme .emulator-app .student-sidebar {
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+    width: 100%;
+    height: auto;
+    padding: 18px 10px 10px;
+  }
+
+  .student-theme .emulator-app .student-brand-title,
+  .student-theme .emulator-app .student-brand-sub,
+  .student-theme .emulator-app .student-profile-meta,
+  .student-theme .emulator-app .student-nav span,
+  .student-theme .emulator-app .profile-caret {
+    display: block;
+    opacity: 1;
+  }
+
+  .student-theme .emulator-app .sidebar-toggle-btn {
+    display: none;
+  }
+
+  .student-theme .emulator-app .student-nav a {
+    justify-content: flex-start;
+  }
+
+  .student-theme .emulator-app .student-side-actions {
+    align-items: stretch;
+    position: static;
+    left: auto;
+    right: auto;
+    bottom: auto;
+  }
+
+  .student-theme .emulator-app .student-main,
+  .student-theme .emulator-app .emulator-main {
+    height: auto;
+    overflow: visible;
+  }
+
+  .student-theme .emulator-app .student-profile-btn {
+    justify-content: flex-start;
+  }
+
+  .student-theme .emulator-app .profile-menu {
+    position: static;
+    width: 100%;
+  }
+
+  .student-theme .emulator-app .profile-theme-flyout {
+    top: auto;
+    position: static;
+    transform: none;
+    left: auto;
+    right: auto;
+  }
+}
+
+/* Global profile modal styles (non-namespaced) to ensure consistent appearance
+   when the modal is injected into document.body across pages. These mirror
+   the .student-theme rules but are applied globally to avoid specificity/order issues. */
+.profile-overlay {
+  position: fixed;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  background: rgba(15, 23, 42, 0.48);
+  backdrop-filter: blur(8px);
+  z-index: 9999;
+}
+.profile-overlay.show {
+  display: flex;
+}
+.profile-modal {
+  width: min(760px, 100%);
+  padding: 22px;
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: 0 14px 28px rgba(15, 23, 42, 0.1);
+  overflow: hidden;
+  z-index: 10000;
+}
+.profile-modal-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: flex-start;
+  margin-bottom: 16px;
+}
+.profile-modal-head h2 {
+  margin: 6px 0 0;
+  font-size: 24px;
+}
+.profile-preview {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--surface) 92%, var(--accent));
+  border: 1px solid var(--border);
+  margin-bottom: 16px;
+}
+.profile-photo-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.upload-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 18%, var(--border));
+  color: var(--accent);
+  cursor: pointer;
+  font-weight: 700;
+}
+.profile-note {
+  margin: 0 0 14px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.profile-large {
+  width: 56px;
+  height: 56px;
+  border-radius: 18px;
+  font-size: 18px;
+}
+.profile-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.profile-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.profile-field.full {
+  grid-column: 1 / -1;
+}
+.profile-field input {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 11px 12px;
+  font: inherit;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--surface) 96%, var(--accent));
+}
+.profile-field input[readonly] {
+  color: var(--muted);
+  cursor: not-allowed;
+}
+.profile-actions {
+  margin-top: 12px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* Stronger, high-specificity rules to override page-level frameworks (Tailwind)
+   and ensure the shared modal looks identical across all pages. */
+body > .profile-overlay,
+.profile-overlay {
+  position: fixed !important;
+  inset: 0 !important;
+  display: none !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 18px !important;
+  background: rgba(15, 23, 42, 0.48) !important;
+  backdrop-filter: blur(8px) !important;
+  z-index: 9999 !important;
+}
+body > .profile-overlay.show,
+.profile-overlay.show {
+  display: flex !important;
+}
+body > .profile-overlay .profile-modal,
+.profile-modal {
+  width: min(760px, 92%) !important;
+  max-width: 760px !important;
+  padding: 22px !important;
+  border-radius: 14px !important;
+  background: var(--surface) !important;
+  box-shadow: 0 20px 40px rgba(15,23,42,0.14) !important;
+  overflow: hidden !important;
+  z-index: 10000 !important;
+  position: relative !important;
+  margin: 0 auto !important;
+}
+.profile-modal-head {
+  display: flex !important;
+  justify-content: space-between !important;
+  gap: 16px !important;
+  align-items: flex-start !important;
+  margin-bottom: 16px !important;
+}
+.profile-modal-head h2 {
+  margin: 6px 0 0 !important;
+  font-size: 24px !important;
+}
+
+/* Make modal heading match dashboard/emulator appearance exactly */
+.profile-modal .eyebrow {
+  margin: 0 0 6px 0 !important;
+  font-size: 12px !important;
+  letter-spacing: 0.14em !important;
+  text-transform: uppercase !important;
+  color: var(--accent) !important;
+  font-weight: 800 !important;
+}
+.profile-modal-head h2 {
+  margin: 6px 0 0 !important;
+  font-size: clamp(22px, 2vw, 28px) !important;
+  line-height: 1.15 !important;
+  font-weight: 700 !important;
+  color: var(--ink) !important;
+  font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial !important;
+}
+/* Ensure close button sits in the top-right corner consistently */
+.profile-modal .icon-btn {
+  position: absolute !important;
+  right: 14px !important;
+  top: 14px !important;
+  width: 34px !important;
+  height: 34px !important;
+  padding: 0 !important;
+  border-radius: 999px !important;
+  display: inline-grid !important;
+  place-items: center !important;
+  background: transparent !important;
+  border: 1px solid color-mix(in srgb, var(--border) 60%, transparent) !important;
+}
+
+/* Prevent Tailwind or other page styles from shrinking form controls inside modal */
+.profile-modal .profile-field input,
+.profile-modal input[type="text"],
+.profile-modal input[type="email"],
+.profile-modal textarea {
+  min-height: 40px !important;
+  font-size: 14px !important;
+}
+
+/* Global theme flyout overlay style to ensure it sits above the sidebar */
+.profile-theme-flyout.show {
+  position: fixed !important;
+  z-index: 3000 !important;
+  /* Enforce a consistent, clamped width/box model for the flyout everywhere */
+  width: 220px !important;
+  min-width: 220px !important;
+  max-width: calc(100vw - 56px) !important;
+  box-sizing: border-box !important;
+  padding: 8px !important;
+  border-radius: 12px !important;
+  overflow: visible !important;
+  display: grid !important;
+  grid-auto-rows: min-content !important;
+  gap: 6px !important;
+  font-size: 13px !important;
+}
+
+/* Base flyout should also use consistent box model so size is predictable */
+.profile-theme-flyout {
+  box-sizing: border-box;
+  padding: 0;
+}
+
+/* Global enforced sizing for theme flyout and its items so all pages match */
+.profile-theme-flyout,
+.profile-theme-flyout.show {
+  width: 220px !important;
+  min-width: 220px !important;
+  max-width: calc(100vw - 56px) !important;
+  box-sizing: border-box !important;
+  padding: 8px !important;
+  font-size: 13px !important;
+}
+
+.profile-theme-flyout .profile-menu-item,
+.profile-theme-flyout.show .profile-menu-item {
+  padding: 8px 12px !important;
+  font-size: 13px !important;
+}
+
+/* Strong overrides for dashboard/quiz/professor pages so flyout is identical */
+.student-theme .student-app.dashboard-dynamic .profile-theme-flyout.show,
+.student-theme .student-app.dashboard-dynamic.sidebar-collapsed .profile-theme-flyout.show,
+.student-theme .student-app.dashboard-dynamic.sidebar-expanded .profile-theme-flyout.show,
+.student-theme .professor-app .profile-theme-flyout.show,
+.student-theme .student-app.emulator-app .profile-theme-flyout.show,
+.student-theme .student-sidebar .profile-theme-flyout.show {
+  position: fixed !important;
+  width: 220px !important;
+  min-width: 220px !important;
+  max-width: calc(100vw - 56px) !important;
+  left: auto !important;
+  right: auto !important;
+  top: auto !important;
+  bottom: auto !important;
+  transform: none !important;
+  z-index: 3000 !important;
+  box-sizing: border-box !important;
+  padding: 8px !important;
+}
+
+/* Extra high-specificity fallbacks to catch any page-level overrides and ensure
+   the theme flyout is identical across dashboard, quiz, and emulator pages. */
+body.dashboard .profile-theme-flyout,
+body.dashboard .profile-theme-flyout.show,
+.student-theme .dashboard-dynamic .profile-theme-flyout,
+.student-theme .dashboard-dynamic .profile-theme-flyout.show,
+.professor-app .profile-theme-flyout,
+.professor-app .profile-theme-flyout.show,
+.teacher-quiz .profile-theme-flyout,
+.teacher-quiz .profile-theme-flyout.show,
+.quiz-page .profile-theme-flyout,
+.quiz-page .profile-theme-flyout.show,
+.student-sidebar .profile-theme-flyout,
+.student-sidebar .profile-theme-flyout.show {
+  position: fixed !important;
+  width: 220px !important;
+  min-width: 220px !important;
+  max-width: calc(100vw - 56px) !important;
+  padding: 8px !important;
+  border-radius: 12px !important;
+  box-sizing: border-box !important;
+  background: var(--surface) !important;
+  box-shadow: 0 10px 30px rgba(2,6,23,0.18) !important;
+  z-index: 3000 !important;
+  font-size: 13px !important;
+  display: grid !important;
+  grid-auto-rows: min-content !important;
+  gap: 6px !important;
+  overflow: visible !important;
+}
+
+/* Ensure menu item padding/size consistent */
+.profile-theme-flyout .profile-menu-item,
+.profile-theme-flyout.show .profile-menu-item {
+  padding: 8px 12px !important;
+  font-size: 13px !important;
+}

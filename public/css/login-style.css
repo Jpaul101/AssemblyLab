@@ -1,0 +1,275 @@
+/* CYBER BLUE ASSEMBLY THEME */
+
+* {
+    box-sizing: border-box;
+}
+/* LOGIN PAGE CENTERING */
+.login-page {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+}
+
+body {
+    margin: 0;
+    font-family: 'Courier New', monospace;
+    background: #0f0f1a;
+    color: #2563eb;
+    height: 100vh;
+    position: relative;
+}
+
+/* Animated Grid Background */
+body::before {
+    content: "";
+    position: fixed;   /* fixed prevents stacking issues */
+    inset: 0;
+    background-image: linear-gradient(#6366f122 1px, transparent 1px),
+                      linear-gradient(90deg, #6366f122 1px, transparent 1px);
+    background-size: 40px 40px;
+    animation: moveGrid 12s linear infinite;
+    pointer-events: none;
+    z-index: -1; /* always behind */
+}
+
+@keyframes moveGrid {
+    from { background-position: 0 0; }
+    to { background-position: 40px 40px; }
+}
+
+/* Main Container (Login Page Layout Only) */
+.main-container {
+    width: 95%;
+    height: 90vh;
+    background: #141428;
+    border-radius: 20px;
+    border: 1px solid #6366f155;
+    box-shadow: 0 0 25px #6366f155;
+    position: relative;
+    z-index: 2;
+    overflow: visible; /* important */
+}
+
+/* Navigation */
+nav {
+    display: flex;
+    justify-content: space-between;
+    padding: 20px 40px;
+    align-items: center;
+    border-bottom: 1px solid #6366f133;
+}
+
+.logo {
+    font-weight: bold;
+    font-size: 20px;
+    letter-spacing: 2px;
+}
+
+nav ul {
+    display: flex;
+    list-style: none;
+    gap: 25px;
+    align-items: center;
+}
+
+nav ul li {
+    cursor: pointer;
+    transition: 0.3s;
+}
+
+nav ul li:hover {
+    color: #93c5fd;
+}
+
+/* Polished back button used on auth pages */
+.back-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 42px;
+    height: 42px;
+    border-radius: 999px;
+    background: rgba(255,255,255,0.03);
+    color: #fff;
+    text-decoration: none;
+    border: 1px solid rgba(255,255,255,0.06);
+    box-shadow: 0 6px 20px rgba(0,0,0,0.35);
+    transition: transform 180ms ease, background 180ms ease, box-shadow 180ms ease;
+    font-size: 18px;
+}
+
+.back-btn:hover,
+.back-btn:focus {
+    transform: translateY(-3px);
+    background: linear-gradient(135deg, rgba(99,102,241,0.14), rgba(79,70,229,0.10));
+    box-shadow: 0 10px 30px rgba(99,102,241,0.12);
+    outline: none;
+}
+
+.back-btn:active {
+    transform: translateY(-1px) scale(0.99);
+}
+
+.back-btn[aria-label] {
+    /* ensure accessible tap target */
+    touch-action: manipulation;
+}
+
+/* Login Page Content */
+.content {
+    display: flex;
+    height: 80%;
+    align-items: center;
+    padding: 0 60px;
+  
+}
+
+.left-section {
+    flex: 1;
+}
+
+.left-section h1 {
+    font-size: 42px;
+    margin-bottom: 20px;
+    color: #93c5fd;
+}
+
+.left-section p {
+    width: 70%;
+    line-height: 1.6;
+    color: #aaa;
+}
+
+.start-btn {
+    padding: 12px 25px;
+    border: 1px solid #6366f1;
+    background: transparent;
+    color: #6366f1;
+    border-radius: 5px;
+    cursor: pointer;
+    transition: 0.3s;
+}
+
+.start-btn:hover {
+    background: #6366f1;
+    color: #000;
+}
+
+/* Card (Used by Both Login & Register) */
+.login-card {
+    background: #1b1b35;
+    padding: 40px;
+    width: 360px;
+    border-radius: 10px;
+    border: 1px solid #6366f155;
+    box-shadow: 0 0 20px #6366f133;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    z-index: 5;
+}
+
+.login-card h2 {
+    text-align: center;
+    margin-bottom: 25px;
+    color: #93c5fd;
+}
+
+/* Inputs */
+.login-card input {
+    width: 100%;
+    padding: 12px;
+    margin-bottom: 15px;
+    background: #24243a;
+    border: 1px solid #6366f155;
+    color: #ffffff;
+    border-radius: 6px;
+    outline: none;
+    font-size: 14px;
+}
+
+.login-card input::placeholder {
+    color: #888;
+}
+
+.login-card input:focus {
+    border-color: #93c5fd;
+}
+
+/* Buttons */
+.login-btn {
+    width: 100%;
+    padding: 12px;
+    background: transparent;
+    border: 1px solid #6366f1;
+    color: #6366f1;
+    font-weight: bold;
+    cursor: pointer;
+    transition: 0.3s;
+}
+
+.login-btn:hover {
+    background: #6366f1;
+    color: #000;
+}
+
+.login-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+/* Errors */
+.error {
+    color: #ff4c6d;
+    font-size: 12px;
+}
+
+/* Shared Layout */
+.name-row {
+    display: flex;
+    gap: 10px;
+}
+
+.input-half {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+}
+.password-hint.hidden {
+    opacity: 0;
+}
+/* Remove browser default password reveal icon */
+
+input[type="password"]::-ms-reveal,
+input[type="password"]::-ms-clear {
+    display: none;
+}
+
+input[type="password"]::-webkit-credentials-auto-fill-button,
+input[type="password"]::-webkit-textfield-decoration-container {
+    display: none !important;
+}
+.password-wrapper {
+    position: relative;
+    width: 100%;
+}
+
+.password-wrapper input {
+    padding-right: 45px;
+}
+
+.toggle-eye {
+    position: absolute;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    cursor: pointer;
+    font-size: 16px;
+    color: #aaa;
+    z-index: 10;
+}
+
+.toggle-eye:hover {
+    color: #ffffff;
+}

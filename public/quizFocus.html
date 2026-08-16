@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Quiz Focus Mode</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/dashboard.css">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    body { font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial; }
+    .focus-wrap { max-width: 980px; margin: 24px auto; }
+    .focus-topbar { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+    .focus-timer { font-weight:700; font-size:18px; color:#111827; }
+    .focus-warning { color:#b91c1c; font-weight:700 }
+    .focus-overlay { position:fixed; inset:0; background:rgba(2,6,23,0.85); color:#fff; display:flex; align-items:center; justify-content:center; z-index:9999; padding:24px; text-align:center; flex-direction:column; gap:16px; }
+    .hidden { display:none !important; }
+  </style>
+  /* Theme-aware and compact sizing overrides for focus mode */
+    :root {
+      --focus-card-padding: 12px;
+      --focus-small-font: 13px;
+      --focus-regular-font: 14px;
+      --focus-badge-size: 28px;
+    }
+
+    /* Use the site theme classes so variables like --surface / --ink apply */
+    .focus-wrap { max-width: 960px; margin: 18px auto; font-size: var(--focus-regular-font); }
+    .focus-topbar.card { padding: var(--focus-card-padding); }
+    .focus-timer { font-weight:700; font-size:var(--focus-regular-font); color: var(--ink, #111827); }
+    .focus-warning { color: var(--danger, #b91c1c); font-weight:700 }
+    .focus-overlay { background: rgba(2,6,23,0.85); color:var(--surface-ink, #fff); padding:18px; }
+
+    /* Compact quiz workspace */
+    #quizMount .card { padding: 14px; }
+    #quizWorkspace .text-xs { font-size: 12px; }
+    #progressText { font-size: 12px; }
+    #progressBar { background: var(--accent, #4f46e5) !important; }
+
+    /* Question header and badge sizing */
+    #questionNumberBadge { width: var(--focus-badge-size); height: var(--focus-badge-size); font-size: 12px; }
+    #questionType, #questionPoints { font-size: 12px; color: var(--muted); }
+    #questionPrompt { font-size: 16px; }
+
+    /* Code block and short-answer sizing */
+    #questionCodeBlock { padding: 10px; font-size: 13px; }
+    #shortAnswerInput { height: 120px; padding: 8px; font-size: 14px; }
+
+    /* Buttons — make compact and theme-aware */
+    #prevBtn, #saveBtn, #nextBtn, #focusLeaveBtn, #overlayContinue, #submitBtn {
+      font-size: 13px; padding: 6px 10px; border-radius: 8px;
+    }
+
+    /* Make card text use theme ink and surface backgrounds */
+    .card { background: var(--surface, #fff); color: var(--ink, #0f172a); border: 1px solid var(--border, #e6edf3); }
+
+</style>
+</head>
+<body class="dashboard student-theme">
+  <div class="focus-wrap">
+    <div class="focus-topbar card p-4">
+      <div>
+        <h1 class="text-xl font-bold">Focus Mode — Quiz</h1>
+        <div id="focusSubtitle" class="text-sm text-slate-500">Answer all questions in one uninterrupted session.</div>
+      </div>
+      <div class="text-right">
+        <div id="focusTimer" class="focus-timer">--:--:--</div>
+        <div class="text-xs text-slate-500">Time remaining</div>
+      </div>
+    </div>
+
+    <div id="focusNotice" class="card p-4 mt-4 text-sm text-slate-700">
+      <p>This page prevents switching tabs and exiting the quiz. Any tab changes are recorded and may be flagged to your instructor.</p>
+      <p class="mt-2 text-xs text-slate-500">If your connection breaks, your answers are auto-saved and will be submitted when possible.</p>
+    </div>
+
+    <!-- Minimal quiz-only UI: show questions one-by-one. Hidden placeholders kept for compatibility. -->
+    <div id="quizMount" class="mt-4">
+      <div style="display:none;" aria-hidden="true">
+      <div id="loadingState"></div>
+      <div id="errorState"><div id="errorMessage"></div><button id="retryLoadBtn"></button></div>
+      <div id="emptyState"></div>
+      <div id="joinState"></div>
+      <div id="pastResultsSection"><div id="pastResultsList"></div><div id="pastResultsCount"></div></div>
+      <div id="quizMetaBar"></div>
+      <div id="quizTitle"></div>
+      <div id="quizSubtitle"></div>
+      <button id="reloadQuizBtn"></button>
+      <button id="leaveQuizBtn"></button>
+      <button id="joinWithCodeBtn"></button>
+      <button id="joinWithLinkBtn"></button>
+      <input id="quizCodeInput" />
+      <input id="quizLinkInput" />
+      <div id="joinFeedback"></div>
+      <div id="assignedQuizList"></div>
+      <div id="assignedCount"></div>
+      <div id="studentNameChip"></div>
+      <div id="studentAvatar"></div>
+      </div>
+
+      <div class="card p-6 mx-auto max-w-3xl">
+      <div id="quizWorkspace">
+        <div class="mb-2">
+        <div class="flex justify-between mb-2">
+          <span class="text-xs font-bold text-slate-400 uppercase">Progress</span>
+          <span id="progressText" class="text-xs font-semibold text-slate-600">0 of 0 answered</span>
+        </div>
+        <div class="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
+          <div id="progressBar" class="bg-indigo-600 h-full rounded-full" style="width:0%"></div>
+        </div>
+        </div>
+
+        <div id="questionNavigator" class="hidden"></div>
+
+        <article class="card p-6">
+        <div class="flex items-center gap-3 mb-4">
+          <span id="questionNumberBadge" class="w-8 h-8 flex items-center justify-center bg-indigo-50 text-indigo-600 font-bold rounded-lg text-sm">1</span>
+          <span id="questionType" class="text-sm text-slate-400 uppercase">Question</span>
+          <span id="questionPoints" class="ml-auto text-sm text-slate-400">1 point</span>
+        </div>
+        <h2 id="questionPrompt" class="text-xl font-bold mb-4"></h2>
+        <pre id="questionCodeBlock" class="hidden bg-slate-900 text-slate-100 rounded p-4 mb-4"></pre>
+        <div id="choiceOptions" class="space-y-3"></div>
+        <div id="shortAnswerWrap" class="hidden">
+          <textarea id="shortAnswerInput" class="w-full h-36 p-3 border rounded"></textarea>
+        </div>
+        </article>
+
+        <div class="flex justify-between mt-4">
+        <button id="prevBtn" class="px-4 py-2 bg-slate-100 rounded">Previous</button>
+        <div class="flex gap-2">
+          <button id="saveBtn" class="px-4 py-2 bg-slate-100 rounded">Save</button>
+          <button id="nextBtn" class="px-4 py-2 bg-indigo-600 text-white rounded">Next</button>
+        </div>
+        </div>
+
+        <div id="submitCard" class="hidden mt-4 text-center">
+        <p id="submitSummary"></p>
+        <button id="submitBtn" class="px-6 py-2 bg-teal-600 text-white rounded">Submit Quiz</button>
+        </div>
+      </div>
+      </div>
+    </div>
+
+    <div class="mt-4 text-right">
+      <button id="focusLeaveBtn" class="px-4 py-2 bg-slate-100 rounded-lg">Leave Focus Mode</button>
+    </div>
+  </div>
+
+  <div id="focusOverlay" class="focus-overlay hidden">
+    <h2 id="overlayTitle" class="text-2xl font-bold">Warning</h2>
+    <p id="overlayMessage">You switched tabs. This has been recorded.</p>
+    <div id="overlayActions">
+      <button id="overlayContinue" class="px-4 py-2 bg-white text-black rounded-lg">Return to Quiz</button>
+    </div>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-auth.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-firestore.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-storage.js"></script>
+  <script src="firebase-config.js"></script>
+  <script>
+    // Inform student-quiz.js that we're running in focus mode.
+    window.__QUIZ_FOCUS_MODE = true;
+  </script>
+  <script src="js/student-quiz.js"></script>
+  <script src="js/quiz-focus.js"></script>
+</body>
+</html>

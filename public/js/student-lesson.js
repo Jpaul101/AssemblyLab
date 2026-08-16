@@ -1,0 +1,1343 @@
+(function () {
+  const state = {
+    user: null,
+    userData: null,
+    lesson: null,
+    currentSectionIndex: 0,
+    attemptId: null,
+    progressDocId: null,
+    sectionChecks: {},
+    xp: 0,
+    streak: 0,
+    solvedCount: 0,
+    lastUnlockedIndex: -1,
+    justUnlockedIndex: -1,
+    lessonCompleted: false,
+    completionModalShown: false,
+    lastSaveToastAt: 0,
+    saveToastTimer: null,
+    joinLoading: false
+  };
+
+  const elements = {
+    lessonWelcome: document.getElementById("lessonWelcome"),
+    xpChip: document.getElementById("xpChip"),
+    streakChip: document.getElementById("streakChip"),
+    solvedChip: document.getElementById("solvedChip"),
+    lessonCodeInput: document.getElementById("lessonCodeInput"),
+    joinLessonBtn: document.getElementById("joinLessonBtn"),
+    joinFeedback: document.getElementById("joinFeedback"),
+    currentLessonLabel: document.getElementById("currentLessonLabel"),
+    lessonStepStat: document.getElementById("lessonStepStat"),
+    lessonSolvedStat: document.getElementById("lessonSolvedStat"),
+    lessonStateStat: document.getElementById("lessonStateStat"),
+    shortcutHintBtn: document.getElementById("shortcutHintBtn"),
+    shortcutPanel: document.getElementById("shortcutPanel"),
+    focusModeBtn: document.getElementById("focusModeBtn"),
+    topBackToHubBtn: document.getElementById("topBackToHubBtn"),
+    refreshLibraryBtn: document.getElementById("refreshLibraryBtn"),
+    assessmentLibraryList: document.getElementById("assessmentLibraryList"),
+    assessmentLibraryEmpty: document.getElementById("assessmentLibraryEmpty"),
+    lessonWorkspace: document.getElementById("lessonWorkspace"),
+    lessonTitleSide: document.getElementById("lessonTitleSide"),
+    lessonMeta: document.getElementById("lessonMeta"),
+    lessonProgressFill: document.getElementById("lessonProgressFill"),
+    lessonProgressText: document.getElementById("lessonProgressText"),
+    lessonPathList: document.getElementById("lessonPathList"),
+    lessonOutcomeList: document.getElementById("lessonOutcomeList"),
+    sectionTitle: document.getElementById("sectionTitle"),
+    challengeTypeChip: document.getElementById("challengeTypeChip"),
+    sectionBloom: document.getElementById("sectionBloom"),
+    sectionPosition: document.getElementById("sectionPosition"),
+    sectionBody: document.getElementById("sectionBody"),
+    challengeBox: document.getElementById("challengeBox"),
+    challengePrompt: document.getElementById("challengePrompt"),
+    challengeTemplate: document.getElementById("challengeTemplate"),
+    challengeAnswerInput: document.getElementById("challengeAnswerInput"),
+    challengeOptions: document.getElementById("challengeOptions"),
+    flagGrid: document.getElementById("flagGrid"),
+    flagZfInput: document.getElementById("flagZfInput"),
+    flagCfInput: document.getElementById("flagCfInput"),
+    flagSfInput: document.getElementById("flagSfInput"),
+    checkChallengeBtn: document.getElementById("checkChallengeBtn"),
+    challengeFeedback: document.getElementById("challengeFeedback"),
+    prevSectionBtn: document.getElementById("prevSectionBtn"),
+    nextSectionBtn: document.getElementById("nextSectionBtn"),
+    completeLessonBtn: document.getElementById("completeLessonBtn"),
+    backToLessonHubBtn: document.getElementById("backToLessonHubBtn"),
+    lessonCompleteOverlay: document.getElementById("lessonCompleteOverlay"),
+    lessonCompleteCopy: document.getElementById("lessonCompleteCopy"),
+    completeBackToHubBtn: document.getElementById("completeBackToHubBtn"),
+    completeRetakeBtn: document.getElementById("completeRetakeBtn"),
+    modalReflectionInput: document.getElementById("modalReflectionInput"),
+    saveModalFeedbackBtn: document.getElementById("saveModalFeedbackBtn"),
+    reflectionFeedback: document.getElementById("modalReflectionFeedback"),
+    saveProgressToast: document.getElementById("saveProgressToast")
+  };
+
+  function setJoinFeedback(message, tone) {
+    if (!elements.joinFeedback) return;
+    elements.joinFeedback.textContent = message || "";
+    elements.joinFeedback.classList.remove("error", "success");
+    if (tone === "error") elements.joinFeedback.classList.add("error");
+    if (tone === "success") elements.joinFeedback.classList.add("success");
+  }
+
+  function ensureLessonJoinLoadingOverlay() {
+    let overlay = document.getElementById("lessonJoinLoadingOverlay");
+    if (overlay) return overlay;
+
+    if (!document.getElementById("lessonJoinLoadingOverlayStyles")) {
+      const style = document.createElement("style");
+      style.id = "lessonJoinLoadingOverlayStyles";
+      style.textContent = ""
+        + ".lesson-join-loading-overlay { position: fixed; inset: 0; z-index: 11800; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(15, 23, 42, 0.45); }"
+        + ".lesson-join-loading-overlay.hidden { display: none !important; }"
+        + ".lesson-join-loading-card { min-width: 240px; max-width: 92vw; border-radius: 14px; border: 1px solid #cbd5e1; background: #ffffff; color: #0f172a; box-shadow: 0 18px 40px rgba(15, 23, 42, 0.22); padding: 14px 16px; display: flex; align-items: center; gap: 10px; }"
+        + ".lesson-join-loading-spinner { width: 18px; height: 18px; border-radius: 999px; border: 2px solid #cbd5e1; border-top-color: #2563eb; animation: lesson-join-spin 0.8s linear infinite; flex: 0 0 auto; }"
+        + ".lesson-join-loading-text { font-size: 13px; font-weight: 700; color: #334155; }"
+        + "@keyframes lesson-join-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }";
+      document.head.appendChild(style);
+    }
+
+    overlay = document.createElement("div");
+    overlay.id = "lessonJoinLoadingOverlay";
+    overlay.className = "lesson-join-loading-overlay hidden";
+    overlay.innerHTML = ""
+      + "<div class='lesson-join-loading-card' role='status' aria-live='polite'>"
+      + "<span class='lesson-join-loading-spinner' aria-hidden='true'></span>"
+      + "<span id='lessonJoinLoadingText' class='lesson-join-loading-text'>Checking lesson code...</span>"
+      + "</div>";
+    document.body.appendChild(overlay);
+    return overlay;
+  }
+
+  function setLessonJoinLoading(isLoading, label) {
+    const overlay = ensureLessonJoinLoadingOverlay();
+    if (!overlay) return;
+
+    state.joinLoading = !!isLoading;
+    const textEl = overlay.querySelector("#lessonJoinLoadingText");
+    if (textEl && label) {
+      textEl.textContent = String(label);
+    }
+
+    const skeleton = document.getElementById("lessonSkeletonOverlay");
+    const main = document.querySelector("main");
+
+    if (state.joinLoading) {
+      overlay.classList.remove("hidden");
+      if (elements.joinLessonBtn) elements.joinLessonBtn.disabled = true;
+      if (skeleton && elements.lessonWorkspace && elements.lessonWorkspace.classList.contains("hidden")) {
+        skeleton.classList.remove("hidden");
+        skeleton.setAttribute("aria-hidden", "false");
+      }
+      if (main) main.setAttribute("aria-busy", "true");
+    } else {
+      overlay.classList.add("hidden");
+      if (elements.joinLessonBtn) elements.joinLessonBtn.disabled = false;
+      if (skeleton) {
+        skeleton.classList.add("hidden");
+        skeleton.setAttribute("aria-hidden", "true");
+      }
+      if (main) main.removeAttribute("aria-busy");
+    }
+  }
+
+  function ensureLessonJoinErrorModal() {
+    let modal = document.getElementById("lessonJoinErrorModal");
+    if (modal) return modal;
+
+    if (!document.getElementById("lessonJoinErrorModalStyles")) {
+      const style = document.createElement("style");
+      style.id = "lessonJoinErrorModalStyles";
+      style.textContent = ""
+        + ".lesson-join-error-overlay { position: fixed; inset: 0; z-index: 13000; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(15, 23, 42, 0.56); }"
+        + ".lesson-join-error-overlay.hidden { display: none !important; }"
+        + ".lesson-join-error-card { width: min(460px, 100%); border-radius: 16px; border: 1px solid #fecaca; background: #ffffff; box-shadow: 0 20px 45px rgba(15, 23, 42, 0.24); overflow: hidden; }"
+        + ".lesson-join-error-head { display: flex; align-items: center; gap: 10px; padding: 14px 16px; background: #fff1f2; border-bottom: 1px solid #fecdd3; }"
+        + ".lesson-join-error-icon { width: 26px; height: 26px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-weight: 900; color: #ffffff; background: #e11d48; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; }"
+        + ".lesson-join-error-title { margin: 0; color: #9f1239; font-size: 15px; font-weight: 800; line-height: 1.2; }"
+        + ".lesson-join-error-body { padding: 14px 16px; color: #334155; font-size: 14px; line-height: 1.45; }"
+        + ".lesson-join-error-actions { display: flex; justify-content: flex-end; padding: 0 16px 14px; }"
+        + ".lesson-join-error-btn { border: 1px solid #e11d48; background: #e11d48; color: #ffffff; border-radius: 10px; padding: 8px 14px; font-size: 13px; font-weight: 700; cursor: pointer; }";
+      document.head.appendChild(style);
+    }
+
+    modal = document.createElement("div");
+    modal.id = "lessonJoinErrorModal";
+    modal.className = "lesson-join-error-overlay hidden";
+    modal.innerHTML = ""
+      + "<div class='lesson-join-error-card' role='dialog' aria-modal='true' aria-labelledby='lessonJoinErrorTitle'>"
+      + "<div class='lesson-join-error-head'>"
+      + "<span class='lesson-join-error-icon' aria-hidden='true'>!</span>"
+      + "<h3 id='lessonJoinErrorTitle' class='lesson-join-error-title'>Joining lesson failed</h3>"
+      + "</div>"
+      + "<div id='lessonJoinErrorMessage' class='lesson-join-error-body'></div>"
+      + "<div class='lesson-join-error-actions'>"
+      + "<button id='lessonJoinErrorCloseBtn' class='lesson-join-error-btn' type='button'>Okay</button>"
+      + "</div>"
+      + "</div>";
+    document.body.appendChild(modal);
+
+    // accessible close that restores focus and removes key handlers
+    const closeModal = function () {
+      modal.style.display = "none";
+      modal.setAttribute("aria-hidden", "true");
+      modal.classList.add("hidden");
+      try {
+        document.removeEventListener("keydown", modal._trapKey);
+      } catch (e) {}
+      if (modal._lastActiveElement && typeof modal._lastActiveElement.focus === "function") {
+        modal._lastActiveElement.focus();
+      }
+      modal._lastActiveElement = null;
+      modal._trapKey = null;
+    };
+
+    const closeBtn = modal.querySelector("#lessonJoinErrorCloseBtn");
+    if (closeBtn) closeBtn.addEventListener("click", closeModal);
+    modal.addEventListener("click", function (event) {
+      if (event.target === modal) closeModal();
+    });
+
+    modal.setAttribute("tabindex", "-1");
+
+    return modal;
+  }
+
+  function showLessonJoinErrorModal(reasonText) {
+    const modal = ensureLessonJoinErrorModal();
+    if (!modal) return;
+
+    const messageEl = modal.querySelector("#lessonJoinErrorMessage");
+    if (messageEl) {
+      messageEl.textContent = String(reasonText || "Unable to join lesson right now.");
+    }
+
+    // hide loading UI and skeleton to ensure modal is visible
+    setLessonJoinLoading(false);
+
+    modal._lastActiveElement = document.activeElement;
+    modal.classList.remove("hidden");
+    modal.style.display = "flex";
+    modal.setAttribute("aria-hidden", "false");
+
+    // focus the close button and trap focus inside the modal
+    const closeBtn = modal.querySelector("#lessonJoinErrorCloseBtn");
+    if (closeBtn) {
+      closeBtn.focus();
+      modal._trapKey = function (e) {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          closeBtn.click();
+          return;
+        }
+        if (e.key === "Tab") {
+          // simple trap: keep focus on close button (modal has single interactive control)
+          e.preventDefault();
+          closeBtn.focus();
+        }
+      };
+      document.addEventListener("keydown", modal._trapKey);
+    }
+
+    window.setTimeout(function () {
+      try {
+        const computed = window.getComputedStyle(modal);
+        const invisible = computed.display === "none" || computed.visibility === "hidden";
+        if (invisible) {
+          window.alert("Joining lesson failed\n\n" + String(reasonText || "Unable to join lesson right now."));
+        }
+      } catch (error) {
+        // Ignore fallback failures.
+      }
+    }, 30);
+  }
+
+  function notifyLessonJoinFailure(message) {
+    const reason = String(message || "Unable to join lesson right now.").trim() || "Unable to join lesson right now.";
+    setJoinFeedback(reason, "error");
+    showLessonJoinErrorModal(reason);
+  }
+
+  function setReflectionFeedback(message, tone) {
+    if (!elements.reflectionFeedback) return;
+    elements.reflectionFeedback.textContent = message || "";
+    elements.reflectionFeedback.classList.remove("error", "success");
+    if (tone === "error") elements.reflectionFeedback.classList.add("error");
+    if (tone === "success") elements.reflectionFeedback.classList.add("success");
+  }
+
+  function showSaveToast() {
+    if (!elements.saveProgressToast) return;
+    const now = Date.now();
+    if (now - state.lastSaveToastAt < 6500) return;
+    state.lastSaveToastAt = now;
+
+    elements.saveProgressToast.classList.add("is-visible");
+    if (state.saveToastTimer) {
+      clearTimeout(state.saveToastTimer);
+    }
+    state.saveToastTimer = setTimeout(function () {
+      elements.saveProgressToast.classList.remove("is-visible");
+      state.saveToastTimer = null;
+    }, 1400);
+  }
+
+  function normalizeSections(rawSections) {
+    if (!Array.isArray(rawSections)) return [];
+    return rawSections
+      .map(function (item, index) {
+        return {
+          content_id: String(item.content_id || ("section_" + (index + 1))),
+          title: String(item.title || "Section " + (index + 1)),
+          content: String(item.content || ""),
+          bloomLevel: String(item.bloomLevel || "remember"),
+          contentOrder: Number(item.contentOrder || (index + 1)),
+          interaction: item.interaction || { type: "none" }
+        };
+      })
+      .sort(function (a, b) { return a.contentOrder - b.contentOrder; });
+  }
+
+  function setChallengeFeedback(message, tone) {
+    elements.challengeFeedback.textContent = message || "";
+    elements.challengeFeedback.classList.remove("success", "error", "neutral");
+    if (tone === "success") elements.challengeFeedback.classList.add("success");
+    if (tone === "error") elements.challengeFeedback.classList.add("error");
+    if (tone === "neutral") elements.challengeFeedback.classList.add("neutral");
+  }
+
+  function setSessionState(text, stateType) {
+    if (!elements.lessonStateStat) return;
+    elements.lessonStateStat.textContent = text || "";
+    elements.lessonStateStat.setAttribute("data-state", stateType || "info");
+  }
+
+  function updateSessionIndicators(section, totalSections) {
+    const sections = (state.lesson && state.lesson.sections) || [];
+    const solvedCount = sections.filter(function (item) {
+      return sectionCountsAsCompleteForUnlock(item);
+    }).length;
+
+    if (elements.lessonStepStat) {
+      elements.lessonStepStat.textContent = "Step " + (state.currentSectionIndex + 1) + "/" + totalSections;
+      elements.lessonStepStat.setAttribute("data-state", "info");
+    }
+
+    if (elements.lessonSolvedStat) {
+      elements.lessonSolvedStat.textContent = "Solved " + solvedCount + "/" + totalSections;
+      elements.lessonSolvedStat.setAttribute("data-state", solvedCount === totalSections ? "good" : "info");
+    }
+
+    if (!section) {
+      setSessionState("Preparing...", "info");
+      return;
+    }
+
+    if (isLessonFullyResolved()) {
+      setSessionState("All steps solved", "good");
+      return;
+    }
+
+    if (hasInteractiveChallenge(section)) {
+      setSessionState(isSectionSolved(section) ? "Challenge solved" : "Challenge pending", isSectionSolved(section) ? "good" : "warn");
+      return;
+    }
+
+    setSessionState("Concept step", "info");
+  }
+
+  function updateGamificationChips() {
+    if (elements.xpChip) elements.xpChip.textContent = "XP: " + state.xp;
+    if (elements.streakChip) elements.streakChip.textContent = "Streak: " + state.streak;
+    if (elements.solvedChip) elements.solvedChip.textContent = "Solved: " + state.solvedCount;
+  }
+
+  function markSectionAttempt(section, solved) {
+    if (!section) return;
+    const key = section.content_id;
+    const previous = state.sectionChecks[key] || { solved: false, attempts: 0 };
+    const wasSolved = previous.solved;
+    state.sectionChecks[key] = {
+      solved: previous.solved || solved,
+      attempts: previous.attempts + 1
+    };
+
+    if (solved) {
+      state.streak += 1;
+      if (!wasSolved) {
+        state.xp += 10;
+        state.solvedCount += 1;
+      }
+    } else {
+      state.streak = 0;
+    }
+
+    updateGamificationChips();
+  }
+
+  function isSectionSolved(section) {
+    if (!section) return false;
+    const result = state.sectionChecks[section.content_id];
+    return Boolean(result && result.solved);
+  }
+
+  function hasInteractiveChallenge(section) {
+    if (!section || !section.interaction) return false;
+    const type = String(section.interaction.type || "none");
+    return type !== "none";
+  }
+
+  function sectionCountsAsCompleteForUnlock(section) {
+    if (!section) return false;
+    if (!hasInteractiveChallenge(section)) return true;
+    return isSectionSolved(section);
+  }
+
+  function isLessonFullyResolved() {
+    const sections = (state.lesson && state.lesson.sections) || [];
+    if (!sections.length) return false;
+    return sections.every(function (section) {
+      return sectionCountsAsCompleteForUnlock(section);
+    });
+  }
+
+  function getMaxUnlockedIndex() {
+    const sections = (state.lesson && state.lesson.sections) || [];
+    if (!sections.length) return -1;
+
+    let unlocked = 0;
+    for (let i = 0; i < sections.length - 1; i += 1) {
+      if (sectionCountsAsCompleteForUnlock(sections[i])) {
+        unlocked = i + 1;
+      } else {
+        break;
+      }
+    }
+
+    return unlocked;
+  }
+
+  function getMilestoneForIndex(index, total) {
+    if (index === 0) return { icon: "fa-flag", label: "Start" };
+    if (index === total - 1) return { icon: "fa-trophy", label: "Finish" };
+    if (total >= 5 && index === total - 2) return { icon: "fa-crown", label: "Boss" };
+    if (index === Math.floor((total - 1) / 2)) return { icon: "fa-star", label: "Checkpoint" };
+    return null;
+  }
+
+  function getNodePoint(index) {
+    const x = index % 2 === 0 ? 74 : 246;
+    const y = 48 + (index * 96);
+    return { x: x, y: y };
+  }
+
+  function buildRouteCanvas(sections, maxUnlockedIndex) {
+    if (!sections.length) return "";
+    const totalHeight = Math.max(120, 72 + (sections.length * 96));
+    const segments = [];
+
+    for (let i = 0; i < sections.length - 1; i += 1) {
+      const from = getNodePoint(i);
+      const to = getNodePoint(i + 1);
+      const midY = (from.y + to.y) / 2;
+      const d = "M " + from.x + " " + from.y
+        + " C " + from.x + " " + midY
+        + " " + to.x + " " + midY
+        + " " + to.x + " " + to.y;
+
+      segments.push("<path class='map-route-base' d='" + d + "'></path>");
+      segments.push("<path class='map-route-progress" + (i < maxUnlockedIndex ? " filled" : "") + "' d='" + d + "'></path>");
+    }
+
+    for (let i = 0; i < sections.length; i += 1) {
+      const solved = isSectionSolved(sections[i]);
+      const point = getNodePoint(i);
+      const dotClass = solved ? "map-dot done" : (i === state.currentSectionIndex ? "map-dot current" : (i <= maxUnlockedIndex ? "map-dot unlocked" : "map-dot"));
+      segments.push("<circle class='" + dotClass + "' cx='" + point.x + "' cy='" + point.y + "'></circle>");
+    }
+
+    return "<svg class='map-canvas' viewBox='0 0 320 " + totalHeight + "' preserveAspectRatio='none'>" + segments.join("") + "</svg>";
+  }
+
+  function renderChallenge(section) {
+    const interaction = (section && section.interaction) || { type: "none" };
+    const type = String(interaction.type || "none");
+    const solved = isSectionSolved(section);
+
+    if (elements.challengeTypeChip) {
+      const labels = {
+        none: "Concept",
+        fill_blank: "Fill Blank",
+        mcq: "MCQ",
+        flag_toggle: "Flags"
+      };
+      elements.challengeTypeChip.textContent = labels[type] || "Practice";
+    }
+
+    elements.challengeAnswerInput.classList.add("hidden");
+    elements.challengeOptions.classList.add("hidden");
+    elements.flagGrid.classList.add("hidden");
+    elements.challengeTemplate.classList.add("hidden");
+    elements.challengeOptions.innerHTML = "";
+    setChallengeFeedback(solved ? "Challenge solved. Great work." : "", solved ? "success" : "neutral");
+
+    if (type === "none") {
+      elements.challengeBox.classList.add("hidden");
+      elements.nextSectionBtn.disabled = state.currentSectionIndex >= (state.lesson.sections.length - 1);
+      return;
+    }
+
+    elements.challengeBox.classList.remove("hidden");
+    elements.challengePrompt.textContent = String(interaction.prompt || "Complete this quick check to continue.");
+    elements.nextSectionBtn.disabled = !solved || state.currentSectionIndex >= (state.lesson.sections.length - 1);
+
+    if (type === "fill_blank") {
+      if (interaction.codeTemplate) {
+        elements.challengeTemplate.textContent = String(interaction.codeTemplate || "");
+        elements.challengeTemplate.classList.remove("hidden");
+      }
+      elements.challengeAnswerInput.value = "";
+      elements.challengeAnswerInput.classList.remove("hidden");
+      return;
+    }
+
+    if (type === "mcq") {
+      const options = Array.isArray(interaction.options) ? interaction.options : [];
+      elements.challengeOptions.innerHTML = options.map(function (option, index) {
+        return ""
+          + "<label style='display:flex;gap:8px;align-items:flex-start;'>"
+          + "<input type='radio' name='challengeOption' value='" + index + "'>"
+          + "<span>" + String(option || "") + "</span>"
+          + "</label>";
+      }).join("");
+      elements.challengeOptions.classList.remove("hidden");
+      return;
+    }
+
+    if (type === "flag_toggle") {
+      elements.flagZfInput.checked = false;
+      elements.flagCfInput.checked = false;
+      elements.flagSfInput.checked = false;
+      elements.flagGrid.classList.remove("hidden");
+    }
+  }
+
+  function renderLessonPath() {
+    if (!elements.lessonPathList) return;
+    const sections = (state.lesson && state.lesson.sections) || [];
+    if (!sections.length) {
+      elements.lessonPathList.innerHTML = "<p class='status-note'>No steps yet.</p>";
+      return;
+    }
+
+    const maxUnlockedIndex = getMaxUnlockedIndex();
+    const previousUnlocked = state.lastUnlockedIndex;
+    state.justUnlockedIndex = (previousUnlocked >= 0 && maxUnlockedIndex > previousUnlocked) ? (previousUnlocked + 1) : -1;
+    state.lastUnlockedIndex = maxUnlockedIndex;
+
+    const canvas = buildRouteCanvas(sections, maxUnlockedIndex);
+    const cards = sections.map(function (section, index) {
+      const solved = isSectionSolved(section);
+      const isCurrent = index === state.currentSectionIndex;
+      const isUnlocked = index <= maxUnlockedIndex;
+      const nodeClass = solved
+        ? "map-node done"
+        : (isCurrent ? "map-node current" : (isUnlocked ? "map-node unlocked" : "map-node locked"));
+      const unlockFx = state.justUnlockedIndex === index ? " unlock-pop" : "";
+      const sideClass = index % 2 === 0 ? "map-left" : "map-right";
+      const milestone = getMilestoneForIndex(index, sections.length);
+
+      return ""
+        + "<article class='map-step " + sideClass + "'>"
+        + "<button type='button' class='" + nodeClass + unlockFx + "' data-path-index='" + index + "' " + (isUnlocked ? "" : "disabled") + ">"
+        + "<span class='map-node-index'>" + (index + 1) + "</span>"
+        + "<span class='map-node-text'>"
+        + "<strong>" + String(section.title || "Section") + "</strong>"
+        + "<small>Bloom: " + String(section.bloomLevel || "remember").toUpperCase() + "</small>"
+        + (milestone ? "<span class='map-milestone'><i class='fa-solid " + milestone.icon + "'></i> " + milestone.label + "</span>" : "")
+        + "</span>"
+        + "<span class='map-node-state'>" + (solved ? "Solved" : (isCurrent ? "Current" : (isUnlocked ? "Unlocked" : "Locked"))) + "</span>"
+        + "</button>"
+        + "</article>";
+    }).join("");
+
+    elements.lessonPathList.innerHTML = canvas + cards;
+
+    state.justUnlockedIndex = -1;
+  }
+
+  function spawnUnlockSparkles(index) {
+    const node = elements.lessonPathList.querySelector("button[data-path-index='" + index + "']");
+    if (!node) return;
+
+    const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduceMotion) return;
+
+    const rect = node.getBoundingClientRect();
+    const centerX = rect.left + rect.width / 2;
+    const centerY = rect.top + rect.height / 2;
+    const count = 14;
+    const colors = ["#fde68a", "#f59e0b", "#34d399", "#60a5fa"];
+
+    for (let i = 0; i < count; i += 1) {
+      const sparkle = document.createElement("span");
+      sparkle.className = "unlock-sparkle";
+      sparkle.style.left = centerX + "px";
+      sparkle.style.top = centerY + "px";
+      const angle = (Math.PI * 2 * i) / count;
+      const distance = 16 + Math.random() * 24;
+      const dx = Math.cos(angle) * distance;
+      const dy = Math.sin(angle) * distance - (8 + Math.random() * 10);
+      sparkle.style.setProperty("--dx", dx.toFixed(2) + "px");
+      sparkle.style.setProperty("--dy", dy.toFixed(2) + "px");
+      sparkle.style.background = "radial-gradient(circle, " + colors[i % colors.length] + " 0%, #f59e0b 70%)";
+      sparkle.style.animationDelay = (Math.random() * 0.08).toFixed(2) + "s";
+      document.body.appendChild(sparkle);
+      window.setTimeout(function () {
+        sparkle.remove();
+      }, 820);
+    }
+  }
+
+  function evaluateChallenge(section) {
+    const interaction = (section && section.interaction) || { type: "none" };
+    const type = String(interaction.type || "none");
+
+    if (type === "fill_blank") {
+      const expected = String(interaction.answer || "").trim().toUpperCase();
+      const userAnswer = String(elements.challengeAnswerInput.value || "").trim().toUpperCase();
+      return Boolean(expected) && expected === userAnswer;
+    }
+
+    if (type === "mcq") {
+      const chosen = elements.challengeOptions.querySelector("input[name='challengeOption']:checked");
+      if (!chosen) return false;
+      const selected = Number(chosen.value);
+      const correct = Number(interaction.correctIndex || 0);
+      return selected === correct;
+    }
+
+    if (type === "flag_toggle") {
+      const expected = interaction.expected || { zf: false, cf: false, sf: false };
+      return Boolean(elements.flagZfInput.checked) === Boolean(expected.zf)
+        && Boolean(elements.flagCfInput.checked) === Boolean(expected.cf)
+        && Boolean(elements.flagSfInput.checked) === Boolean(expected.sf);
+    }
+
+    return true;
+  }
+
+  function hydrateLesson(docId, data) {
+    return {
+      id: docId,
+      title: String(data.title || "Untitled Lesson"),
+      description: String(data.description || ""),
+      visibility: String(data.visibility || "class"),
+      status: String(data.status || "draft"),
+      bloomTaxonomy: data.bloom_taxonomy || { primaryLevel: "remember", outcomes: [] },
+      sections: normalizeSections(data.lesson_content || []),
+      authorName: String(data.created_by_name || data.created_by_email || "Teacher"),
+      authorUid: String(data.created_by || "")
+    };
+  }
+
+  async function findLessonByCode(rawCode) {
+    const code = String(rawCode || "").trim().toUpperCase();
+    if (!code) return null;
+
+    const snap = await db.collection("lessons")
+      .where("share_code", "==", code)
+      .limit(1)
+      .get();
+
+    if (snap.empty) return null;
+    const doc = snap.docs[0];
+    const data = doc.data() || {};
+    if (String(data.status || "").toLowerCase() !== "published") {
+      return null;
+    }
+    if (data.is_active === false) {
+      return null;
+    }
+
+    return hydrateLesson(doc.id, data);
+  }
+
+  async function findLessonById(lessonId) {
+    const id = String(lessonId || "").trim();
+    if (!id) return null;
+    const doc = await db.collection("lessons").doc(id).get();
+    if (!doc.exists) return null;
+    const data = doc.data() || {};
+    if (String(data.status || "").toLowerCase() !== "published") {
+      return null;
+    }
+    if (data.is_active === false) {
+      return null;
+    }
+    return hydrateLesson(doc.id, data);
+  }
+
+  function setAssessmentLibraryState(items) {
+    if (!elements.assessmentLibraryList || !elements.assessmentLibraryEmpty) return;
+
+    if (!items.length) {
+      elements.assessmentLibraryList.innerHTML = "";
+      elements.assessmentLibraryEmpty.style.display = "block";
+      return;
+    }
+
+    elements.assessmentLibraryEmpty.style.display = "none";
+    elements.assessmentLibraryList.innerHTML = items.map(function (item) {
+      const title = String(item.lessonTitle || "Untitled Lesson");
+      const progress = Math.max(0, Math.min(100, Number(item.progressPercent || 0) || 0));
+      const completed = Boolean(item.completed);
+      const lastSeen = item.lastAccessedLabel || "Recently";
+      return ""
+        + "<article class='library-card'>"
+        + "<div class='library-top'>"
+        + "<h4 class='library-title'>" + title + "</h4>"
+        + "<button type='button' class='ghost-btn' data-resume-lesson-id='" + String(item.lessonId || "") + "'>" + (completed ? "Review" : "Resume") + "</button>"
+        + "</div>"
+        + "<p class='library-meta'>Progress: " + progress + "% • " + (completed ? "Completed" : "In progress") + "</p>"
+        + "<p class='library-meta'>Last opened: " + lastSeen + "</p>"
+        + "</article>";
+    }).join("");
+  }
+
+  function formatLastAccessed(ts) {
+    if (!ts) return "Recently";
+    try {
+      const date = ts.toDate ? ts.toDate() : new Date(ts);
+      if (!(date instanceof Date) || Number.isNaN(date.getTime())) return "Recently";
+      return date.toLocaleString();
+    } catch (e) {
+      return "Recently";
+    }
+  }
+
+  async function loadAssessmentLibrary() {
+    if (!state.user || !elements.assessmentLibraryList) return;
+
+    elements.assessmentLibraryList.innerHTML = "";
+    if (elements.assessmentLibraryEmpty) {
+      elements.assessmentLibraryEmpty.style.display = "block";
+      elements.assessmentLibraryEmpty.textContent = "Loading your lesson library...";
+    }
+
+    try {
+      const snap = await db.collection("lessonProgress")
+        .where("student_id", "==", state.user.uid)
+        .limit(24)
+        .get();
+
+      if (snap.empty) {
+        setAssessmentLibraryState([]);
+        if (elements.assessmentLibraryEmpty) {
+          elements.assessmentLibraryEmpty.textContent = "No lesson attempts yet. Join a lesson using a code to begin.";
+        }
+        return;
+      }
+
+      const items = snap.docs.map(function (doc) {
+        const data = doc.data() || {};
+        return {
+          lessonId: String(data.lesson_id || ""),
+          lessonTitle: String(data.lesson_title || "Untitled Lesson"),
+          progressPercent: Number(data.progress_percent || 0) || 0,
+          completed: Boolean(data.completed),
+          lastAccessed: data.last_accessed_at || null,
+          lastAccessedLabel: formatLastAccessed(data.last_accessed_at)
+        };
+      }).filter(function (item) {
+        return Boolean(item.lessonId);
+      }).sort(function (a, b) {
+        const at = a.lastAccessed && a.lastAccessed.toMillis ? a.lastAccessed.toMillis() : 0;
+        const bt = b.lastAccessed && b.lastAccessed.toMillis ? b.lastAccessed.toMillis() : 0;
+        return bt - at;
+      });
+
+      setAssessmentLibraryState(items);
+    } catch (error) {
+      console.error("Unable to load lesson library:", error);
+      setAssessmentLibraryState([]);
+      if (elements.assessmentLibraryEmpty) {
+        elements.assessmentLibraryEmpty.textContent = "Unable to load lesson library right now.";
+      }
+    }
+  }
+
+  async function startLessonSession(lesson, message) {
+    if (!lesson) return;
+
+    state.lesson = lesson;
+    state.currentSectionIndex = 0;
+    state.sectionChecks = {};
+    state.xp = 0;
+    state.streak = 0;
+    state.solvedCount = 0;
+    state.lastUnlockedIndex = -1;
+    state.justUnlockedIndex = -1;
+    state.lessonCompleted = false;
+    state.completionModalShown = false;
+    closeLessonCompleteModal();
+
+    await ensureLessonAttempt();
+    await loadSavedProgress();
+    await saveProgress(state.lessonCompleted);
+    renderLesson();
+    setJoinFeedback(message || "Lesson joined successfully.", "success");
+  }
+
+  async function resumeLessonById(lessonId) {
+    const lesson = await findLessonById(lessonId);
+    if (!lesson) {
+      setJoinFeedback("This lesson is no longer available.", "error");
+      return;
+    }
+    await startLessonSession(lesson, "Lesson resumed from your library.");
+  }
+
+  async function ensureLessonAttempt() {
+    if (!state.lesson || !state.user) return;
+
+    const attemptRef = db.collection("lessonAttempts").doc();
+    state.attemptId = attemptRef.id;
+
+    await attemptRef.set({
+      attempt_id: state.attemptId,
+      lesson_id: state.lesson.id,
+      student_id: state.user.uid,
+      started_at: firebase.firestore.FieldValue.serverTimestamp(),
+      completed_at: null,
+      lesson_title: state.lesson.title,
+      author_uid: state.lesson.authorUid,
+      author_name: state.lesson.authorName
+    });
+
+    state.progressDocId = state.lesson.id + "_" + state.user.uid;
+  }
+
+  async function saveProgress(completed) {
+    if (!state.lesson || !state.user || !state.progressDocId) return;
+
+    const sections = state.lesson.sections || [];
+    const total = sections.length || 1;
+    const current = Math.min(total - 1, Math.max(0, state.currentSectionIndex));
+    const progressPercent = Math.round(((current + 1) / total) * 100);
+    const currentSection = sections[current] || null;
+
+    await db.collection("lessonProgress").doc(state.progressDocId).set({
+      progress_id: state.progressDocId,
+      student_id: state.user.uid,
+      lesson_id: state.lesson.id,
+      current_content_id: currentSection ? currentSection.content_id : "",
+      completed: Boolean(completed),
+      progress_percent: progressPercent,
+      section_checks: state.sectionChecks,
+      gamification: {
+        xp: state.xp,
+        streak: state.streak,
+        solvedCount: state.solvedCount
+      },
+      last_accessed_at: firebase.firestore.FieldValue.serverTimestamp(),
+      lesson_title: state.lesson.title
+    }, { merge: true });
+
+    showSaveToast();
+  }
+
+  async function loadSavedProgress() {
+    if (!state.progressDocId) return;
+    const progressDoc = await db.collection("lessonProgress").doc(state.progressDocId).get();
+    if (!progressDoc.exists) return;
+
+    const data = progressDoc.data() || {};
+    const checks = data.section_checks;
+    const game = data.gamification || {};
+
+    if (checks && typeof checks === "object") {
+      state.sectionChecks = checks;
+    }
+
+    state.lessonCompleted = Boolean(data.completed);
+    state.completionModalShown = Boolean(data.completed);
+
+    state.xp = Number(game.xp || 0) || 0;
+    state.streak = Number(game.streak || 0) || 0;
+    state.solvedCount = Number(game.solvedCount || 0) || 0;
+
+    const sections = (state.lesson && state.lesson.sections) || [];
+    const currentContentId = String(data.current_content_id || "");
+    if (currentContentId && sections.length) {
+      const idx = sections.findIndex(function (item) { return item.content_id === currentContentId; });
+      if (idx >= 0) {
+        state.currentSectionIndex = idx;
+      }
+    }
+  }
+
+  function renderLesson() {
+    if (!state.lesson) return;
+
+    elements.lessonWorkspace.classList.remove("hidden");
+    if (elements.currentLessonLabel) {
+      elements.currentLessonLabel.textContent = "Now taking: " + String(state.lesson.title || "Lesson");
+    }
+    elements.lessonTitleSide.textContent = state.lesson.title;
+    elements.lessonMeta.textContent = "Author: " + state.lesson.authorName + " • Bloom: " + String((state.lesson.bloomTaxonomy && state.lesson.bloomTaxonomy.primaryLevel) || "remember").toUpperCase();
+
+    const outcomes = Array.isArray(state.lesson.bloomTaxonomy && state.lesson.bloomTaxonomy.outcomes)
+      ? state.lesson.bloomTaxonomy.outcomes
+      : [];
+    elements.lessonOutcomeList.innerHTML = outcomes.length
+      ? outcomes.map(function (item) { return "<li>" + String(item || "") + "</li>"; }).join("")
+      : "<li>No outcomes listed.</li>";
+
+    updateGamificationChips();
+    renderLessonPath();
+    renderSection();
+  }
+
+  function renderSection() {
+    const sections = state.lesson.sections || [];
+    if (!sections.length) {
+      elements.sectionTitle.textContent = "No sections";
+      elements.sectionBody.textContent = "This lesson has no content sections yet.";
+      elements.sectionPosition.textContent = "Section 0 of 0";
+      elements.lessonProgressFill.style.width = "0%";
+      elements.lessonProgressText.textContent = "0% complete";
+      return;
+    }
+
+    state.currentSectionIndex = Math.max(0, Math.min(state.currentSectionIndex, sections.length - 1));
+    const section = sections[state.currentSectionIndex];
+
+    elements.sectionTitle.textContent = section.title;
+    elements.sectionBloom.textContent = section.bloomLevel.charAt(0).toUpperCase() + section.bloomLevel.slice(1);
+    elements.sectionPosition.textContent = "Section " + (state.currentSectionIndex + 1) + " of " + sections.length;
+    elements.sectionBody.textContent = section.content;
+    updateSessionIndicators(section, sections.length);
+
+    const progress = Math.round(((state.currentSectionIndex + 1) / sections.length) * 100);
+    elements.lessonProgressFill.style.width = progress + "%";
+    elements.lessonProgressText.textContent = progress + "% complete";
+
+    elements.prevSectionBtn.disabled = state.currentSectionIndex === 0;
+    elements.nextSectionBtn.disabled = state.currentSectionIndex >= sections.length - 1;
+
+    // make Next the prominent primary CTA when enabled
+    if (elements.nextSectionBtn) {
+      if (elements.nextSectionBtn.disabled) {
+        elements.nextSectionBtn.className = 'ghost-btn';
+      } else {
+        elements.nextSectionBtn.className = 'solid-btn primary';
+      }
+    }
+
+    renderChallenge(section);
+    renderLessonPath();
+
+    saveProgress(false).catch(function () {
+      // Ignore background save failures.
+    });
+
+    const isLastSection = state.currentSectionIndex === (sections.length - 1);
+    if (isLastSection && !state.lessonCompleted && isLessonFullyResolved()) {
+      maybeAutoCompleteLesson().catch(function () {
+        // Ignore background auto-complete failures.
+      });
+    }
+  }
+
+  async function checkCurrentChallenge() {
+    if (!state.lesson) return;
+    const section = state.lesson.sections[state.currentSectionIndex];
+    if (!section || !hasInteractiveChallenge(section)) return;
+
+    const wasSolved = isSectionSolved(section);
+    const solved = evaluateChallenge(section);
+    markSectionAttempt(section, solved);
+
+    if (solved) {
+      setChallengeFeedback("Correct. You can continue to the next step.", "success");
+      elements.nextSectionBtn.disabled = state.currentSectionIndex >= (state.lesson.sections.length - 1);
+    } else {
+      setChallengeFeedback("Not yet. Try again and watch the code/flags carefully.", "error");
+    }
+
+    renderLessonPath();
+    if (solved && !wasSolved) {
+      spawnUnlockSparkles(state.currentSectionIndex);
+    }
+    await saveProgress(false);
+
+    const sections = state.lesson.sections || [];
+    const isLastSection = state.currentSectionIndex === (sections.length - 1);
+    if (isLastSection && solved) {
+      await maybeAutoCompleteLesson();
+    }
+  }
+
+  function openLessonCompleteModal() {
+    if (elements.lessonCompleteCopy) {
+      elements.lessonCompleteCopy.textContent = "You completed " + String((state.lesson && state.lesson.title) || "this lesson") + ". Go back to hub or retake right away.";
+    }
+    setReflectionFeedback("", "");
+    if (elements.lessonCompleteOverlay) {
+      elements.lessonCompleteOverlay.classList.add("is-open");
+    }
+    if (elements.completeBackToHubBtn) {
+      elements.completeBackToHubBtn.focus();
+    }
+  }
+
+  async function maybeAutoCompleteLesson() {
+    if (!state.lesson || !state.attemptId) return;
+    if (state.lessonCompleted) return;
+    if (!isLessonFullyResolved()) return;
+    await markLessonComplete({ autoTriggered: true });
+  }
+
+  async function joinLessonByCode() {
+    if (state.joinLoading) return;
+
+    const code = String(elements.lessonCodeInput.value || "").trim();
+    if (!code) {
+      notifyLessonJoinFailure("Enter a lesson code first.");
+      return;
+    }
+
+    setLessonJoinLoading(true, "Checking lesson code...");
+    setJoinFeedback("Looking up lesson...", "");
+    try {
+      const lesson = await findLessonByCode(code);
+      if (!lesson) {
+        notifyLessonJoinFailure("Lesson not found or not published.");
+        return;
+      }
+      if (!lesson.sections.length) {
+        notifyLessonJoinFailure("This lesson has no published content yet.");
+        return;
+      }
+
+      await startLessonSession(lesson, "Lesson joined successfully.");
+      await loadAssessmentLibrary();
+    } catch (error) {
+      console.error("Unable to join lesson:", error);
+      notifyLessonJoinFailure("Unable to join lesson right now.");
+    } finally {
+      setLessonJoinLoading(false);
+    }
+  }
+
+  async function markLessonComplete(options) {
+    options = options || {};
+    if (!state.lesson || !state.attemptId) return;
+
+    const unresolved = (state.lesson.sections || []).some(function (section) {
+      return hasInteractiveChallenge(section) && !isSectionSolved(section);
+    });
+
+    if (unresolved) {
+      setJoinFeedback("Finish all micro-challenges before marking the lesson complete.", "error");
+      return;
+    }
+
+    try {
+      await saveProgress(true);
+      await db.collection("lessonAttempts").doc(state.attemptId).set({
+        completed_at: firebase.firestore.FieldValue.serverTimestamp()
+      }, { merge: true });
+      state.lessonCompleted = true;
+      setJoinFeedback("Lesson complete. Excellent work, keep your streak alive.", "success");
+      if (!state.completionModalShown || options.autoTriggered) {
+        openLessonCompleteModal();
+        state.completionModalShown = true;
+      }
+    } catch (error) {
+      console.error("Unable to mark lesson complete:", error);
+      setJoinFeedback("Unable to complete lesson right now.", "error");
+    }
+  }
+
+  function closeLessonCompleteModal() {
+    if (elements.lessonCompleteOverlay) {
+      elements.lessonCompleteOverlay.classList.remove("is-open");
+    }
+  }
+
+  function returnToLessonHub() {
+    window.location.href = "studentLesson.html";
+  }
+
+  async function retakeCurrentLesson() {
+    if (!state.lesson || !state.user) {
+      closeLessonCompleteModal();
+      return;
+    }
+
+    const sections = state.lesson.sections || [];
+    const freshChecks = {};
+    sections.forEach(function (section) {
+      if (!section || !section.content_id) return;
+      freshChecks[section.content_id] = { solved: false, attempts: 0 };
+    });
+
+    state.currentSectionIndex = 0;
+    state.sectionChecks = freshChecks;
+    state.xp = 0;
+    state.streak = 0;
+    state.solvedCount = 0;
+    state.lastUnlockedIndex = -1;
+    state.justUnlockedIndex = -1;
+    state.lessonCompleted = false;
+    state.completionModalShown = false;
+    if (elements.modalReflectionInput) {
+      elements.modalReflectionInput.value = "";
+    }
+    closeLessonCompleteModal();
+    updateGamificationChips();
+    renderSection();
+    setJoinFeedback("Retake started. Good luck.", "success");
+
+    if (state.attemptId) {
+      await db.collection("lessonAttempts").doc(state.attemptId).set({
+        completed_at: null,
+        retake_started_at: firebase.firestore.FieldValue.serverTimestamp()
+      }, { merge: true });
+    }
+
+    await saveProgress(false);
+    await loadAssessmentLibrary();
+  }
+
+  async function saveReflection() {
+    if (!state.lesson || !state.user) {
+      setReflectionFeedback("Join a lesson first.", "error");
+      return;
+    }
+
+    const message = String((elements.modalReflectionInput && elements.modalReflectionInput.value) || "").trim();
+    if (!message) {
+      setReflectionFeedback("Write a short reflection before saving.", "error");
+      return;
+    }
+
+    try {
+      await db.collection("lessonFeedback").add({
+        feedback_id: "",
+        lesson_id: state.lesson.id,
+        content_id: (state.lesson.sections[state.currentSectionIndex] && state.lesson.sections[state.currentSectionIndex].content_id) || "",
+        student_id: state.user.uid,
+        feedback_type: "reflection",
+        message: message,
+        status: "submitted",
+        created_at: firebase.firestore.FieldValue.serverTimestamp(),
+        updated_at: firebase.firestore.FieldValue.serverTimestamp()
+      });
+      setReflectionFeedback("Reflection saved.", "success");
+    } catch (error) {
+      console.error("Unable to save reflection:", error);
+      setReflectionFeedback("Unable to save reflection right now.", "error");
+    }
+  }
+
+  function applyPrefilledCode() {
+    const params = new URLSearchParams(window.location.search);
+    const lessonId = String(params.get("lessonId") || "").trim();
+    if (lessonId) {
+      resumeLessonById(lessonId).catch(function () {
+        setJoinFeedback("Unable to resume lesson right now.", "error");
+      });
+      return;
+    }
+
+    const code = String(params.get("code") || "").trim();
+    if (!code) return;
+    elements.lessonCodeInput.value = code;
+    joinLessonByCode();
+  }
+
+  function toggleFocusMode() {
+    const isEnabled = document.body.classList.toggle("lesson-focus");
+    if (elements.focusModeBtn) {
+      elements.focusModeBtn.textContent = isEnabled ? "Exit Focus" : "Focus Mode";
+    }
+  }
+
+  function toggleShortcutPanel() {
+    if (!elements.shortcutPanel) return;
+    const open = elements.shortcutPanel.classList.toggle("is-open");
+    elements.shortcutPanel.setAttribute("aria-hidden", open ? "false" : "true");
+  }
+
+  function handleLessonShortcuts(event) {
+    if (!state.lesson) return;
+
+    const tag = (event.target && event.target.tagName) ? event.target.tagName.toLowerCase() : "";
+    const isTyping = tag === "input" || tag === "textarea" || tag === "select" || (event.target && event.target.isContentEditable);
+    if (isTyping) return;
+
+    const key = String(event.key || "").toLowerCase();
+    if (!key) return;
+
+    if (key === "n") {
+      event.preventDefault();
+      if (!elements.nextSectionBtn.disabled) elements.nextSectionBtn.click();
+      return;
+    }
+
+    if (key === "p") {
+      event.preventDefault();
+      if (!elements.prevSectionBtn.disabled) elements.prevSectionBtn.click();
+      return;
+    }
+
+    if (key === "c") {
+      event.preventDefault();
+      if (!elements.checkChallengeBtn.disabled) elements.checkChallengeBtn.click();
+      return;
+    }
+
+    if (key === "f") {
+      event.preventDefault();
+      toggleFocusMode();
+      return;
+    }
+  }
+
+  function attachEvents() {
+    elements.joinLessonBtn.addEventListener("click", joinLessonByCode);
+    if (elements.refreshLibraryBtn) {
+      elements.refreshLibraryBtn.addEventListener("click", function () {
+        loadAssessmentLibrary().catch(function () {
+          setJoinFeedback("Unable to refresh library right now.", "error");
+        });
+      });
+    }
+    elements.nextSectionBtn.addEventListener("click", function () {
+      if (!state.lesson) return;
+      const maxIndex = (state.lesson.sections || []).length - 1;
+      if (state.currentSectionIndex < maxIndex) {
+        state.currentSectionIndex += 1;
+        renderSection();
+      }
+    });
+    elements.prevSectionBtn.addEventListener("click", function () {
+      if (!state.lesson) return;
+      if (state.currentSectionIndex > 0) {
+        state.currentSectionIndex -= 1;
+        renderSection();
+      }
+    });
+    if (elements.completeLessonBtn) {
+      elements.completeLessonBtn.addEventListener("click", markLessonComplete);
+    }
+    if (elements.backToLessonHubBtn) {
+      elements.backToLessonHubBtn.addEventListener("click", returnToLessonHub);
+    }
+    if (elements.topBackToHubBtn) {
+      elements.topBackToHubBtn.addEventListener("click", returnToLessonHub);
+    }
+    if (elements.focusModeBtn) {
+      elements.focusModeBtn.addEventListener("click", toggleFocusMode);
+    }
+    if (elements.shortcutHintBtn) {
+      elements.shortcutHintBtn.addEventListener("click", toggleShortcutPanel);
+    }
+    if (elements.saveModalFeedbackBtn) {
+      elements.saveModalFeedbackBtn.addEventListener("click", saveReflection);
+    }
+    elements.checkChallengeBtn.addEventListener("click", function () {
+      checkCurrentChallenge().catch(function () {
+        setChallengeFeedback("Unable to validate answer right now.", "error");
+      });
+    });
+
+    elements.lessonPathList.addEventListener("click", function (event) {
+      const button = event.target.closest("button[data-path-index]");
+      if (!button || !state.lesson) return;
+
+      const index = Number(button.getAttribute("data-path-index"));
+      const maxUnlockedIndex = getMaxUnlockedIndex();
+      if (Number.isNaN(index) || index < 0 || index > maxUnlockedIndex) return;
+
+      state.currentSectionIndex = index;
+      renderSection();
+    });
+
+    if (elements.assessmentLibraryList) {
+      elements.assessmentLibraryList.addEventListener("click", function (event) {
+        const button = event.target.closest("button[data-resume-lesson-id]");
+        if (!button) return;
+        const lessonId = String(button.getAttribute("data-resume-lesson-id") || "").trim();
+        if (!lessonId) return;
+        resumeLessonById(lessonId).catch(function () {
+          setJoinFeedback("Unable to resume lesson right now.", "error");
+        });
+      });
+    }
+
+    if (elements.completeBackToHubBtn) {
+      elements.completeBackToHubBtn.addEventListener("click", returnToLessonHub);
+    }
+
+    if (elements.completeRetakeBtn) {
+      elements.completeRetakeBtn.addEventListener("click", function () {
+        retakeCurrentLesson().catch(function () {
+          setJoinFeedback("Unable to start retake right now.", "error");
+        });
+      });
+    }
+
+    if (elements.lessonCompleteOverlay) {
+      elements.lessonCompleteOverlay.addEventListener("click", function (event) {
+        if (event.target === elements.lessonCompleteOverlay) {
+          closeLessonCompleteModal();
+        }
+      });
+    }
+
+    document.addEventListener("keydown", handleLessonShortcuts);
+  }
+
+  async function initializeForStudent(user) {
+    state.user = user;
+
+    const userDoc = await db.collection("users").doc(user.uid).get();
+    if (!userDoc.exists) {
+      throw new Error("User profile not found.");
+    }
+
+    const userData = userDoc.data() || {};
+const role = String(userData.role || "student").toLowerCase();
+if (role !== "student") {
+      window.location.href = (role === "professor" || role === "teacher") ? "professor-dashboard.html" : "landingPage.html";
+      return;
+    }
+
+    state.userData = userData;
+    attachEvents();
+    // If the page was opened with a code or lessonId in the URL, start the join check
+    // before loading the (non-critical) assessment library so the user sees the
+    // checking/loading UI immediately instead of a blank workspace.
+    applyPrefilledCode();
+    await loadAssessmentLibrary();
+  }
+
+  firebase.auth().onAuthStateChanged(function (user) {
+    if (!user) {
+      window.location.href = "login.html";
+      return;
+    }
+
+    initializeForStudent(user).catch(function (error) {
+      console.error("Student lesson initialize error:", error);
+      setJoinFeedback(error.message || "Unable to initialize lesson module.", "error");
+    });
+  });
+})();

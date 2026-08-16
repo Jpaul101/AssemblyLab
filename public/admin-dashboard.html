@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <title>Admin Dashboard | AssemblyLab</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <link rel="stylesheet" href="css/dashboard.css">
+  <link rel="stylesheet" href="css/admin-dashboard.css" />
+</head>
+
+<body class="dashboard admin-theme" data-role="admin">
+
+  <div class="admin-shell">
+    <!-- Toast notifications container -->
+    <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+    <!-- Confirmation modal -->
+    <div id="confirmModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal-box">
+        <h3 id="modalTitle" class="modal-title">Confirm Action</h3>
+        <p id="modalBody" class="modal-body">Are you sure?</p>
+        <div class="modal-actions">
+          <button id="modalCancelBtn" class="btn btn-ghost" type="button">Cancel</button>
+          <button id="modalConfirmBtn" class="btn btn-approve" type="button">Confirm</button>
+        </div>
+      </div>
+    </div>
+
+    <header class="admin-header glass">
+      <div class="header-left">
+        <div class="brand-wrap">
+          <div class="brand-chip">A</div>
+          <div>
+            <div class="brand-title">AssemblyLab</div>
+            <div class="brand-sub">Admin Portal</div>
+          </div>
+        </div>
+      </div>
+      <div class="header-right">
+        <div id="adminProfile" class="admin-profile">
+          <div id="adminAvatar" class="admin-avatar">A</div>
+          <div class="admin-profile-text">
+            <span id="adminName" class="admin-name">Admin</span>
+            <span class="role-badge">Administrator</span>
+          </div>
+        </div>
+        <button id="signOut" class="ghost-btn" type="button">
+          <i class="fas fa-sign-out-alt"></i> Sign out
+        </button>
+      </div>
+    </header>
+
+    <main class="admin-main">
+      <!-- Hero Section -->
+      <section class="admin-hero hero-panel reveal">
+        <p class="eyebrow">AssemblyLab Management</p>
+        <h1>Admin Dashboard</h1>
+        <p class="hero-copy">
+          Review and approve teacher onboarding requests, manage student imports, and monitor platform activity.
+        </p>
+      </section>
+
+      <!-- Stats Grid -->
+      <section class="stats-grid reveal delay-1">
+        <article class="stat-card highlight-card">
+          <div class="stat-card-top">
+            <p>Pending Requests</p>
+            <span class="pill pill--orange">Needs review</span>
+          </div>
+          <h2 id="pendingCount">
+            <span class="skeleton skeleton-lg"></span>
+            <span class="skeleton-value">0</span>
+          </h2>
+          <span class="stat-card-hint">Teachers waiting for account approval</span>
+        </article>
+        <article class="stat-card">
+          <div class="stat-card-top">
+            <p>Approved Teachers</p>
+            <span class="pill pill--green">Active</span>
+          </div>
+          <h2 id="approvedCount">
+            <span class="skeleton skeleton-sm"></span>
+            <span class="skeleton-value">0</span>
+          </h2>
+        </article>
+        <article class="stat-card">
+          <div class="stat-card-top">
+            <p>Rejected Requests</p>
+            <span class="pill pill--red">Declined</span>
+          </div>
+          <h2 id="rejectedCount">
+            <span class="skeleton skeleton-sm"></span>
+            <span class="skeleton-value">0</span>
+          </h2>
+        </article>
+        <article class="stat-card">
+          <div class="stat-card-top">
+            <p>Total Teachers</p>
+            <span class="pill">Platform</span>
+          </div>
+          <h2 id="totalCount">
+            <span class="skeleton skeleton-sm"></span>
+            <span class="skeleton-value">0</span>
+          </h2>
+        </article>
+        <article class="stat-card">
+          <div class="stat-card-top">
+            <p>Total Students</p>
+            <span class="pill">Platform</span>
+          </div>
+          <h2 id="studentCount">
+            <span class="skeleton skeleton-sm"></span>
+            <span class="skeleton-value">0</span>
+          </h2>
+        </article>
+      </section>
+
+      <!-- Main Content Grid -->
+      <section class="content-grid reveal delay-2">
+        <!-- Teacher Approval Queue -->
+        <article class="panel-card queue-panel">
+          <div class="panel-head">
+            <h3><i class="fas fa-users"></i> Teacher Approval Queue</h3>
+            <div class="panel-head-actions">
+              <button id="recentDecisionsBtn" class="icon-btn" title="History" type="button">
+                <i class="fas fa-clock-rotate-left"></i>
+              </button>
+              <span class="tag" id="lastSynced">Live updates</span>
+
+              <!-- Recent Decisions Dropdown -->
+              <div id="recentDecisionsDropdown" class="recent-decisions-dropdown hidden">
+                <div class="dropdown-header">
+                  <h4>History</h4>
+                </div>
+                <div id="recentActions" class="recent-list">
+                  <div class="recent-item muted">No approvals or rejections yet.</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="queue-toolbar">
+            <div class="search-wrap">
+              <i class="fas fa-search search-icon"></i>
+              <input id="searchInput" class="queue-search" type="search" placeholder="Search by name or email" />
+            </div>
+            <select id="sortSelect" class="queue-sort">
+              <option value="newest">Newest first</option>
+              <option value="oldest">Oldest first</option>
+              <option value="name">Name A-Z</option>
+            </select>
+          </div>
+
+          <!-- Bulk action bar -->
+          <div class="bulk-bar hidden" id="bulkBar">
+            <label class="bulk-check-label">
+              <input type="checkbox" id="selectAllCheck">
+              <span>Select all</span>
+            </label>
+            <span id="selectedCount" class="bulk-count">0 selected</span>
+            <div class="bulk-actions">
+              <button id="bulkApproveBtn" class="btn btn-approve" disabled>
+                <i class="fas fa-check"></i> Approve Selected
+              </button>
+              <button id="bulkRejectBtn" class="btn btn-reject" disabled>
+                <i class="fas fa-times"></i> Reject Selected
+              </button>
+            </div>
+          </div>
+
+          <div id="pendingList" class="queue-list">
+            <div class="queue-item queue-loading">Loading requests...</div>
+          </div>
+
+          <!-- Pagination -->
+          <div id="paginationBar" class="pagination-bar hidden">
+            <button id="prevPageBtn" class="ghost-btn" disabled>
+              <i class="fas fa-chevron-left"></i> Previous
+            </button>
+            <span id="pageInfo" class="page-info">Page 1 of 1</span>
+            <button id="nextPageBtn" class="ghost-btn" disabled>
+              Next <i class="fas fa-chevron-right"></i>
+            </button>
+          </div>
+        </article>
+
+
+        <!-- Student Import -->
+        <article class="panel-card import-panel">
+          <div class="panel-head">
+            <h3><i class="fas fa-file-import"></i> Student Import</h3>
+            <span class="tag">Excel / CSV</span>
+          </div>
+
+          <p class="import-help">Upload an Excel (.xlsx) or CSV file containing student details. Each student will
+            receive a temporary password via email.</p>
+
+          <div class="import-format-box">
+            <small>Required columns:</small>
+            <code>email, firstname, lastname, program, section, year_level, birthday, student_id</code>
+          </div>
+
+          <!-- Drag-and-drop zone -->
+          <div id="dropZone" class="drop-zone">
+            <div class="drop-content">
+              <i class="fas fa-cloud-upload-alt drop-icon"></i>
+              <p class="drop-text">Drag & drop your file here, or</p>
+              <label for="studentFileInput" class="ghost-btn" style="cursor:pointer;"><i class="fas fa-folder-open"></i>
+                Browse files</label>
+            </div>
+            <input type="file" id="studentFileInput" accept=".xlsx,.xls,.csv" class="file-input" />
+          </div>
+
+          <div class="file-selected hidden" id="fileSelectedInfo">
+            <i class="fas fa-file"></i>
+            <span id="fileName" class="file-name">No file selected</span>
+            <button id="clearFileBtn" class="ghost-btn" style="border:none;"><i class="fas fa-times"></i></button>
+          </div>
+
+          <!-- Import preview -->
+          <div id="importPreview" class="import-preview-box hidden">
+            <p class="preview-title"><i class="fas fa-eye"></i> Preview: <span id="previewCount">0</span> records found
+            </p>
+            <div class="preview-table-wrap">
+              <table id="previewTable" class="preview-table">
+                <thead></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+            <div class="preview-actions">
+              <button id="confirmImportBtn" class="solid-btn"><i class="fas fa-upload"></i> Import All Students</button>
+              <button id="cancelImportBtn" class="ghost-btn"><i class="fas fa-ban"></i> Cancel</button>
+            </div>
+          </div>
+
+          <label class="import-check">
+            <input type="checkbox" id="sendEmailCheckbox" checked>
+            <span>Send temporary password via email</span>
+          </label>
+
+          <div id="importProgress" class="import-progress-box hidden">
+            <div class="progress-bar">
+              <div id="progressFill" class="progress-fill"></div>
+            </div>
+            <div class="progress-status">
+              <span id="progressText" class="progress-text">Processing...</span>
+              <span id="progressCount" class="progress-count"></span>
+            </div>
+          </div>
+
+          <div id="importResults" class="import-results hidden"></div>
+        </article>
+      </section>
+    </main>
+
+    <footer class="admin-footer">
+      <p>AssemblyLab Admin Portal &middot; All rights reserved</p>
+    </footer>
+  </div>
+
+  <div class="grain-overlay" aria-hidden="true"></div>
+
+  <!-- Supabase Client -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.29.0/dist/umd/supabase.min.js"></script>
+  <script>
+    const SUPABASE_URL = 'https://vrjzqlqhvaphzbbtwlsw.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZyanpxbHFodmFwaHpiYnR3bHN3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMDk1NDksImV4cCI6MjA5NzY4NTU0OX0.B_XlitzoiOm1gQYGHVK2d0CC68UvjtN-RjvVLS1CAsI';
+    window.supabase = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="js/admin.js"></script>
+</body>
+
+</html>

@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Review Student Progress | AssemblyLab</title>
+  <link rel="stylesheet" href="css/dashboard.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <style>
+    .student-main { padding: 12px 14px 14px; gap: 10px; }
+    .hero-panel { padding: 18px; }
+    .hero-panel h1 { margin: 6px 0; font-size: clamp(22px, 2vw, 28px); }
+    .panel-card { border: 1px solid var(--border); border-radius: 16px; background: var(--surface); box-shadow: var(--lift); padding: 14px; }
+    .review-grid { display: grid; gap: 12px; }
+    .review-item { border: 1px solid var(--border); border-radius: 12px; padding: 12px; background: color-mix(in srgb, var(--surface) 92%, var(--accent)); }
+    .review-item h4 { margin: 0 0 8px; font-size: 14px; }
+    .review-answer { margin-top: 8px; padding: 10px; border-radius: 8px; background: #f8fafc; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; font-size: 12px; white-space: pre-wrap; word-break: break-word; border: 1px solid #e2e8f0; color: #0f172a; }
+    .status-note { margin: 0; font-size: 12px; color: var(--muted); }
+    .status-note.error { color: #b91c1c; }
+    .status-note.success { color: #0f766e; }
+    .ghost-btn { border: 1px solid var(--border); background: transparent; border-radius: 10px; padding: 8px 10px; color: var(--ink); cursor: pointer; }
+    .solid-btn { border: none; border-radius: 10px; padding: 10px 14px; font-weight: 700; cursor: pointer; }
+    .solid-btn.primary { background: linear-gradient(135deg, var(--accent), var(--accent-deep)); color: white; }
+    .save-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+    body.dark-mode .review-answer { background: #0b1220; border-color: #334155; color: #e2e8f0; }
+    .empty-illustration {
+      min-height: 200px;
+      border: 1px dashed color-mix(in srgb, var(--accent) 28%, var(--border));
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+      padding: 16px;
+      margin-top: 8px;
+      background: color-mix(in srgb, var(--surface) 95%, var(--accent));
+    }
+    .empty-illustration i {
+      width: 40px;
+      height: 40px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      color: color-mix(in srgb, var(--accent) 55%, var(--muted));
+      background: color-mix(in srgb, var(--surface) 88%, var(--accent));
+      border: 1px solid color-mix(in srgb, var(--border) 60%, var(--accent));
+    }
+  </style>
+</head>
+<body class="dashboard student-theme professor-theme" data-role="professor">
+  <div class="student-app emulator-app dashboard-dynamic sidebar-collapsed professor-app">
+    <div id="sharedSidebarMount" data-active-page="lesson" style="display: contents;"></div>
+
+    <main class="student-main">
+      <section class="hero-panel reveal">
+        <p class="eyebrow">Student Progress Review</p>
+        <h1 id="progressLessonTitle">Review Progress</h1>
+        <p class="hero-copy">Review and assess student lesson attempt responses.</p>
+      </section>
+
+      <section class="review-grid reveal delay-1">
+        <article class="panel-card">
+          <div id="progressMeta" class="status-note"></div>
+          <div id="progressReviewBody" aria-live="polite"></div>
+          <p id="progressFeedback" class="status-note" style="margin-top:8px;"></p>
+          <div class="save-row">
+            <button id="saveProgressBtn" class="solid-btn primary" type="button">Save Review</button>
+            <button id="closeProgressBtn" class="ghost-btn" type="button">Back to Lessons</button>
+          </div>
+        </article>
+      </section>
+    </main>
+  </div>
+
+  <!-- Supabase Client -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.29.0/dist/umd/supabase.min.js"></script>
+  <script>
+    const SUPABASE_URL = 'https://vrjzqlqhvaphzbbtwlsw.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZyanpxbHFodmFwaHpiYnR3bHN3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMDk1NDksImV4cCI6MjA5NzY4NTU0OX0.B_XlitzoiOm1gQYGHVK2d0CC68UvjtN-RjvVLS1CAsI';
+    window.supabase = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  </script>
+  <script src="js/shared-sidebar.js"></script>
+  <script src="js/dashboard.js"></script>
+  <script>
+    (function () {
+      const state = {
+        user: null,
+        attemptId: null,
+        attempt: null,
+        manualEntries: []
+      };
+
+      function escapeHtml(value) {
+        return String(value || "")
+          .replace(/&/g, "&" + "amp;")
+          .replace(/</g, "&" + "lt;")
+          .replace(/>/g, "&" + "gt;")
+          .replace(/\"/g, "&" + "quot;")
+          .replace(/'/g, "&#" + "39;");
+      }
+
+      function formatDate(value) {
+        if (!value) return "No date";
+        try {
+          const date = new Date(value);
+          if (Number.isNaN(date.getTime())) return "No date";
+          return date.toLocaleString([], {
+            year: "numeric",
+            month: "short",
+            day: "numeric",
+            hour: "2-digit",
+            minute: "2-digit"
+          });
+        } catch (e) {
+          return "No date";
+        }
+      }
+
+      function setFeedback(message, tone) {
+        const el = document.getElementById("progressFeedback");
+        if (!el) return;
+        el.textContent = message || "";
+        el.className = "status-note " + (tone || "");
+      }
+
+      function parseAttemptId() {
+        const params = new URLSearchParams(window.location.search);
+        return String(params.get("attemptId") || "").trim() || null;
+      }
+
+      async function loadAttempt() {
+        const { data: attemptData, error } = await window.supabase
+          .from("lesson_attempts")
+          .select("*")
+          .eq("id", state.attemptId)
+          .single();
+
+        if (error || !attemptData) {
+          throw new Error("Attempt not found.");
+        }
+
+        state.attempt = attemptData;
+
+        // Populate meta info
+        const metaEl = document.getElementById("progressMeta");
+        if (metaEl) {
+          metaEl.textContent = (attemptData.student_name || attemptData.user_email || "Student") + " • Started " + formatDate(attemptData.started_at);
+        }
+
+        // Update title
+        const titleEl = document.getElementById("progressLessonTitle");
+        if (titleEl) {
+          titleEl.textContent = "Progress Review: " + (attemptData.lesson_title || "Lesson");
+        }
+
+        // Get manual review questions
+        const answers = attemptData.answers || {};
+        state.manualEntries = Object.keys(answers).map(function (questionId) {
+          const row = answers[questionId] || {};
+          return {
+            questionId: questionId,
+            prompt: String(row.prompt || "Question"),
+            answerText: row.answer == null ? "(no answer submitted)" : String(row.answer),
+            maxPoints: Math.max(1, Number(row.points || 1) || 1),
+            existingScore: row.earnedPoints == null ? "" : String(row.earnedPoints)
+          };
+        }).filter(function (entry) {
+          return String(entry.answerText) !== "";
+        });
+
+        renderReview();
+      }
+
+      function renderReview() {
+        const body = document.getElementById("progressReviewBody");
+        if (!body) return;
+
+        if (!state.manualEntries.length) {
+          body.innerHTML = "<div class='empty-illustration'><i class='fa-regular fa-circle-check'></i><p>No responses to review for this attempt.</p></div>";
+          return;
+        }
+
+        body.innerHTML = state.manualEntries.map(function (entry, index) {
+          return "<div class='review-item'>" +
+            "<h4>Q" + (index + 1) + ": " + escapeHtml(entry.prompt) + "</h4>" +
+            "<div class='review-answer'>" + escapeHtml(entry.answerText) + "</div>" +
+            "<div style='margin-top:8px;display:flex;align-items:center;gap:8px;'>" +
+            "<label for='manual_score_" + escapeHtml(entry.questionId) + "'>Score</label>" +
+            "<input id='manual_score_" + escapeHtml(entry.questionId) + "' type='number' min='0' max='" + entry.maxPoints + "' step='0.01' value='" + escapeHtml(entry.existingScore) + "' data-manual-score='1' data-question-id='" + escapeHtml(entry.questionId) + "' data-max-points='" + entry.maxPoints + "' style='width:80px;padding:6px 8px;border:1px solid var(--border);border-radius:8px;'>" +
+            "<span class='status-note'>/ " + entry.maxPoints + "</span>" +
+            "</div>" +
+            "</div>";
+        }).join("");
+      }
+
+      async function saveReview() {
+        const body = document.getElementById("progressReviewBody");
+        const inputs = body.querySelectorAll("input[data-manual-score='1']");
+        const updateMap = {};
+        let manualPoints = 0;
+
+        for (let i = 0; i < inputs.length; i++) {
+          const input = inputs[i];
+          const questionId = String(input.getAttribute("data-question-id") || "").trim();
+          const maxPoints = Math.max(0, Number(input.getAttribute("data-max-points") || 0) || 0);
+          const score = Number(input.value);
+          if (isNaN(score)) continue;
+          const clampedScore = Math.max(0, Math.min(maxPoints, score));
+          manualPoints += clampedScore;
+          updateMap["answers." + questionId + ".earnedPoints"] = clampedScore;
+          updateMap["answers." + questionId + ".reviewedBy"] = state.user.uid;
+        }
+
+        const totalPoints = Math.max(1, state.manualEntries.reduce(function (sum, entry) {
+          return sum + Number(entry.maxPoints || 0);
+        }, 0));
+        const finalEarned = Math.round(Math.min(totalPoints, manualPoints) * 100) / 100;
+        const finalPercent = Math.round((finalEarned / totalPoints) * 100);
+
+        const patch = {
+          status: "submitted",
+          earnedPoints: finalEarned,
+          percent: finalPercent,
+          reviewedAt: new Date().toISOString(),
+          reviewedByUid: state.user.uid,
+          reviewedByEmail: state.user.email || ""
+        };
+
+        const saveBtn = document.getElementById("saveProgressBtn");
+        if (saveBtn) {
+          saveBtn.disabled = true;
+          saveBtn.textContent = "Saving...";
+        }
+
+        try {
+          const payload = Object.assign({}, patch);
+          Object.keys(updateMap).forEach(function (key) {
+            payload[key] = updateMap[key];
+          });
+
+          const { error } = await window.supabase
+            .from("lesson_attempts")
+            .update(payload)
+            .eq("id", state.attemptId);
+
+          if (error) throw error;
+
+          setFeedback("Review saved. Score: " + finalEarned + "/" + totalPoints + " (" + finalPercent + "%).", "success");
+          setTimeout(function () {
+            window.location.href = "teacherLesson.html";
+          }, 1500);
+        } catch (e) {
+          console.error("Unable to save review:", e);
+          setFeedback("Unable to save review right now.", "error");
+        } finally {
+          if (saveBtn) {
+            saveBtn.disabled = false;
+            saveBtn.textContent = "Save Review";
+          }
+        }
+      }
+
+      async function init() {
+        try {
+          const supabaseClient = window.supabase;
+          if (!supabaseClient) return;
+
+          const { data: { session } } = await supabaseClient.auth.getSession();
+          if (!session || !session.user) {
+            window.location.href = "login.html";
+            return;
+          }
+
+          state.user = {
+            uid: session.user.id,
+            email: session.user.email || ""
+          };
+
+          state.attemptId = parseAttemptId();
+          if (!state.attemptId) {
+            setFeedback("No attempt ID provided.", "error");
+            return;
+          }
+
+          await loadAttempt();
+
+          // Attach save button
+          const saveBtn = document.getElementById("saveProgressBtn");
+          if (saveBtn) {
+            saveBtn.addEventListener("click", saveReview);
+          }
+
+          const closeBtn = document.getElementById("closeProgressBtn");
+          if (closeBtn) {
+            closeBtn.addEventListener("click", function () {
+              window.location.href = "teacherLesson.html";
+            });
+          }
+        } catch (e) {
+          console.error("Progress page init error:", e);
+          setFeedback("Unable to load attempt.", "error");
+        }
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>

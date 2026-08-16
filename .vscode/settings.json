@@ -1,0 +1,8 @@
+{
+    "workbench.activityBar.autoHide": false,
+    "workbench.activityBar.compact": true,
+    "workbench.view.showQuietly": {
+        "workbench.panel.output": false
+    },
+    "workbench.view.alwaysShowHeaderActions": false
+}

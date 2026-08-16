@@ -1,0 +1,32 @@
+<svg width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <mask id="al-cutout" maskUnits="userSpaceOnUse">
+      <rect x="14" y="14" width="36" height="36" rx="3" fill="white"/>
+      <text x="32" y="38" font-family="'Montserrat', 'Segoe UI', Arial, sans-serif" font-size="17" font-weight="bold" fill="black" text-anchor="middle" dominant-baseline="middle">AL</text>
+    </mask>
+  </defs>
+  <!-- More square minimalist chip body -->
+  <rect x="16" y="16" width="32" height="32" rx="2" fill="#2563eb" mask="url(#al-cutout)"/>
+  <rect x="16" y="16" width="32" height="32" rx="2" fill="none" stroke="#2563eb" stroke-width="3"/>
+  <!-- 4 pins per side, short, evenly spaced -->
+  <!-- Left pins -->
+  <rect x="10" y="18" width="6" height="4" fill="#2563eb"/>
+  <rect x="10" y="25" width="6" height="4" fill="#2563eb"/>
+  <rect x="10" y="32" width="6" height="4" fill="#2563eb"/>
+  <rect x="10" y="39" width="6" height="4" fill="#2563eb"/>
+  <!-- Right pins -->
+  <rect x="48" y="18" width="6" height="4" fill="#2563eb"/>
+  <rect x="48" y="25" width="6" height="4" fill="#2563eb"/>
+  <rect x="48" y="32" width="6" height="4" fill="#2563eb"/>
+  <rect x="48" y="39" width="6" height="4" fill="#2563eb"/>
+  <!-- Top pins -->
+  <rect x="18" y="10" width="4" height="6" fill="#2563eb"/>
+  <rect x="25" y="10" width="4" height="6" fill="#2563eb"/>
+  <rect x="32" y="10" width="4" height="6" fill="#2563eb"/>
+  <rect x="39" y="10" width="4" height="6" fill="#2563eb"/>
+  <!-- Bottom pins -->
+  <rect x="18" y="48" width="4" height="6" fill="#2563eb"/>
+  <rect x="25" y="48" width="4" height="6" fill="#2563eb"/>
+  <rect x="32" y="48" width="4" height="6" fill="#2563eb"/>
+  <rect x="39" y="48" width="4" height="6" fill="#2563eb"/>
+</svg>

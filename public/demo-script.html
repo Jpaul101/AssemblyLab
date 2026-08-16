@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>AssemblyLab Demo Script</title>
+  <style>
+    body{font-family:Arial,Helvetica,sans-serif;color:#0f172a;margin:24px}
+    h1{font-size:20px;margin-bottom:6px}
+    h2{font-size:16px;margin:18px 0 6px}
+    p{margin:6px 0}
+    .role{margin-top:8px;padding:10px;border-radius:8px;border:1px solid #e6edf3;background:#fbfdff}
+    .explain{font-weight:700}
+    .demo{font-style:italic;color:#374151;margin-top:6px}
+    .footer{margin-top:18px;font-size:12px;color:#6b7280}
+    .small{font-size:13px;color:#374151}
+  </style>
+</head>
+<body>
+  <h1>AssemblyLab — Explain-then-Demo Script (4 presenters)</h1>
+  <p class="small">Total time: ~10–12 minutes. Each capability is explained separately for Teacher and Student, then demonstrated.</p>
+
+  <h2>How to use this script</h2>
+  <p class="small">Each capability below has two parts: <strong>Teacher</strong> (what teachers can do) and <strong>Student</strong> (what students can do). Presenter reads the relevant explanation, says "I'll show it now," then performs the demo steps listed.</p>
+
+  <h2>Capability: Authentication</h2>
+  <div class="role">
+    <p class="explain">Teacher: "Teachers can sign up or sign in. New teacher accounts show as 'pending' until an admin approves them, then they can use teacher tools."</p>
+    <p class="demo">Demo line: "I'll show that now." Action (teacher): open <strong>register.html</strong>, select Teacher, submit; then show the pending item in the admin view.</p>
+    <hr>
+    <p class="explain">Student: "Students sign up, then log in to access their dashboard with lessons and quizzes."</p>
+    <p class="demo">Demo line: "I'll show that now." Action (student): open <strong>register.html</strong>, select Student and submit; then sign in on <strong>login.html</strong> to reach the student dashboard.</p>
+  </div>
+
+  <h2>Capability: Admin Panel</h2>
+  <div class="role">
+    <p class="explain">Teacher/Admin: "Admins can review teacher sign-up requests and approve or reject them. The dashboard shows counts of pending and approved requests."</p>
+    <p class="demo">Demo line: "I'll show that now." Action: open <strong>admin-dashboard.html</strong> as admin, show the pending list, approve one teacher, and point out the updated counts.</p>
+    <hr>
+    <p class="explain">Student: "Students don't use the admin panel; they simply benefit when teachers are approved and content becomes available."</p>
+    <p class="demo">Demo line: "I'll show that now." Action: (optional) show where a newly approved teacher appears or that assigned content is now available to students.</p>
+  </div>
+
+  <h2>Capability: Emulator / Simulator</h2>
+  <div class="role">
+    <p class="explain">Teacher: "Teachers can attach hands-on emulator exercises to lessons so students can practice running small programs directly in the browser."</p>
+    <p class="demo">Demo line: "I'll show that now." Action (teacher): open <strong>teacherLesson-create.html</strong>, attach an emulator exercise or sample code, and save the lesson.</p>
+    <hr>
+    <p class="explain">Student: "Students open the emulator to run example programs and see the results. The emulator shows program output and may ask for simple input when needed."</p>
+    <p class="demo">Demo line: "I'll show that now." Action (student): open <strong>emulator.html</strong>, load a sample program, click Run or Step, and observe the output area and results.</p>
+  </div>
+
+  <h2>Capability: Quiz</h2>
+  <div class="role">
+    <p class="explain">Teacher: "Teachers can create quizzes, pick question types (multiple choice, true/false, short answer), set a deadline, and assign the quiz to students. After creating, the teacher can copy a join code or link and share it with students."</p>
+    <p class="demo">Demo line: "I'll show that now." Action (teacher): open <strong>teacherQuiz-create.html</strong>, add questions (MCQ/True-False), set a deadline, assign to a class, copy the join code/link, and save.</p>
+    <hr>
+    <p class="explain">Student: "Students use the join code or link to open the quiz, complete it before the deadline, and submit. The system shows the score and the teacher can review the results."</p>
+    <p class="demo">Demo line: "I'll show that now." Action (student): open <strong>quiz-take.html</strong>, enter the join code or use the assignment link, start the quiz, answer questions, and submit to see the score.</p>
+  </div>
+
+  <h2>Capability: E‑learning / Lessons</h2>
+  <div class="role">
+    <p class="explain">Teacher: "Teachers can create lesson pages with text, instructions, and links to emulator exercises or quizzes. They assign lessons to students or classes and can track who completed them."</p>
+    <p class="demo">Demo line: "I'll show that now." Action (teacher): open <strong>teacherLesson-create.html</strong> or <strong>professor-dashboard.html</strong>, create a lesson with a title, instructions, emulator link, and publish/assign it.</p>
+    <hr>
+    <p class="explain">Student: "Students join lessons using a code, read the lesson content, try the linked emulator exercises, and take quizzes included in the lesson. Their progress is recorded so teachers can see completion."</p>
+    <p class="demo">Demo line: "I'll show that now." Action (student): open <strong>studentLesson.html</strong>, enter the lesson code, join, view the lesson, launch the emulator exercise, and take the linked quiz.</p>
+  </div>
+
+  <h2>Presenter assignments</h2>
+  <p class="small">P1: Auth & Intro. P2: Admin actions. P3: Teacher content (lessons/quizzes). P4: Emulator & Student flows (lessons/quizzes).</p>
+
+  <div class="footer">This page is ready to print as PDF. Open <strong>demo-script.html</strong> in a browser and choose Print → Save as PDF.</div>
+</body>
+</html>

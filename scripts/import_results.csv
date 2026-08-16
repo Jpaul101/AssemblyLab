@@ -1,0 +1,3 @@
+email,user_id,temp_password,status,error
+"student1@example.edu","1fd2527f-18bf-4380-8564-f0b467aa5908","de5c22603cd8a48a","ok",""
+"student2@example.edu","a788865a-5f8d-4dbe-a77d-00736dfeefff","5927ec6e77018922","ok",""

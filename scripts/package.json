@@ -1,0 +1,21 @@
+{
+  "name": "assemblylab-scripts",
+  "private": true,
+  "version": "1.0.0",
+  "description": "One-time maintenance scripts for AssemblyLab",
+  "type": "commonjs",
+  "scripts": {
+    "backfill:quiz-authors": "node backfill-quiz-authors.js",
+    "import:users": "node import_users_to_supabase.js",
+    "import:students": "node import_students.js",
+    "migrate:data": "node migrate_firestore_data.js",
+    "migrate:data-commit": "node migrate_firestore_data.js --commit"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.0.0",
+    "@supabase/supabase-js": "^2.29.0",
+    "csv-parse": "^5.4.0",
+    "dotenv": "^16.0.0",
+    "xlsx": "^0.18.5"
+  }
+}

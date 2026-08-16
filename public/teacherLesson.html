@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lesson Hub | AssemblyLab</title>
+  <link rel="stylesheet" href="css/dashboard.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <style>
+    .student-main { padding: 12px 14px 14px; gap: 10px; }
+    .hero-panel { padding: 18px; }
+    .hero-panel h1 { margin: 6px 0; font-size: clamp(22px, 2vw, 28px); }
+    .lesson-home-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .lesson-home-stat { padding: 14px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); box-shadow: var(--lift); }
+    .lesson-home-stat p { margin: 0; font-size: 12px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+    .lesson-home-stat h3 { margin: 8px 0 0; font-size: 28px; line-height: 1; }
+    .lesson-home-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .lesson-home-grid .full-span { grid-column: 1 / -1; }
+    .lesson-home-panel { border: 1px solid var(--border); border-radius: 18px; background: var(--surface); box-shadow: var(--lift); padding: 14px; min-height: 220px; }
+    .lesson-home-item {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      background: color-mix(in srgb, var(--surface) 92%, var(--accent));
+      margin-top: 8px;
+      transition: transform .18s ease, border-color .18s ease;
+    }
+    .lesson-home-item:hover { transform: translateY(-1px); border-color: color-mix(in srgb, var(--accent) 35%, var(--border)); }
+    .lesson-home-item h4 { margin: 0; font-size: 14px; }
+    .lesson-home-item p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+    .status-note { margin: 0; color: var(--muted); font-size: 12px; }
+    .ghost-btn { border: 1px solid var(--border); background: transparent; border-radius: 10px; padding: 8px 10px; color: var(--ink); cursor: pointer; }
+    .action-btn.primary { border: none; border-radius: 12px; padding: 10px 14px; font-weight: 700; cursor: pointer; background: linear-gradient(135deg, var(--accent), var(--accent-deep)); color: #fff; }
+
+    /* Quick toolbar for search and filter */
+    .quick-toolbar {
+      display: grid;
+      grid-template-columns: 1.4fr 220px;
+      gap: 10px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px;
+      background: color-mix(in srgb, var(--surface) 94%, var(--accent));
+      box-shadow: var(--lift);
+    }
+    .quick-toolbar .field {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 10px;
+      background: var(--surface);
+    }
+    .quick-toolbar .field i {
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .quick-toolbar input,
+    .quick-toolbar select {
+      width: 100%;
+      border: 0;
+      outline: none;
+      background: transparent;
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    /* Action feedback */
+    .home-action-feedback {
+      margin-top: 10px;
+      border: 1px solid color-mix(in srgb, #22c55e 42%, var(--border));
+      border-radius: 12px;
+      padding: 10px 12px;
+      background: color-mix(in srgb, #22c55e 12%, var(--surface));
+      color: #166534;
+      font-size: 12px;
+      font-weight: 700;
+      display: none;
+    }
+    .home-action-feedback.is-visible {
+      display: block;
+    }
+    .home-action-feedback.error {
+      background: color-mix(in srgb, #ef4444 12%, var(--surface));
+      color: #b91c1c;
+      border-color: color-mix(in srgb, #ef4444 42%, var(--border));
+    }
+
+    /* Empty state illustration */
+    .empty-illustration {
+      min-height: 164px;
+      border: 1px dashed color-mix(in srgb, var(--accent) 28%, var(--border));
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+      padding: 16px;
+      margin-top: 8px;
+      background: color-mix(in srgb, var(--surface) 95%, var(--accent));
+    }
+    .empty-illustration i {
+      width: 34px;
+      height: 34px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      color: color-mix(in srgb, var(--accent) 55%, var(--muted));
+      background: color-mix(in srgb, var(--surface) 88%, var(--accent));
+      border: 1px solid color-mix(in srgb, var(--border) 60%, var(--accent));
+    }
+
+    /* Skeleton loading states */
+    .skeleton-stack {
+      display: grid;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .skeleton-card {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      background: color-mix(in srgb, var(--surface) 94%, var(--accent));
+    }
+    .skeleton-line {
+      height: 10px;
+      border-radius: 999px;
+      background: linear-gradient(100deg,
+        color-mix(in srgb, var(--surface) 85%, var(--accent)) 20%,
+        color-mix(in srgb, var(--surface) 70%, #fff) 45%,
+        color-mix(in srgb, var(--surface) 85%, var(--accent)) 70%);
+      background-size: 220% 100%;
+      animation: shimmer 1.1s linear infinite;
+      margin-top: 8px;
+    }
+    .skeleton-line:first-child { margin-top: 0; }
+    .skeleton-line.w-80 { width: 80%; }
+    .skeleton-line.w-55 { width: 55%; }
+    .skeleton-line.w-40 { width: 40%; }
+    @keyframes shimmer {
+      0% { background-position: 120% 0; }
+      100% { background-position: -120% 0; }
+    }
+
+    /* Hero button styling */
+    #createLessonBtn {
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-weight: 800;
+      box-shadow: 0 10px 26px color-mix(in srgb, var(--accent) 30%, transparent);
+    }
+
+    @media (max-width: 980px) {
+      .lesson-home-stats, .lesson-home-grid, .quick-toolbar { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body class="dashboard student-theme professor-theme" data-role="professor">
+  <div class="student-app emulator-app dashboard-dynamic sidebar-collapsed professor-app">
+    <div id="sharedSidebarMount" data-active-page="lesson" style="display: contents;"></div>
+
+    <main class="student-main">
+      <section class="hero-panel reveal">
+        <p class="eyebrow">Lesson Hub</p>
+        <h1>Teacher Lesson Home</h1>
+        <p class="hero-copy">Manage your lesson drafts, published sessions, and classroom-ready lesson codes.</p>
+        <div class="hero-actions">
+          <button id="createLessonBtn" class="action-btn primary" type="button">Create New Lesson</button>
+        </div>
+        <p id="homeActionFeedback" class="home-action-feedback" aria-live="polite"></p>
+      </section>
+
+      <!-- Quick Search & Filter Toolbar -->
+      <section class="quick-toolbar reveal delay-1" aria-label="Quick filters">
+        <label class="field" for="teacherLessonSearch">
+          <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+          <input id="teacherLessonSearch" type="search" placeholder="Search lessons, codes, and topics..." />
+        </label>
+        <label class="field" for="teacherLessonStatusFilter">
+          <i class="fa-solid fa-filter" aria-hidden="true"></i>
+          <select id="teacherLessonStatusFilter">
+            <option value="all">All statuses</option>
+            <option value="draft">Draft</option>
+            <option value="published">Published</option>
+          </select>
+        </label>
+      </section>
+
+      <section class="lesson-home-stats reveal delay-1">
+        <article class="lesson-home-stat">
+          <p>Total Lessons</p>
+          <h3 id="totalLessonCount">0</h3>
+        </article>
+        <article class="lesson-home-stat">
+          <p>Draft</p>
+          <h3 id="draftLessonCount">0</h3>
+        </article>
+        <article class="lesson-home-stat">
+          <p>Published</p>
+          <h3 id="publishedLessonCount">0</h3>
+        </article>
+        <article class="lesson-home-stat">
+          <p>Public Access</p>
+          <h3 id="publicLessonCount">0</h3>
+        </article>
+      </section>
+
+      <section class="lesson-home-grid reveal delay-2">
+        <article class="lesson-home-panel full-span">
+          <div class="panel-head"><h3>Pending Student Progress</h3></div>
+          <div id="pendingProgressList" class="skeleton-stack" aria-live="polite">
+            <div class="skeleton-card"><div class="skeleton-line w-55"></div><div class="skeleton-line w-80"></div><div class="skeleton-line w-40"></div></div>
+            <div class="skeleton-card"><div class="skeleton-line w-55"></div><div class="skeleton-line w-80"></div><div class="skeleton-line w-40"></div></div>
+          </div>
+        </article>
+      </section>
+
+      <section class="lesson-home-grid reveal delay-3">
+        <article class="lesson-home-panel">
+          <div class="panel-head"><h3>Draft Lessons</h3></div>
+          <div id="draftLessonList" class="skeleton-stack" aria-live="polite">
+            <div class="skeleton-card"><div class="skeleton-line w-55"></div><div class="skeleton-line w-80"></div><div class="skeleton-line w-40"></div></div>
+            <div class="skeleton-card"><div class="skeleton-line w-55"></div><div class="skeleton-line w-80"></div><div class="skeleton-line w-40"></div></div>
+          </div>
+        </article>
+
+        <article class="lesson-home-panel">
+          <div class="panel-head"><h3>Published Lessons</h3></div>
+          <div id="publishedLessonList" class="skeleton-stack" aria-live="polite">
+            <div class="skeleton-card"><div class="skeleton-line w-55"></div><div class="skeleton-line w-80"></div><div class="skeleton-line w-40"></div></div>
+            <div class="skeleton-card"><div class="skeleton-line w-55"></div><div class="skeleton-line w-80"></div><div class="skeleton-line w-40"></div></div>
+          </div>
+        </article>
+      </section>
+
+      <section class="lesson-home-grid reveal delay-4">
+        <article class="lesson-home-panel full-span">
+          <div class="panel-head"><h3>All Lessons</h3></div>
+          <div id="allLessonList" class="skeleton-stack" aria-live="polite">
+            <div class="skeleton-card"><div class="skeleton-line w-55"></div><div class="skeleton-line w-80"></div><div class="skeleton-line w-40"></div></div>
+            <div class="skeleton-card"><div class="skeleton-line w-55"></div><div class="skeleton-line w-80"></div><div class="skeleton-line w-40"></div></div>
+          </div>
+        </article>
+      </section>
+    </main>
+  </div>
+
+  <!-- Supabase Client -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.29.0/dist/umd/supabase.min.js"></script>
+  <script>
+    const SUPABASE_URL = 'https://vrjzqlqhvaphzbbtwlsw.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZyanpxbHFodmFwaHpiYnR3bHN3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMDk1NDksImV4cCI6MjA5NzY4NTU0OX0.B_XlitzoiOm1gQYGHVK2d0CC68UvjtN-RjvVLS1CAsI';
+    window.supabase = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  </script>
+  <script src="js/shared-sidebar.js"></script>
+  <script src="js/dashboard.js"></script>
+  <script src="js/teacher-lesson-home.js"></script>
+  <script>
+    // Quick client-side filtering for rendered lesson cards.
+    (function () {
+      function normalize(value) {
+        return String(value || '').toLowerCase().trim();
+      }
+
+      function statusNeedle(status) {
+        if (status === 'all') return '';
+        return status;
+      }
+
+      function applyFilter() {
+        var searchEl = document.getElementById('teacherLessonSearch');
+        var statusEl = document.getElementById('teacherLessonStatusFilter');
+        var q = normalize(searchEl && searchEl.value);
+        var s = normalize(statusEl && statusEl.value);
+        var needle = statusNeedle(s);
+
+        document.querySelectorAll('.lesson-home-item').forEach(function (card) {
+          var text = normalize(card.textContent);
+          var matchesText = !q || text.indexOf(q) !== -1;
+          var matchesStatus = !needle || text.indexOf(needle) !== -1;
+          card.style.display = (matchesText && matchesStatus) ? '' : 'none';
+        });
+      }
+
+      function initQuickFilter() {
+        var searchEl = document.getElementById('teacherLessonSearch');
+        var statusEl = document.getElementById('teacherLessonStatusFilter');
+        if (!searchEl || !statusEl) return;
+
+        searchEl.addEventListener('input', applyFilter);
+        statusEl.addEventListener('change', applyFilter);
+
+        var root = document.querySelector('main.student-main');
+        if (root) {
+          var mo = new MutationObserver(function () { applyFilter(); });
+          mo.observe(root, { childList: true, subtree: true });
+        }
+
+        applyFilter();
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initQuickFilter);
+      } else {
+        initQuickFilter();
+      }
+    })();
+  </script>
+</body>
+</html>

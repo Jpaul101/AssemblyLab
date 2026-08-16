@@ -1,0 +1,75 @@
+/* Center Layout */
+body {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+}
+
+/* Wrapper */
+.register-wrapper {
+    width: 420px;
+}
+
+.register-title {
+    text-align: center;
+    margin-bottom: 20px;
+}
+
+/* Disable button */
+.login-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+/* Password Hint */
+.password-hint {
+    font-size: 12px;
+    margin-bottom: 15px;
+    overflow: hidden;
+    max-height: 200px;
+    opacity: 1;
+    transition: all 0.4s ease;
+}
+
+.password-hint p {
+    margin: 5px 0;
+    color: #aaa;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    transition: 0.3s ease;
+}
+
+/* Valid state */
+.valid {
+    color: #22c55e;
+    transform: translateX(4px);
+    font-weight: 500;
+}
+
+/* Animated checkmark */
+.checkmark {
+    opacity: 0;
+    transform: scale(0.5);
+    transition: all 0.3s ease;
+}
+
+.valid .checkmark {
+    opacity: 1;
+    transform: scale(1);
+}
+
+/* Hide hint */
+.hidden-hint {
+    max-height: 0;
+    opacity: 0;
+    margin-bottom: 0;
+    pointer-events: none;
+}
+
+.error {
+    color: #ff4c6d;
+    font-size: 12px;
+}
+

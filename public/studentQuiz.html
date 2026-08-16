@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Assembly Lab - Student Quiz</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link rel="stylesheet" href="css/dashboard.css">
+    <link rel="stylesheet" href="css/shared-sidebar.css">
+    <link rel="stylesheet" href="css/loading.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        * { font-family: 'Inter', sans-serif; }
+
+        .student-main { padding: 16px 20px; max-width: 1200px; margin: 0 auto; }
+
+        /* ── Hero Panel ── */
+        .hero-panel {
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #1e3a5f 100%);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 2.5rem;
+            margin-bottom: 1.5rem;
+            position: relative;
+            overflow: hidden;
+            color: #f1f5f9;
+        }
+        .hero-panel::before {
+            content: '';
+            position: absolute;
+            top: -40%;
+            right: -10%;
+            width: 300px;
+            height: 300px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(59,130,246,0.12), transparent 70%);
+            pointer-events: none;
+        }
+        .hero-panel::after {
+            content: '';
+            position: absolute;
+            bottom: -30%;
+            left: -5%;
+            width: 250px;
+            height: 250px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(139,92,246,0.1), transparent 70%);
+            pointer-events: none;
+        }
+        .hero-inner { position: relative; z-index: 1; }
+
+        .hero-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            margin-bottom: 0.75rem;
+        }
+        .hero-badge .badge-primary {
+            background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+            border-radius: 8px;
+            padding: 6px 10px;
+            font-size: 0.7rem;
+            font-weight: 700;
+            color: white;
+            letter-spacing: 0.5px;
+        }
+        .hero-badge .badge-count {
+            background: rgba(34,197,94,0.15);
+            border-radius: 999px;
+            padding: 4px 10px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            color: #22c55e;
+        }
+        .hero-panel h1 {
+            font-size: 1.75rem;
+            font-weight: 800;
+            margin: 0 0 0.5rem;
+            background: linear-gradient(135deg, #f1f5f9, #94a3b8);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .hero-copy {
+            color: #94a3b8;
+            font-size: 0.9rem;
+            margin: 0 0 1.25rem;
+            max-width: 520px;
+        }
+
+        /* ── Stats Mini Row ── */
+        .stats-mini {
+            display: flex;
+            gap: 2rem;
+            flex-wrap: wrap;
+        }
+        .stat-mini-item { text-align: center; }
+        .stat-mini-value {
+            font-size: 1.5rem;
+            font-weight: 800;
+            line-height: 1;
+            margin-bottom: 4px;
+        }
+        .stat-mini-label {
+            font-size: 0.7rem;
+            color: #64748b;
+            font-weight: 500;
+        }
+        .stat-mini-item:nth-child(1) .stat-mini-value { color: #3b82f6; }
+        .stat-mini-item:nth-child(2) .stat-mini-value { color: #22c55e; }
+        .stat-mini-item:nth-child(3) .stat-mini-value { color: #eab308; }
+        .stat-mini-item:nth-child(4) .stat-mini-value { color: #8b5cf6; }
+
+        /* ── Join Quiz Section ── */
+        .join-section {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 1.75rem;
+            margin-bottom: 1.5rem;
+            display: flex;
+            gap: 1.5rem;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        .join-section .join-info { flex: 1 1 200px; }
+        .join-section .join-info h3 {
+            margin: 0 0 0.25rem;
+            font-size: 1.05rem;
+            font-weight: 700;
+            color: var(--ink);
+        }
+        .join-section .join-info p {
+            color: var(--muted);
+            font-size: 0.8rem;
+            margin: 0;
+        }
+        .join-controls {
+            flex: 2 1 300px;
+            display: flex;
+            gap: 0.75rem;
+            flex-wrap: wrap;
+        }
+        .input-wrap {
+            flex: 1 1 220px;
+            position: relative;
+        }
+        .input-wrap input {
+            width: 100%;
+            padding: 14px 14px 14px 44px;
+            border-radius: 12px;
+            border: 2px solid var(--border);
+            background: color-mix(in srgb, var(--surface) 96%, var(--accent));
+            color: var(--ink);
+            font-size: 1rem;
+            font-weight: 600;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            outline: none;
+            transition: all 0.2s ease;
+        }
+        .input-wrap input:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent);
+        }
+        .input-wrap input::placeholder {
+            color: var(--muted);
+            letter-spacing: 0;
+            font-weight: 400;
+            text-transform: none;
+        }
+        .input-wrap .input-icon {
+            position: absolute;
+            left: 14px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--muted);
+            font-size: 16px;
+            pointer-events: none;
+        }
+        .join-btn {
+            padding: 14px 24px;
+            border: none;
+            border-radius: 12px;
+            font-weight: 700;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            white-space: nowrap;
+        }
+        .join-btn.active {
+            background: linear-gradient(135deg, var(--accent), var(--accent-deep));
+            color: white;
+            box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 30%, transparent);
+        }
+        .join-btn.inactive {
+            background: color-mix(in srgb, var(--surface) 80%, var(--ink));
+            color: var(--muted);
+            cursor: not-allowed;
+        }
+        .join-btn:hover:not(.inactive) {
+            filter: brightness(1.05);
+            transform: translateY(-1px);
+        }
+
+        /* ── Search / Filter Bar ── */
+        .toolbar {
+            display: flex;
+            gap: 0.75rem;
+            align-items: center;
+            margin-bottom: 1.25rem;
+            flex-wrap: wrap;
+        }
+        .toolbar .search-wrap {
+            flex: 1 1 300px;
+            position: relative;
+        }
+        .toolbar .search-wrap input {
+            width: 100%;
+            padding: 12px 14px 12px 40px;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            background: var(--surface);
+            color: var(--ink);
+            font-size: 0.875rem;
+            outline: none;
+            transition: all 0.2s ease;
+        }
+        .toolbar .search-wrap input:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent);
+        }
+        .toolbar .search-wrap input::placeholder { color: var(--muted); }
+        .toolbar .search-icon {
+            position: absolute;
+            left: 14px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--muted);
+            pointer-events: none;
+        }
+        .toolbar select {
+            padding: 12px 14px;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            background: var(--surface);
+            color: var(--muted);
+            font-size: 0.875rem;
+            cursor: pointer;
+            outline: none;
+        }
+        .toolbar .ghost-btn {
+            padding: 12px 16px;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            background: var(--surface);
+            color: var(--muted);
+            cursor: pointer;
+            font-size: 0.875rem;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.2s ease;
+        }
+        .toolbar .ghost-btn:hover { background: color-mix(in srgb, var(--surface) 90%, var(--ink)); color: var(--ink); }
+
+        /* ── Quiz Grid ── */
+        .quiz-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+            gap: 1rem;
+        }
+        .quiz-card {
+            border-radius: 16px;
+            border: 1px solid var(--border);
+            padding: 1.5rem;
+            cursor: pointer;
+            transition: all 0.25s ease;
+            position: relative;
+            overflow: hidden;
+            background: var(--surface);
+        }
+        .quiz-card:hover {
+            transform: translateY(-4px);
+            box-shadow: var(--lift);
+        }
+        .quiz-card .accent-bar {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            transition: opacity 0.25s ease;
+        }
+        .quiz-card .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 0.75rem;
+        }
+        .quiz-card .card-icon {
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.25rem;
+        }
+        .difficulty-badge {
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 0.7rem;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+        .difficulty-badge.easy { background: rgba(34,197,94,0.15); color: #22c55e; }
+        .difficulty-badge.medium { background: rgba(234,179,8,0.15); color: #eab308; }
+        .difficulty-badge.hard { background: rgba(239,68,68,0.15); color: #ef4444; }
+        .quiz-card h3 {
+            margin: 0 0 0.4rem;
+            font-size: 1.05rem;
+            font-weight: 700;
+            color: var(--ink);
+        }
+        .quiz-card .description {
+            color: var(--muted);
+            font-size: 0.85rem;
+            margin: 0 0 1rem;
+            line-height: 1.5;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+        .quiz-card .meta-row {
+            display: flex;
+            gap: 0.75rem;
+            margin-bottom: 1.25rem;
+            flex-wrap: wrap;
+        }
+        .quiz-card .meta-row span {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 0.75rem;
+            color: var(--muted);
+        }
+        .quiz-card .start-btn {
+            width: 100%;
+            padding: 10px;
+            border-radius: 10px;
+            font-weight: 600;
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            background: transparent;
+            color: var(--quiz-color, var(--accent));
+            border: 1px solid var(--quiz-color, var(--accent));
+        }
+        .quiz-card:hover .start-btn {
+            background: var(--quiz-color, var(--accent));
+            color: white;
+        }
+
+        /* ── Empty State ── */
+        .empty-state {
+            background: var(--surface);
+            border-radius: 1rem;
+            padding: 3rem 2rem;
+            border: 1px solid var(--border);
+            text-align: center;
+        }
+        .empty-state .empty-icon {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            background: color-mix(in srgb, var(--accent) 10%, transparent);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2rem;
+            margin: 0 auto 1.25rem;
+        }
+        .empty-state h3 {
+            font-size: 1.25rem;
+            font-weight: 700;
+            margin: 0 0 0.5rem;
+            color: var(--ink);
+        }
+        .empty-state p {
+            color: var(--muted);
+            font-size: 0.875rem;
+            margin: 0 auto 1.5rem;
+            max-width: 400px;
+        }
+        .empty-state .clear-btn {
+            padding: 10px 20px;
+            border-radius: 10px;
+            border: 1px solid var(--border);
+            background: transparent;
+            color: var(--muted);
+            cursor: pointer;
+            font-size: 0.85rem;
+            transition: all 0.2s ease;
+        }
+        .empty-state .clear-btn:hover { background: color-mix(in srgb, var(--surface) 90%, var(--ink)); color: var(--ink); }
+
+        /* ── Past Results ── */
+        .past-results-section {
+            background: var(--surface);
+            border-radius: 16px;
+            padding: 1.75rem;
+            border: 1px solid var(--border);
+            margin-top: 1.5rem;
+        }
+        .past-results-section .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+        .past-results-section .section-header h3 {
+            margin: 0;
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: var(--ink);
+        }
+        .result-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 14px;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            background: color-mix(in srgb, var(--surface) 96%, var(--ink));
+            margin-bottom: 8px;
+            transition: all 0.2s ease;
+            cursor: pointer;
+        }
+        .result-item:hover {
+            border-color: color-mix(in srgb, var(--accent) 50%, transparent);
+            transform: translateX(4px);
+        }
+        .result-item .result-left { display: flex; align-items: center; gap: 12px; }
+        .result-item .result-icon {
+            width: 40px; height: 40px; border-radius: 10px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1.1rem;
+        }
+        .result-item .result-title {
+            font-weight: 600;
+            font-size: 0.9rem;
+            color: var(--ink);
+            margin-bottom: 2px;
+        }
+        .result-item .result-sub {
+            font-size: 0.75rem;
+            color: var(--muted);
+        }
+        .grade-chip {
+            padding: 6px 12px;
+            border-radius: 999px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+        .grade-chip.pass { background: rgba(34,197,94,0.15); color: #22c55e; }
+        .grade-chip.fail { background: rgba(239,68,68,0.15); color: #ef4444; }
+
+        /* ── Toast ── */
+        #toastContainer {
+            position: fixed;
+            right: 20px;
+            bottom: 20px;
+            z-index: 9999;
+        }
+        #toastContainer .toast {
+            background: rgba(15,23,42,0.95);
+            color: #fff;
+            padding: 10px 14px;
+            border-radius: 10px;
+            margin-top: 8px;
+            box-shadow: 0 8px 24px rgba(2,6,23,0.3);
+        }
+
+        .hidden { display: none !important; }
+
+        /* ── Responsive ── */
+        @media (max-width: 768px) {
+            .student-main { padding: 12px; }
+            .hero-panel { padding: 1.5rem; }
+            .quiz-grid { grid-template-columns: 1fr; }
+        }
+
+        /* Skeleton loading */
+        .skeleton-stack { display: grid; gap: 8px; }
+        .skeleton-card { border: 1px solid var(--border); border-radius: 12px; padding: 10px; background: color-mix(in srgb, var(--surface) 94%, var(--accent)); }
+        .skeleton-line {
+            height: 10px; border-radius: 999px;
+            background: linear-gradient(100deg, var(--border) 20%, color-mix(in srgb, var(--surface) 70%, #fff) 45%, var(--border) 70%);
+            background-size: 220% 100%;
+            animation: shimmer 1.1s linear infinite;
+            margin-top: 8px;
+        }
+        .skeleton-line:first-child { margin-top: 0; }
+        .skeleton-line.w-55 { width: 55%; }
+        .skeleton-line.w-80 { width: 80%; }
+        .skeleton-line.w-40 { width: 40%; }
+        @keyframes shimmer {
+            0% { background-position: 120% 0; }
+            100% { background-position: -120% 0; }
+        }
+
+        .hero-join-hint {
+            margin-top: 8px;
+            font-size: 12px;
+            color: var(--muted);
+            text-align: center;
+        }
+
+        .quiz-question-card {
+            border-left: 4px solid var(--accent);
+        }
+        .question-number-badge {
+            width: 32px; height: 32px;
+            display: flex; align-items: center; justify-content: center;
+            background: color-mix(in srgb, var(--accent) 12%, transparent);
+            color: var(--accent);
+            font-weight: 700;
+            border-radius: 8px;
+            font-size: 0.85rem;
+        }
+
+        .past-results-section .section-header span {
+            color: var(--muted) !important;
+        }
+    </style>
+</head>
+<body class="dashboard student-theme" data-role="student">
+    <!-- Logout confirmation modal -->
+    <div id="confirmModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+        <div class="modal-box">
+            <h3 id="modalTitle" class="modal-title">Sign Out?</h3>
+            <p id="modalBody" class="modal-body">Are you sure you want to sign out?</p>
+            <div class="modal-actions">
+                <button id="modalCancelBtn" class="ghost-btn" type="button">Cancel</button>
+                <button id="modalConfirmBtn" class="solid-btn" type="button" style="background:linear-gradient(120deg,#ef4444,#dc2626);">Sign Out</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="student-app emulator-app sidebar-collapsed">
+        <div id="sharedSidebarMount" data-active-page="quiz" style="display: contents;"></div>
+
+        <main class="student-main">
+            <!-- ── Hero Panel ── -->
+            <section class="hero-panel reveal">
+                <div class="hero-inner">
+                    <div class="hero-badge">
+                        <span class="badge-primary">ASSESSMENT HUB</span>
+                        <span class="badge-count" id="quizCountBadge">3 Available</span>
+                    </div>
+                    <h1>Quiz Center</h1>
+                    <p class="hero-copy">Test your understanding of 8086 assembly with curated quizzes designed to reinforce key concepts and track your progress.</p>
+                    <div class="stats-mini">
+                        <div class="stat-mini-item"><div class="stat-mini-value">3</div><div class="stat-mini-label">Quizzes Taken</div></div>
+                        <div class="stat-mini-item"><div class="stat-mini-value">82%</div><div class="stat-mini-label">Avg. Score</div></div>
+                        <div class="stat-mini-item"><div class="stat-mini-value">95%</div><div class="stat-mini-label">Best Score</div></div>
+                        <div class="stat-mini-item"><div class="stat-mini-value">37</div><div class="stat-mini-label">Questions</div></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ── Join Quiz Section ── -->
+            <section class="join-section reveal delay-1">
+                <div class="join-info">
+                    <h3><i class="fa-solid fa-key" style="color:var(--accent);margin-right:6px;"></i> Join a Quiz</h3>
+                    <p>Use the code shared by your teacher to start a graded quiz.</p>
+                </div>
+                <div class="join-controls">
+                    <div class="input-wrap">
+                        <i class="fa-solid fa-key input-icon"></i>
+                        <input id="quizCodeInput" type="text" placeholder="ENTER JOIN CODE" maxlength="12" />
+                    </div>
+                    <button id="heroJoinBtn" class="join-btn inactive" type="button">
+                        <i class="fa-solid fa-arrow-right-to-bracket"></i> Join
+                    </button>
+                </div>
+                <p class="hero-join-hint" style="width:100%;">Tip: paste an invite code and press Enter to join instantly.</p>
+            </section>
+
+            <!-- ── Quiz List Toolbar ── -->
+            <div class="toolbar reveal delay-1">
+                <div class="search-wrap">
+                    <i class="fa-solid fa-magnifying-glass search-icon"></i>
+                    <input id="quizSearchInput" type="text" placeholder="Search quizzes...">
+                </div>
+                <select id="difficultyFilter">
+                    <option value="all">All Difficulties</option>
+                    <option value="Easy">Easy</option>
+                    <option value="Medium">Medium</option>
+                    <option value="Hard">Hard</option>
+                </select>
+                <button id="refreshQuizzesBtn" class="ghost-btn"><i class="fa-solid fa-rotate"></i> Refresh</button>
+            </div>
+
+            <!-- ── Quiz Grid ── -->
+            <div id="quizGridContainer" class="quiz-grid reveal delay-1">
+                <!-- Quiz cards rendered by JS -->
+            </div>
+
+            <!-- ── Empty State ── -->
+            <div id="emptyState" class="empty-state hidden reveal delay-1">
+                <div class="empty-icon">📭</div>
+                <h3 id="emptyStateTitle">No Quizzes Available</h3>
+                <p id="emptyStateDesc">Your professors haven't assigned any quizzes yet. Check back later or ask your instructor to create one.</p>
+                <button id="clearSearchBtn" class="clear-btn hidden">Clear Search</button>
+            </div>
+
+            <!-- ── Past Quiz Results ── -->
+            <section class="past-results-section reveal delay-2">
+                <div class="section-header">
+                    <h3><i class="fa-solid fa-clock-rotate-left" style="color:var(--muted);margin-right:6px;"></i> Past Quiz Results</h3>
+                    <span id="pastResultsCount">0 records</span>
+                </div>
+                <div id="pastResultsList" class="results-list" aria-live="polite">
+                    <div class="skeleton-stack">
+                        <div class="skeleton-card"><div class="skeleton-line w-55"></div><div class="skeleton-line w-80"></div><div class="skeleton-line w-40"></div></div>
+                        <div class="skeleton-card"><div class="skeleton-line w-55"></div><div class="skeleton-line w-80"></div><div class="skeleton-line w-40"></div></div>
+                    </div>
+                </div>
+                <div class="mt-4 flex justify-center" style="margin-top:12px;text-align:center;">
+                    <button id="loadMoreResultsBtn" class="ghost-btn hidden">Show more</button>
+                </div>
+            </section>
+
+            <div id="toastContainer" aria-live="polite"></div>
+        </main>
+    </div>
+
+    <!-- Supabase Client -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.29.0/dist/umd/supabase.min.js"></script>
+    <script>
+      const SUPABASE_URL = 'https://vrjzqlqhvaphzbbtwlsw.supabase.co';
+      const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZyanpxbHFodmFwaHpiYnR3bHN3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMDk1NDksImV4cCI6MjA5NzY4NTU0OX0.B_XlitzoiOm1gQYGHVK2d0CC68UvjtN-RjvVLS1CAsI';
+      window.supabase = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    </script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-firestore.js"></script>
+    <script src="firebase-config.js"></script>
+    <script src="js/shared-sidebar.js"></script>
+    <script src="js/dashboard.js"></script>
+    <script src="js/scroll-anim.js"></script>
+    <script src="js/student-quiz.js"></script>
+    <script>
+        // ── Demo data & rendering for quiz cards ──
+        (function() {
+            const quizData = [
+                { id: 1, title: '8086 Architecture Basics', description: 'Test your knowledge on the internal architecture of the 8086 microprocessor, including registers and execution units.', questions: 10, difficulty: 'Easy', timeMinutes: 15, color: '#22c55e', icon: '📝' },
+                { id: 2, title: 'Addressing Modes', description: 'Master the different addressing modes of the 8086 — immediate, direct, register, and indexed.', questions: 12, difficulty: 'Medium', timeMinutes: 20, color: '#eab308', icon: '📝' },
+                { id: 3, title: 'Instruction Set & Opcodes', description: 'Challenge yourself on MOV, ADD, SUB, JMP, LOOP, and other essential 8086 instructions.', questions: 15, difficulty: 'Hard', timeMinutes: 25, color: '#ef4444', icon: '📝' },
+            ];
+
+            const difficultyMap = {
+                Easy: '🟢 Easy', Medium: '🟡 Medium', Hard: '🔴 Hard'
+            };
+
+            const container = document.getElementById('quizGridContainer');
+            const searchInput = document.getElementById('quizSearchInput');
+            const diffFilter = document.getElementById('difficultyFilter');
+            const emptyState = document.getElementById('emptyState');
+            const emptyTitle = document.getElementById('emptyStateTitle');
+            const emptyDesc = document.getElementById('emptyStateDesc');
+            const clearBtn = document.getElementById('clearSearchBtn');
+
+            function renderQuizzes() {
+                const search = (searchInput.value || '').toLowerCase();
+                const diff = diffFilter.value;
+
+                const filtered = quizData.filter(q => {
+                    const matchSearch = q.title.toLowerCase().includes(search);
+                    const matchDiff = diff === 'all' || q.difficulty === diff;
+                    return matchSearch && matchDiff;
+                });
+
+                if (filtered.length === 0) {
+                    container.innerHTML = '';
+                    emptyState.classList.remove('hidden');
+                    if (search || diff !== 'all') {
+                        emptyTitle.textContent = 'No Matching Quizzes';
+                        emptyDesc.textContent = `No quizzes match your search criteria. Try a different search term or filter.`;
+                        clearBtn.classList.remove('hidden');
+                    } else {
+                        emptyTitle.textContent = 'No Quizzes Available';
+                        emptyDesc.textContent = 'Your professors haven\'t assigned any quizzes yet. Check back later or ask your instructor to create one.';
+                        clearBtn.classList.add('hidden');
+                    }
+                    return;
+                }
+
+                emptyState.classList.add('hidden');
+                container.innerHTML = filtered.map(q => {
+                    const borderColor = getComputedStyle(document.body).getPropertyValue('--border').trim() || '#dbe3ef';
+                    return `
+                    <div class="quiz-card" data-id="${q.id}"
+                         onmouseenter="this.style.borderColor='${q.color}50';this.style.boxShadow='var(--lift)'"
+                         onmouseleave="this.style.borderColor='var(--border)';this.style.boxShadow='none'">
+                        <div class="accent-bar" style="background:linear-gradient(90deg, ${q.color}, transparent);opacity:0.6;"></div>
+                        <div class="card-header">
+                            <div class="card-icon" style="background:${q.color}20;">${q.icon}</div>
+                            <span class="difficulty-badge ${q.difficulty.toLowerCase()}">${difficultyMap[q.difficulty]}</span>
+                        </div>
+                        <h3>${q.title}</h3>
+                        <p class="description">${q.description}</p>
+                        <div class="meta-row">
+                            <span><i class="fa-regular fa-circle-question"></i> ${q.questions} questions</span>
+                            <span><i class="fa-regular fa-clock"></i> ${q.timeMinutes} min</span>
+                        </div>
+                        <button class="start-btn" style="--quiz-color:${q.color};" onclick="window.location.href='quiz-take.html?id=${q.id}'">
+                            Start Quiz <i class="fa-solid fa-arrow-right" style="font-size:12px;"></i>
+                        </button>
+                    </div>
+                `}).join('');
+            }
+
+            searchInput.addEventListener('input', renderQuizzes);
+            diffFilter.addEventListener('change', renderQuizzes);
+            clearBtn.addEventListener('click', function() { searchInput.value = ''; diffFilter.value = 'all'; renderQuizzes(); });
+
+            document.getElementById('refreshQuizzesBtn').addEventListener('click', renderQuizzes);
+
+            // Join button logic
+            const codeInput = document.getElementById('quizCodeInput');
+            const joinBtn = document.getElementById('heroJoinBtn');
+
+            function updateJoinBtn() {
+                const code = (codeInput.value || '').replace(/[^A-Z0-9]/gi, '').toUpperCase().slice(0, 12);
+                codeInput.value = code;
+                if (code.length >= 4) {
+                    joinBtn.className = 'join-btn active';
+                    joinBtn.disabled = false;
+                } else {
+                    joinBtn.className = 'join-btn inactive';
+                    joinBtn.disabled = true;
+                }
+            }
+
+            codeInput.addEventListener('input', updateJoinBtn);
+            codeInput.addEventListener('keydown', function(e) {
+                if (e.key === 'Enter' && !joinBtn.disabled) joinBtn.click();
+            });
+
+            joinBtn.addEventListener('click', function() {
+                const code = codeInput.value;
+                if (code.length >= 4 && window.StudentQuiz && typeof window.StudentQuiz.joinUsingCode === 'function') {
+                    window.StudentQuiz.joinUsingCode(code);
+                }
+            });
+
+            // Initialize
+            renderQuizzes();
+
+            // Expose quiz data for potential external use
+            window.__quizData = quizData;
+        })();
+    </script>
+</body>
+</html>

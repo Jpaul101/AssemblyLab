@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Assembly Lab - Quiz Records</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="css/dashboard.css">
+  <link rel="stylesheet" href="css/loading.css">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <style>
+    :root {
+      --bg-main: #f8fafc;
+      --surface: #ffffff;
+      --ink: #0f172a;
+      --muted: #64748b;
+      --accent: #4f46e5;
+      --border: #e6edf3;
+    }
+    body.dark-mode {
+      --bg-main: #0b1220;
+      --surface: #0b1220;
+      --ink: #e6eef8;
+      --muted: #94a3b8;
+      --accent: #7c3aed;
+      --border: #122032;
+    }
+    body { background: var(--bg-main); }
+    /* Ensure page text uses variables */
+    .student-main, .card, .results-list, .result-item { color: var(--ink); }
+    .results-list .text-sm { color: var(--muted); }
+    /* Header controls, inputs and pills should follow theme for readability */
+    .student-main input, .student-main select, .student-main textarea, .student-main .tag, .student-main .btn, .student-main .bg-white {
+      background: var(--surface) !important;
+      color: var(--ink) !important;
+      border-color: var(--border) !important;
+    }
+    /* Clear button specific: ensure high contrast and visible border */
+    #clearFiltersBtn {
+      background: transparent !important;
+      color: var(--ink) !important;
+      border: 1px solid var(--border) !important;
+      padding: 8px 12px !important;
+    }
+    #clearFiltersBtn:hover { filter: brightness(0.95); }
+    .student-main input::placeholder, .student-main textarea::placeholder {
+      color: color-mix(in srgb, var(--muted) 72%, transparent) !important;
+      opacity: 1 !important;
+    }
+    /* Specific override for elements that use Tailwind utility classes */
+    .student-main .text-slate-700, .student-main .text-slate-600, .student-main .text-slate-500 {
+      color: var(--ink) !important;
+    }
+    .student-main .tag {
+      background: color-mix(in srgb, var(--surface) 90%, var(--accent) 2%) !important;
+      border: 1px solid color-mix(in srgb, var(--border) 70%, transparent) !important;
+      color: var(--ink) !important;
+    }
+    /* Ensure the Load/Show more button is readable in both themes */
+    #loadMoreResultsBtn {
+      background: color-mix(in srgb, var(--surface) 94%, var(--accent) 3%) !important;
+      color: var(--ink) !important;
+      border: 1px solid var(--border) !important;
+      padding: 10px 16px !important;
+    }
+    body.dark-mode #loadMoreResultsBtn { background: color-mix(in srgb, var(--surface) 96%, black 2%) !important; }
+    /* Hide the records count bubble if not desired */
+    #pastResultsCount { display: none !important; }
+  </style>
+</head>
+<body class="dashboard student-theme">
+  <main class="student-main p-6">
+    <!-- Pre-rendered global loading overlay (active by default so it shows immediately) -->
+    <div id="global-loading-overlay" class="loading-overlay active" aria-hidden="true">
+      <div class="loading-card">
+        <div class="spinner" aria-hidden="true"></div>
+        <div class="loading-text">Loading...</div>
+      </div>
+    </div>
+
+    <section class="card p-6">
+      <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center gap-3">
+          <a id="backToQuizBtn" href="studentQuiz.html" class="inline-flex items-center gap-2 px-3 py-2 bg-white border border-slate-200 rounded-full shadow-sm hover:shadow-md hover:translate-x-0.5 transition-transform transition-shadow" title="Back to quizzes" aria-label="Back to quizzes">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M15 18l-6-6 6-6" stroke="#374151" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span class="text-sm font-medium text-slate-700">Back</span>
+          </a>
+          <h2 class="text-xl font-bold">Quiz Records</h2>
+        </div>
+        <span id="pastResultsCount" class="tag">0 records</span>
+      </div>
+
+      <div class="mb-4 flex flex-col md:flex-row gap-3 md:items-center md:justify-between">
+        <div class="flex gap-3 w-full md:w-auto items-center">
+          <input id="resultsSearch" type="search" placeholder="Search quizzes by title" aria-label="Search quizzes" class="px-3 py-2 rounded-lg border border-slate-200 w-full md:w-96" />
+          <select id="resultsStatus" class="px-3 py-2 rounded-lg border border-slate-200">
+            <option value="">All status</option>
+            <option value="submitted">Submitted</option>
+            <option value="pending_review">Pending Review</option>
+          </select>
+          <select id="resultsSort" class="px-3 py-2 rounded-lg border border-slate-200">
+            <option value="date_desc">Newest</option>
+            <option value="date_asc">Oldest</option>
+            <option value="score_desc">Highest score</option>
+            <option value="score_asc">Lowest score</option>
+            <option value="title_asc">Title A–Z</option>
+          </select>
+        </div>
+        <div class="flex items-center gap-2">
+          <!-- Date filters removed -->
+          <button id="clearFiltersBtn" class="px-3 py-2 bg-slate-100 rounded-lg">Clear</button>
+        </div>
+      </div>
+
+      <div id="pastResultsList" class="results-list hidden">
+        <p class="text-sm">Loading past quiz attempts...</p>
+      </div>
+
+      <!-- Scroll animation handled by js/scroll-anim.js -->
+
+      <div class="mt-4 flex justify-center">
+        <button id="loadMoreResultsBtn" class="px-6 py-2 rounded-xl bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition hidden">Load more</button>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // Request a larger page size for the records page
+    window.__PAST_RESULTS_PAGE_SIZE = 20;
+
+    // Apply saved dashboard theme immediately; default to following system
+    (function(){
+      try {
+        const saved = localStorage.getItem('dashboardTheme');
+        const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        if (saved === 'dark') {
+          document.body.classList.add('dark-mode');
+        } else if (saved === 'light') {
+          document.body.classList.remove('dark-mode');
+        } else {
+          if (prefersDark) document.body.classList.add('dark-mode'); else document.body.classList.remove('dark-mode');
+        }
+      } catch (e) { /* ignore */ }
+    })();
+  </script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-auth.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-firestore.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-storage.js"></script>
+  <script src="firebase-config.js"></script>
+  <script src="js/loading-overlay.js"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="js/scroll-anim.js"></script>
+  <script src="js/student-quiz.js"></script>
+</body>
+</html>

@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Assembly Lab - New Assessment</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary-indigo: #5048E5;
+            --primary-teal: #14B8A6;
+            --text-dark: #0F172A;
+            --text-muted: #64748B;
+            --text-light: #94A3B8;
+            --border-color: #E2E8F0;
+            --bg-light: #F8FAFC;
+        }
+
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: 'Inter', sans-serif;
+            background-color: #fcfcfd;
+            color: var(--text-dark);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        /* Top Navbar */
+        .navbar {
+            width: 100%;
+            height: 64px;
+            background: white;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 48px;
+        }
+
+        .logo-group { display: flex; align-items: center; gap: 10px; }
+        .logo-icon { background: var(--primary-indigo); width: 32px; height: 32px; border-radius: 8px; }
+
+        /* Main Layout */
+        .main-container {
+            width: 1280px;
+            padding: 32px 48px;
+            display: flex;
+            flex-direction: column;
+            gap: 32px;
+        }
+
+        /* Header Section */
+        .header-actions {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            width: 100%;
+        }
+
+        .breadcrumb {
+            color: var(--primary-indigo);
+            font-size: 14px;
+            font-weight: 500;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        h1 {
+            font-weight: 900;
+            font-size: 30px;
+            letter-spacing: -0.75px;
+            margin: 0;
+        }
+
+        .action-buttons { display: flex; gap: 12px; }
+        
+        .btn {
+            padding: 10px 20px;
+            border-radius: 16px;
+            font-weight: 600;
+            font-size: 14px;
+            cursor: pointer;
+            border: none;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: 0.2s;
+        }
+
+        .btn-outline { border: 1px solid #CBD5E1; background: white; color: #334155; }
+        .btn-teal { background: var(--primary-teal); color: white; box-shadow: 0px 10px 15px -3px rgba(20, 184, 166, 0.2); }
+        .btn-indigo { background: var(--primary-indigo); color: white; box-shadow: 0px 10px 15px -3px rgba(80, 72, 229, 0.2); }
+
+        /* Content Grid */
+        .content-grid {
+            display: grid;
+            grid-template-columns: 272px 1fr;
+            gap: 32px;
+        }
+
+        /* Left Column Cards */
+        .sidebar-card {
+            background: white;
+            border: 1px solid var(--border-color);
+            border-radius: 24px;
+            margin-bottom: 24px;
+            overflow: hidden;
+            box-shadow: 0px 1px 2px rgba(0, 0, 0, 0.05);
+        }
+
+        .card-padding { padding: 20px; }
+        .card-header-bg { background: var(--bg-light); border-bottom: 1px solid var(--border-color); padding: 16px; }
+
+        .progress-header { display: flex; justify-content: space-between; font-weight: 700; font-size: 14px; margin-bottom: 16px; }
+        .progress-bar { height: 8px; background: #F1F5F9; border-radius: 99px; position: relative; margin-bottom: 16px; }
+        .progress-fill { position: absolute; height: 100%; width: 45%; background: var(--primary-indigo); border-radius: 99px; }
+
+        .step-list { list-style: none; padding: 0; margin: 0; }
+        .step-item { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; font-size: 14px; color: var(--text-dark); }
+        .step-item.muted { color: var(--text-light); }
+
+        .form-label { font-size: 12px; font-weight: 700; text-transform: uppercase; color: var(--text-muted); display: block; margin-bottom: 8px; }
+        .form-select, .form-input {
+            width: 100%;
+            padding: 10px;
+            background: var(--bg-light);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            font-size: 14px;
+            margin-bottom: 16px;
+        }
+
+        /* Middle Column: Editor */
+        .editor-toolbar {
+            background: white;
+            border: 1px solid var(--border-color);
+            border-radius: 24px;
+            padding: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+        }
+
+        .toolbar-group { display: flex; align-items: center; gap: 8px; }
+        .v-divider { width: 1px; height: 24px; background: var(--border-color); margin: 0 4px; }
+
+        .question-card {
+            background: white;
+            border-radius: 24px;
+            border-left: 4px solid var(--primary-indigo);
+            padding: 24px;
+            margin-bottom: 24px;
+            box-shadow: 0px 1px 2px rgba(0, 0, 0, 0.05);
+        }
+
+        .question-num {
+            background: rgba(80, 72, 229, 0.1);
+            color: var(--primary-indigo);
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            margin-bottom: 16px;
+        }
+
+        .question-title { font-size: 18px; font-weight: 600; margin-bottom: 20px; }
+
+        .option-item {
+            display: flex;
+            align-items: center;
+            padding: 12px 16px;
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            margin-bottom: 10px;
+            gap: 12px;
+            cursor: pointer;
+        }
+
+        .option-item.selected { border-color: var(--primary-indigo); background: rgba(80, 72, 229, 0.02); }
+
+        .code-editor {
+            background: #0F172A;
+            border-radius: 12px;
+            padding: 20px;
+            color: #E2E8F0;
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
+            line-height: 1.6;
+        }
+
+        .add-question-placeholder {
+            border: 2px dashed var(--border-color);
+            border-radius: 24px;
+            padding: 40px;
+            text-align: center;
+            color: var(--text-muted);
+            cursor: pointer;
+        }
+
+    </style>
+</head>
+<body>
+
+    <nav class="navbar">
+        <div class="logo-group">
+            <div class="logo-icon"></div>
+            <strong style="font-size: 18px;">Assembly Lab</strong>
+            <span style="color: var(--text-light); font-size: 12px; margin-left: 5px;">PROFESSOR PORTAL</span>
+        </div>
+        <div style="display: flex; gap: 20px; font-size: 14px; color: var(--text-muted);">
+            <span>Dashboard</span>
+            <span style="color: var(--primary-indigo); font-weight: 600;">Courses</span>
+            <span>Students</span>
+            <span>Reports</span>
+        </div>
+        <div style="display: flex; align-items: center; gap: 15px;">
+            <div style="background: #eee; width: 32px; height: 32px; border-radius: 50%;"></div>
+        </div>
+    </nav>
+
+    <div class="main-container">
+        
+        <header class="header-actions">
+            <div class="header-left">
+                <div class="breadcrumb">
+                    <span>← Back to CS201 Fundamentals</span>
+                </div>
+                <h1>New Assessment: Logic Circuits</h1>
+                <p style="color: var(--text-muted); margin-top: 8px;">Create a comprehensive quiz for Week 4 review.</p>
+            </div>
+            <div class="action-buttons">
+                <button class="btn btn-outline">Preview</button>
+                <button class="btn btn-teal">Save Draft</button>
+                <button class="btn btn-indigo">Publish Quiz</button>
+            </div>
+        </header>
+
+        <div class="content-grid">
+            <aside>
+                <div class="sidebar-card card-padding">
+                    <div class="progress-header">
+                        <span>Quiz Progress</span>
+                        <span style="color: var(--primary-indigo);">45% Complete</span>
+                    </div>
+                    <div class="progress-bar"><div class="progress-fill"></div></div>
+                    <ul class="step-list">
+                        <li class="step-item">✅ Basic Information</li>
+                        <li class="step-item">🔘 Questions (3/10)</li>
+                        <li class="step-item muted">○ Target Courses</li>
+                        <li class="step-item muted">○ Settings & Timers</li>
+                    </ul>
+                </div>
+
+                <div class="sidebar-card">
+                    <div class="card-header-bg">
+                        <div class="form-label" style="color: var(--text-dark);">Assignment Details</div>
+                    </div>
+                    <div class="card-padding">
+                        <label class="form-label">Primary Course</label>
+                        <select class="form-select">
+                            <option>CS201 - Intro to Logic</option>
+                        </select>
+
+                        <label class="form-label">Difficulty</label>
+                        <div style="display: flex; gap: 8px; margin-bottom: 16px;">
+                            <button class="btn-outline" style="flex:1; border-color: var(--primary-indigo); color: var(--primary-indigo); background: rgba(80, 72, 229, 0.05); padding: 8px; border-radius: 12px; font-size: 12px;">Easy</button>
+                            <button class="btn-outline" style="flex:1; padding: 8px; border-radius: 12px; font-size: 12px;">Med</button>
+                            <button class="btn-outline" style="flex:1; padding: 8px; border-radius: 12px; font-size: 12px;">Hard</button>
+                        </div>
+
+                        <label class="form-label">Time Limit (Min)</label>
+                        <input type="text" class="form-input" value="30">
+                    </div>
+                </div>
+            </aside>
+
+            <main>
+                <div class="editor-toolbar">
+                    <div class="toolbar-group">
+                        <button class="btn btn-outline" style="border:none;">Multiple Choice</button>
+                        <div class="v-divider"></div>
+                        <button class="btn btn-outline" style="border:none;">Code Snippet</button>
+                        <div class="v-divider"></div>
+                        <button class="btn btn-outline" style="border:none;">Text Answer</button>
+                    </div>
+                    <div class="toolbar-group">
+                        <span style="font-size: 12px; color: var(--text-muted);">Shuffle Questions</span>
+                        <div style="width: 32px; height: 18px; background: var(--primary-indigo); border-radius: 10px; position: relative;">
+                            <div style="width: 14px; height: 14px; background: white; border-radius: 50%; position: absolute; right: 2px; top: 2px;"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="question-card">
+                    <div class="question-num">1</div>
+                    <div class="question-title">What is the output of an AND gate if inputs are 1 and 0?</div>
+                    <div class="option-item selected">
+                        <div style="width: 18px; height: 18px; border: 2px solid var(--primary-indigo); border-radius: 50%; display: flex; align-items: center; justify-content: center;">
+                            <div style="width: 10px; height: 10px; background: var(--primary-indigo); border-radius: 50%;"></div>
+                        </div>
+                        <span>0 (Zero)</span>
+                    </div>
+                    <div class="option-item">
+                        <div style="width: 18px; height: 18px; border: 2px solid var(--border-color); border-radius: 50%;"></div>
+                        <span>1 (One)</span>
+                    </div>
+                </div>
+
+                <div class="question-card" style="border-left-color: var(--primary-teal);">
+                    <div class="question-num" style="background: rgba(20, 184, 166, 0.1); color: var(--primary-teal);">2</div>
+                    <div class="question-title">Debug the following Verilog code to achieve a 4-bit counter:</div>
+                    <div class="code-editor">
+                        <span style="color: #64748B;">// VERILOG_MODULE.V</span><br>
+                        module counter(clk, reset, q);<br>
+                        &nbsp;&nbsp;input clk, reset;<br>
+                        &nbsp;&nbsp;output [3:0] q;<br>
+                        &nbsp;&nbsp;always @(posedge clk or posedge reset) begin...
+                    </div>
+                    <div style="margin-top: 20px;">
+                        <label class="form-label">Expected Feedback / Key</label>
+                        <textarea class="form-input" style="height: 80px; resize: none;" placeholder="Explain the correct code structure..."></textarea>
+                    </div>
+                </div>
+
+                <div class="add-question-placeholder">
+                    <div style="font-size: 24px; margin-bottom: 8px;">+</div>
+                    <div style="font-weight: 600;">Add Next Question</div>
+                    <div style="font-size: 12px;">Choose from library or create from scratch</div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+</body>
+</html>

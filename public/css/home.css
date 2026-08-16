@@ -1,0 +1,88 @@
+:root {
+    --bg: #eff6ff;
+    --surface: #ffffff;
+    --text: #0f172a;
+    --muted: #475569;
+    --border: #cbd5e1;
+    --accent: #2563eb;
+    --accent-strong: #1d4ed8;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body.home-router-page {
+    margin: 0;
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    padding: 24px;
+    background:
+        radial-gradient(circle at 8% 12%, rgba(37, 99, 235, 0.16), transparent 36%),
+        radial-gradient(circle at 88% 18%, rgba(249, 115, 22, 0.13), transparent 34%),
+        linear-gradient(145deg, #eef2ff, #eff6ff 42%, #ffffff);
+    color: var(--text);
+    font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+}
+
+.home-router-card {
+    width: min(540px, 100%);
+    background: rgba(255, 255, 255, 0.94);
+    border: 1px solid rgba(148, 163, 184, 0.4);
+    border-radius: 24px;
+    box-shadow: 0 24px 60px rgba(30, 64, 175, 0.16);
+    padding: 36px;
+}
+
+.router-chip {
+    display: inline-block;
+    letter-spacing: 0.14em;
+    font-size: 11px;
+    font-weight: 700;
+    color: #1e3a8a;
+    background: #dbeafe;
+    border-radius: 999px;
+    padding: 8px 12px;
+}
+
+.home-router-card h1 {
+    margin: 18px 0 10px;
+    font-size: 32px;
+    line-height: 1.2;
+}
+
+.home-router-card p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 16px;
+}
+
+.router-progress {
+    margin-top: 28px;
+    width: 100%;
+    height: 8px;
+    border-radius: 999px;
+    background: #e2e8f0;
+    overflow: hidden;
+    position: relative;
+}
+
+.router-progress::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    width: 42%;
+    background: linear-gradient(90deg, var(--accent), var(--accent-strong));
+    border-radius: inherit;
+    animation: loading-slide 1.25s ease-in-out infinite alternate;
+}
+
+@keyframes loading-slide {
+    from {
+        transform: translateX(0%);
+    }
+    to {
+        transform: translateX(138%);
+    }
+}

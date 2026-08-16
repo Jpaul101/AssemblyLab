@@ -1,0 +1,405 @@
+﻿(function () {
+  const state = {
+    user: null,
+    userDisplayName: "",
+    editQuizId: null
+  };
+
+  function parseEditQuizId() {
+    const params = new URLSearchParams(window.location.search);
+    return String(params.get("quizId") || "").trim() || null;
+  }
+
+  function getQuestions() {
+    // Fallback local array if inline script has not yet initialized
+    if (!Array.isArray(window.teacherQuizQuestions)) {
+      window.teacherQuizQuestions = [];
+    }
+    return window.teacherQuizQuestions;
+  }
+
+  function generateJoinCode() {
+    var alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    var code = "";
+    for (var i = 0; i < 6; i++) {
+      code += alphabet.charAt(Math.floor(Math.random() * alphabet.length));
+    }
+    return code;
+  }
+
+  function normalizeQuestionsForSave() {
+    var questions = getQuestions();
+    return questions.map(function (question, index) {
+      var normalized = {
+        id: question.id || ("q" + (index + 1)),
+        type: String(question.type || "short-answer"),
+        prompt: String(question.prompt || "").trim(),
+        points: Math.max(1, Number(question.points || 1) || 1)
+      };
+      if (question.type === "multiple-choice" || question.type === "true-false") {
+        normalized.options = (question.options || []).map(function (optionText) {
+          return String(optionText || "").trim();
+        }).filter(Boolean);
+        normalized.correctIndex = Number.isInteger(question.correctIndex) ? question.correctIndex : 0;
+        normalized.correctAnswer = String(question.answer || "").trim();
+        normalized.gradingRule = { mode: "exact", passThreshold: 100 };
+      } else {
+        var mode = String(question.gradingMode || "keyword").trim();
+        normalized.correctAnswer = String(question.answer || question.correctAnswer || "").trim();
+        normalized.gradingRule = {
+          mode: mode,
+          passThreshold: mode === "exact" ? 100 : Number(question.passThreshold || 70),
+          keywords: normalized.correctAnswer.split(",").map(function (item) { return item.trim(); }).filter(Boolean),
+          regex: String(question.regex || "").trim()
+        };
+      }
+      if (question.type === "code-snippet") normalized.code = String(question.code || "").trim();
+      return normalized;
+    }).filter(function (question) { return Boolean(question.prompt); });
+  }
+
+  function validateQuizForSave() {
+    var errors = [];
+    var titleEl = document.getElementById("quizTitleInput");
+    var title = String(titleEl ? titleEl.value : "").trim();
+
+    if (!title) errors.push("Quiz title is required.");
+
+    var questions = getQuestions();
+    if (!questions.length) errors.push("Add at least one question.");
+
+    questions.forEach(function (question, index) {
+      var label = "Question " + (index + 1);
+      if (!String(question.prompt || "").trim()) errors.push(label + ": prompt is required.");
+      if (Number(question.points || 0) < 1) errors.push(label + ": points must be at least 1.");
+      if (question.type === "multiple-choice" || question.type === "true-false") {
+        var normalizedOptions = (question.options || []).map(function (item) { return String(item || "").trim(); });
+        var validOptions = normalizedOptions.filter(Boolean);
+        if (validOptions.length < 2) errors.push(label + ": at least two non-empty options are required.");
+        var idx = Number(question.correctIndex);
+        if (!Number.isInteger(idx) || !normalizedOptions[idx]) errors.push(label + ": selected correct option cannot be blank.");
+      }
+    });
+    return errors;
+  }
+
+  function parseDueTimestampFromInput(value) {
+    var raw = String(value || "").trim();
+    if (!raw) return null;
+    var date = new Date(raw);
+    if (isNaN(date.getTime())) return null;
+    return date.toISOString();
+  }
+
+  function showError(message) {
+    try {
+      window.alert(message);
+    } catch (e) { /* ignore */ }
+  }
+
+  function setFeedback(message, isError) {
+    // Try to find any feedback element; fallback to alert for errors
+    if (isError && message) {
+      try { window.alert(message); } catch (e) { /* ignore */ }
+    }
+    try {
+      var el = document.getElementById("builderFeedback");
+      if (el) {
+        el.textContent = message || "";
+        el.style.color = isError ? "#b91c1c" : "#0f766e";
+      }
+    } catch (e) { /* ignore */ }
+  }
+
+  function setButtonsDisabled(disabled) {
+    try {
+      var saveBtn = document.getElementById("saveDraftQuizBtn");
+      var publishBtn = document.getElementById("publishQuizBtn");
+      if (saveBtn) saveBtn.disabled = disabled;
+      if (publishBtn) publishBtn.disabled = disabled;
+    } catch (e) { /* ignore */ }
+  }
+
+  function buildPayload(status) {
+    var titleEl = document.getElementById("quizTitleInput");
+    var descEl = document.getElementById("quizDescriptionInput");
+    var typeEl = document.getElementById("quizTypeInput");
+    var diffEl = document.getElementById("quizDifficultyInput");
+    var durEl = document.getElementById("quizDurationInput");
+    var dueEl = document.getElementById("publishDueAtInput");
+
+    var title = String(titleEl ? titleEl.value : "").trim() || "Untitled Quiz";
+    var description = String(descEl ? descEl.value : "").trim();
+    var quizType = String(typeEl ? typeEl.value : "").trim() || "General";
+    var difficulty = String(diffEl ? diffEl.value : "").trim() || "medium";
+    var durationMinutes = Math.max(1, Math.min(300, Number(durEl ? durEl.value : 60) || 60));
+    var dueAt = parseDueTimestampFromInput(dueEl ? dueEl.value : "");
+    var joinCode = generateJoinCode();
+
+    var payload = {
+      title: title,
+      description: description,
+      type: quizType,
+      difficulty: difficulty,
+      durationMinutes: durationMinutes,
+      status: status,
+      // Include both snake_case and camelCase for compatibility
+      created_by: state.user.uid,
+      createdBy: state.user.uid,
+      createdByEmail: state.user.email || "",
+      createdByName: state.userDisplayName || "",
+      questions: normalizeQuestionsForSave(),
+      dueAt: dueAt,
+      publishDueAt: String(dueEl ? dueEl.value : "").trim(),
+      updatedAt: new Date().toISOString(),
+      share_code: joinCode,
+      share_link: window.location.origin + "/studentQuiz.html?code=" + joinCode
+    };
+
+    if (!state.editQuizId) {
+      payload.createdAt = new Date().toISOString();
+    }
+
+    return payload;
+  }
+
+  async function saveQuiz(status) {
+    var errors = validateQuizForSave();
+    if (errors.length) {
+      setFeedback("Please fix validation errors before saving:\n\n" + errors.join("\n"), true);
+      return;
+    }
+
+    setButtonsDisabled(true);
+    var payload = buildPayload(status);
+
+    try {
+      var quizId = state.editQuizId;
+
+      if (state.editQuizId) {
+        // Preserve existing share code/link when editing
+        var { data: existingData, error: fetchError } = await window.supabase
+          .from("quizzes")
+          .select("share_code, share_link")
+          .eq("id", state.editQuizId)
+          .single();
+
+        if (fetchError) throw fetchError;
+
+        if (existingData) {
+          if (existingData.share_code) payload.share_code = existingData.share_code;
+          if (existingData.share_link) payload.share_link = existingData.share_link;
+        }
+
+        var { error: updateError } = await window.supabase
+          .from("quizzes")
+          .update(payload)
+          .eq("id", state.editQuizId);
+
+        if (updateError) throw updateError;
+      } else {
+        var { data: newQuiz, error: insertError } = await window.supabase
+          .from("quizzes")
+          .insert(payload)
+          .select("id")
+          .single();
+
+        if (insertError) throw insertError;
+        quizId = newQuiz.id;
+      }
+
+      if (status === "published") {
+        try {
+          sessionStorage.setItem("teacherQuizPublishNotice", "Quiz published. Join code: " + payload.share_code);
+        } catch (e) { /* ignore */ }
+        window.location.href = "teacherQuiz.html";
+        return;
+      }
+
+      setFeedback("Quiz saved successfully as draft.", false);
+    } catch (error) {
+      console.error("Unable to save quiz:", error);
+      // Show the actual error message from Supabase for debugging
+      var errorMsg = "Unable to save quiz right now.";
+      if (error && error.message) {
+        errorMsg += "\n\nError: " + error.message;
+      }
+      if (error && error.details) {
+        errorMsg += "\nDetails: " + error.details;
+      }
+      if (error && error.hint) {
+        errorMsg += "\nHint: " + error.hint;
+      }
+      if (error && error.code) {
+        errorMsg += "\nCode: " + error.code;
+      }
+      setFeedback(errorMsg, true);
+    } finally {
+      setButtonsDisabled(false);
+    }
+  }
+
+  function toDateTimeLocalValue(value) {
+    if (!value) return "";
+    var date = null;
+    if (typeof value === "string") {
+      var parsed = new Date(value);
+      date = isNaN(parsed.getTime()) ? null : parsed;
+    } else if (value instanceof Date) {
+      date = value;
+    } else if (typeof value === "number") {
+      date = new Date(value);
+    }
+    if (!date || isNaN(date.getTime())) return "";
+    var year = date.getFullYear();
+    var month = String(date.getMonth() + 1).padStart(2, "0");
+    var day = String(date.getDate()).padStart(2, "0");
+    var hours = String(date.getHours()).padStart(2, "0");
+    var minutes = String(date.getMinutes()).padStart(2, "0");
+    return year + "-" + month + "-" + day + "T" + hours + ":" + minutes;
+  }
+
+  async function loadQuizForEdit(quizId) {
+    var { data: data, error } = await window.supabase
+      .from("quizzes")
+      .select("*")
+      .eq("id", quizId)
+      .single();
+
+    if (error || !data) throw new Error("Quiz not found for editing.");
+    if (String(data.createdBy || "") !== String(state.user.uid)) throw new Error("You can only edit quizzes created by your account.");
+
+    state.editQuizId = data.id;
+
+    // Populate title
+    var titleEl = document.getElementById("quizTitleInput");
+    if (titleEl) titleEl.value = String(data.title || "");
+
+    // Populate hidden standard fields
+    var descEl = document.getElementById("quizDescriptionInput");
+    var typeEl = document.getElementById("quizTypeInput");
+    var diffEl = document.getElementById("quizDifficultyInput");
+    var durEl = document.getElementById("quizDurationInput");
+    var dueEl = document.getElementById("publishDueAtInput");
+
+    if (descEl) descEl.value = String(data.description || "");
+    if (typeEl) typeEl.value = String(data.type || "General");
+    if (diffEl) diffEl.value = String(data.difficulty || "medium");
+    if (durEl) durEl.value = String(Math.max(1, Math.min(300, Number(data.durationMinutes || 60) || 60)));
+    if (dueEl) dueEl.value = toDateTimeLocalValue(data.dueAt || data.publishDueAt || "");
+
+    // Convert stored questions to builder format and push into the inline script's array
+    var rawQuestions = Array.isArray(data.questions) ? data.questions : [];
+    var builderQuestions = rawQuestions.map(function (raw, index) {
+      return {
+        id: String(raw.id || ("q" + (index + 1))),
+        type: String(raw.type || "short-answer"),
+        prompt: String(raw.prompt || ""),
+        points: Math.max(1, Number(raw.points || 1) || 1),
+        code: String(raw.code || ""),
+        options: Array.isArray(raw.options) ? raw.options.slice() : [],
+        correctIndex: Number.isInteger(raw.correctIndex) ? raw.correctIndex : 0,
+        answer: String(raw.correctAnswer || raw.answer || ""),
+        correctAnswer: String(raw.correctAnswer || raw.answer || ""),
+        gradingMode: String((raw.gradingRule && raw.gradingRule.mode) || (raw.type === "multiple-choice" ? "exact" : "keyword")),
+        passThreshold: Number((raw.gradingRule && raw.gradingRule.passThreshold) || 70),
+        regex: String((raw.gradingRule && raw.gradingRule.regex) || "")
+      };
+    });
+
+    // Populate inline script's questions array and re-render
+    if (Array.isArray(window.teacherQuizQuestions)) {
+      window.teacherQuizQuestions.length = 0;
+      builderQuestions.forEach(function (q) { window.teacherQuizQuestions.push(q); });
+    }
+
+    // Re-render the questions list using the inline script's exposed function
+    if (typeof window.renderBuilderQuestions === "function") {
+      window.renderBuilderQuestions();
+    }
+  }
+
+  function attachEvents() {
+    var saveBtn = document.getElementById("saveDraftQuizBtn");
+    var publishBtn = document.getElementById("publishQuizBtn");
+
+    if (saveBtn) {
+      saveBtn.addEventListener("click", function () { saveQuiz("draft"); });
+    }
+    if (publishBtn) {
+      publishBtn.addEventListener("click", function () { saveQuiz("published"); });
+    }
+
+    document.addEventListener("keydown", function (event) {
+      if ((event.ctrlKey || event.metaKey) && event.key === "s") {
+        event.preventDefault();
+        saveQuiz("draft");
+      }
+      if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+        event.preventDefault();
+        saveQuiz("published");
+      }
+    });
+  }
+
+  async function initializeForProfessor(user) {
+    state.user = user;
+
+    var { data: userData, error: userError } = await window.supabase
+      .from("user_profiles")
+      .select("*")
+      .eq("id", state.user.uid)
+      .single();
+
+    if (userError || !userData) throw new Error("User profile not found.");
+
+    var role = String(userData.role || "student").toLowerCase();
+    if (role !== "teacher" && role !== "professor") {
+      window.location.href = role === "student" ? "student-dashboard.html" : "landingPage.html";
+      return;
+    }
+
+    state.userDisplayName = userData.firstname
+      ? (userData.firstname + " " + (userData.lastname || "")).trim()
+      : (user.displayName || "").trim() || String(user.email || "").split("@")[0];
+
+    attachEvents();
+
+    var quizId = parseEditQuizId();
+    if (quizId) {
+      await loadQuizForEdit(quizId);
+    }
+  }
+
+  (async function initializeWithSupabase() {
+    try {
+      var supabaseClient = window.supabase;
+      if (!supabaseClient) {
+        console.error("Teacher quiz create: supabase client not found");
+        setFeedback("Authentication not available. Please refresh.", true);
+        return;
+      }
+
+      var { data: { session }, error: sessionError } = await supabaseClient.auth.getSession();
+
+      if (sessionError || !session || !session.user) {
+        window.location.href = "login.html";
+        return;
+      }
+
+      var user = {
+        uid: session.user.id,
+        email: session.user.email || "",
+        displayName: session.user.user_metadata?.full_name || session.user.user_metadata?.name || ""
+      };
+
+      initializeForProfessor(user).catch(function (error) {
+        console.error("Teacher quiz create initialize error:", error);
+        setFeedback(error.message || "Unable to initialize quiz builder.", true);
+      });
+    } catch (err) {
+      console.error("Teacher quiz create supabase init error:", err);
+      setFeedback("Unable to initialize quiz builder.", true);
+    }
+  })();
+})();

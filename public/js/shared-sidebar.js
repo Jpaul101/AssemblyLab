@@ -1,0 +1,379 @@
+ (function() {
+  // Ensure the shared sidebar stylesheet is loaded on pages that use this script.
+  // This avoids editing every HTML file; the CSS will be appended to <head>
+  // and the unified sidebar design will apply across pages.
+  function ensureSharedSidebarCSS() {
+    var href = 'css/shared-sidebar.css';
+    if (!document.querySelector('link[href="' + href + '"]')) {
+      var link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = href;
+      document.head.appendChild(link);
+    }
+  }
+  ensureSharedSidebarCSS();
+  // Ensure shared profile behavior is available as early as possible.
+  if (!document.querySelector('script[src="js/shared-profile.js"]')) {
+    var _sp = document.createElement('script');
+    _sp.src = 'js/shared-profile.js';
+    _sp.defer = true;
+    document.head.appendChild(_sp);
+  }
+  function getCurrentRole() {
+    // First check the body's data-role attribute (most reliable for current page)
+    const bodyRole = (document.body && document.body.getAttribute("data-role")) || "";
+    if (bodyRole) {
+      return bodyRole.toLowerCase();
+    }
+
+    // Then check localStorage as fallback
+    const storedRole = (localStorage.getItem("userRole") || "").toLowerCase();
+    if (storedRole) {
+      return storedRole;
+    }
+
+    // Finally check cached profile
+    const cachedRole = sessionStorage.getItem("cachedRole");
+    if (cachedRole) {
+      return cachedRole.toLowerCase();
+    }
+
+    return "student";
+  }
+
+  function getActivePage() {
+    const mount = document.getElementById("sharedSidebarMount");
+    if (mount && mount.dataset.activePage) {
+      return mount.dataset.activePage;
+    }
+
+    const path = (window.location.pathname || "").toLowerCase();
+    if (path.endsWith("student-dashboard.html")) return "dashboard";
+    if (path.endsWith("professor-dashboard.html")) return "dashboard";
+    // removed classes page mapping for professors (classes feature removed)
+    if (path.endsWith("teacherquiz.html")) return "quiz";
+    if (path.endsWith("teacherquiz-create.html")) return "quiz";
+    if (path.endsWith("studentquiz.html")) return "quiz";
+    if (path.endsWith("teacherlesson.html")) return "lesson";
+    if (path.endsWith("teacherlesson-create.html")) return "lesson";
+    if (path.endsWith("studentlesson.html")) return "lesson";
+    if (path.endsWith("lesson-take.html")) return "lesson";
+    if (path.endsWith("emulator.html")) return "emulator";
+    return "dashboard";
+  }
+
+  function activeClass(page, target) {
+    return page === target ? " is-active" : "";
+  }
+
+  function buildSidebarMarkup() {
+    const activePage = getActivePage();
+    const role = getCurrentRole();
+const isProfessor = role === "professor" || role === "teacher";
+    const brandSub = isProfessor ? "Professor workspace" : "Student workspace";
+
+    const links = isProfessor
+      ? [
+          { href: "professor-dashboard.html", label: "Dashboard", icon: "fa-house", page: "dashboard" },
+          { href: "teacherQuiz.html", label: "Quiz", icon: "fa-list-check", page: "quiz" },
+          { href: "teacherLesson.html", label: "Lessons", icon: "fa-book-open", page: "lesson" },
+          { href: "emulator.html", label: "8086 Emulator", icon: "fa-microchip", page: "emulator" }
+        ]
+      : [
+          { href: "student-dashboard.html", label: "Dashboard", icon: "fa-house", page: "dashboard" },
+          { href: "studentLesson.html", label: "Lessons", icon: "fa-book-open-reader", page: "lesson" },
+          { href: "emulator.html", label: "8086 Emulator", icon: "fa-microchip", page: "emulator" },
+          { href: "studentQuiz.html", label: "Quiz", icon: "fa-list-check", page: "quiz" }
+        ];
+
+    return [
+      '<aside class="student-sidebar reveal">',
+      '  <div class="student-brand">',
+      '    <span style="display:inline-block;width:40px;height:40px;vertical-align:middle;margin-right:10px;overflow:hidden;">',
+      '      <img src="assets/images/assemblylab-logo.png" alt="AssemblyLab Logo" style="width:100%;height:100%;object-fit:contain;display:block;">',
+      '    </span>',
+      '    <div>',
+      '      <div class="student-brand-title">Assembly Lab</div>',
+      '      <div class="student-brand-sub">' + brandSub + '</div>',
+      '    </div>',
+      '  </div>',
+      '',
+      '  <button class="sidebar-toggle-btn" id="sidebar-toggle" onclick="toggleEmulatorSidebar()" title="Expand sidebar" aria-label="Expand sidebar" aria-pressed="false">',
+      '    <i class="fa-solid fa-angles-right" id="sidebar-toggle-icon"></i>',
+      '  </button>',
+      '',
+      '  <nav class="student-nav">',
+      links.map(function(link) {
+        return '    <a href="' + link.href + '" title="' + link.label + '" aria-label="' + link.label + '" class="' + activeClass(activePage, link.page) + '"><i class="fa-solid ' + link.icon + '"></i><span>' + link.label + '</span></a>';
+      }).join("\n"),
+      '  </nav>',
+      '',
+      '  <div class="student-side-actions">',
+      '    <button id="profileMenuTrigger" class="student-profile card student-profile-btn" type="button" onclick="toggleProfileMenu(event)" aria-label="Open account menu">',
+      '      <div class="student-profile-avatar" id="sidebarAvatar">JS</div>',
+      '      <div class="student-profile-meta">',
+      '        <div class="student-profile-name" id="sidebarProfileName">' + (isProfessor ? "Professor User" : "Student User") + '</div>',
+      '        <div class="student-profile-sub" id="sidebarProfileSub">' + (isProfessor ? "Professor workspace" : "Account details") + '</div>',
+      '      </div>',
+      '      <i class="fa-solid fa-chevron-up profile-caret"></i>',
+      '    </button>',
+      '',
+      '    <div class="profile-menu" id="profileMenu">',
+      '      <button type="button" class="profile-menu-item" onclick="openProfileModalFromMenu()">',
+      '        <i class="fa-regular fa-user"></i>',
+      '        <span>Edit profile</span>',
+      '      </button>',
+      '      <button type="button" id="themeMenuTrigger" class="profile-menu-item profile-menu-parent" onclick="toggleThemeOptions(event)">',
+      '        <i class="fa-regular fa-moon"></i>',
+      '        <span>Theme</span>',
+      '        <i class="fa-solid fa-chevron-right nested-caret"></i>',
+      '      </button>',
+      '      <button type="button" class="profile-menu-item danger" onclick="logoutFromMenu()">',
+      '        <i class="fa-solid fa-right-from-bracket"></i>',
+      '        <span>Logout</span>',
+      '      </button>',
+      '    </div>',
+      '',
+      '    <div id="themeFlyout" class="profile-theme-flyout">',
+      '      <button id="themeLightOption" type="button" class="profile-menu-item" onclick="setThemeFromMenu(\'light\')">',
+      '        <i class="fa-regular fa-sun"></i>',
+      '        <span>Light</span>',
+      '      </button>',
+      '      <button id="themeDarkOption" type="button" class="profile-menu-item" onclick="setThemeFromMenu(\'dark\')">',
+      '        <i class="fa-regular fa-moon"></i>',
+      '        <span>Dark</span>',
+      '      </button>',
+      '    </div>',
+      '  </div>',
+      '  </div>',
+      '</aside>',
+      // Shared profile modal (injected once with the sidebar so it's available across pages)
+      '<div id="profileOverlay" class="profile-overlay">',
+      '  <div class="profile-modal card">',
+      '    <div class="profile-modal-head">',
+      '      <div>',
+      '        <p class="eyebrow">Account Profile</p>',
+      '        <h2>Manage your account</h2>',
+      '      </div>',
+      '      <button class="icon-btn" onclick="closeProfileModal()" aria-label="Close profile">×</button>',
+      '    </div>',
+      '',
+      '    <div class="profile-modal-body">',
+      '      <div class="profile-preview">',
+      '        <div class="student-profile-avatar profile-large" id="profileAvatar">JS</div>',
+      '        <div>',
+      '          <div class="profile-preview-name" id="profilePreviewName">' + (isProfessor ? "Professor User" : "Student User") + '</div>',
+      '          <div class="profile-preview-sub" id="profilePreviewSub">' + (isProfessor ? "professor" : "student") + '</div>',
+      '        </div>',
+      '      </div>',
+      '',
+      '      <div class="profile-photo-actions">',
+      '        <label class="upload-btn" for="profilePhotoInput">',
+      '          <i class="fa-regular fa-image"></i>',
+      '          Upload profile photo',
+      '        </label>',
+      '        <button class="ghost-btn" type="button" onclick="clearProfilePhoto()">',
+      '          <i class="fa-regular fa-trash-can"></i>',
+      '          Remove photo',
+      '        </button>',
+      '        <input id="profilePhotoInput" type="file" accept="image/*" hidden>',
+      '      </div>',
+      '',
+      '      <p class="profile-note">',
+      '        Uploading a photo replaces the initials/avatar display in the app. Your email stays in the profile panel only.',
+      '      </p>',
+      '',
+      '      <div class="profile-form-grid">',
+      '        <label class="profile-field">',
+      '          <span>First name</span>',
+      '          <input id="profileFirstName" type="text" placeholder="First name">',
+      '        </label>',
+      '        <label class="profile-field">',
+      '          <span>Last name</span>',
+      '          <input id="profileLastName" type="text" placeholder="Last name">',
+      '        </label>',
+      '        <label class="profile-field full">',
+      '          <span>Email</span>',
+      '          <input id="profileEmail" type="email" readonly>',
+      '        </label>',
+      '        <label class="profile-field full">',
+      '          <span>Role</span>',
+      '          <input id="profileRole" type="text" readonly>',
+      '        </label>',
+      '      </div>',
+      '',
+      '      <div class="profile-actions">',
+      '        <button class="solid-btn" onclick="saveProfileChanges()"><i class="fa-solid fa-floppy-disk"></i> Save changes</button>',
+      '      </div>',
+      '    </div>',
+      '  </div>',
+      '</div>'
+    ].join("\n");
+  }
+
+  function injectSharedSidebar() {
+    const mount = document.getElementById("sharedSidebarMount");
+    if (!mount || mount.dataset.sidebarInjected === "true") {
+      return;
+    }
+
+    // Check if cached sidebar matches current page role to avoid showing wrong UI
+    const bodyRole = (document.body && document.body.getAttribute("data-role")) || "";
+    const cachedSidebar = localStorage.getItem('cachedSharedSidebar');
+    let skipCache = false;
+
+    if (cachedSidebar && bodyRole) {
+      // If body has a professor/admin role, don't use cache that might have student UI
+      if ((bodyRole === "professor" || bodyRole === "teacher" || bodyRole === "admin") && 
+          !cachedSidebar.includes("Professor User") && !cachedSidebar.includes("Admin")) {
+        skipCache = true;
+      }
+    }
+
+    // If we previously cached the sidebar HTML, inject it immediately to
+    // reduce flicker on full-page navigation. We'll update with fresh
+    // markup afterwards to keep it current.
+    try {
+      if (cachedSidebar && !skipCache) {
+        mount.innerHTML = cachedSidebar;
+      }
+    } catch (e) {
+      // ignore storage errors
+    }
+
+    // Build fresh markup and replace (also update cache)
+    const fresh = buildSidebarMarkup();
+    mount.innerHTML = fresh;
+    try { localStorage.setItem('cachedSharedSidebar', fresh); } catch (e) {}
+    // Force logo size when sidebar is collapsed
+    const sidebar = mount.querySelector('.student-sidebar');
+    const logoContainer = mount.querySelector('.sidebar-logo-container, span[style*="width:40px"]');
+    const logoImg = logoContainer ? logoContainer.querySelector('img') : null;
+    function enforceLogoSize() {
+      if (!logoContainer || !logoImg) return;
+      logoContainer.style.width = '40px';
+      logoContainer.style.height = '40px';
+      logoContainer.style.minWidth = '40px';
+      logoContainer.style.minHeight = '40px';
+      logoContainer.style.maxWidth = '40px';
+      logoContainer.style.maxHeight = '40px';
+      logoImg.style.width = '40px';
+      logoImg.style.height = '40px';
+      logoImg.style.objectFit = 'contain';
+      logoImg.style.display = 'block';
+    }
+    enforceLogoSize();
+    // Also listen for sidebar collapse/expand
+    const observer = new MutationObserver(enforceLogoSize);
+    if (sidebar) {
+      observer.observe(sidebar, { attributes: true, attributeFilter: ['class'] });
+    }
+    mount.dataset.sidebarInjected = "true";
+    // Attach the profile overlay to document.body so the shared modal
+    // is available and styled consistently across all pages (including quiz).
+    var profileOverlay = mount.querySelector('#profileOverlay');
+    if (profileOverlay) {
+      if (profileOverlay.parentNode !== document.body) {
+        document.body.appendChild(profileOverlay);
+      }
+    }
+    // Restore saved collapsed/expanded sidebar state so user preference persists.
+    try {
+      const stateValue =
+        localStorage.getItem('sharedSidebarCollapsed') ||
+        localStorage.getItem('studentDashboardSidebarCollapsed') ||
+        localStorage.getItem('emulatorSidebarCollapsed');
+
+      const shouldCollapse = stateValue === null ? null : stateValue === 'true';
+      const app =
+        document.querySelector('.student-app.dashboard-dynamic') ||
+        document.querySelector('.student-app.emulator-app') ||
+        document.querySelector('.student-app') ||
+        document.querySelector('.professor-app');
+
+      if (app && shouldCollapse !== null) {
+        app.classList.toggle('sidebar-collapsed', shouldCollapse);
+        app.classList.toggle('sidebar-expanded', !shouldCollapse);
+      }
+
+      // Update toggle button state/icon if present
+      const toggleBtn = document.getElementById('sidebar-toggle');
+      const toggleIcon = document.getElementById('sidebar-toggle-icon');
+      if (toggleBtn) toggleBtn.setAttribute('aria-pressed', shouldCollapse ? 'false' : 'true');
+      if (toggleBtn) toggleBtn.setAttribute('title', shouldCollapse ? 'Expand sidebar' : 'Collapse sidebar');
+      if (toggleIcon) toggleIcon.className = shouldCollapse ? 'fa-solid fa-angles-right' : 'fa-solid fa-angles-left';
+    } catch (e) {
+      // ignore storage errors
+    }
+    // Dynamically load shared-profile.js once so modal behavior is centralized.
+    if (!document.querySelector('script[src="js/shared-profile.js"]')) {
+      var sp = document.createElement('script');
+      sp.src = 'js/shared-profile.js';
+      sp.defer = true;
+      document.body.appendChild(sp);
+    }
+
+    // Close flyouts/menus when clicking or tapping outside them.
+    // This ensures the theme flyout/profile menu close on outside clicks.
+    (function attachGlobalCloseHandlers() {
+      function closeAllMenus() {
+        try {
+          var themeFlyout = document.getElementById('themeFlyout');
+          var themeTrigger = document.getElementById('themeMenuTrigger');
+          var profileMenu = document.getElementById('profileMenu');
+          var profileTrigger = document.getElementById('profileMenuTrigger');
+
+          if (themeFlyout) themeFlyout.classList.remove('show');
+          if (themeTrigger) themeTrigger.classList.remove('open');
+          if (profileMenu) profileMenu.classList.remove('show');
+          if (profileTrigger) profileTrigger.classList.remove('menu-open');
+          try { document.documentElement.style.overflowX = ''; } catch (e) {}
+        } catch (e) {
+          // ignore
+        }
+      }
+
+      // Click/tap outside handler
+      document.addEventListener('click', function (e) {
+        var target = e.target;
+        // If click is inside theme flyout or its trigger, ignore
+        var themeFlyout = document.getElementById('themeFlyout');
+        var themeTrigger = document.getElementById('themeMenuTrigger');
+        var profileMenu = document.getElementById('profileMenu');
+        var profileTrigger = document.getElementById('profileMenuTrigger');
+
+        if (themeFlyout && (themeFlyout.contains(target) || (themeTrigger && themeTrigger.contains(target)))) return;
+        if (profileMenu && (profileMenu.contains(target) || (profileTrigger && profileTrigger.contains(target)))) return;
+
+        closeAllMenus();
+      }, true);
+
+      // Touch support
+      document.addEventListener('touchstart', function (e) {
+        var target = e.target;
+        var themeFlyout = document.getElementById('themeFlyout');
+        var themeTrigger = document.getElementById('themeMenuTrigger');
+        var profileMenu = document.getElementById('profileMenu');
+        var profileTrigger = document.getElementById('profileMenuTrigger');
+        if (themeFlyout && (themeFlyout.contains(target) || (themeTrigger && themeTrigger.contains(target)))) return;
+        if (profileMenu && (profileMenu.contains(target) || (profileTrigger && profileTrigger.contains(target)))) return;
+        closeAllMenus();
+      }, true);
+
+      // Escape key closes menus
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' || e.key === 'Esc') {
+          closeAllMenus();
+        }
+      });
+    })();
+  }
+
+  window.injectSharedSidebar = injectSharedSidebar;
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", injectSharedSidebar);
+  } else {
+    injectSharedSidebar();
+  }
+})();

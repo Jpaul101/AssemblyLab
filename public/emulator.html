@@ -1,0 +1,2034 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>8086 Assembly Emulator</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/codemirror.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/theme/eclipse.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/addon/edit/matchbrackets.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/addon/lint/lint.min.css">
+<link rel="stylesheet" href="css/dashboard.css">
+<style>
+  /* CSS Variables for easy color management */
+  :root {
+    --brand-purple: #2563eb;
+    --bg-main: #f8fafc;
+    --bg-surface: #ffffff;
+    --panel-border: #dbe3ef;
+    --text-dark: #0f172a;
+    --text-muted: #64748b;
+    --syntax-inst: #2563eb;
+    --syntax-hex: #d97706;
+    --syntax-comment: #9ca3af;
+  }
+
+  body.dark-mode {
+    --bg-main: #0b1220;
+    --bg-surface: #111b2f;
+    --panel-border: #23324a;
+    --text-dark: #e2e8f0;
+    --text-muted: #93a4bc;
+    --syntax-inst: #60a5fa;
+    --syntax-hex: #fbbf24;
+    --syntax-comment: #6b7280;
+    background:
+      radial-gradient(circle at 10% 10%, rgba(37, 99, 235, 0.22), transparent 34%),
+      radial-gradient(circle at 90% 6%, rgba(245, 158, 11, 0.2), transparent 30%),
+      linear-gradient(150deg, #0b1220, #0f1a2c 42%, #0b1220 100%);
+    color: var(--text-dark);
+  }
+
+  * { box-sizing: border-box; }
+  
+  body { 
+    margin: 0; 
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+    background:
+      radial-gradient(circle at 10% 10%, rgba(37, 99, 235, 0.16), transparent 34%),
+      radial-gradient(circle at 90% 6%, rgba(249, 115, 22, 0.12), transparent 28%),
+      linear-gradient(150deg, #f8fafc, #f1f5f9 40%, #ffffff 100%);
+    color: var(--text-dark);
+    min-height: 100vh;
+    height: 100vh;
+    grid-template-columns: 76px minmax(0, 1fr);
+    transition: background-color 220ms ease, color 220ms ease;
+  }
+
+  .emulator-app {
+    grid-template-columns: 76px minmax(0, 1fr);
+    display: grid;
+    transition: none;
+  }
+
+  .emulator-app.sidebar-collapsed {
+    grid-template-columns: 76px minmax(0, 1fr);
+  }
+
+  .emulator-app.sidebar-expanded {
+    grid-template-columns: 280px minmax(0, 1fr);
+  }
+
+  .emulator-app.sidebar-collapsed .student-sidebar {
+    width: 76px;
+    padding: 18px 10px;
+  }
+
+  .emulator-app.sidebar-collapsed .student-brand {
+    justify-content: flex-start;
+    padding: 6px 6px 16px;
+  }
+
+  .emulator-app.sidebar-collapsed .student-brand > div:last-child,
+  .emulator-app.sidebar-collapsed .student-profile-meta,
+  .emulator-app.sidebar-collapsed .student-nav span,
+  .emulator-app.sidebar-collapsed .profile-caret {
+    display: none;
+  }
+
+  .emulator-app.sidebar-collapsed .student-nav a,
+  .emulator-app.sidebar-collapsed .student-profile-btn {
+    justify-content: flex-start;
+    padding: 10px;
+  }
+
+  .emulator-app.sidebar-collapsed .student-side-actions {
+    align-items: stretch;
+  }
+
+  .emulator-app.sidebar-collapsed .student-profile-avatar {
+    width: 34px;
+    height: 34px;
+  }
+
+  .emulator-app.sidebar-expanded .student-sidebar {
+    width: 280px;
+    padding: 18px 10px;
+  }
+
+  .emulator-app.sidebar-expanded .student-brand {
+    justify-content: flex-start;
+    padding: 6px 6px 16px;
+  }
+
+  .emulator-app.sidebar-expanded .student-brand-title,
+  .emulator-app.sidebar-expanded .student-brand-sub,
+  .emulator-app.sidebar-expanded .student-profile-meta,
+  .emulator-app.sidebar-expanded .student-nav span,
+  .emulator-app.sidebar-expanded .profile-caret {
+    display: block;
+  }
+
+  .emulator-app.sidebar-expanded .student-nav a {
+    justify-content: flex-start;
+    padding: 10px;
+  }
+
+  .emulator-app.sidebar-expanded .student-side-actions {
+    align-items: stretch;
+  }
+
+  .emulator-app.sidebar-expanded .student-profile-btn {
+    justify-content: flex-start;
+    padding: 10px;
+  }
+
+  .emulator-app.sidebar-expanded .student-profile-avatar {
+    width: 34px;
+    height: 34px;
+  }
+
+  .emulator-main {
+    min-width: 0;
+    min-height: 0;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    position: relative;
+    z-index: 1;
+  }
+
+  .student-side-actions a {
+    text-decoration: none;
+  }
+
+  .emulator-app .student-sidebar {
+    display: flex;
+    flex-direction: column;
+    padding: 18px 10px;
+    align-items: stretch;
+    position: relative;
+    width: 100%;
+    overflow: visible;
+    transition: padding 180ms ease;
+    z-index: 40;
+  }
+
+  .emulator-app .student-brand {
+    justify-content: center;
+    padding: 6px 6px 16px;
+    min-height: 56px;
+  }
+
+  .emulator-app .student-brand-chip {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    font-size: 11px;
+  }
+
+  .emulator-app .student-brand-title,
+  .emulator-app .student-brand-sub,
+  .emulator-app .student-profile-meta,
+  .emulator-app .student-nav span,
+  .emulator-app .profile-caret {
+    display: none;
+    opacity: 0;
+    transition: none;
+  }
+
+  .emulator-app.sidebar-expanded .student-brand-title,
+  .emulator-app.sidebar-expanded .student-brand-sub,
+  .emulator-app.sidebar-expanded .student-profile-meta,
+  .emulator-app.sidebar-expanded .student-nav span,
+  .emulator-app.sidebar-expanded .profile-caret {
+    visibility: visible;
+    opacity: 1;
+  }
+
+  .emulator-app .student-nav {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    align-items: stretch;
+  }
+
+  .emulator-app .student-nav a {
+    width: 100%;
+    justify-content: flex-start;
+    padding: 10px 10px;
+    min-height: 40px;
+    box-sizing: border-box;
+  }
+
+  .emulator-app .student-nav a i {
+    width: 20px;
+    height: 20px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    text-align: center;
+    font-size: 16px;
+  }
+
+  .emulator-app .student-side-actions {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    align-items: stretch;
+    margin-top: auto;
+    overflow: visible;
+    gap: 10px;
+  }
+
+  .emulator-app .student-profile-btn {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    max-width: 100%;
+    justify-content: flex-start;
+    padding: 8px 10px;
+    box-sizing: border-box;
+    cursor: pointer;
+    height: auto;
+  }
+
+  .emulator-app .student-profile-avatar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    min-width: 34px;
+    min-height: 34px;
+    border-radius: 50%;
+    font-weight: 600;
+    font-size: 13px;
+  }
+
+  .emulator-app .student-profile-meta {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    font-size: 13px;
+    line-height: 1.2;
+  }
+
+  .emulator-app .profile-menu {
+    position: absolute;
+    left: 0;
+    top: auto;
+    bottom: calc(100% + 8px);
+    width: max(220px, 100%);
+    z-index: 120;
+  }
+
+  .emulator-app .profile-theme-flyout {
+    top: auto;
+    bottom: calc(100% + 8px);
+    z-index: 125;
+  }
+
+  .student-theme .student-nav a {
+    color: var(--text-muted);
+  }
+
+  .student-theme .student-nav a i {
+    color: var(--text-muted);
+  }
+
+  .sidebar-toggle-btn {
+    min-width: 42px;
+    padding: 8px 12px;
+    background: var(--bg-surface);
+    border: 1px solid var(--panel-border);
+    border-radius: 6px;
+    color: var(--text-muted);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s ease;
+  }
+
+  .sidebar-toggle-btn:hover {
+    background: rgba(99, 102, 241, 0.08);
+    color: var(--brand-purple);
+  }
+
+  .sidebar-toggle-btn i {
+    font-size: 13px;
+    transition: none;
+  }
+
+  .emulator-app .sidebar-toggle-btn {
+    width: 34px;
+    min-width: 34px;
+    height: 34px;
+    padding: 0;
+    margin: 0 0 8px;
+    align-self: flex-start;
+  }
+
+  /* Keep sidebar internals anchored; collapse changes width only. */
+  .emulator-app .student-sidebar {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    transition: none;
+  }
+
+  .emulator-app .student-brand {
+    justify-content: flex-start;
+    width: 100%;
+  }
+
+  .emulator-app .student-side-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .emulator-app .student-profile-btn {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    justify-content: flex-start;
+    padding: 8px 10px;
+  }
+
+  .emulator-app.sidebar-collapsed .student-sidebar,
+  .emulator-app.sidebar-expanded .student-sidebar {
+    padding: 18px 10px;
+  }
+
+  .emulator-app.sidebar-collapsed .student-nav a,
+  .emulator-app.sidebar-collapsed .student-profile-btn,
+  .emulator-app.sidebar-expanded .student-nav a,
+  .emulator-app.sidebar-expanded .student-profile-btn {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+
+  .emulator-app.sidebar-collapsed .student-side-actions,
+  .emulator-app.sidebar-expanded .student-side-actions {
+    align-items: stretch;
+  }
+
+  /* Hard lock: identical internal geometry in both states. */
+  .emulator-app.sidebar-collapsed .student-brand,
+  .emulator-app.sidebar-expanded .student-brand {
+    justify-content: flex-start !important;
+    padding: 6px 6px 16px !important;
+  }
+
+  .emulator-app.sidebar-collapsed .student-nav a,
+  .emulator-app.sidebar-expanded .student-nav a {
+    justify-content: flex-start !important;
+    padding: 10px 10px !important;
+  }
+
+  .emulator-app.sidebar-collapsed .student-profile-btn,
+  .emulator-app.sidebar-expanded .student-profile-btn {
+    display: flex !important;
+    align-items: center !important;
+    gap: 10px !important;
+    justify-content: flex-start !important;
+    padding: 8px 10px !important;
+    box-sizing: border-box !important;
+    max-width: 100% !important;
+  }
+
+  .emulator-app.sidebar-collapsed .student-side-actions,
+  .emulator-app.sidebar-expanded .student-side-actions {
+    align-items: stretch !important;
+    margin-top: auto !important;
+    overflow: visible !important;
+    gap: 10px !important;
+  }
+
+  .emulator-app.sidebar-collapsed .student-profile-avatar,
+  .emulator-app.sidebar-expanded .student-profile-avatar {
+    width: 34px !important;
+    height: 34px !important;
+    min-width: 34px !important;
+    min-height: 34px !important;
+  }
+
+  /* Collapsed rail fit: keep bottom profile fully inside 56px sidebar. */
+  .reveal.delay-3 {
+    animation-delay: 0.36s;
+  }
+
+  body.dark-mode {
+    --bg-main: #0b1220;
+    --bg-surface: #111b2f;
+    --panel-border: #23324a;
+    --text-dark: #e2e8f0;
+    --text-muted: #93a4bc;
+    --brand-purple: #60a5fa;
+    --syntax-inst: #60a5fa;
+    --syntax-hex: #f59e0b;
+    --syntax-comment: #94a3b8;
+    background:
+      radial-gradient(circle at 10% 10%, rgba(37, 99, 235, 0.22), transparent 34%),
+      radial-gradient(circle at 90% 6%, rgba(245, 158, 11, 0.2), transparent 30%),
+      linear-gradient(150deg, #0b1220, #0f1a2c 42%, #0b1220 100%);
+  }
+
+  /* Main Layout */
+  .layout {
+    display: grid;
+    grid-template-columns: 1fr 2fr 1fr;
+    flex-grow: 1;
+    min-height: 0;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--panel-border) 72%, transparent);
+    gap: 1px;
+  }
+
+  .panel {
+    background: var(--bg-surface);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    transition: background-color 220ms ease, border-color 220ms ease;
+  }
+
+  .panel-header {
+    padding: 12px 15px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-muted);
+    border-bottom: 1px solid var(--panel-border);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    transition: color 220ms ease, border-color 220ms ease;
+  }
+
+  .panel-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 15px;
+  }
+    /* Hide CPU state scrollbar while keeping scroll available */
+    .layout > .panel:first-child .panel-body {
+      scrollbar-width: none !important;
+    }
+
+    .layout > .panel:first-child .panel-body::-webkit-scrollbar {
+      width: 0 !important;
+      height: 0 !important;
+    }
+
+  /* Register Sections */
+  .reg-section {
+    margin-bottom: 20px;
+  }
+
+  .reg-section-title {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 8px;
+  }
+
+  .reg-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .reg-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px;
+    background: rgba(148, 163, 184, 0.08);
+    border-radius: 4px;
+    font-size: 12px;
+    font-family: monospace;
+    border-left: 3px solid transparent;
+    transition: background-color 220ms ease, border-color 220ms ease, color 220ms ease;
+  }
+
+  .reg-row:hover {
+    background: rgba(148, 163, 184, 0.14);
+    border-left-color: var(--brand-purple);
+  }
+
+  .reg-name {
+    font-weight: 700;
+    color: var(--text-dark);
+  }
+
+  .reg-val {
+    color: var(--syntax-hex);
+    font-weight: 600;
+  }
+
+  .reg-sub {
+    color: var(--text-muted);
+    font-size: 10px;
+  }
+
+  /* Flags Grid */
+  .flags-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+
+  .flag-box {
+    background: rgba(148, 163, 184, 0.08);
+    border: 1px solid var(--panel-border);
+    border-radius: 4px;
+    padding: 8px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+
+  .flag-box:hover {
+    background: rgba(148, 163, 184, 0.14);
+    border-color: var(--brand-purple);
+  }
+
+  .flag-name {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--text-muted);
+    text-transform: uppercase;
+  }
+
+  .flag-val {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--syntax-hex);
+    margin-top: 4px;
+  }
+
+  /* Memory View */
+  .mem-empty {
+    padding: 20px;
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 12px;
+  }
+
+  /* Editor Panel */
+  .editor-wrap {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    overflow: hidden;
+    padding: 10px;
+  }
+
+  #asm-editor {
+    flex: 1;
+    font-family: 'Consolas', monospace;
+    font-size: 13px;
+    line-height: 1.6;
+    padding: 12px;
+    border: 1px solid var(--panel-border);
+    border-radius: 4px;
+    resize: none;
+    background: rgba(15, 23, 42, 0.04);
+    color: var(--text-dark);
+    margin-bottom: 10px;
+    transition: background-color 220ms ease, color 220ms ease, border-color 220ms ease;
+  }
+
+  /* CodeMirror editor overrides */
+  .CodeMirror {
+    border: 1px solid var(--panel-border);
+    border-radius: 4px;
+    font-size: 13px;
+    font-family: 'Consolas', monospace;
+    background: rgba(15, 23, 42, 0.04) !important;
+    color: var(--text-dark) !important;
+    line-height: 1.6;
+    margin-bottom: 10px;
+    transition: background-color 220ms ease, color 220ms ease, border-color 220ms ease;
+    height: 280px !important;
+  }
+
+  .CodeMirror-linenumber {
+    color: var(--text-muted);
+  }
+
+  .CodeMirror-gutters {
+    background: color-mix(in srgb, var(--bg-main) 50%, transparent);
+    border-right: 1px solid var(--panel-border);
+  }
+
+  .CodeMirror-cursor {
+    border-left-color: var(--text-dark);
+  }
+
+  body.dark-mode .CodeMirror {
+    background: rgb(20, 28, 40) !important;
+    color: var(--text-dark) !important;
+  }
+
+  body.dark-mode .CodeMirror-scroll::-webkit-scrollbar {
+    width: 12px;
+    height: 12px;
+  }
+
+  body.dark-mode .CodeMirror-scroll::-webkit-scrollbar-track {
+    background: rgb(15, 22, 33);
+  }
+
+  body.dark-mode .CodeMirror-scroll::-webkit-scrollbar-thumb {
+    background: #2e3547;
+    border-radius: 10px;
+    border: 3px solid transparent;
+    background-clip: padding-box;
+  }
+
+  body.dark-mode .CodeMirror-scroll::-webkit-scrollbar-corner,
+  body.dark-mode .CodeMirror-scrollbar-filler,
+  body.dark-mode .CodeMirror-gutter-filler {
+    background: rgb(15, 22, 33);
+  }
+
+  /* Match CPU state scrollbar to CodeMirror scrollbar styling */
+  body.dark-mode .panel-body::-webkit-scrollbar {
+    width: 12px;
+    height: 12px;
+  }
+
+  body.dark-mode .panel-body::-webkit-scrollbar-track {
+    background: rgb(15, 22, 33);
+  }
+
+  body.dark-mode .panel-body::-webkit-scrollbar-thumb {
+    background: #2e3547;
+    border-radius: 10px;
+    border: 3px solid transparent;
+    background-clip: padding-box;
+  }
+
+  /* Light mode: keep CPU state scrollbar consistent with editor styling */
+  .panel-body::-webkit-scrollbar {
+    width: 12px;
+    height: 12px;
+  }
+
+  .panel-body::-webkit-scrollbar-track {
+    background: #eef2f7;
+  }
+
+  .panel-body::-webkit-scrollbar-thumb {
+    background: #c6cfdd;
+    border-radius: 10px;
+    border: 3px solid transparent;
+    background-clip: padding-box;
+  }
+
+  body.dark-mode .CodeMirror-gutters {
+    background: rgb(15, 22, 33);
+    border-right-color: var(--panel-border);
+  }
+
+  body.dark-mode .CodeMirror-linenumber {
+    color: var(--text-muted);
+  }
+
+  /* Assembly syntax highlighting tokens */
+  .cm-asm-instruction { color: #2563eb; font-weight: 600; }
+  .cm-asm-register { color: #d97706; font-weight: 600; }
+  .cm-asm-number { color: #059669; }
+  .cm-asm-comment { color: #999; font-style: italic; }
+  .cm-asm-label { color: #2563eb; font-weight: 600; }
+  .cm-asm-directive { color: #0891b2; }
+  .cm-asm-operator { color: #475569; }
+  .cm-asm-string { color: #dc2626; }
+
+  body.dark-mode .cm-asm-instruction { color: #60a5fa; }
+  body.dark-mode .cm-asm-register { color: #fbbf24; }
+  body.dark-mode .cm-asm-number { color: #34d399; }
+  body.dark-mode .cm-asm-comment { color: #6b7280; }
+  body.dark-mode .cm-asm-label { color: #60a5fa; }
+  body.dark-mode .cm-asm-directive { color: #06b6d4; }
+  body.dark-mode .cm-asm-operator { color: #cbd5e1; }
+  body.dark-mode .cm-asm-string { color: #f87171; }
+
+  /* Dark-mode scrollbars for emulator panels */
+  body.dark-mode .panel-body::-webkit-scrollbar,
+  body.dark-mode .right-content::-webkit-scrollbar,
+  body.dark-mode .log-wrap::-webkit-scrollbar,
+  body.dark-mode .terminal::-webkit-scrollbar,
+  body.dark-mode .error-list::-webkit-scrollbar {
+    width: 12px;
+    height: 12px;
+  }
+
+  body.dark-mode .panel-body::-webkit-scrollbar-track,
+  body.dark-mode .right-content::-webkit-scrollbar-track,
+  body.dark-mode .log-wrap::-webkit-scrollbar-track,
+  body.dark-mode .terminal::-webkit-scrollbar-track,
+  body.dark-mode .error-list::-webkit-scrollbar-track {
+    background: rgb(15, 22, 33);
+  }
+
+  body.dark-mode .panel-body::-webkit-scrollbar-thumb,
+  body.dark-mode .right-content::-webkit-scrollbar-thumb,
+  body.dark-mode .log-wrap::-webkit-scrollbar-thumb,
+  body.dark-mode .terminal::-webkit-scrollbar-thumb,
+  body.dark-mode .error-list::-webkit-scrollbar-thumb {
+    background: #2e3547;
+    border-radius: 10px;
+    border: 3px solid transparent;
+    background-clip: padding-box;
+  }
+
+  body.dark-mode .panel-body,
+  body.dark-mode .right-content,
+  body.dark-mode .log-wrap,
+  body.dark-mode .terminal,
+  body.dark-mode .error-list {
+    scrollbar-width: thin;
+    scrollbar-color: #2e3547 rgb(15, 22, 33);
+  }
+
+  /* Current instruction line during execution */
+  .CodeMirror .cm-executing-line {
+    background: rgba(245, 158, 11, 0.18);
+  }
+
+  .CodeMirror-gutters .cm-executing-gutter {
+    background: rgba(245, 158, 11, 0.22);
+    color: #92400e;
+    font-weight: 700;
+  }
+
+  body.dark-mode .CodeMirror .cm-executing-line {
+    background: rgba(251, 191, 36, 0.22);
+  }
+
+  body.dark-mode .CodeMirror-gutters .cm-executing-gutter {
+    background: rgba(251, 191, 36, 0.28);
+    color: #fde68a;
+  }
+
+  /* Error console panel */
+  .editor-errors {
+    border-top: 1px solid var(--panel-border);
+    background: rgba(220, 38, 38, 0.05);
+    max-height: 0;
+    overflow: hidden;
+    transition: max-height 200ms ease;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .editor-errors.show {
+    max-height: 100px;
+  }
+
+  .error-header {
+    padding: 8px 12px;
+    font-size: 11px;
+    font-weight: 700;
+    color: #dc2626;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .error-header i {
+    font-size: 12px;
+  }
+
+  .error-list {
+    flex: 1;
+    overflow-y: auto;
+    font-family: monospace;
+    font-size: 11px;
+  }
+
+  .error-item {
+    padding: 6px 12px;
+    border-bottom: 1px solid rgba(220, 38, 38, 0.2);
+    color: var(--text-dark);
+    cursor: pointer;
+    transition: background 120ms ease;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .error-item:hover {
+    background: rgba(220, 38, 38, 0.1);
+  }
+
+  .error-item.error {
+    color: #dc2626;
+    font-weight: 600;
+  }
+
+  .error-item.warning {
+    color: #f59e0b;
+  }
+
+  .error-item.info {
+    color: #3b82f6;
+  }
+
+  .error-msg {
+    flex: 1;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .error-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+    border: 1px solid transparent;
+    white-space: nowrap;
+  }
+
+  .error-badge.rule {
+    color: #1d4ed8;
+    background: #eff6ff;
+    border-color: #bfdbfe;
+  }
+
+  body.dark-mode .error-badge.rule {
+    color: #93c5fd;
+    background: rgba(30, 58, 138, 0.4);
+    border-color: rgba(96, 165, 250, 0.5);
+  }
+
+  .error-text {
+    min-width: 0;
+  }
+
+  .error-line {
+    opacity: 0.7;
+    font-size: 10px;
+    margin-left: 12px;
+  }
+
+  body.dark-mode .editor-errors {
+    background: rgba(220, 38, 38, 0.08);
+  }
+
+  body.dark-mode .error-item {
+    border-bottom-color: rgba(220, 38, 38, 0.15);
+  }
+
+  body.dark-mode .error-item:hover {
+    background: rgba(220, 38, 38, 0.15);
+  }
+
+  /* CodeMirror lint markers */
+  .CodeMirror-lint-marker-error {
+    background-image: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAYAAAC09K7GAAAAAXNSR0IArs4c6QAAAAZiS0dEAP8A/wD/oL2nkwAAAAlwSFlzAAALEwAACxMBAJqcGAAAAAd0SU1FB9sJDhIcFmGtPIAAAAAdSURBVAjXY3hgYGAEEsCAEQsKoAEi6PlwEAGrVwIKqB/IXwAAAABJRU5ErkJggg==");
+    background-repeat: repeat-y;
+  }
+
+  .CodeMirror-lint-marker-warning {
+    background-image: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAYAAAC09K7GAAAAAXNSR0IArs4c6QAAAAZiS0dEAP8A/wD/oL2nkwAAAAlwSFlzAAALEwAACxMBAJqcGAAAAAd0SU1FB9sJDhIcFmGtPIAAAAAdSURBVAjXY3hgYGAEEsCAEQsKoAEi6PlwEAGrVwIKqB/IXwAAAABJRU5ErkJggg==");
+    background-repeat: repeat-y;
+  }
+
+  .btn-row {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+
+  .btn {
+    flex: 1;
+    padding: 8px 12px;
+    border: 1px solid var(--panel-border);
+    border-radius: 4px;
+    background: var(--bg-surface);
+    color: var(--text-dark);
+    font-weight: 600;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    font-family: 'Segoe UI', sans-serif;
+    transition: background-color 220ms ease, color 220ms ease, border-color 220ms ease;
+  }
+
+  .btn:hover {
+    background: var(--bg-main);
+    border-color: var(--brand-purple);
+  }
+
+  .btn.primary {
+    background: var(--brand-purple);
+    color: white;
+    border-color: var(--brand-purple);
+  }
+
+  .btn.primary:hover {
+    opacity: 0.9;
+  }
+
+  .editor-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 6px;
+  }
+
+  .log-wrap, .terminal {
+    border: 1px solid var(--panel-border);
+    border-radius: 4px;
+    padding: 10px;
+    font-family: monospace;
+    font-size: 11px;
+    background: rgba(15, 23, 42, 0.04);
+    margin-bottom: 10px;
+    overflow-y: auto;
+    max-height: 120px;
+    transition: background-color 220ms ease, color 220ms ease, border-color 220ms ease;
+  }
+
+  .terminal {
+    background: #0b1220;
+    color: #34d399;
+    white-space: pre-wrap;
+  }
+
+  .terminal-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 6px;
+  }
+
+  /* Tabs */
+  .tabs {
+    display: flex;
+    border-bottom: 1px solid var(--panel-border);
+    background: rgba(148, 163, 184, 0.06);
+    transition: background-color 220ms ease, border-color 220ms ease;
+  }
+
+  .tab {
+    flex: 1;
+    padding: 12px;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    transition: all 0.2s ease;
+  }
+
+  .tab:hover {
+    color: var(--brand-purple);
+  }
+
+  .tab.active {
+    color: var(--brand-purple);
+    border-bottom-color: var(--brand-purple);
+  }
+
+  .right-content {
+    flex: 1;
+    overflow-y: auto;
+    padding: 14px;
+  }
+
+  /* Modals */
+  #input-overlay, #settings-overlay {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.5);
+    z-index: 1000;
+    align-items: center;
+    justify-content: center;
+  }
+
+  #input-overlay.show, #settings-overlay.show {
+    display: flex;
+  }
+
+  #input-box, #settings-box {
+    background: var(--bg-surface);
+    border-radius: 8px;
+    padding: 24px;
+    min-width: 400px;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+  }
+
+  #settings-box h3 {
+    margin: 0 0 16px 0;
+    color: var(--text-dark);
+  }
+
+  .settings-row {
+    margin-bottom: 16px;
+  }
+
+  .settings-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-dark);
+    margin-bottom: 6px;
+  }
+
+  .settings-input {
+    width: 100%;
+    padding: 8px 12px;
+    border: 1px solid var(--panel-border);
+    border-radius: 4px;
+    font-size: 12px;
+    font-family: monospace;
+  }
+
+  .settings-note {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 6px;
+  }
+
+  .settings-footer {
+    display: flex;
+    gap: 8px;
+    justify-content: flex-end;
+    margin-top: 16px;
+  }
+
+  .settings-btn {
+    padding: 8px 16px;
+    border: 1px solid var(--panel-border);
+    border-radius: 4px;
+    background: var(--bg-surface);
+    color: var(--text-dark);
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+
+  .settings-btn:hover {
+    background: var(--bg-main);
+  }
+
+  .settings-btn.primary {
+    background: var(--brand-purple);
+    color: white;
+    border-color: var(--brand-purple);
+  }
+
+  /* Status Bar */
+  .statusbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0 20px;
+    height: 30px;
+    background: var(--bg-surface);
+    border-top: 1px solid var(--panel-border);
+    font-size: 11px;
+    color: var(--text-muted);
+    font-family: monospace;
+    transition: background-color 220ms ease, border-color 220ms ease, color 220ms ease;
+  }
+
+  .theme-icon {
+    font-size: 14px;
+    line-height: 1;
+    transition: transform 220ms ease, opacity 220ms ease;
+  }
+
+  .theme-toggle.animating .theme-icon {
+    transform: rotate(180deg) scale(0.9);
+    opacity: 0.75;
+  }
+
+    /* Enhanced Explanation & Examples Styles */
+    .step-card {
+      background: linear-gradient(135deg, #f0f4ff 0%, #f9faff 100%);
+      border: 1px solid #dbeafe;
+      border-left: 4px solid var(--brand-purple);
+      border-radius: 6px;
+      padding: 12px;
+      margin-bottom: 12px;
+      transition: all 0.2s ease;
+    }
+
+    .step-card:hover {
+      box-shadow: 0 2px 8px rgba(99, 102, 241, 0.1);
+    }
+
+    .step-card.current-explain {
+      box-shadow: 0 0 0 1px rgba(99, 102, 241, 0.25), 0 8px 22px rgba(99, 102, 241, 0.18);
+      animation: explainPulse 1.8s ease-in-out infinite;
+    }
+
+    @keyframes explainPulse {
+      0% { box-shadow: 0 0 0 1px rgba(99, 102, 241, 0.25), 0 8px 22px rgba(99, 102, 241, 0.10); }
+      50% { box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.18), 0 12px 26px rgba(99, 102, 241, 0.22); }
+      100% { box-shadow: 0 0 0 1px rgba(99, 102, 241, 0.25), 0 8px 22px rgba(99, 102, 241, 0.10); }
+    }
+
+    .step-card h3 {
+      margin: 4px 0;
+      color: var(--brand-purple);
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .step-card p {
+      margin: 6px 0 0 0;
+      color: var(--text-dark);
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    .step-card small {
+      display: block;
+      color: var(--brand-purple);
+      font-weight: 700;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 6px;
+    }
+
+    .step-list {
+      padding-left: 20px;
+      font-size: 13px;
+      line-height: 1.6;
+      color: var(--text-dark);
+    }
+
+    .step-list li {
+      margin-bottom: 10px;
+      padding: 8px 10px;
+      background: rgba(99, 102, 241, 0.08);
+      border-radius: 4px;
+      padding-left: 12px;
+    }
+
+    .step-list li strong {
+      color: var(--brand-purple);
+      font-weight: 700;
+    }
+
+    .step-entry {
+      margin-bottom: 8px;
+      padding: 8px;
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      background: var(--panel-soft);
+    }
+
+    .step-entry.current {
+      border-color: #93c5fd;
+      box-shadow: 0 0 0 1px rgba(147, 197, 253, 0.35) inset;
+    }
+
+    .step-num {
+      color: var(--text-muted);
+      font-weight: 700;
+      margin-right: 6px;
+    }
+
+    .step-instr {
+      color: var(--text-main);
+      font-weight: 700;
+    }
+
+    .example-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .example-btn {
+      padding: 8px 10px;
+      background: var(--panel-soft);
+      border: 1px solid var(--panel-border);
+      border-radius: 6px;
+      text-align: left;
+      cursor: pointer;
+      color: var(--text-main);
+      font-family: monospace;
+      font-size: 11px;
+      transition: all 0.15s ease;
+      width: 100%;
+    }
+
+    .example-btn:hover {
+      border-color: var(--syntax-hex);
+      color: var(--syntax-hex);
+      background: rgba(217, 119, 6, 0.06);
+    }
+
+    body.dark-mode .example-btn {
+      background: rgba(17, 24, 39, 0.62);
+      border-color: #2e3547;
+    }
+
+    body.dark-mode .example-btn:hover {
+      background: rgba(249, 115, 22, 0.1);
+      border-color: #f97316;
+      color: #fb923c;
+    }
+
+    .example-title {
+      font-weight: 700;
+      margin-bottom: 2px;
+      text-transform: capitalize;
+    }
+
+    .example-desc {
+      color: var(--text-muted);
+      font-size: 10px;
+    }
+
+    .explain-loading {
+      margin-top: 8px;
+      color: var(--text-muted);
+      font-size: 12px;
+      font-style: italic;
+    }
+
+    .explain-note {
+      margin-top: 10px;
+      color: var(--text-muted);
+      font-size: 12px;
+    }
+
+    .explain-action {
+      margin-top: 12px;
+      padding: 9px 14px;
+      border: 1px solid var(--brand-purple);
+      border-radius: 6px;
+      background: var(--brand-purple);
+      color: white;
+      font-weight: 600;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .explain-action:hover {
+      opacity: 0.92;
+    }
+
+    /* Instruction highlighting */
+    .inst-highlight {
+      background: #fef3c7;
+      color: var(--syntax-inst);
+      padding: 2px 4px;
+      border-radius: 3px;
+      font-weight: 600;
+    }
+
+    .reg-highlight {
+      background: #dbeafe;
+      color: var(--syntax-hex);
+      padding: 2px 4px;
+      border-radius: 3px;
+      font-weight: 600;
+    }
+
+    .num-highlight {
+      background: #e8f8ef;
+      color: #047857;
+      padding: 2px 4px;
+      border-radius: 3px;
+      font-weight: 600;
+    }
+
+    .chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      border: 1px solid transparent;
+      letter-spacing: 0.2px;
+    }
+
+    .chip-reg {
+      background: #eef2ff;
+      color: #4338ca;
+      border-color: #c7d2fe;
+    }
+
+    .chip-concept {
+      background: #fff7ed;
+      color: #9a3412;
+      border-color: #fdba74;
+    }
+
+    .chip-muted {
+      background: #f3f4f6;
+      color: var(--text-muted);
+      border-color: var(--panel-border);
+    }
+
+    @media (max-width: 1024px) {
+      .emulator-app {
+        grid-template-columns: 1fr;
+      }
+
+      .student-sidebar {
+        border-right: none;
+        border-bottom: 1px solid var(--panel-border);
+        width: 100%;
+        overflow: visible;
+        padding: 18px 10px;
+      }
+
+      .emulator-app .student-brand-title,
+      .emulator-app .student-brand-sub,
+      .emulator-app .student-profile-meta,
+      .emulator-app .student-nav span,
+      .emulator-app .profile-caret {
+        display: block;
+      }
+
+      .emulator-app .student-sidebar:hover,
+      .emulator-app .student-sidebar:focus-within {
+        width: 100%;
+        padding: 18px 10px;
+      }
+
+      .emulator-app.sidebar-collapsed .student-sidebar,
+      .emulator-app.sidebar-expanded .student-sidebar {
+        width: 100%;
+        padding: 18px 10px;
+      }
+
+      .emulator-app.sidebar-collapsed .student-brand-title,
+      .emulator-app.sidebar-collapsed .student-brand-sub,
+      .emulator-app.sidebar-collapsed .student-profile-meta,
+      .emulator-app.sidebar-collapsed .student-nav span,
+      .emulator-app.sidebar-collapsed .profile-caret,
+      .emulator-app.sidebar-expanded .student-brand-title,
+      .emulator-app.sidebar-expanded .student-brand-sub,
+      .emulator-app.sidebar-expanded .student-profile-meta,
+      .emulator-app.sidebar-expanded .student-nav span,
+      .emulator-app.sidebar-expanded .profile-caret {
+        display: block;
+      }
+
+      .emulator-app .student-nav a {
+        justify-content: flex-start;
+      }
+
+      .emulator-app .student-side-actions {
+        width: 100%;
+        align-items: stretch;
+      }
+
+      .emulator-app .student-profile-btn {
+        justify-content: flex-start;
+      }
+
+      .emulator-app .profile-menu {
+        position: static;
+        width: 100%;
+      }
+
+      .emulator-app .profile-theme-flyout {
+        top: auto;
+      }
+
+      .layout {
+        grid-template-columns: 1fr;
+      }
+    }
+</style>
+</head>
+<body class="dashboard student-theme">
+<script>
+  // Apply saved theme ASAP to avoid light-mode scrollbar flash.
+  try {
+    var savedTheme = localStorage.getItem('dashboardTheme');
+    if (savedTheme === 'dark') {
+      document.body.classList.add('dark-mode');
+    }
+  } catch (e) {}
+</script>
+<!-- Logout confirmation modal -->
+<div id="confirmModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="modal-box">
+    <h3 id="modalTitle" class="modal-title">Sign Out?</h3>
+    <p id="modalBody" class="modal-body">Are you sure you want to sign out?</p>
+    <div class="modal-actions">
+      <button id="modalCancelBtn" class="ghost-btn" type="button">Cancel</button>
+      <button id="modalConfirmBtn" class="solid-btn" type="button" style="background:linear-gradient(120deg,#ef4444,#dc2626);">Sign Out</button>
+    </div>
+  </div>
+</div>
+<div class="student-app emulator-app sidebar-collapsed">
+<div id="sharedSidebarMount" data-active-page="emulator" style="display: contents;"></div>
+<div class="emulator-main">
+<div id="input-overlay">
+  <div id="input-box">
+    <h3 style="margin: 0 0 12px 0; color: var(--text-dark);">Enter Input</h3>
+    <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 12px;" id="input-prompt">enter a number:</div>
+    <input type="text" id="input-field" value="" autocomplete="off" spellcheck="false" style="width: 100%; padding: 8px 12px; border: 1px solid var(--panel-border); border-radius: 4px; font-size: 12px; margin-bottom: 12px;"/>
+    <div style="display: flex; gap: 8px; justify-content: flex-end;">
+      <button id="input-ok" onclick="resolveInput()" class="btn primary" style="flex: 0 1 auto; padding: 8px 16px;">OK</button>
+    </div>
+  </div>
+</div>
+
+<div class="layout">
+  <div class="panel reveal delay-1">
+    <div class="panel-header"><span>CPU State</span><span style="color: var(--brand-purple);" id="ip-display">IP: 0100h</span></div>
+    <div class="panel-body">
+      <div class="reg-section">
+        <div class="reg-section-title">general purpose</div>
+        <div class="reg-list">
+          <div class="reg-row" id="r-AX"><span class="reg-name">AX</span><span class="reg-val" id="v-AX">0000h</span><span class="reg-sub" id="s-AX">AH=00 AL=00</span></div>
+          <div class="reg-row" id="r-BX"><span class="reg-name">BX</span><span class="reg-val" id="v-BX">0000h</span><span class="reg-sub" id="s-BX">BH=00 BL=00</span></div>
+          <div class="reg-row" id="r-CX"><span class="reg-name">CX</span><span class="reg-val" id="v-CX">0000h</span><span class="reg-sub" id="s-CX">CH=00 CL=00</span></div>
+          <div class="reg-row" id="r-DX"><span class="reg-name">DX</span><span class="reg-val" id="v-DX">0000h</span><span class="reg-sub" id="s-DX">DH=00 DL=00</span></div>
+        </div>
+      </div>
+      <div class="reg-section">
+        <div class="reg-section-title">index &amp; pointer</div>
+        <div class="reg-list">
+          <div class="reg-row" id="r-SI"><span class="reg-name">SI</span><span class="reg-val" id="v-SI">0000h</span></div>
+          <div class="reg-row" id="r-DI"><span class="reg-name">DI</span><span class="reg-val" id="v-DI">0000h</span></div>
+          <div class="reg-row" id="r-SP"><span class="reg-name">SP</span><span class="reg-val" id="v-SP">FFFEh</span></div>
+          <div class="reg-row" id="r-BP"><span class="reg-name">BP</span><span class="reg-val" id="v-BP">0000h</span></div>
+        </div>
+      </div>
+      <div class="reg-section">
+        <div class="reg-section-title">Flags</div>
+        <div class="flags-grid">
+          <div class="flag-box" id="f-ZF"><div class="flag-name">ZF</div><div class="flag-val" id="fv-ZF">0</div></div>
+          <div class="flag-box" id="f-CF"><div class="flag-name">CF</div><div class="flag-val" id="fv-CF">0</div></div>
+          <div class="flag-box" id="f-SF"><div class="flag-name">SF</div><div class="flag-val" id="fv-SF">0</div></div>
+          <div class="flag-box" id="f-OF"><div class="flag-name">OF</div><div class="flag-val" id="fv-OF">0</div></div>
+          <div class="flag-box" id="f-PF"><div class="flag-name">PF</div><div class="flag-val" id="fv-PF">0</div></div>
+          <div class="flag-box" id="f-DF"><div class="flag-name">DF</div><div class="flag-val" id="fv-DF">0</div></div>
+        </div>
+      </div>
+      <div class="reg-section">
+        <div class="reg-section-title">Memory</div>
+        <div id="mem-view"><div class="mem-empty">no writes yet</div></div>
+      </div>
+    </div>
+  </div>
+  <div class="panel reveal delay-2">
+    <div class="panel-header"><span>Assembly Editor</span><span style="color: var(--text-muted);">emu8086 syntax</span></div>
+    <div class="editor-wrap">
+      <div id="asm-editor"></div>
+      <div class="editor-errors" id="editor-errors">
+        <div class="error-header">
+          <i class="fa-solid fa-circle-exclamation"></i>
+          <span id="error-count">0 issues</span>
+        </div>
+        <div class="error-list" id="error-list"></div>
+      </div>
+      <div class="btn-row">
+        <button class="btn primary" id="btn-run" onclick="runFull()">▶ Run</button>
+        <button class="btn" id="btn-step" onclick="stepOnce()">⟳ Step</button>
+        <button class="btn" id="btn-reset" onclick="resetAll()">↻ Reset</button>
+      </div>
+      <div class="editor-label">Execution Log</div>
+      <div class="log-wrap" id="log"></div>
+      <div class="terminal-label">▶ Program Output</div>
+      <div class="terminal" id="terminal"><span style="color: var(--text-muted);">-- output will appear here --</span></div>
+    </div>
+  </div>
+  <div class="panel reveal delay-3">
+    <div class="tabs">
+      <div class="tab active" onclick="switchTab('steps',this)">Steps</div>
+      <div class="tab" onclick="switchTab('explain',this)">Explain</div>
+      <div class="tab" onclick="switchTab('examples',this)">Examples</div>
+    </div>
+    <div class="right-content" id="tab-steps"><div id="step-list" style="color: var(--text-muted); font-family: monospace; font-size: 11px;">no execution yet.</div></div>
+    <div class="right-content" id="tab-explain" style="display:none"><div id="explain-list"><div class="step-card explain-empty"><small>AI Tutor</small><h3>Step mode explanations</h3><p>Click <strong>Step</strong> to get per-instruction explanations here.</p></div></div></div>
+    <div class="right-content" id="tab-examples" style="display:none"><div class="example-list" id="example-list"></div></div>
+  </div>
+</div>
+<div class="statusbar reveal delay-2">
+  <div>8086 Emulator — Assembly Lab</div>
+  <div>IP: <span id="sb-ip">0100h</span></div>
+  <div>Steps: <span id="sb-steps">0</span></div>
+  <div>Memory Writes: <span id="sb-mem">0</span></div>
+</div>
+</div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/codemirror.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/mode/clike/clike.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/addon/edit/matchbrackets.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/addon/lint/lint.min.js"></script>
+
+<script>
+  // Assembly syntax validator for real-time error detection
+  function validateAssemblySyntax(code) {
+    const errors = [];
+    const lines = code.split('\n');
+    const usedLabels = new Set();
+    const definedLabels = new Set();
+    const validInstructions = /^(mov|xchg|lea|add|adc|sub|sbb|cmp|inc|dec|neg|mul|imul|div|idiv|and|or|xor|test|not|shl|sal|shr|sar|rol|ror|push|pop|pushf|popf|jmp|je|jz|jne|jnz|jg|jge|jl|jle|ja|jae|jb|jbe|jo|jno|js|jns|jp|jnp|jcxz|loop|loope|loopz|loopne|loopnz|call|ret|retn|int|iret|hlt|nop|clc|stc|cld|std|cli|sti|cbw|cwd|xlat|in|out|wait|lahf|sahf)$/i;
+    const validRegisters = /^(ax|bx|cx|dx|si|di|sp|bp|ip|ah|al|bh|bl|ch|cl|dh|dl|ds|es|ss|cs|flags|cf|pf|af|zf|sf|of|df|if|tf|nt|iopl|vm|rf|ac|id)$/i;
+    
+    // Instructions that require exactly 2 operands
+    const twoOp = ['MOV', 'ADD', 'ADC', 'SUB', 'SBB', 'CMP', 'TEST', 'AND', 'OR', 'XOR', 'LEA', 'XCHG', 'SHL', 'SAL', 'SHR', 'SAR', 'ROL', 'ROR'];
+    // Instructions that require exactly 1 operand
+    const oneOp = ['PUSH', 'POP', 'INC', 'DEC', 'NOT', 'NEG', 'MUL', 'IMUL', 'DIV', 'IDIV', 'JMP', 'CALL', 'INT', 'IN', 'OUT', 'JE', 'JNE', 'JZ', 'JNZ', 'JG', 'JL', 'JGE', 'JLE', 'JA', 'JB', 'JAE', 'JBE', 'JO', 'JNO', 'JS', 'JNS', 'JP', 'JNP', 'JCXZ', 'LOOP', 'LOOPE', 'LOOPZ', 'LOOPNE', 'LOOPNZ'];
+    // Instructions that require 0 operands
+    const zeroOp = ['HLT', 'NOP', 'RET', 'RETN', 'IRET', 'CLI', 'STI', 'CLC', 'STC', 'CLD', 'STD', 'LAHF', 'SAHF', 'PUSHF', 'POPF', 'WAIT', 'CBW', 'CWD', 'XLAT'];
+    
+    lines.forEach((line, lineNum) => {
+      const trimmed = line.replace(/;.*$/, '').trim();
+      if (!trimmed) return;
+      
+      // Check for label definition
+      const labelMatch = trimmed.match(/^([\.]?[a-zA-Z_]\w*):(.*)$/);
+      if (labelMatch) {
+        const nm = labelMatch[1].toLowerCase();
+        definedLabels.add(nm);
+        // Normalize: also register name without leading dot for local labels
+        if (nm.startsWith('.')) definedLabels.add(nm.slice(1));
+        const rest = labelMatch[2].trim();
+        if (!rest) return;
+      }
+      
+      // Check for data declaration (label db/dw pattern)
+      const dataMatch = trimmed.match(/^([\.]?[a-zA-Z_]\w*)\s+(db|dw|dd|dq)\b/i);
+      if (dataMatch) {
+        const nm = dataMatch[1].toLowerCase();
+        definedLabels.add(nm);
+        if (nm.startsWith('.')) definedLabels.add(nm.slice(1));
+        return; // data declarations are OK
+      }
+      
+      // Split into tokens
+      const tokens = (labelMatch ? labelMatch[2] : trimmed)
+        .match(/("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\S+)/g) || [];
+      
+      if (tokens.length === 0) return;
+      
+      const inst = tokens[0].toUpperCase();
+      
+      // Check for directive (directives are OK with any format)
+      if (/^(include|org|\.model|\.stack|\.data|\.code|end|db|dw|dd|dq)$/i.test(inst)) {
+        if (inst === 'end' && tokens[1]) {
+          usedLabels.add(tokens[1].toLowerCase());
+        }
+        return;
+      }
+      
+      // Check if it's a valid instruction
+      if (!validInstructions.test(inst)) {
+        // Check if it's a valid identifier (might be a label reference)
+        if (!/^[a-zA-Z_]\w*$/.test(inst)) {
+          errors.push({
+            line: lineNum,
+            message: `Unknown instruction: "${inst}"`,
+            severity: 'error'
+          });
+        }
+        return;
+      }
+      
+      // Validate operand count for REAL instructions
+      const operandText = tokens.slice(1).join(' ').trim();
+      const operands = operandText
+        ? operandText.split(',').map(o => o.trim()).filter(Boolean)
+        : [];
+      const operandCount = operands.length;
+      
+      // Two-operand instructions
+      if (twoOp.includes(inst)) {
+        if (operandCount < 2) {
+          errors.push({
+            line: lineNum,
+            message: `${inst} requires 2 operands, found ${operandCount}`,
+            severity: 'error'
+          });
+          return;
+        } else if (operandCount > 2) {
+          errors.push({
+            line: lineNum,
+            message: `${inst} requires 2 operands, found ${operandCount}`,
+            severity: 'error'
+          });
+          return;
+        }
+      }
+      
+      // One-operand instructions
+      else if (oneOp.includes(inst)) {
+        if (operandCount < 1) {
+          errors.push({
+            line: lineNum,
+            message: `${inst} requires 1 operand, found ${operandCount}`,
+            severity: 'error'
+          });
+          return;
+        } else if (operandCount > 1 && !inst.match(/^J/)) {
+          const fullOperand = tokens.slice(1).join(' ');
+          if (!fullOperand.includes('[')) {
+            errors.push({
+              line: lineNum,
+              message: `${inst} requires 1 operand, found ${operandCount}`,
+              severity: 'error'
+            });
+            return;
+          }
+        }
+      }
+      
+      // Zero-operand instructions
+      else if (zeroOp.includes(inst)) {
+        if (operandCount > 0) {
+          errors.push({
+            line: lineNum,
+            message: `${inst} takes no operands, found ${operandCount}`,
+            severity: 'error'
+          });
+          return;
+        }
+      }
+      
+      // Collect label references for later validation
+      if (operands.length) {
+        operands.forEach(op => {
+          const cleaned = op.replace(/^offset\s+/i, '');
+          if (/^(0x[0-9a-f]+|[0-9a-f]+h|[01]+b|-?[0-9]+|'[^']')$/i.test(cleaned)) {
+            return;
+          }
+
+          // Avoid false label hits from numeric literals inside memory refs, e.g. [0300h].
+          let match;
+          const refPattern = /(^|[^0-9A-Za-z_])([A-Za-z_]\w*)/g;
+          while ((match = refPattern.exec(cleaned)) !== null) {
+            const name = match[2].toLowerCase();
+            if (validRegisters.test(name)) continue;
+            if (['byte', 'word', 'dword', 'qword', 'ptr', 'offset'].includes(name)) continue;
+            usedLabels.add(name);
+          }
+        });
+      }
+    });
+    
+    // Check for undefined labels
+    usedLabels.forEach(label => {
+      if (!definedLabels.has(label) && label !== 'start') {
+        const lineNum = lines.findIndex(l => l.toLowerCase().includes(label));
+        if (lineNum >= 0) {
+          errors.push({
+            line: lineNum,
+            message: `Undefined label: "${label}"`,
+            severity: 'warning'
+          });
+        }
+      }
+    });
+    
+    return mergeRuleBasedEditorIssues(code, errors);
+  }
+
+  function mergeRuleBasedEditorIssues(code, syntaxErrors) {
+    const base = Array.isArray(syntaxErrors) ? syntaxErrors.slice() : [];
+    if (typeof window.analyzeRuleIssues !== 'function') {
+      return base;
+    }
+
+    const seen = new Set(base.map(item => {
+      const line = typeof item.line === 'number' ? item.line : 0;
+      return `${line}|${item.severity}|${item.message}`;
+    }));
+
+    const ruleIssues = window.analyzeRuleIssues(code) || [];
+    ruleIssues.forEach(item => {
+      const lineZeroBased = Math.max(0, (Number(item.line) || 1) - 1);
+      const severity = item.severity === 'error' ? 'error' : 'warning';
+      const merged = {
+        line: lineZeroBased,
+        message: String(item.message || 'Rule check issue'),
+        severity,
+        source: 'rule'
+      };
+      const key = `${merged.line}|${merged.severity}|${merged.message}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        base.push(merged);
+      }
+    });
+
+    return base;
+  }
+
+  // CodeMirror linter function
+  function assemblyLinter(code) {
+    const errors = validateAssemblySyntax(code);
+    return errors.map(err => ({
+      from: CodeMirror.Pos(err.line, 0),
+      to: CodeMirror.Pos(err.line),
+      message: err.message,
+      severity: err.severity
+    }));
+  }
+
+  // Error console management
+  let currentErrors = [];
+  
+  function updateErrorConsole(errors) {
+    currentErrors = errors;
+    const panel = document.getElementById('editor-errors');
+    const errorList = document.getElementById('error-list');
+    const errorCount = document.getElementById('error-count');
+    
+    if (errors.length === 0) {
+      panel.classList.remove('show');
+      errorCount.textContent = '0 issues';
+      errorList.innerHTML = '';
+      return;
+    }
+    
+    const errorCount_val = errors.filter(e => e.severity === 'error').length;
+    const warningCount = errors.filter(e => e.severity === 'warning').length;
+    const totalStr = errorCount_val > 0 
+      ? `${errorCount_val} error${errorCount_val !== 1 ? 's' : ''}${warningCount > 0 ? ', ' + warningCount + ' warning' + (warningCount !== 1 ? 's' : '') : ''}`
+      : `${warningCount} warning${warningCount !== 1 ? 's' : ''}`;
+    
+    errorCount.textContent = totalStr;
+    
+    errorList.innerHTML = errors.map((err, idx) => {
+      const line = typeof err.line === 'number'
+        ? err.line
+        : (err.from && typeof err.from.line === 'number' ? err.from.line : 0);
+      const source = String(err.source || '').toLowerCase();
+      const isRuleIssue = source === 'rule' || /^\s*\[rule\]/i.test(String(err.message || ''));
+      const cleanMessage = isRuleIssue
+        ? String(err.message || '').replace(/^\s*\[rule\]\s*/i, '')
+        : String(err.message || '');
+      const badgeHtml = isRuleIssue ? '<span class="error-badge rule">Rule</span>' : '';
+
+      return `
+      <div class="error-item ${err.severity}" onclick="focusErrorLine(${line})">
+        <div class="error-msg">${badgeHtml}<span class="error-text">${escH(cleanMessage)}</span></div>
+        <div class="error-line">Line ${line + 1}</div>
+      </div>
+    `;
+    }).join('');
+    
+    panel.classList.add('show');
+  }
+
+  function focusErrorLine(lineNum) {
+    if (cmEditor) {
+      cmEditor.setCursor(lineNum, 0);
+      cmEditor.focus();
+    }
+  }
+
+  // Define custom x86 assembly syntax highlighting mode
+  CodeMirror.defineMode('x86-asm', function() {
+    const instructions = /^(mov|xchg|lea|add|adc|sub|sbb|cmp|inc|dec|neg|mul|imul|div|idiv|and|or|xor|test|not|shl|sal|shr|sar|rol|ror|push|pop|pushf|popf|jmp|je|jz|jne|jnz|jg|jge|jl|jle|ja|jae|jb|jbe|jo|jno|js|jns|jp|jnp|jcxz|loop|loope|loopz|loopne|loopnz|call|ret|retn|int|iret|hlt|nop|clc|stc|cld|std|cli|sti|cbw|cwd|xlat|in|out|wait|lahf|sahf)\b/i;
+    const registers = /^(ax|bx|cx|dx|si|di|sp|bp|ip|ah|al|bh|bl|ch|cl|dh|dl|ds|es|ss|cs|flags|cf|pf|af|zf|sf|of|df|if|tf|nt|iopl|vm|rf|ac|id)\b/i;
+    const directives = /^(include|org|\.model|\.stack|\.data|\.code|end|define_|emu8086|db|dw|dd|dq|byte|word|dword|qword)/i;
+    const keywords = /^(start|loop_|exit|main|subroutine)/i;
+
+    return {
+      startState: function() {
+        return { inString: false, inComment: false };
+      },
+      token: function(stream, state) {
+        // Handle comments
+        if (stream.match(/^;.*$/)) {
+          return 'asm-comment';
+        }
+
+        // Handle strings  
+        if (stream.match(/^'([^'\\]|\\.)*'/)) {
+          return 'asm-string';
+        }
+        if (stream.match(/^"([^"\\]|\\.)*"/)) {
+          return 'asm-string';
+        }
+
+        // Handle numbers (hex, binary, decimal)
+        if (stream.match(/^(0x[0-9a-f]+|[0-9a-f]+h|[01]+b|[0-9]+)\b/i)) {
+          return 'asm-number';
+        }
+
+        // Handle labels (word:)
+        if (stream.match(/^[a-zA-Z_]\w*:/)) {
+          return 'asm-label';
+        }
+
+        // Handle directives
+        if (stream.match(directives)) {
+          return 'asm-directive';
+        }
+
+        // Handle instructions
+        if (stream.match(instructions)) {
+          return 'asm-instruction';
+        }
+
+        // Handle registers
+        if (stream.match(registers)) {
+          return 'asm-register';
+        }
+
+        // Handle keywords
+        if (stream.match(keywords)) {
+          return 'asm-label';
+        }
+
+        // Handle operators and brackets
+        if (stream.match(/^[[\](){}+\-*/=,]/)) {
+          return 'asm-operator';
+        }
+
+        // Skip whitespace
+        if (stream.eatSpace()) return null;
+
+        // Default: move forward
+        stream.next();
+        return null;
+      }
+    };
+  });
+
+  // Initialize CodeMirror for assembly editor
+  let cmEditor = null;
+  let currentExecLine = null;
+  document.addEventListener('DOMContentLoaded', function() {
+    const editorDiv = document.getElementById('asm-editor');
+    if (editorDiv) {
+      cmEditor = CodeMirror(editorDiv, {
+        lineNumbers: true,
+        lineWrapping: true,
+        indentUnit: 2,
+        tabSize: 2,
+        indentWithTabs: true,
+        theme: 'eclipse',
+        mode: 'x86-asm',
+        value: "; write 8086 / emu8086 assembly here\n\ninclude 'emu8086.inc'\norg 100h\n\nstart:\n  MOV AX, 5\n  MOV BX, 3\n  ADD AX, BX\n  HLT\n\nend start",
+        viewportMargin: 50,
+        matchBrackets: true,
+        autoCloseBrackets: true,
+        highlightSelectionMatches: { showToken: /\b/, annotateScrollbar: false },
+        lint: {
+          getAnnotations: function(code) {
+            return assemblyLinter(code);
+          },
+          async: false
+        }
+      });
+
+      // Update error console on change
+      cmEditor.on('change', function() {
+        const code = cmEditor.getValue();
+        const errors = validateAssemblySyntax(code);
+        updateErrorConsole(errors);
+      });
+
+      // Initial validation
+      const initialCode = cmEditor.getValue();
+      const initialErrors = validateAssemblySyntax(initialCode);
+      updateErrorConsole(initialErrors);
+
+      // Apply dark mode if it's already active
+      const isDarkMode = document.body.classList.contains('dark-mode');
+      if (isDarkMode) {
+        cmEditor.setOption('theme', 'eclipse');
+      }
+    }
+    
+    // Populate examples tab with sample programs
+    populateExamplesTab();
+  });
+
+  // Helper function to get editor value
+  function getEditorValue() {
+    return cmEditor ? cmEditor.getValue() : '';
+  }
+
+  function clearExecutionLineHighlight() {
+    if (!cmEditor || currentExecLine === null) return;
+    cmEditor.removeLineClass(currentExecLine, 'background', 'cm-executing-line');
+    cmEditor.removeLineClass(currentExecLine, 'gutter', 'cm-executing-gutter');
+    currentExecLine = null;
+  }
+
+  function highlightExecutionLine(lineNum) {
+    if (!cmEditor || typeof lineNum !== 'number' || lineNum < 0) return;
+    clearExecutionLineHighlight();
+    currentExecLine = lineNum;
+    cmEditor.addLineClass(lineNum, 'background', 'cm-executing-line');
+    cmEditor.addLineClass(lineNum, 'gutter', 'cm-executing-gutter');
+    cmEditor.scrollIntoView({ line: lineNum, ch: 0 }, 80);
+  }
+
+  window.highlightExecutionLine = highlightExecutionLine;
+  window.clearExecutionLineHighlight = clearExecutionLineHighlight;
+
+  // Helper function to set editor value
+  function setEditorValue(code) {
+    if (cmEditor) {
+      cmEditor.setValue(code);
+      // Re-validate
+      const errors = validateAssemblySyntax(code);
+      updateErrorConsole(errors);
+    }
+  }
+
+  const EMULATOR_SHARED_SIDEBAR_KEY = 'sharedSidebarCollapsed';
+
+  function setEmulatorSidebarState(collapsed) {
+    const app = document.querySelector('.emulator-app');
+    const toggleButton = document.getElementById('sidebar-toggle');
+    const toggleIcon = document.getElementById('sidebar-toggle-icon');
+
+    if (!app || !toggleButton || !toggleIcon) {
+      return;
+    }
+
+    app.classList.toggle('sidebar-collapsed', collapsed);
+    app.classList.toggle('sidebar-expanded', !collapsed);
+    toggleButton.setAttribute('aria-pressed', collapsed ? 'false' : 'true');
+    toggleButton.setAttribute('aria-label', collapsed ? 'Expand sidebar' : 'Collapse sidebar');
+    toggleButton.setAttribute('title', collapsed ? 'Expand sidebar' : 'Collapse sidebar');
+    toggleIcon.className = collapsed ? 'fa-solid fa-angles-right' : 'fa-solid fa-angles-left';
+    const stateValue = collapsed ? 'true' : 'false';
+    localStorage.setItem(EMULATOR_SHARED_SIDEBAR_KEY, stateValue);
+    localStorage.setItem('emulatorSidebarCollapsed', stateValue);
+    localStorage.setItem('studentDashboardSidebarCollapsed', stateValue);
+  }
+
+  function toggleEmulatorSidebar() {
+    const app = document.querySelector('.emulator-app');
+    if (!app) {
+      return;
+    }
+
+    if (typeof closeProfileMenu === 'function') {
+      closeProfileMenu();
+    }
+    const collapsed = app.classList.contains('sidebar-collapsed');
+    setEmulatorSidebarState(!collapsed);
+  }
+
+  (function initEmulatorSidebar() {
+    const savedState =
+      localStorage.getItem(EMULATOR_SHARED_SIDEBAR_KEY) ||
+      localStorage.getItem('emulatorSidebarCollapsed') ||
+      localStorage.getItem('studentDashboardSidebarCollapsed');
+    const shouldCollapse = savedState === null ? true : savedState === 'true';
+    setEmulatorSidebarState(shouldCollapse);
+  })();
+</script>
+
+  <!-- Supabase Client -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.29.0/dist/umd/supabase.min.js"></script>
+  <script>
+    const SUPABASE_URL = 'https://vrjzqlqhvaphzbbtwlsw.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZyanpxbHFodmFwaHpiYnR3bHN3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMDk1NDksImV4cCI6MjA5NzY4NTU0OX0.B_XlitzoiOm1gQYGHVK2d0CC68UvjtN-RjvVLS1CAsI';
+    window.supabase = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  </script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-auth.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-firestore.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-storage.js"></script>
+  <script src="firebase-config.js"></script>
+  <script src="js/shared-sidebar.js"></script>
+  <script src="js/dashboard.js"></script>
+<script src="js/8086-emulator.js?v=20260405-3"></script>
+</body>
+</html>

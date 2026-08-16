@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Student Dashboard | AssemblyLab</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <link rel="stylesheet" href="css/dashboard.css">
+  <link rel="stylesheet" href="css/shared-sidebar.css">
+</head>
+
+<body class="dashboard student-theme" data-role="student">
+  <!-- Confirmation modal -->
+  <div id="confirmModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-box">
+      <h3 id="modalTitle" class="modal-title">Sign Out?</h3>
+      <p id="modalBody" class="modal-body">Are you sure you want to sign out?</p>
+      <div class="modal-actions">
+        <button id="modalCancelBtn" class="ghost-btn" type="button">Cancel</button>
+        <button id="modalConfirmBtn" class="solid-btn" type="button"
+          style="background:linear-gradient(120deg,#ef4444,#dc2626);">Sign Out</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="student-app emulator-app sidebar-collapsed">
+    <div id="sharedSidebarMount" data-active-page="dashboard" style="display: contents;"></div>
+
+    <main class="student-main">
+      <section class="student-hero card reveal delay-1">
+        <p class="eyebrow">Learning Command Center</p>
+        <h1 id="welcomeName">Welcome back, Student</h1>
+        <p id="welcomeLine" class="hero-copy">
+          Continue your 8086 journey with guided drills, emulator practice, and quiz checkpoints.
+        </p>
+        <div class="hero-actions">
+          <a href="emulator.html" class="action-btn primary">Practice in Emulator</a>
+          <a href="studentQuiz.html" class="action-btn secondary">Start Quiz</a>
+        </div>
+      </section>
+
+      <section class="student-stats reveal delay-2">
+        <article class="student-stat card">
+          <div class="student-stat-top">
+            <p>Practice Sessions</p>
+            <span class="pill pill--green">Weekly</span>
+          </div>
+          <h2 id="stat1">--</h2>
+          <span class="student-stat-hint">Loading your activity...</span>
+        </article>
+        <article class="student-stat card">
+          <div class="student-stat-top">
+            <p>Quiz Accuracy</p>
+            <span class="pill">Target 90%</span>
+          </div>
+          <h2 id="stat2">--</h2>
+          <span class="student-stat-hint">Loading graded results...</span>
+        </article>
+        <article class="student-stat card">
+          <div class="student-stat-top">
+            <p>Topic Focus</p>
+            <span class="pill pill--red">Priority</span>
+          </div>
+          <h2 id="stat3">--</h2>
+          <span class="student-stat-hint">Analyzing your weak areas...</span>
+        </article>
+      </section>
+
+      <section class="student-grid reveal delay-2">
+        <article class="student-panel card">
+          <div class="panel-head">
+            <h3>Next Steps</h3>
+            <a href="emulator.html">Open</a>
+          </div>
+          <ul class="task-list">
+            <li>
+              <strong>Loading recommendations...</strong>
+              <span>Your next steps will appear after metrics are ready.</span>
+            </li>
+          </ul>
+        </article>
+
+        <article class="student-panel card">
+          <div class="panel-head">
+            <h3>Recent Activity</h3>
+            <span class="tag">Today</span>
+          </div>
+          <div class="timeline">
+            <div>
+              <p>Loading recent activity...</p>
+              <span>Please wait</span>
+            </div>
+          </div>
+        </article>
+
+        <!-- Teacher Role Request Panel -->
+        <article class="student-panel card">
+          <div class="panel-head">
+            <h3>Request Teacher Role</h3>
+            <i class="fas fa-chalkboard-user"></i>
+          </div>
+          <p class="panel-desc" style="color: var(--muted); font-size: 0.88rem; line-height: 1.5; margin: 10px 0 16px;">
+            Want to manage classes, create quizzes, and review student progress? Submit a request to become a teacher.
+          </p>
+          <button id="submitTeacherRequestBtn" class="solid-btn" style="width: 100%;" type="button">
+            Submit Role Request
+          </button>
+          <div id="requestStatusMessage" class="request-status-msg hidden"></div>
+        </article>
+      </section>
+    </main>
+  </div>
+
+  <!-- Supabase Client -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.29.0/dist/umd/supabase.min.js"></script>
+  <script>
+    const SUPABASE_URL = 'https://vrjzqlqhvaphzbbtwlsw.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZyanpxbHFodmFwaHpiYnR3bHN3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMDk1NDksImV4cCI6MjA5NzY4NTU0OX0.B_XlitzoiOm1gQYGHVK2d0CC68UvjtN-RjvVLS1CAsI';
+    window.supabase = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  </script>
+  <script src="js/shared-sidebar.js"></script>
+  <script src="js/dashboard.js"></script>
+</body>
+
+</html>

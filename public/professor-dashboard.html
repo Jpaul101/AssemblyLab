@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Teacher Dashboard | AssemblyLab</title>
+  <link rel="stylesheet" href="css/dashboard.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <style>
+    .dash-skeleton-stack { display: grid; gap: 8px; margin-top: 8px; }
+    .dash-skeleton-card { border: 1px solid var(--border); border-radius: 12px; padding: 10px; background: color-mix(in srgb, var(--surface) 94%, var(--accent)); }
+    .dash-skeleton-line {
+      height: 10px;
+      border-radius: 999px;
+      background: linear-gradient(100deg,
+        color-mix(in srgb, var(--surface) 85%, var(--accent)) 20%,
+        color-mix(in srgb, var(--surface) 70%, #fff) 45%,
+        color-mix(in srgb, var(--surface) 85%, var(--accent)) 70%);
+      background-size: 220% 100%;
+      animation: dashShimmer 1.1s linear infinite;
+      margin-top: 8px;
+    }
+    .dash-skeleton-line:first-child { margin-top: 0; }
+    .dash-skeleton-line.w-80 { width: 80%; }
+    .dash-skeleton-line.w-55 { width: 55%; }
+    .dash-skeleton-line.w-40 { width: 40%; }
+    @keyframes dashShimmer {
+      0% { background-position: 120% 0; }
+      100% { background-position: -120% 0; }
+    }
+  </style>
+</head>
+<body class="dashboard student-theme professor-theme" data-role="professor">
+   <!-- Confirmation modal -->
+   <div id="confirmModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+     <div class="modal-box">
+       <h3 id="modalTitle" class="modal-title">Sign Out?</h3>
+       <p id="modalBody" class="modal-body">Are you sure you want to sign out?</p>
+       <div class="modal-actions">
+         <button id="modalCancelBtn" class="ghost-btn" type="button">Cancel</button>
+         <button id="modalConfirmBtn" class="solid-btn" type="button" style="background:linear-gradient(120deg,#ef4444,#dc2626);">Sign Out</button>
+       </div>
+     </div>
+   </div>
+
+   <div class="student-app emulator-app dashboard-dynamic professor-app">
+    <div id="sharedSidebarMount" data-active-page="dashboard" style="display: contents;"></div>
+
+     <main class="student-main">
+     <section class="hero-panel reveal">
+       <p class="eyebrow">Assessment Workflow Hub</p>
+       <h1 id="welcomeName">Welcome back, Professor</h1>
+      <p id="welcomeLine" class="hero-copy">
+        Create and publish quizzes, track submissions, complete manual reviews, and use results to guide your next lesson.
+      </p>
+      <div class="hero-actions">
+        <a href="teacherQuiz-create.html" class="action-btn primary">Create Quiz</a>
+        <a href="teacherQuiz.html" class="action-btn secondary">View Assessments</a>
+      </div>
+    </section>
+
+    <section class="stats-grid reveal delay-1">
+      <article class="stat-card">
+        <p>Active Students</p>
+        <h2 id="stat1">--</h2>
+        <span>Loading class activity...</span>
+      </article>
+      <article class="stat-card">
+        <p>Class Average</p>
+        <h2 id="stat2">--</h2>
+        <span>Loading graded submissions...</span>
+      </article>
+      <article class="stat-card">
+        <p>Pending Manual Reviews</p>
+        <h2 id="stat3">--</h2>
+        <span>Loading pending queue...</span>
+      </article>
+    </section>
+
+    <section class="content-grid reveal delay-2">
+      <article class="panel-card">
+        <div class="panel-head">
+          <h3>Workflow Priorities</h3>
+          <a href="teacherQuiz.html">Open</a>
+        </div>
+        <div class="dash-skeleton-stack" aria-live="polite">
+          <div class="dash-skeleton-card"><div class="dash-skeleton-line w-55"></div><div class="dash-skeleton-line w-80"></div><div class="dash-skeleton-line w-40"></div></div>
+          <div class="dash-skeleton-card"><div class="dash-skeleton-line w-55"></div><div class="dash-skeleton-line w-80"></div><div class="dash-skeleton-line w-40"></div></div>
+        </div>
+      </article>
+
+      <article class="panel-card">
+        <div class="panel-head">
+          <h3>Assessment Feed</h3>
+          <span class="tag">Updated</span>
+        </div>
+        <div class="dash-skeleton-stack" aria-live="polite">
+          <div class="dash-skeleton-card"><div class="dash-skeleton-line w-55"></div><div class="dash-skeleton-line w-80"></div><div class="dash-skeleton-line w-40"></div></div>
+          <div class="dash-skeleton-card"><div class="dash-skeleton-line w-55"></div><div class="dash-skeleton-line w-80"></div><div class="dash-skeleton-line w-40"></div></div>
+        </div>
+      </article>
+    </section>
+    </main>
+  </div>
+
+  <!-- Supabase Client -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.29.0/dist/umd/supabase.min.js"></script>
+  <script>
+    const SUPABASE_URL = 'https://vrjzqlqhvaphzbbtwlsw.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZyanpxbHFodmFwaHpiYnR3bHN3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMDk1NDksImV4cCI6MjA5NzY4NTU0OX0.B_XlitzoiOm1gQYGHVK2d0CC68UvjtN-RjvVLS1CAsI';
+    window.supabase = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  </script>
+  <script>
+    // Prevent unapproved professors from accessing the dashboard using Supabase
+    (async function checkProfessorApproval() {
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session || !session.user) return;
+        const { data: profile } = await supabase
+          .from('user_profiles')
+          .select('role, approved')
+          .eq('id', session.user.id)
+          .maybeSingle();
+if (profile && (profile.role === 'teacher' || profile.role === 'professor') && profile.approved === false) {
+          window.location.href = 'teacher-pending.html';
+        }
+      } catch (e) {
+        console.warn('Approval check error:', e);
+      }
+    })();
+  </script>
+  <script src="js/shared-sidebar.js"></script>
+  <script src="js/dashboard.js"></script>
+</body>
+</html>

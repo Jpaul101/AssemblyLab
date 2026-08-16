@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Assembly Lab - Take Quiz</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="css/dashboard.css">
+  <link rel="stylesheet" href="css/shared-sidebar.css">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    /* Theme variables and transitions */
+    :root {
+      --bg-main: #f8fafc;
+      --surface: #ffffff;
+      --ink: #0f172a;
+      --muted: #64748b;
+      --accent: #4f46e5;
+      --border: #e6edf3;
+      --transition-fast: 180ms cubic-bezier(.2,.9,.2,1);
+    }
+
+    body.dark-mode {
+      --bg-main: #0b1220;
+      --surface: #0b1220;
+      --ink: #e6eef8;
+      --muted: #94a3b8;
+      --accent: #7c3aed;
+      --border: #122032;
+    }
+
+    /* smooth theme transitions */
+    body, main, article, .bg-white, #qtActionBar, #submitCard { transition: background-color var(--transition-fast), color var(--transition-fast); }
+    /* Theme-aware compact sizing for quiz-take page */
+    :root {
+      --qt-font-small: 12px;
+      --qt-font-regular: 13px;
+      --qt-badge-size: 24px;
+    }
+
+    body { background: var(--bg-main, #f8fafc); }
+    .hidden { display: none !important; }
+
+    /* Containers and cards */
+    section[id^="take"] .bg-white,
+    main .bg-white { background: var(--surface, #fff); color: var(--ink, #0f172a); border: 1px solid var(--border, #e6edf3); }
+    .max-w-3xl, .max-w-4xl { max-width: 960px; }
+    .text-2xl { font-size: 18px; }
+
+    /* Timer and progress compact and theme-aware */
+    #takeCountdown { font-size: 16px; color: var(--ink, #0f172a); }
+    #progressText, .text-xs { font-size: var(--qt-font-small); color: var(--muted, #64748b); }
+    #progressBar { background: var(--accent, #4f46e5) !important; }
+
+    /* Loading / Ready screen text should use theme ink/muted so dark mode is readable */
+    #takeLoadingScreen .bg-white, #takeReadyScreen .bg-white { background: var(--surface, #111827); color: var(--ink, #0f172a); }
+    #takeLoadingScreen h1, #takeReadyScreen h2, #takeReadyTitle { color: var(--ink, #0f172a); }
+    #takeLoadingScreen p, #takeReadyScreen p, #takeReadyMeta { color: var(--muted, #64748b); }
+
+    /* Ensure countdown and progress remain visible in dark-mode */
+    body.dark-mode #takeLoadingScreen .bg-white,
+    body.dark-mode #takeReadyScreen .bg-white,
+    body.dark-mode main .bg-white { background: var(--surface, #0b1220); color: var(--ink, #e6eef8); }
+    body.dark-mode #takeLoadingScreen p, body.dark-mode #takeReadyScreen p, body.dark-mode #takeReadyMeta { color: color-mix(in srgb, var(--muted, #94a3b8) 80%, transparent); }
+
+    /* Question header and badge sizing */
+    #questionNumberBadge { width: var(--qt-badge-size); height: var(--qt-badge-size); font-size: 12px; }
+    #questionType, #questionPoints { font-size: 12px; color: var(--muted, #64748b); }
+    #questionPrompt { font-size: 15px; }
+
+    /* Code block, options, and inputs */
+    #questionCodeBlock { padding: 8px; font-size: 12px; }
+    #shortAnswerInput { height: 90px; padding: 6px; font-size: 13px; }
+
+    /* Buttons smaller and consistent */
+    #prevBtn, #saveBtn, #nextBtn, #submitBtn { font-size: 12px; padding: 5px 8px; border-radius: 8px; }
+
+    /* Make cards slightly tighter */
+    .rounded-xl.p-4, .rounded-xl.p-5, .rounded-xl.p-6 { padding: 10px; }
+
+    /* Further compact rules to avoid vertical scrolling on quiz-take */
+    #questionPrompt { font-size: 14px; margin-bottom: 6px; }
+    #questionCodeBlock { max-height: 90px; }
+    #shortAnswerInput { height: 70px; }
+    #questionNumberBadge { width: 24px; height: 24px; font-size: 11px; }
+    #questionPrompt { line-height: 1.15; }
+
+    /* Compact option cards */
+    #choiceOptions { font-size: 14px; }
+    #choiceOptions > * { padding: 8px 10px; }
+    #choiceOptions .choice-label { padding: 8px 10px; }
+    #choiceOptions input[type="radio"], #choiceOptions input[type="checkbox"] { transform: scale(0.95); }
+
+    /* Keep action bar visible: fixed at bottom on small viewports */
+    #qtActionBar { position: sticky; bottom: 12px; z-index: 40; }
+    /* Theme toggle button (inline by default - can be placed in header / timer bar) */
+    #themeToggle { width: 40px; height: 40px; border-radius: 9999px; border: none; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; z-index: 80; background: var(--surface); box-shadow: 0 6px 18px rgba(2,6,23,0.08); transition: transform 220ms ease, background-color var(--transition-fast); }
+    #themeToggle .icon { width: 18px; height: 18px; display: block; }
+    /* sun / moon layers inside SVG are toggled via body.dark-mode */
+    svg .sun { transform-origin: 12px 12px; transition: transform 360ms cubic-bezier(.2,.9,.2,1), opacity 240ms ease; }
+    svg .moon { transform-origin: 12px 12px; transition: transform 360ms cubic-bezier(.2,.9,.2,1), opacity 240ms ease; opacity: 0; transform: scale(0.7) translateX(4px); }
+    body.dark-mode #themeToggle { background: rgba(255,255,255,0.04); transform: rotate(12deg); }
+    body.dark-mode svg .sun { opacity: 0; transform: scale(0.6) rotate(-20deg); }
+    body.dark-mode svg .moon { opacity: 1; transform: scale(1) translateX(0); }
+
+    /* Ensure modal content always follows theme variables for readable text */
+    .modal-content { background: var(--surface) !important; color: var(--ink) !important; }
+    body.dark-mode .modal-content { background: var(--surface) !important; color: var(--ink) !important; }
+    /* Force readable text for common modal text elements; avoid overriding button colors */
+    .modal-content h1, .modal-content h2, .modal-content h3, .modal-content p, .modal-content .confirm-text, .modal-content .result-message, .modal-content .result-score {
+      color: var(--ink) !important;
+      background: transparent !important;
+      opacity: 1 !important;
+      mix-blend-mode: normal !important;
+      filter: none !important;
+    }
+
+    /* Entry animations */
+    .anim-enter { opacity: 0; transform: translateY(8px) scale(0.995); }
+    .anim-enter.anim-show { opacity: 1; transform: translateY(0) scale(1); transition: transform 360ms cubic-bezier(.2,.9,.2,1), opacity 260ms ease; }
+    .choice-item { opacity: 0; transform: translateY(6px); }
+    .choice-item.show { opacity: 1; transform: translateY(0); transition: transform 320ms cubic-bezier(.2,.9,.2,1), opacity 260ms ease; }
+
+    /* Dark-mode readability overrides for Tailwind color utility classes used on this page */
+    body.dark-mode .text-slate-900 { color: var(--ink) !important; }
+    body.dark-mode .text-slate-800, body.dark-mode .text-slate-700, body.dark-mode .text-slate-600, body.dark-mode .text-slate-500 { color: var(--muted) !important; }
+    body.dark-mode .bg-slate-50 { background: rgba(255,255,255,0.02) !important; }
+    body.dark-mode .bg-slate-100 { background: rgba(255,255,255,0.03) !important; }
+    body.dark-mode .bg-slate-200 { background: rgba(255,255,255,0.035) !important; }
+    body.dark-mode .border-slate-200 { border-color: rgba(255,255,255,0.06) !important; }
+    body.dark-mode .bg-white { background: color-mix(in srgb, var(--surface) 80%, rgba(255,255,255,0.02) 20%) !important; color: var(--ink) !important; }
+    /* Ensure choice labels and prompts use readable ink */
+    body.dark-mode .font-medium.text-slate-700, body.dark-mode #questionPrompt, body.dark-mode #questionPoints, body.dark-mode #questionType { color: var(--ink) !important; }
+    /* Code block: ensure readable contrast */
+    body.dark-mode #questionCodeBlock { background: #071022 !important; color: #e6eef8 !important; }
+    @media (max-width: 980px), (max-height: 800px) {
+      #qtActionBar {
+        position: fixed !important;
+        left: 10px;
+        right: 10px;
+        bottom: 10px;
+        padding: 6px 8px !important;
+        border-radius: 10px;
+        box-shadow: 0 8px 20px rgba(2,6,23,0.08);
+      }
+      #submitCard { position: fixed; left: 10px; right: 10px; bottom: 64px; z-index: 39; padding: 10px; }
+      main.max-w-4xl { padding-bottom: 110px; }
+      /* Make navigation buttons easier to tap */
+      #prevBtn, #nextBtn { padding: 10px 14px !important; font-size: 14px; }
+      #nextBtn { min-width: 92px; }
+
+      /* Floating Next FAB removed - using action bar buttons instead */
+      #questionNavigator { display: none; }
+      article.bg-white { margin-bottom: 8px; }
+    }
+    /* Confetti styles */
+    #confettiContainer { position: fixed; inset: 0; pointer-events: none; z-index: 10010; overflow: hidden; }
+    .confetti-piece { position: absolute; width: 10px; height: 16px; transform-origin: center; opacity: 0.95; will-change: transform, opacity; }
+    @keyframes confetti-drop {
+      0% { transform: translate3d(0,-10vh,0) rotate(0deg); opacity: 1; }
+      100% { transform: translate3d(0,110vh,0) rotate(720deg); opacity: 0.85; }
+    }
+    @keyframes confetti-sway {
+      0% { transform: translateX(0); }
+      50% { transform: translateX(24px); }
+      100% { transform: translateX(0); }
+    }
+  </style>
+</head>
+<body class="dashboard student-theme min-h-screen">
+  <script>
+    // Apply saved dashboard theme immediately; default to following system
+    (function(){
+      try {
+        const saved = localStorage.getItem('dashboardTheme');
+        const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        if (saved === 'dark') {
+          document.body.classList.add('dark-mode');
+        } else if (saved === 'light') {
+          document.body.classList.remove('dark-mode');
+        } else {
+          // null or 'system' -> follow OS
+          if (prefersDark) document.body.classList.add('dark-mode'); else document.body.classList.remove('dark-mode');
+        }
+      } catch (e) { /* ignore */ }
+    })();
+  </script>
+  
+  <script>
+    (function () {
+      function initToggle() {
+        var toggle = document.getElementById('themeToggle');
+        if (!toggle) return;
+        var svg = toggle.querySelector('svg');
+        var sun = svg ? svg.querySelector('.sun') : null;
+        var moon = svg ? svg.querySelector('.moon') : null;
+        var mql = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
+        var prefListener = null;
+
+        function applyVisual(dark) {
+          try {
+            if (sun) {
+              sun.style.opacity = dark ? '0' : '1';
+              sun.style.transform = dark ? 'scale(0.6) rotate(-20deg)' : 'scale(1) rotate(0deg)';
+            }
+            if (moon) {
+              moon.style.opacity = dark ? '1' : '0';
+              moon.style.transform = dark ? 'scale(1) translateX(0)' : 'scale(0.7) translateX(4px)';
+            }
+          } catch (e) { /* ignore */ }
+        }
+
+        function applyMode(mode) {
+          var isDark = false;
+          try {
+            if (mode === 'dark') {
+              document.body.classList.add('dark-mode');
+              isDark = true;
+            } else if (mode === 'light') {
+              document.body.classList.remove('dark-mode');
+              isDark = false;
+            } else {
+              // system
+              isDark = !!(mql && mql.matches);
+              document.body.classList.toggle('dark-mode', isDark);
+            }
+                // Also sync on root element and modal containers to be robust
+                try { document.documentElement.classList.toggle('dark-mode', isDark); } catch (e) {}
+                try {
+                  ['confirmSubmitModal','resultModal'].forEach(function(id){
+                    try {
+                      var m = document.getElementById(id);
+                      if (!m) return;
+                      // ensure inner content uses CSS variables for color/background
+                      var inner = m.querySelector(':scope > div:not(.absolute)') || m.querySelector('div:last-child');
+                      if (inner) {
+                        inner.style.background = 'var(--surface)';
+                        inner.style.color = 'var(--ink)';
+                        inner.classList.toggle('dark-mode', isDark);
+                      }
+                    } catch(e) {}
+                  });
+                } catch(e) {}
+                applyVisual(isDark);
+          } catch (e) { /* ignore */ }
+        }
+
+        function setStoredMode(mode) {
+          try { localStorage.setItem('dashboardTheme', mode); } catch (e) {}
+        }
+
+        function startListeningSystem(mode) {
+          if (!mql) return;
+          if (mode === 'system') {
+            if (!prefListener) {
+              prefListener = function (ev) { applyMode('system'); };
+              if (mql.addEventListener) mql.addEventListener('change', prefListener); else if (mql.addListener) mql.addListener(prefListener);
+            }
+          } else {
+            if (prefListener) {
+              if (mql.removeEventListener) mql.removeEventListener('change', prefListener); else if (mql.removeListener) mql.removeListener(prefListener);
+              prefListener = null;
+            }
+          }
+        }
+
+        // Initialize mode from storage (default to 'system' when not explicitly set)
+        var stored = null;
+        try { stored = localStorage.getItem('dashboardTheme'); } catch (e) { stored = null; }
+        var initialMode = stored || 'system';
+        applyMode(initialMode);
+        startListeningSystem(initialMode);
+
+        // Cycle modes on click: light -> dark -> system -> light
+        var modes = ['light', 'dark', 'system'];
+        toggle.addEventListener('click', function () {
+          var cur = null;
+          try { cur = localStorage.getItem('dashboardTheme') || 'system'; } catch (e) { cur = 'system'; }
+          var idx = modes.indexOf(cur);
+          var next = modes[(idx + 1) % modes.length];
+          setStoredMode(next);
+          applyMode(next);
+          startListeningSystem(next);
+          // small pulse animation
+          toggle.style.transform = 'scale(0.96)';
+          setTimeout(function(){ toggle.style.transform = ''; }, 160);
+        });
+      }
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initToggle);
+      } else {
+        initToggle();
+      }
+    })();
+  </script>
+  <section id="takeLoadingScreen" class="max-w-3xl mx-auto p-6 md:p-10">
+    <div class="bg-white border border-slate-200 rounded-2xl p-8 text-center">
+      <h1 class="text-2xl font-bold text-slate-900">Preparing Quiz...</h1>
+      <p class="text-slate-600 mt-2">Please wait while we load your quiz.</p>
+      <div class="mt-6 h-2 bg-slate-200 rounded-full overflow-hidden">
+        <div class="h-full bg-indigo-600 w-1/2 animate-pulse"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="takeReadyScreen" class="max-w-3xl mx-auto p-6 md:p-10 hidden">
+    <div class="bg-white border border-slate-200 rounded-2xl p-8 text-center">
+      <h2 id="takeReadyTitle" class="text-2xl font-bold text-slate-900">Quiz is ready</h2>
+      <p id="takeReadyMeta" class="text-slate-600 mt-2">Click start when you are ready.</p>
+      <button id="takeStartBtn" type="button" class="mt-6 px-8 py-3 rounded-xl bg-indigo-600 text-white font-semibold hover:bg-indigo-700">Start Quiz</button>
+    </div>
+  </section>
+
+  <section id="takeTimerBar" class="max-w-4xl mx-auto px-4 md:px-8 pb-2 hidden">
+    <div class="bg-white border border-slate-200 rounded-xl p-3 flex items-center justify-between">
+      <span class="text-xs font-bold text-slate-500 uppercase tracking-widest">Time Remaining</span>
+      <div class="flex items-center gap-3">
+        <span id="takeCountdown" class="text-lg font-bold text-slate-900">--:--</span>
+        <button id="themeToggle" aria-label="Toggle dark mode" title="Toggle theme" class="p-1">
+          <svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <g class="sun" style="transition: transform 360ms cubic-bezier(.2,.9,.2,1), opacity 240ms ease;">
+              <circle cx="12" cy="12" r="4" fill="#FFD166"></circle>
+              <g stroke="#FFB703" stroke-width="1.2" stroke-linecap="round">
+                <line x1="12" y1="2" x2="12" y2="4" />
+                <line x1="12" y1="20" x2="12" y2="22" />
+                <line x1="2" y1="12" x2="4" y2="12" />
+                <line x1="20" y1="12" x2="22" y2="12" />
+                <line x1="4.9" y1="4.9" x2="6.3" y2="6.3" />
+                <line x1="17.7" y1="17.7" x2="19.1" y2="19.1" />
+                <line x1="4.9" y1="19.1" x2="6.3" y2="17.7" />
+                <line x1="17.7" y1="6.3" x2="19.1" y2="4.9" />
+              </g>
+            </g>
+            <g class="moon" style="transition: transform 360ms cubic-bezier(.2,.9,.2,1), opacity 240ms ease; opacity:0; transform: scale(0.7) translateX(4px);">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" fill="#CBD5E1"/>
+            </g>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Hidden compatibility nodes required by student-quiz.js -->
+  <div class="hidden" aria-hidden="true">
+    <div id="loadingState"></div>
+    <div id="errorState"></div>
+    <div id="errorMessage"></div>
+    <button id="retryLoadBtn" type="button"></button>
+    <div id="emptyState"></div>
+    <div id="joinState"></div>
+    <div id="pastResultsSection"></div>
+    <div id="pastResultsList"></div>
+    <div id="pastResultsCount"></div>
+    <div id="quizMetaBar"></div>
+    <div id="quizTitle"></div>
+    <div id="quizSubtitle"></div>
+    <span id="currentQuestion"></span>
+    <span id="totalQuestions"></span>
+    <button id="reloadQuizBtn" type="button"></button>
+    <button id="leaveQuizBtn" type="button"></button>
+    <button id="joinWithCodeBtn" type="button"></button>
+    <button id="joinWithLinkBtn" type="button"></button>
+    <input id="quizCodeInput" />
+    <input id="quizLinkInput" />
+    <div id="joinFeedback"></div>
+    <div id="assignedQuizList"></div>
+    <div id="assignedCount"></div>
+    <div id="studentNameChip"></div>
+    <div id="studentAvatar"></div>
+  </div>
+
+  <main class="max-w-4xl mx-auto p-4 md:p-8">
+    <section id="quizWorkspace" class="space-y-4 hidden">
+      <div class="bg-white rounded-xl border border-slate-200 p-4">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-bold text-slate-500 uppercase tracking-widest">Progress</span>
+          <span id="progressText" class="text-xs font-semibold text-slate-600">0 of 0 answered</span>
+        </div>
+        <div class="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
+          <div id="progressBar" class="bg-indigo-600 h-full" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <div id="questionNavigator" class="hidden"></div>
+
+      <article class="bg-white rounded-xl border border-slate-200 p-5 md:p-7">
+        <div class="flex items-center gap-3 mb-4">
+          <span id="questionNumberBadge" class="w-8 h-8 flex items-center justify-center bg-indigo-50 text-indigo-600 font-bold rounded-lg text-sm">1</span>
+          <span id="questionType" class="text-xs font-black text-slate-400 uppercase tracking-widest">Question</span>
+          <span id="questionPoints" class="ml-auto text-xs font-semibold text-slate-400">1 point</span>
+        </div>
+        <h2 id="questionPrompt" class="text-xl font-bold text-slate-900 mb-6 leading-snug"></h2>
+        <pre id="questionCodeBlock" class="hidden bg-slate-900 text-slate-100 rounded-lg p-4 text-sm overflow-auto mb-6"></pre>
+        <div id="choiceOptions" class="space-y-3"></div>
+        <div id="shortAnswerWrap" class="hidden">
+          <textarea id="shortAnswerInput" placeholder="Type your answer..." class="w-full h-36 bg-slate-50 border border-slate-200 rounded-lg p-3 text-sm"></textarea>
+        </div>
+      </article>
+
+      <div id="qtActionBar" class="bg-white rounded-xl border border-slate-200 p-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+        <button id="prevBtn" class="px-5 py-2.5 bg-slate-100 text-slate-700 rounded-lg font-semibold" type="button">Previous</button>
+        <div class="flex gap-2 justify-end items-center">
+          <div id="autosaveIndicator" class="text-sm text-slate-500 px-2 py-1 rounded">Saved</div>
+          <button id="nextBtn" class="px-6 py-2.5 bg-indigo-600 text-white rounded-lg font-semibold" type="button">Next</button>
+        </div>
+      </div>
+
+      <div id="submitCard" class="hidden bg-white rounded-xl border border-slate-200 p-6 text-center">
+        <p id="submitSummary" class="text-slate-600 mb-4">You can still go back before final submission.</p>
+        <button id="submitBtn" class="px-8 py-3 bg-emerald-600 text-white rounded-lg font-bold" type="button">Submit Quiz</button>
+      </div>
+    </section>
+  </main>
+
+    <!-- Confetti container (animated pieces inserted via JS) -->
+    <div id="confettiContainer" aria-hidden="true"></div>
+
+  <!-- Confirm submit modal -->
+  <div id="confirmSubmitModal" class="hidden fixed inset-0 flex items-center justify-center" style="z-index:1000;">
+    <div class="absolute inset-0 bg-black/40" style="z-index:1000;" onclick="(function(){document.getElementById('confirmSubmitModal')?.classList.add('hidden');})()"></div>
+    <div class="bg-white dark:bg-[#081026] rounded-xl p-6 max-w-lg w-full mx-4 modal-content" style="z-index:1001; position:relative; background:var(--surface); color:var(--ink);">
+      <h3 class="text-lg font-bold text-slate-900 dark:text-slate-100 mb-2">Confirm submission</h3>
+      <p class="confirm-text text-slate-600 dark:text-slate-300 mb-4">Are you sure?</p>
+      <div class="flex justify-end gap-3">
+        <button class="confirm-cancel px-4 py-2 rounded bg-slate-100 dark:bg-transparent text-slate-700" type="button">Cancel</button>
+        <button class="confirm-proceed px-4 py-2 rounded bg-rose-600 text-white" type="button">Submit Anyway</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Result modal -->
+  <div id="resultModal" class="hidden fixed inset-0 flex items-center justify-center" style="z-index:1000;">
+    <div class="absolute inset-0 bg-black/40" style="z-index:1000;" onclick="(function(){document.getElementById('resultModal')?.classList.add('hidden');})()"></div>
+    <div class="bg-white dark:bg-[#061022] rounded-xl p-6 max-w-md w-full mx-4 text-center modal-content" style="z-index:1001; position:relative; background:var(--surface); color:var(--ink);">
+      <h3 class="text-xl font-bold text-slate-900 dark:text-slate-100 mb-2">Quiz Result</h3>
+      <div class="text-3xl font-extrabold result-score text-slate-900 dark:text-slate-50 mb-2">0 / 0</div>
+      <p class="result-message text-slate-600 dark:text-slate-300 mb-4">Your score</p>
+      <div class="flex justify-center gap-3">
+        <button class="result-close px-4 py-2 rounded bg-indigo-600 text-white" type="button">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Floating Next FAB removed - navigation via action bar buttons -->
+
+  <script>
+    // This page is the dedicated quiz-taking page.
+    window.__QUIZ_TAKE_MODE = true;
+
+    (function () {
+      const loadingScreen = document.getElementById("takeLoadingScreen");
+      const readyScreen = document.getElementById("takeReadyScreen");
+      const readyTitle = document.getElementById("takeReadyTitle");
+      const readyMeta = document.getElementById("takeReadyMeta");
+      const startBtn = document.getElementById("takeStartBtn");
+      const timerBar = document.getElementById("takeTimerBar");
+      const countdownEl = document.getElementById("takeCountdown");
+
+      let timerId = null;
+
+      function formatRemaining(totalSeconds) {
+        const safe = Math.max(0, totalSeconds);
+        const hh = String(Math.floor(safe / 3600)).padStart(2, "0");
+        const mm = String(Math.floor((safe % 3600) / 60)).padStart(2, "0");
+        const ss = String(safe % 60).padStart(2, "0");
+        return hh + ":" + mm + ":" + ss;
+      }
+
+      function startCountdown(durationMinutes) {
+        const totalSeconds = Math.max(60, Math.floor((Number(durationMinutes) || 60) * 60));
+        let remaining = totalSeconds;
+
+        if (timerBar) timerBar.classList.remove("hidden");
+        if (countdownEl) countdownEl.textContent = formatRemaining(remaining);
+
+        if (timerId) {
+          clearInterval(timerId);
+          timerId = null;
+        }
+
+        timerId = setInterval(function () {
+          remaining -= 1;
+          if (countdownEl) countdownEl.textContent = formatRemaining(remaining);
+
+          if (remaining <= 0) {
+            clearInterval(timerId);
+            timerId = null;
+            if (window.StudentQuiz && typeof window.StudentQuiz.submit === "function") {
+              window.StudentQuiz.submit();
+            }
+          }
+        }, 1000);
+      }
+
+      function resumeCountdownFrom(startedAtMsValue, durationMinutes) {
+        try {
+          const totalSeconds = Math.max(60, Math.floor((Number(durationMinutes) || 60) * 60));
+          const elapsed = Math.max(0, Math.floor((Date.now() - (Number(startedAtMsValue) || Date.now())) / 1000));
+          let remaining = Math.max(0, totalSeconds - elapsed);
+
+          if (timerBar) timerBar.classList.remove('hidden');
+          if (countdownEl) countdownEl.textContent = (function formatRemainingLocal(sec) {
+            const hh = String(Math.floor(sec / 3600)).padStart(2, '0');
+            const mm = String(Math.floor((sec % 3600) / 60)).padStart(2, '0');
+            const ss = String(sec % 60).padStart(2, '0');
+            return hh + ':' + mm + ':' + ss;
+          })(remaining);
+
+          if (timerId) { clearInterval(timerId); timerId = null; }
+
+          timerId = setInterval(function () {
+            remaining -= 1;
+            if (countdownEl) countdownEl.textContent = (function formatRemainingLocal(sec) {
+              const hh = String(Math.floor(sec / 3600)).padStart(2, '0');
+              const mm = String(Math.floor((sec % 3600) / 60)).padStart(2, '0');
+              const ss = String(sec % 60).padStart(2, '0');
+              return hh + ':' + mm + ':' + ss;
+            })(Math.max(0, remaining));
+
+            if (remaining <= 0) {
+              clearInterval(timerId);
+              timerId = null;
+              if (window.StudentQuiz && typeof window.StudentQuiz.submit === 'function') {
+                window.StudentQuiz.submit();
+              }
+            }
+          }, 1000);
+        } catch (e) { console.warn('resumeCountdownFrom error', e); }
+      }
+
+      function showLoading() {
+        if (loadingScreen) loadingScreen.classList.remove("hidden");
+        if (readyScreen) readyScreen.classList.add("hidden");
+      }
+
+      function showReady() {
+        if (loadingScreen) loadingScreen.classList.add("hidden");
+        if (readyScreen) readyScreen.classList.remove("hidden");
+      }
+
+      window.__QUIZ_TAKE_HOOKS = {
+        prepareStart: function (quiz, startFn) {
+          // If a saved draft exists for this quiz, auto-start and resume the timer
+          var resumedAutomatically = false;
+          try {
+            for (var i = 0; i < localStorage.length; i++) {
+              var key = localStorage.key(i);
+              try {
+                var raw = localStorage.getItem(key);
+                if (!raw) continue;
+                var payload = JSON.parse(raw);
+                if (payload && payload.quizId === quiz.id) {
+                  const params = new URLSearchParams(window.location.search);
+                  const overrideDuration = Number(params.get("duration") || 0);
+                  const teacherDuration = Number(quiz && quiz.durationMinutes ? quiz.durationMinutes : 0);
+                  const duration = overrideDuration > 0 ? overrideDuration : (teacherDuration > 0 ? teacherDuration : 60);
+                  // hide loading/ready and begin session
+                  if (loadingScreen) loadingScreen.classList.add('hidden');
+                  if (readyScreen) readyScreen.classList.add('hidden');
+                  startFn();
+                  resumeCountdownFrom(payload.startedAtMs || Date.now(), duration);
+                  resumedAutomatically = true;
+                  break;
+                }
+              } catch (e) { /* ignore parse errors */ }
+            }
+          } catch (e) { /* ignore localStorage errors */ }
+
+          if (!resumedAutomatically) {
+            showReady();
+          }
+          if (readyTitle) {
+            readyTitle.textContent = quiz && quiz.title ? quiz.title : "Quiz is ready";
+          }
+          if (readyMeta) {
+            const count = quiz && quiz.questions ? quiz.questions.length : 0;
+            const params = new URLSearchParams(window.location.search);
+            const overrideDuration = Number(params.get("duration") || 0);
+            const teacherDuration = Number(quiz && quiz.durationMinutes ? quiz.durationMinutes : 0);
+            const duration = overrideDuration > 0 ? overrideDuration : (teacherDuration > 0 ? teacherDuration : 60);
+            readyMeta.textContent = count + " question" + (count === 1 ? "" : "s") + " • " + duration + " minutes. Click Start Quiz when ready.";
+          }
+          if (startBtn) {
+            startBtn.onclick = function () {
+              const params = new URLSearchParams(window.location.search);
+              const overrideDuration = Number(params.get("duration") || 0);
+              const teacherDuration = Number(quiz && quiz.durationMinutes ? quiz.durationMinutes : 0);
+              const duration = overrideDuration > 0 ? overrideDuration : (teacherDuration > 0 ? teacherDuration : 60);
+
+              if (loadingScreen) loadingScreen.classList.add("hidden");
+              if (readyScreen) readyScreen.classList.add("hidden");
+                    // If there's a saved draft for this quiz, auto-resume so users don't lose time
+                    var resumed = false;
+                    try {
+                      for (var i = 0; i < localStorage.length; i++) {
+                        var key = localStorage.key(i);
+                        try {
+                          var raw = localStorage.getItem(key);
+                          if (!raw) continue;
+                          var payload = JSON.parse(raw);
+                          if (payload && payload.quizId === quiz.id) {
+                            // resume using saved startedAtMs
+                            startFn();
+                            resumeCountdownFrom(payload.startedAtMs || Date.now(), duration);
+                            resumed = true;
+                            break;
+                          }
+                        } catch (e) { /* ignore parse errors */ }
+                      }
+                    } catch (e) { /* ignore localStorage access errors */ }
+
+                    if (!resumed) {
+                      startFn();
+                      startCountdown(duration);
+                    }
+            };
+          }
+        }
+      };
+
+      showLoading();
+    })();
+  </script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-auth.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-firestore.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-storage.js"></script>
+  <script src="firebase-config.js"></script>
+  <script>
+    // Ensure main content has enough bottom padding so fixed action bar doesn't cover choices
+    (function () {
+      function adjustQuizBottomPadding() {
+        try {
+          var main = document.querySelector('main.max-w-4xl');
+          var action = document.getElementById('qtActionBar');
+          var submit = document.getElementById('submitCard');
+          if (!main) return;
+          var actionH = action ? Math.ceil(action.getBoundingClientRect().height) : 0;
+          var submitH = 0;
+          if (submit && !submit.classList.contains('hidden')) {
+            submitH = Math.ceil(submit.getBoundingClientRect().height) + 8;
+          }
+          // compute current CSS padding-bottom so we don't reduce an existing larger value
+          var computedPad = 0;
+          try {
+            var cs = window.getComputedStyle(main);
+            computedPad = parseInt(cs.paddingBottom, 10) || 0;
+          } catch (e) { computedPad = 0; }
+
+          // If both submit and action are visible and fixed, we need the sum of their heights
+          var needed = 24; // base breathing room
+          if (submitH) needed += submitH + 8;
+          if (actionH) needed += actionH + 8;
+
+          var pad = Math.max(needed, computedPad);
+          main.style.paddingBottom = pad + 'px';
+        } catch (e) { console.warn('adjustQuizBottomPadding error', e); }
+      }
+
+      window.addEventListener('resize', adjustQuizBottomPadding);
+      window.addEventListener('orientationchange', adjustQuizBottomPadding);
+      // run shortly after load and a bit later for fonts/images
+      setTimeout(adjustQuizBottomPadding, 50);
+      setTimeout(adjustQuizBottomPadding, 350);
+
+      var submit = document.getElementById('submitCard');
+      if (submit && typeof MutationObserver !== 'undefined') {
+        new MutationObserver(function () { adjustQuizBottomPadding(); }).observe(submit, { attributes: true, attributeFilter: ['class', 'style'] });
+      }
+
+      // Also adjust after question navigation (buttons may change height)
+      document.addEventListener('click', function (e) {
+        if (e.target && (e.target.id === 'nextBtn' || e.target.id === 'prevBtn' || e.target.id === 'saveBtn')) {
+          setTimeout(adjustQuizBottomPadding, 60);
+        }
+      });
+    })();
+  </script>
+  <script src="js/student-quiz.js"></script>
+</body>
+</html>

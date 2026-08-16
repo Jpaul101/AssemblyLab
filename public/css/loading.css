@@ -1,0 +1,48 @@
+/* Shared loading overlay styles */
+.loading-overlay {
+  /* Cover the full viewport and center content */
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* Use the theme surface so overlay matches dark/light themes */
+  background: var(--surface, rgba(255,255,255,0.06));
+  /* Ensure overlay sits above page content */
+  z-index: 9999;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 180ms ease-in-out;
+}
+.loading-overlay.active {
+  opacity: 1;
+  pointer-events: auto;
+}
+.loading-overlay .loading-card {
+  background: color-mix(in srgb, var(--surface, #fff) 96%, rgba(0,0,0,0.06));
+  color: var(--ink, #0f172a);
+  padding: 20px 24px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  box-shadow: 0 12px 40px rgba(2,6,23,0.45);
+  min-width: 280px;
+  max-width: 640px;
+}
+
+/* Ensure the main content container is the containing block for the overlay */
+.student-main { position: relative; }
+.loading-overlay .spinner {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 4px solid rgba(0,0,0,0.08);
+  border-top-color: var(--accent, #4f46e5);
+  animation: spin 1s linear infinite;
+}
+.loading-overlay .loading-text {
+  font-weight: 600;
+  font-size: 15px;
+}
+@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }

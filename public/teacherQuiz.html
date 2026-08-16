@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Quiz Home | AssemblyLab</title>
+  <link rel="stylesheet" href="css/dashboard.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <style>
+    :root {
+      /* Blue System Theme */
+      --blue-primary: #2563eb;
+      --blue-primary-hover: #1d4ed8;
+      --blue-dark: #1e3a8a;
+      --blue-light-bg: #eff6ff;
+      --blue-accent-subtle: #dbeafe;
+      --blue-border: #cbd5e1;
+      
+      --surface-card: #ffffff;
+      --text-dark: #0f172a;
+      --text-muted: #64748b;
+      
+      /* Status Colors */
+      --status-draft: #f59e0b;
+      --status-ongoing: #10b981;
+      --status-closed: #64748b;
+      --status-pending: #8b5cf6;
+    }
+
+    /* Main container padding inside sidebar grid */
+    .student-main {
+      padding: 24px 32px 60px;
+      overflow-y: auto;
+      box-sizing: border-box;
+      width: 100%;
+      min-width: 0;
+    }
+
+    /* =========================================================
+       1. RESPONSIVE HERO PANEL
+       ========================================================= */
+    body.professor-theme .hero-panel,
+    .hero-panel {
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 50%, #2563eb 100%);
+      border-radius: 20px;
+      padding: 24px 28px;
+      color: #ffffff;
+      margin-bottom: 20px;
+      box-shadow: 0 10px 25px rgba(37, 99, 235, 0.2);
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 8px;
+      width: 100%;
+      box-sizing: border-box;
+    }
+
+    .hero-panel .eyebrow {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: #93c5fd;
+      margin: 0;
+    }
+
+    .hero-panel h1 {
+      margin: 0;
+      font-size: clamp(20px, 3.5vw, 28px);
+      font-weight: 800;
+      color: #ffffff;
+      line-height: 1.2;
+    }
+
+    .hero-panel .hero-copy {
+      font-size: 13px;
+      color: #cbd5e1;
+      margin: 0;
+      max-width: 650px;
+      line-height: 1.4;
+    }
+
+    .hero-panel .hero-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-top: 10px;
+      width: 100%;
+    }
+
+    .hero-panel #createQuizBtn {
+      background: #ffffff;
+      color: #2563eB;
+      padding: 10px 20px;
+      border-radius: 12px;
+      font-weight: 800;
+      font-size: 13px;
+      border: none;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.2);
+      transition: all 0.2s ease;
+    }
+
+    .hero-panel #createQuizBtn:hover {
+      background: #1d4ed8;
+      transform: translateY(-2px);
+    }
+
+    /* Feedback Banner */
+    .home-action-feedback {
+      margin-top: 10px;
+      border: 1px solid #86efac;
+      border-radius: 12px;
+      padding: 10px 14px;
+      background: #f0fdf4;
+      color: #166534;
+      font-size: 13px;
+      font-weight: 700;
+      display: none;
+    }
+
+    .home-action-feedback.is-visible {
+      display: block;
+    }
+
+    /* =========================================================
+       2. SEARCH & STATUS FILTER TOOLBAR
+       ========================================================= */
+    .quick-toolbar {
+      display: grid;
+      grid-template-columns: 1fr 240px;
+      gap: 14px;
+      border: 1px solid var(--border, var(--blue-border));
+      border-radius: 16px;
+      padding: 12px 16px;
+      background: var(--surface, #ffffff);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.03);
+      margin-bottom: 24px;
+      box-sizing: border-box;
+      width: 100%;
+    }
+
+    .quick-toolbar .field {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border: 1px solid var(--border, #e2e8f0);
+      border-radius: 12px;
+      padding: 10px 14px;
+      background: color-mix(in srgb, var(--surface, #ffffff) 94%, var(--accent, #2563eb));
+      transition: all 0.2s;
+    }
+
+    .quick-toolbar .field:focus-within {
+      border-color: var(--blue-primary);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    }
+
+    .quick-toolbar .field i {
+      color: var(--blue-primary);
+      font-size: 14px;
+    }
+
+    .quick-toolbar input,
+    .quick-toolbar select {
+      width: 100%;
+      border: 0;
+      outline: none;
+      background: transparent;
+      color: var(--ink, var(--text-dark));
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    /* =========================================================
+       3. STATS COUNTER GRID
+       ========================================================= */
+    .quiz-home-stats {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 16px;
+      margin-bottom: 28px;
+      width: 100%;
+      box-sizing: border-box;
+    }
+
+    .quiz-home-stat {
+      padding: 16px 18px;
+      border: 1px solid var(--border, var(--blue-border));
+      border-radius: 18px;
+      background: var(--surface, #ffffff);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.03);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transition: transform 0.2s, box-shadow 0.2s;
+      position: relative;
+      overflow: hidden;
+      box-sizing: border-box;
+    }
+
+    .quiz-home-stat:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 10px 20px rgba(37, 99, 235, 0.08);
+      border-color: #93c5fd;
+    }
+
+    .quiz-home-stat-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .quiz-home-stat p {
+      margin: 0;
+      font-size: 11px;
+      color: var(--muted, var(--text-muted));
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      line-height: 1.3;
+    }
+
+    .quiz-home-stat-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      display: grid;
+      place-items: center;
+      font-size: 14px;
+      flex-shrink: 0;
+    }
+
+    .stat-icon-total { background: #dbeafe; color: #1e40af; }
+    .stat-icon-draft { background: #fef3c7; color: #b45309; }
+    .stat-icon-ongoing { background: #dcfce7; color: #15803d; }
+    .stat-icon-closed { background: #f1f5f9; color: #475569; }
+    .stat-icon-pending { background: #f3e8ff; color: #6b21a8; }
+
+    .quiz-home-stat h3 {
+      margin: 10px 0 0 0;
+      font-size: 28px;
+      font-weight: 800;
+      line-height: 1;
+      color: var(--ink, var(--text-dark));
+    }
+
+    /* =========================================================
+       4. PANELS AND CARDS GRID
+       ========================================================= */
+    .quiz-home-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      margin-bottom: 24px;
+      width: 100%;
+      box-sizing: border-box;
+    }
+
+    .quiz-home-grid .full-span {
+      grid-column: 1 / -1;
+    }
+
+    .quiz-home-panel {
+      border: 1px solid var(--border, var(--blue-border));
+      border-radius: 20px;
+      background: var(--surface, #ffffff);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.03);
+      padding: 20px 22px;
+      min-height: 200px;
+      box-sizing: border-box;
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border, #f1f5f9);
+    }
+
+    .panel-head h3 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--ink, var(--text-dark));
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .quiz-home-item {
+      border: 1px solid var(--border, #e2e8f0);
+      border-radius: 14px;
+      padding: 14px 16px;
+      background: var(--surface, #ffffff);
+      margin-top: 10px;
+      transition: all 0.2s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .quiz-home-item:hover {
+      transform: translateY(-2px);
+      border-color: var(--blue-primary);
+      box-shadow: 0 6px 16px rgba(37, 99, 235, 0.08);
+    }
+
+    .quiz-home-item h4 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--ink, var(--text-dark));
+    }
+
+    .quiz-home-item p {
+      margin: 0;
+      color: var(--muted, var(--text-muted));
+      font-size: 12px;
+      font-weight: 500;
+      line-height: 1.4;
+    }
+
+    .status-note {
+      margin: 0;
+      color: var(--muted, var(--text-muted));
+      font-size: 12px;
+    }
+
+    .empty-illustration {
+      min-height: 164px;
+      border: 1px dashed var(--border, #cbd5e1);
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      text-align: center;
+      color: var(--muted, #64748b);
+      font-size: 13px;
+      padding: 16px;
+      margin-top: 8px;
+      background: color-mix(in srgb, var(--surface, #ffffff) 95%, var(--accent, #2563eb));
+    }
+
+    .empty-illustration i {
+      width: 34px;
+      height: 34px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      color: var(--blue-primary);
+      background: #dbeafe;
+    }
+
+    /* Skeleton Loading State */
+    .skeleton-stack {
+      display: grid;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .skeleton-card {
+      border: 1px solid var(--border, #f1f5f9);
+      border-radius: 14px;
+      padding: 14px;
+      background: color-mix(in srgb, var(--surface, #ffffff) 96%, var(--accent, #2563eb));
+    }
+
+    .skeleton-line {
+      height: 10px;
+      border-radius: 999px;
+      background: linear-gradient(100deg, #f1f5f9 20%, #ffffff 45%, #f1f5f9 70%);
+      background-size: 200% 100%;
+      animation: shimmer 1.2s linear infinite;
+      margin-top: 8px;
+    }
+
+    .skeleton-line:first-child { margin-top: 0; }
+    .skeleton-line.w-80 { width: 80%; }
+    .skeleton-line.w-55 { width: 55%; }
+    .skeleton-line.w-40 { width: 40%; }
+
+    @keyframes shimmer {
+      0% { background-position: 120% 0; }
+      100% { background-position: -120% 0; }
+    }
+
+    /* Breakpoints */
+    @media (max-width: 1100px) {
+      .quiz-home-stats {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+
+    @media (max-width: 768px) {
+      .student-main {
+        padding: 16px 18px 40px !important;
+      }
+
+      .quick-toolbar {
+        grid-template-columns: 1fr;
+      }
+
+      .quiz-home-stats {
+        grid-template-columns: repeat(2, 1fr);
+      }
+
+      .quiz-home-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 480px) {
+      .quiz-home-stats {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Manual Review Modal */
+    .manual-review-modal {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 1200;
+      background: rgba(15, 23, 42, 0.6);
+      backdrop-filter: blur(8px);
+      padding: 20px;
+    }
+
+    .manual-review-modal.show {
+      display: flex;
+    }
+
+    .manual-review-card {
+      width: min(900px, 100%);
+      max-height: 85vh;
+      overflow-y: auto;
+      border-radius: 20px;
+      border: 1px solid var(--border, var(--blue-border));
+      background: var(--surface, #ffffff);
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.15);
+      padding: 24px;
+    }
+
+    .manual-review-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border, #e2e8f0);
+    }
+
+    .action-btn {
+      padding: 10px 18px;
+      border-radius: 10px;
+      font-weight: 800;
+      font-size: 13px;
+      border: none;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .action-btn.primary {
+      background: var(--blue-primary);
+      color: #ffffff;
+    }
+
+    .ghost-btn {
+      border: 1px solid var(--border, #cbd5e1);
+      background: var(--surface, #ffffff);
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-weight: 700;
+      color: var(--ink, var(--text-dark));
+      cursor: pointer;
+    }
+  </style>
+</head>
+
+<body class="dashboard student-theme professor-theme" data-role="professor">
+  <div class="student-app emulator-app dashboard-dynamic sidebar-collapsed professor-app">
+    <div id="sharedSidebarMount" data-active-page="quiz" style="display: contents;"></div>
+
+    <main class="student-main">
+      <!-- Responsive Blue Hero Panel -->
+      <section class="hero-panel">
+        <p class="eyebrow">Assessments Hub</p>
+        <h1>Quiz Home</h1>
+        <p class="hero-copy">Monitor drafts, ongoing quizzes, and deadline-completed assessments before opening the builder.</p>
+        <div class="hero-actions">
+          <button id="createQuizBtn" type="button">
+            <i class="fa-solid fa-plus"></i> Create New Quiz
+          </button>
+        </div>
+        <p id="homeActionFeedback" class="home-action-feedback" aria-live="polite"></p>
+      </section>
+
+      <!-- Search & Status Filter Bar -->
+      <section class="quick-toolbar" aria-label="Quick filters">
+        <label class="field" for="teacherQuizSearch">
+          <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+          <input id="teacherQuizSearch" type="search" placeholder="Search quizzes, join codes, and students..." />
+        </label>
+        <label class="field" for="teacherQuizStatusFilter">
+          <i class="fa-solid fa-filter" aria-hidden="true"></i>
+          <select id="teacherQuizStatusFilter">
+            <option value="all">All statuses</option>
+            <option value="draft">Draft</option>
+            <option value="ongoing">Ongoing</option>
+            <option value="deadline_reached">Deadline reached</option>
+            <option value="pending_review">Pending review</option>
+          </select>
+        </label>
+      </section>
+
+      <!-- 5 Stat Counter Cards -->
+      <section class="quiz-home-stats">
+        <article class="quiz-home-stat">
+          <div class="quiz-home-stat-top">
+            <p>Total Quizzes</p>
+            <div class="quiz-home-stat-icon stat-icon-total"><i class="fa-solid fa-layer-group"></i></div>
+          </div>
+          <h3 id="totalQuizCount">0</h3>
+        </article>
+
+        <article class="quiz-home-stat">
+          <div class="quiz-home-stat-top">
+            <p>Draft</p>
+            <div class="quiz-home-stat-icon stat-icon-draft"><i class="fa-solid fa-file-pen"></i></div>
+          </div>
+          <h3 id="draftCount">0</h3>
+        </article>
+
+        <article class="quiz-home-stat">
+          <div class="quiz-home-stat-top">
+            <p>Ongoing</p>
+            <div class="quiz-home-stat-icon stat-icon-ongoing"><i class="fa-solid fa-circle-play"></i></div>
+          </div>
+          <h3 id="ongoingCount">0</h3>
+        </article>
+
+        <article class="quiz-home-stat">
+          <div class="quiz-home-stat-top">
+            <p>Deadline Reached</p>
+            <div class="quiz-home-stat-icon stat-icon-closed"><i class="fa-solid fa-clock-rotate-left"></i></div>
+          </div>
+          <h3 id="closedCount">0</h3>
+        </article>
+
+        <article class="quiz-home-stat">
+          <div class="quiz-home-stat-top">
+            <p>Pending Review</p>
+            <div class="quiz-home-stat-icon stat-icon-pending"><i class="fa-solid fa-clipboard-check"></i></div>
+          </div>
+          <h3 id="pendingReviewCount">0</h3>
+        </article>
+      </section>
+
+      <!-- Pending Reviews Section (Full Span) -->
+      <section class="quiz-home-grid">
+        <article class="quiz-home-panel full-span">
+          <div class="panel-head">
+            <h3><i class="fa-solid fa-clipboard-question" style="color:var(--blue-primary);"></i> Pending Manual Reviews</h3>
+          </div>
+          <div id="pendingReviewList" class="skeleton-stack" aria-live="polite">
+            <div class="skeleton-card"><div class="skeleton-line w-55"></div><div class="skeleton-line w-80"></div><div class="skeleton-line w-40"></div></div>
+            <div class="skeleton-card"><div class="skeleton-line w-55"></div><div class="skeleton-line w-80"></div><div class="skeleton-line w-40"></div></div>
+          </div>
+        </article>
+      </section>
+
+      <!-- Draft & Ongoing Quizzes Grid -->
+      <section class="quiz-home-grid">
+        <article class="quiz-home-panel">
+          <div class="panel-head">
+            <h3><i class="fa-solid fa-file-lines" style="color:var(--status-draft);"></i> Draft Quizzes</h3>
+          </div>
+          <div id="draftList" class="skeleton-stack" aria-live="polite">
+            <div class="skeleton-card"><div class="skeleton-line w-55"></div><div class="skeleton-line w-80"></div><div class="skeleton-line w-40"></div></div>
+            <div class="skeleton-card"><div class="skeleton-line w-55"></div><div class="skeleton-line w-80"></div><div class="skeleton-line w-40"></div></div>
+          </div>
+        </article>
+
+        <article class="quiz-home-panel">
+          <div class="panel-head">
+            <h3><i class="fa-solid fa-circle-play" style="color:var(--status-ongoing);"></i> Ongoing Quizzes</h3>
+          </div>
+          <div id="ongoingList" class="skeleton-stack" aria-live="polite">
+            <div class="skeleton-card"><div class="skeleton-line w-55"></div><div class="skeleton-line w-80"></div><div class="skeleton-line w-40"></div></div>
+            <div class="skeleton-card"><div class="skeleton-line w-55"></div><div class="skeleton-line w-80"></div><div class="skeleton-line w-40"></div></div>
+          </div>
+        </article>
+      </section>
+
+      <!-- Deadline Reached & All Quizzes Grid -->
+      <section class="quiz-home-grid">
+        <article class="quiz-home-panel">
+          <div class="panel-head">
+            <h3><i class="fa-solid fa-calendar-xmark" style="color:var(--status-closed);"></i> Deadline Reached</h3>
+          </div>
+          <div id="closedList" class="skeleton-stack" aria-live="polite">
+            <div class="skeleton-card"><div class="skeleton-line w-55"></div><div class="skeleton-line w-80"></div><div class="skeleton-line w-40"></div></div>
+            <div class="skeleton-card"><div class="skeleton-line w-55"></div><div class="skeleton-line w-80"></div><div class="skeleton-line w-40"></div></div>
+          </div>
+        </article>
+
+        <article class="quiz-home-panel">
+          <div class="panel-head">
+            <h3><i class="fa-solid fa-folder-open" style="color:var(--blue-primary);"></i> All Created Quizzes</h3>
+          </div>
+          <div id="allQuizList" class="skeleton-stack" aria-live="polite">
+            <div class="skeleton-card"><div class="skeleton-line w-55"></div><div class="skeleton-line w-80"></div><div class="skeleton-line w-40"></div></div>
+            <div class="skeleton-card"><div class="skeleton-line w-55"></div><div class="skeleton-line w-80"></div><div class="skeleton-line w-40"></div></div>
+          </div>
+        </article>
+      </section>
+    </main>
+  </div>
+
+  <!-- Manual Review Modal -->
+  <div id="manualReviewModal" class="manual-review-modal" role="dialog" aria-modal="true" aria-labelledby="manualReviewTitle">
+    <div class="manual-review-card">
+      <div class="manual-review-head">
+        <div>
+          <h3 id="manualReviewTitle" style="margin:0; font-size:18px; font-weight:800;">Manual Review</h3>
+          <p id="manualReviewMeta" class="status-note" style="margin-top:4px;">Attempt details</p>
+        </div>
+        <button id="manualReviewCloseBtn" class="ghost-btn" type="button">Close</button>
+      </div>
+      <div id="manualReviewBody"></div>
+      <p id="manualReviewFeedback" class="manual-review-feedback"></p>
+      <div style="margin-top:16px; display:flex; justify-content:flex-end; gap:8px;">
+        <button id="manualReviewSaveBtn" class="action-btn primary" type="button"><i class="fa-solid fa-floppy-disk"></i> Save Review</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Supabase Client -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.29.0/dist/umd/supabase.min.js"></script>
+  <script>
+    const SUPABASE_URL = 'https://vrjzqlqhvaphzbbtwlsw.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZyanpxbHFodmFwaHpiYnR3bHN3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMDk1NDksImV4cCI6MjA5NzY4NTU0OX0.B_XlitzoiOm1gQYGHVK2d0CC68UvjtN-RjvVLS1CAsI';
+    window.supabase = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  </script>
+  <script src="js/shared-sidebar.js"></script>
+  <script src="js/dashboard.js"></script>
+  <script src="js/teacher-quiz-home.js"></script>
+
+  <!-- Client-side Search & Status Filtering -->
+  <script>
+    (function () {
+      function normalize(value) {
+        return String(value || '').toLowerCase().trim();
+      }
+
+      function statusNeedle(status) {
+        if (status === 'all') return '';
+        if (status === 'pending_review') return 'pending review';
+        if (status === 'deadline_reached') return 'deadline_reached';
+        return status;
+      }
+
+      function applyFilter() {
+        var searchEl = document.getElementById('teacherQuizSearch');
+        var statusEl = document.getElementById('teacherQuizStatusFilter');
+        var q = normalize(searchEl && searchEl.value);
+        var s = normalize(statusEl && statusEl.value);
+        var needle = statusNeedle(s);
+
+        document.querySelectorAll('.quiz-home-item').forEach(function (card) {
+          var text = normalize(card.textContent);
+          var matchesText = !q || text.indexOf(q) !== -1;
+          var matchesStatus = !needle || text.indexOf(needle) !== -1;
+          card.style.display = (matchesText && matchesStatus) ? '' : 'none';
+        });
+      }
+
+      function initQuickFilter() {
+        var searchEl = document.getElementById('teacherQuizSearch');
+        var statusEl = document.getElementById('teacherQuizStatusFilter');
+        if (!searchEl || !statusEl) return;
+
+        searchEl.addEventListener('input', applyFilter);
+        statusEl.addEventListener('change', applyFilter);
+
+        var root = document.querySelector('main.student-main');
+        if (root) {
+          var mo = new MutationObserver(function () { applyFilter(); });
+          mo.observe(root, { childList: true, subtree: true });
+        }
+
+        applyFilter();
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initQuickFilter);
+      } else {
+        initQuickFilter();
+      }
+    })();
+  </script>
+</body>
+</html>

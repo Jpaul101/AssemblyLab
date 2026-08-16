@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Assembly Lab - 8086 Suite</title>
+    <style>
+        /* CSS Variables for easy color management */
+        :root {
+            --brand-purple: #6366f1;
+            --bg-main: #f3f4f6;
+            --panel-border: #e5e7eb;
+            --text-dark: #1f2937;
+            --text-muted: #6b7280;
+            --syntax-inst: #2563eb;
+            --syntax-hex: #d97706;
+            --syntax-comment: #9ca3af;
+        }
+
+        * { box-sizing: border-box; }
+        body { 
+            margin: 0; 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            background-color: var(--bg-main);
+            color: var(--text-dark);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Top Navbar */
+        .navbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: white;
+            padding: 0 20px;
+            height: 60px;
+            border-bottom: 1px solid var(--panel-border);
+            animation: header-slide 0.4s ease;
+        }
+
+        .logo-section { display: flex; align-items: center; gap: 10px; }
+        .logo-icon { background: var(--brand-purple); color: white; padding: 5px; border-radius: 4px; }
+        
+        nav a { 
+            text-decoration: none; color: var(--text-muted); 
+            margin: 0 15px; font-weight: 500; font-size: 14px;
+        }
+        nav a.active { color: var(--brand-purple); border-bottom: 2px solid var(--brand-purple); padding-bottom: 18px; }
+
+        /* Toolbar */
+        .toolbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 20px;
+            background: #fafafa;
+            font-size: 13px;
+        }
+
+        .run-simulation {
+            background: var(--brand-purple);
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+        }
+
+        /* Main Workspace Grid */
+        .workspace {
+            display: grid;
+            grid-template-columns: 1.5fr 1fr 1fr;
+            flex-grow: 1;
+            overflow: hidden;
+            background: var(--panel-border);
+            gap: 1px;
+        }
+
+        .panel { background: white; display: flex; flex-direction: column; overflow: hidden; animation: panel-reveal 0.45s ease-out; }
+        .panel-header {
+            padding: 10px 15px;
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--text-muted);
+            border-bottom: 1px solid #f0f0f0;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        /* Code Editor Area */
+        .editor { padding: 15px; font-family: 'Consolas', monospace; font-size: 14px; line-height: 1.6; overflow-y: auto; }
+        .line { display: flex; }
+        .line-num { width: 30px; color: #ccc; flex-shrink: 0; }
+        .inst { color: var(--syntax-inst); font-weight: bold; }
+        .hex { color: var(--syntax-hex); }
+        .comment { color: var(--syntax-comment); }
+
+        /* Hardware/Memory View */
+        .reg-grid { display: flex; justify-content: space-around; padding: 20px; border-bottom: 1px solid #f0f0f0; }
+        .reg-circle { 
+            text-align: center; font-size: 12px; font-weight: bold; 
+            border: 2px solid #eee; border-radius: 50%; width: 50px; height: 50px;
+            display: flex; align-items: center; justify-content: center;
+        }
+
+        .memory-table { font-family: monospace; padding: 15px; font-size: 13px; }
+        .mem-row { display: flex; gap: 10px; margin-bottom: 4px; padding: 2px 5px; }
+        .active-row { background: #eef2ff; color: var(--brand-purple); font-weight: bold; }
+
+        /* Explanation Panel */
+        .step-card { margin: 15px; padding: 15px; border: 1px solid #eef2ff; border-radius: 8px; background: #f9faff; }
+        .step-list { padding-left: 20px; font-size: 13px; line-height: 1.5; color: var(--text-dark); }
+        .step-list li { margin-bottom: 15px; }
+
+        /* Bottom Terminal */
+        .terminal {
+            height: 150px;
+            background: #0f172a;
+            color: #34d399;
+            font-family: monospace;
+            padding: 15px;
+            font-size: 12px;
+            overflow-y: auto;
+        }
+    </style>
+</head>
+<body>
+
+    <header class="navbar">
+        <div class="logo-section">
+            <div class="logo-icon">8086</div>
+            <strong>Assembly Lab</strong>
+        </div>
+        <nav>
+            <a href="#" class="active">Workspace</a>
+            <a href="#">Tutorials</a>
+            <a href="#">Assignments</a>
+        </nav>
+        <div>
+            <span style="font-size: 12px; margin-right: 15px;">Alex Rivers (88421)</span>
+            <button class="run-simulation">Run Simulation</button>
+        </div>
+    </header>
+
+    <div class="toolbar">
+        <div>Workspaces > Lab 01 > <strong>Memory Addressing.asm</strong></div>
+        <div style="color: var(--brand-purple); cursor: pointer;">Step Forward ➔</div>
+    </div>
+
+    <div class="workspace">
+        <section class="panel">
+            <div class="panel-header">Source Code</div>
+            <div class="editor">
+                <div class="line"><span class="line-num">1</span> <span class="inst">ORG</span> <span class="hex">100h</span></div>
+                <div class="line"><span class="line-num">2</span> <span class="comment">; Lab 01: Simple Addition</span></div>
+                <div class="line"><span class="line-num">3</span> <span class="inst">MOV</span> AX, <span class="hex">05h</span></div>
+                <div class="line"><span class="line-num">4</span> <span class="inst">MOV</span> BX, <span class="hex">10h</span></div>
+                <div class="line"><span class="line-num">5</span> <span class="inst">ADD</span> AX, BX</div>
+                <div class="line"><span class="line-num">6</span> <span class="inst">MOV</span> [<span class="hex">2000h</span>], AX</div>
+            </div>
+        </section>
+
+        <section class="panel">
+            <div class="panel-header">Registers & Memory</div>
+            <div class="reg-grid">
+                <div><div class="reg-circle" style="border-color: var(--brand-purple);">15h</div><center>AX</center></div>
+                <div><div class="reg-circle">10h</div><center>BX</center></div>
+                <div><div class="reg-circle">00h</div><center>CX</center></div>
+            </div>
+            <div class="memory-table">
+                <div class="mem-row" style="color: var(--text-muted);">Addr 00 01 02 03 04 05</div>
+                <div class="mem-row">0100 B8 05 00 BB 10 00</div>
+                <div class="mem-row active-row">2000 15 00 00 00 00 00</div>
+                <div class="mem-row">2008 00 00 00 00 00 00</div>
+            </div>
+        </section>
+
+        <section class="panel">
+            <div class="panel-header">Step Explanation</div>
+            <div class="step-card">
+                <small style="color: var(--brand-purple); font-weight: bold;">CURRENT INSTRUCTION</small>
+                <h3 style="margin: 5px 0;">ADD AX, BX</h3>
+                <p style="font-size: 13px; color: var(--text-muted);">This instruction performs an arithmetic addition of the values in registers AX and BX.</p>
+            </div>
+            <ol class="step-list">
+                <li><strong>Fetch:</strong> CPU fetches opcode (01 D8) from 0106h.</li>
+                <li><strong>Decode:</strong> Control Unit identifies a register-to-register addition.</li>
+                <li><strong>Execute:</strong> ALU computes 05h + 10h = 15h.</li>
+            </ol>
+        </section>
+    </div>
+
+    <div class="terminal">
+        [10:04:22] Assembling Memory Addressing.asm...<br>
+        [10:04:23] No errors found. Binary size: 42 bytes.<br>
+        [10:04:23] Loading to memory at 0x0100<br>
+        > CPU state: READY<br>
+        > Simulation started.
+    </div>
+
+</body>
+</html>

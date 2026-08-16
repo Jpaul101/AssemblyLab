@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Student Lesson | AssemblyLab</title>
+  <link rel="stylesheet" href="css/dashboard.css">
+  <link rel="stylesheet" href="css/shared-sidebar.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * { font-family: 'Inter', sans-serif; }
+
+    .student-main { padding: 16px 20px; max-width: 1200px; margin: 0 auto; }
+
+    .hero-panel {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #312e81 100%);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 2.5rem;
+      margin-bottom: 1.5rem;
+      position: relative;
+      overflow: hidden;
+      color: #f1f5f9;
+    }
+    .hero-panel::before {
+      content: '';
+      position: absolute;
+      top: -50%;
+      right: -5%;
+      width: 350px;
+      height: 350px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(99,102,241,0.12), transparent 70%);
+      pointer-events: none;
+    }
+    .hero-panel::after {
+      content: '';
+      position: absolute;
+      bottom: -20%;
+      left: -10%;
+      width: 200px;
+      height: 200px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(59,130,246,0.1), transparent 70%);
+      pointer-events: none;
+    }
+    .hero-dots {
+      position: absolute;
+      top: 20px;
+      right: 60px;
+      display: flex;
+      gap: 6px;
+      opacity: 0.3;
+      pointer-events: none;
+    }
+    .hero-dots span { display: block; border-radius: 50%; background: #6366f1; }
+    .hero-inner { position: relative; z-index: 1; }
+
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 0.75rem;
+    }
+    .hero-badge .badge-primary {
+      background: linear-gradient(135deg, #6366f1, #8b5cf6);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 0.7rem;
+      font-weight: 700; color: white; letter-spacing: 0.5px;
+    }
+    .hero-badge .badge-tag {
+      background: rgba(99,102,241,0.15);
+      border-radius: 999px; padding: 4px 10px;
+      font-size: 0.7rem; font-weight: 600; color: #818cf8;
+    }
+    .hero-panel h1 {
+      font-size: 1.75rem; font-weight: 800; margin: 0 0 0.5rem;
+      background: linear-gradient(135deg, #f1f5f9, #a5b4fc);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    }
+    .hero-copy { color: #94a3b8; font-size: 0.9rem; margin: 0; max-width: 520px; }
+
+    .stats-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+    .stat-chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 0.75rem; font-weight: 700; border-radius: 999px;
+      padding: 6px 12px; background: rgba(59,130,246,0.1); color: #60a5fa;
+    }
+
+    .join-section {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 1.75rem; margin-bottom: 1.5rem;
+      display: flex; gap: 1.5rem; flex-wrap: wrap; align-items: center;
+    }
+    .join-section .join-info { flex: 1 1 200px; }
+    .join-section .join-info h3 { margin: 0 0 0.25rem; font-size: 1.05rem; font-weight: 700; color: var(--ink); }
+    .join-section .join-info p { color: var(--muted); font-size: 0.8rem; margin: 0; }
+    .join-controls { flex: 2 1 300px; display: flex; gap: 0.75rem; flex-wrap: wrap; }
+    .input-wrap { flex: 1 1 220px; position: relative; }
+    .input-wrap input {
+      width: 100%; padding: 14px 14px 14px 44px; border-radius: 12px;
+      border: 2px solid var(--border); background: color-mix(in srgb, var(--surface) 96%, var(--accent));
+      color: var(--ink); font-size: 1rem; font-weight: 600; letter-spacing: 2px;
+      text-transform: uppercase; outline: none; transition: all 0.2s ease;
+    }
+    .input-wrap input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent); }
+    .input-wrap input::placeholder { color: var(--muted); letter-spacing: 0; font-weight: 400; text-transform: none; }
+    .input-wrap .input-icon {
+      position: absolute; left: 14px; top: 50%; transform: translateY(-50%);
+      color: var(--muted); font-size: 16px; pointer-events: none;
+    }
+    .join-btn {
+      padding: 14px 24px; border: none; border-radius: 12px; font-weight: 700;
+      font-size: 0.9rem; cursor: pointer; transition: all 0.2s ease;
+      display: flex; align-items: center; gap: 8px; white-space: nowrap;
+    }
+    .join-btn.active { background: linear-gradient(135deg, var(--accent), var(--accent-deep)); color: white; box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 30%, transparent); }
+    .join-btn.inactive { background: color-mix(in srgb, var(--surface) 80%, var(--ink)); color: var(--muted); cursor: not-allowed; }
+    .join-btn:hover:not(.inactive) { filter: brightness(1.05); transform: translateY(-1px); }
+
+    .highlights-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+    .highlight-card { background: var(--surface); border-radius: 14px; padding: 1.25rem; border: 1px solid var(--border); display: flex; flex-direction: column; gap: 4px; }
+    .highlight-card .hl-header { display: flex; justify-content: space-between; align-items: center; }
+    .highlight-card .hl-label { font-size: 0.75rem; color: var(--muted); font-weight: 500; }
+    .highlight-card .hl-icon { font-size: 1.1rem; }
+    .highlight-card .hl-value { font-size: 1.5rem; font-weight: 800; line-height: 1.1; }
+
+    .pinned-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 1.25rem 1.5rem; margin-bottom: 1.5rem; display: none; gap: 1rem; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+    .pinned-card.is-visible { display: flex; }
+    .pinned-card .pinned-label { font-size: 0.75rem; color: #818cf8; font-weight: 600; margin-bottom: 4px; }
+    .pinned-card .pinned-title { margin: 0; font-size: 1.05rem; font-weight: 700; color: var(--ink); }
+    .pinned-card .pinned-meta { margin: 2px 0 0; font-size: 0.8rem; color: var(--muted); }
+    .pinned-card .resume-btn { padding: 12px 20px; border: none; border-radius: 10px; background: linear-gradient(135deg, var(--accent), var(--accent-deep)); color: white; font-weight: 700; font-size: 0.85rem; cursor: pointer; transition: all 0.2s ease; white-space: nowrap; }
+    .pinned-card .resume-btn:hover { filter: brightness(1.05); transform: translateY(-1px); }
+
+    .library-section { background: var(--surface); border-radius: 16px; padding: 1.75rem; border: 1px solid var(--border); }
+    .library-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; }
+    .library-header h3 { margin: 0; font-size: 1.1rem; font-weight: 700; color: var(--ink); }
+    .library-header .ghost-btn { border: 1px solid var(--border); background: transparent; border-radius: 10px; padding: 10px 14px; color: var(--muted); cursor: pointer; font-size: 0.85rem; display: flex; align-items: center; gap: 6px; transition: all 0.2s ease; }
+    .library-header .ghost-btn:hover { background: color-mix(in srgb, var(--surface) 90%, var(--ink)); color: var(--ink); }
+    .library-sub { color: var(--muted); font-size: 0.8rem; margin: 0 0 1rem; }
+    .library-toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 1rem; }
+    .library-toolbar input { flex: 1 1 220px; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); font-size: 0.85rem; outline: none; transition: all 0.2s ease; }
+    .library-toolbar input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent); }
+    .library-toolbar input::placeholder { color: var(--muted); }
+    .library-toolbar select { padding: 10px 14px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); font-size: 0.85rem; cursor: pointer; outline: none; }
+    .library-list { display: grid; gap: 10px; }
+    .library-card { display: flex; align-items: center; gap: 1rem; padding: 1rem; border-radius: 12px; background: color-mix(in srgb, var(--surface) 96%, var(--ink)); border: 1px solid var(--border); cursor: pointer; transition: all 0.2s ease; }
+    .library-card:hover { border-color: color-mix(in srgb, var(--accent) 50%, transparent); background: color-mix(in srgb, var(--surface) 92%, var(--accent)); transform: translateX(4px); }
+    .library-card .card-icon { width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.3rem; flex-shrink: 0; }
+    .library-card .card-body { flex: 1; min-width: 0; }
+    .library-card .card-title { font-size: 0.95rem; font-weight: 600; color: var(--ink); margin-bottom: 6px; }
+    .library-card .card-meta { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+    .progress-track { flex: 1 1 120px; height: 6px; border-radius: 999px; background: color-mix(in srgb, var(--border) 60%, transparent); overflow: hidden; }
+    .progress-fill { height: 100%; border-radius: 999px; transition: width 0.5s ease; }
+    .progress-fill.completed { background: linear-gradient(90deg, #22c55e, #16a34a); }
+    .progress-fill.in-progress { background: linear-gradient(90deg, var(--accent), #6366f1); }
+    .progress-pct { font-size: 0.75rem; font-weight: 700; white-space: nowrap; }
+    .status-pill { padding: 2px 8px; border-radius: 999px; font-size: 0.65rem; font-weight: 700; white-space: nowrap; }
+    .status-pill.completed { background: rgba(34,197,94,0.12); color: #22c55e; }
+    .status-pill.in-progress { background: rgba(234,179,8,0.12); color: #eab308; }
+    .library-card .card-arrow { color: var(--muted); font-size: 0.85rem; flex-shrink: 0; }
+
+    .empty-state { padding: 2.5rem 2rem; text-align: center; }
+    .empty-state .empty-icon { width: 72px; height: 72px; border-radius: 50%; background: color-mix(in srgb, var(--accent) 10%, transparent); display: flex; align-items: center; justify-content: center; font-size: 1.75rem; margin: 0 auto 1rem; }
+    .empty-state h4 { font-size: 1.1rem; font-weight: 700; margin: 0 0 0.5rem; color: var(--ink); }
+    .empty-state p { color: var(--muted); font-size: 0.875rem; margin: 0 auto; max-width: 360px; }
+
+    .hidden { display: none !important; }
+
+    @media (max-width: 768px) { .student-main { padding: 12px; } .hero-panel { padding: 1.5rem; } .highlights-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 480px) { .highlights-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body class="dashboard student-theme" data-role="student">
+  <!-- Logout confirmation modal -->
+  <div id="confirmModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-box">
+      <h3 id="modalTitle" class="modal-title">Sign Out?</h3>
+      <p id="modalBody" class="modal-body">Are you sure you want to sign out?</p>
+      <div class="modal-actions">
+        <button id="modalCancelBtn" class="ghost-btn" type="button">Cancel</button>
+        <button id="modalConfirmBtn" class="solid-btn" type="button" style="background:linear-gradient(120deg,#ef4444,#dc2626);">Sign Out</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="student-app emulator-app sidebar-collapsed">
+    <div id="sharedSidebarMount" data-active-page="lesson" style="display: contents;"></div>
+
+    <main class="student-main">
+      <section class="hero-panel reveal">
+        <div class="hero-dots">
+          <span style="width:8px;height:8px;"></span>
+          <span style="width:12px;height:12px;"></span>
+          <span style="width:6px;height:6px;"></span>
+        </div>
+        <div class="hero-inner">
+          <div class="hero-badge">
+            <span class="badge-primary">LEARNING HUB</span>
+            
+        </div>
+      </section>
+
+      <section class="join-section reveal delay-1">
+        <div class="join-info">
+          <h3><i class="fa-solid fa-key" style="color:var(--accent);margin-right:6px;"></i> Join a Lesson</h3>
+          <p>Use the 6-character code shared by your teacher.</p>
+        </div>
+        <div class="join-controls">
+          <div class="input-wrap">
+            <i class="fa-solid fa-key input-icon"></i>
+            <input id="lessonCodeInput" type="text" placeholder="ENTER CODE (E.G. AB12CD)" maxlength="6">
+          </div>
+          <button id="joinLessonBtn" class="join-btn inactive" type="button">
+            <i class="fa-solid fa-arrow-right-to-bracket"></i> Join Lesson
+          </button>
+        </div>
+        <p id="joinFeedback" style="width:100%;margin:8px 0 0;font-size:0.75rem;color:var(--muted);">Tip: paste a code and press Enter to join instantly.</p>
+      </section>
+
+      <section id="pinnedContinueCard" class="pinned-card reveal delay-1">
+        <div>
+          <div class="pinned-label"><i class="fa-solid fa-rotate-left" style="margin-right:4px;"></i> Continue where you left off</div>
+          <h3 id="pinnedContinueTitle" class="pinned-title">Introduction to 8086 Registers</h3>
+          <p id="pinnedContinueMeta" class="pinned-meta">75% complete · Last activity 2 days ago</p>
+        </div>
+        <button id="pinnedContinueBtn" class="resume-btn" type="button">
+          <i class="fa-solid fa-play" style="margin-right:6px;"></i> Resume Lesson
+        </button>
+      </section>
+
+      <section class="highlights-grid reveal delay-1">
+        <div class="highlight-card">
+          <div class="hl-header"><span class="hl-label">Lessons Completed</span><span class="hl-icon">✅</span></div>
+          <div class="hl-value" style="color:#22c55e;">2</div>
+        </div>
+        <div class="highlight-card">
+          <div class="hl-header"><span class="hl-label">Current Streak</span><span class="hl-icon">🔥</span></div>
+          <div class="hl-value" style="color:#f97316;">5 days</div>
+        </div>
+        <div class="highlight-card">
+          <div class="hl-header"><span class="hl-label">Total XP Earned</span><span class="hl-icon">⚡</span></div>
+          <div class="hl-value" style="color:#eab308;">340</div>
+        </div>
+        <div class="highlight-card">
+          <div class="hl-header"><span class="hl-label">Mastery Level</span><span class="hl-icon">🏅</span></div>
+          <div class="hl-value" style="color:var(--accent);">Novice</div>
+        </div>
+      </section>
+
+      <section class="library-section reveal delay-2">
+        <div class="library-header">
+          <div>
+            <h3><i class="fa-solid fa-book" style="color:var(--muted);margin-right:6px;"></i> Lesson Library</h3>
+            <p class="library-sub">Continue lessons you started and keep your progress.</p>
+          </div>
+          <button id="refreshLibraryBtn" class="ghost-btn" type="button"><i class="fa-solid fa-rotate"></i> Refresh</button>
+        </div>
+        <div class="library-toolbar">
+          <input id="librarySearchInput" type="search" placeholder="Search lesson title...">
+          <select id="libraryFilterSelect">
+            <option value="all">All lessons</option>
+            <option value="in-progress">In progress</option>
+            <option value="completed">Completed</option>
+          </select>
+        </div>
+        <div id="assessmentLibraryList" class="library-list"></div>
+        <div id="assessmentLibraryEmpty" class="empty-state hidden">
+          <div class="empty-icon">📖</div>
+          <h4>No Lesson Attempts Yet</h4>
+          <p>Join a lesson using a code from your teacher above to begin your learning journey.</p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.29.0/dist/umd/supabase.min.js"></script>
+  <script>
+    const SUPABASE_URL = 'https://vrjzqlqhvaphzbbtwlsw.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZyanpxbHFodmFwaHpiYnR3bHN3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMDk1NDksImV4cCI6MjA5NzY4NTU0OX0.B_XlitzoiOm1gQYGHVK2d0CC68UvjtN-RjvVLS1CAsI';
+    window.supabase = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  </script>
+  <script src="js/shared-sidebar.js"></script>
+  <script src="js/dashboard.js"></script>
+  <script src="js/scroll-anim.js"></script>
+  <script src="js/student-lesson-hub-supabase.js"></script>
+  <script>
+    (function() {
+      const lessonData = [
+        { id: 1, title: 'Introduction to 8086 Registers', progress: 75, status: 'In Progress', color: '#3b82f6', icon: '📘' },
+        { id: 2, title: 'Memory Segmentation', progress: 100, status: 'Completed', color: '#22c55e', icon: '📗' },
+        { id: 3, title: 'Data Transfer Instructions', progress: 30, status: 'In Progress', color: '#eab308', icon: '📙' },
+      ];
+
+      const list = document.getElementById('assessmentLibraryList');
+      const empty = document.getElementById('assessmentLibraryEmpty');
+      const searchInput = document.getElementById('librarySearchInput');
+      const filterSelect = document.getElementById('libraryFilterSelect');
+
+      function render() {
+        const search = (searchInput.value || '').toLowerCase();
+        const filter = filterSelect.value;
+        const filtered = lessonData.filter(l => {
+          const matchSearch = l.title.toLowerCase().includes(search);
+          const matchFilter = filter === 'all' 
+            || (filter === 'in-progress' && l.status === 'In Progress')
+            || (filter === 'completed' && l.status === 'Completed');
+          return matchSearch && matchFilter;
+        });
+        if (filtered.length === 0) { list.innerHTML = ''; empty.classList.remove('hidden'); return; }
+        empty.classList.add('hidden');
+        list.innerHTML = filtered.map(l => {
+          const isCompleted = l.status === 'Completed';
+          return `
+            <div class="library-card" data-id="${l.id}" onclick="window.location.href='lesson-take.html?id=${l.id}'">
+              <div class="card-icon" style="background:${l.color}15;">${l.icon}</div>
+              <div class="card-body">
+                <div class="card-title">${l.title}</div>
+                <div class="card-meta">
+                  <div class="progress-track">
+                    <div class="progress-fill ${isCompleted ? 'completed' : 'in-progress'}" style="width:${l.progress}%;"></div>
+                  </div>
+                  <span class="progress-pct" style="color:${isCompleted ? '#22c55e' : l.color};">${l.progress}%</span>
+                  <span class="status-pill ${isCompleted ? 'completed' : 'in-progress'}">${l.status}</span>
+                </div>
+              </div>
+              <span class="card-arrow"><i class="fa-solid fa-chevron-right"></i></span>
+            </div>
+          `;
+        }).join('');
+      }
+
+      searchInput.addEventListener('input', render);
+      filterSelect.addEventListener('change', render);
+      document.getElementById('refreshLibraryBtn').addEventListener('click', render);
+
+      const codeInput = document.getElementById('lessonCodeInput');
+      const joinBtn = document.getElementById('joinLessonBtn');
+      function updateJoinBtn() {
+        const code = (codeInput.value || '').replace(/[^A-Z0-9]/gi, '').toUpperCase().slice(0, 6);
+        codeInput.value = code;
+        if (code.length === 6) { joinBtn.className = 'join-btn active'; joinBtn.disabled = false; }
+        else { joinBtn.className = 'join-btn inactive'; joinBtn.disabled = true; }
+      }
+      codeInput.addEventListener('input', updateJoinBtn);
+      codeInput.addEventListener('keydown', function(e) { if (e.key === 'Enter' && !joinBtn.disabled) joinBtn.click(); });
+      joinBtn.addEventListener('click', function() { const code = codeInput.value; if (code.length === 6) window.location.href = `lesson-take.html?code=${code}`; });
+
+      document.getElementById('pinnedContinueCard').classList.add('is-visible');
+      document.getElementById('pinnedContinueBtn').addEventListener('click', function() { window.location.href = 'lesson-take.html?id=1'; });
+
+      render();
+      window.__lessonData = lessonData;
+    })();
+  </script>
+</body>
+</html>

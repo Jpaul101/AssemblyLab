@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Assembly Lab</title>
+  <link rel="stylesheet" href="css/landingpage.css">
+  <link rel="stylesheet" href="css/animations.css">
+  <style>
+    :root {
+      --bg-main: #f8fafc;
+      --surface: #ffffff;
+      --ink: #0f172a;
+      --muted: #64748b;
+      --accent: #4f46e5;
+      --border: #e6edf3;
+    }
+    body.dark-mode {
+      --bg-main: #0b1220;
+      --surface: #0b1220;
+      --ink: #e6eef8;
+      --muted: #94a3b8;
+      --accent: #7c3aed;
+      --border: #122032;
+    }
+    body { background: var(--bg-main); color: var(--ink); }
+    header, footer, .hero-text, .feature, .mission, .cta { color: var(--ink); }
+    a { color: var(--accent); }
+    .btn { background: var(--accent); color: white; }
+  </style>
+  <script>
+    (function(){
+      try {
+        const saved = localStorage.getItem('dashboardTheme');
+        const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        if (saved === 'dark') {
+          document.documentElement.classList.add('dark-mode');
+        } else if (saved === 'light') {
+          document.documentElement.classList.remove('dark-mode');
+        } else {
+          if (prefersDark) document.documentElement.classList.add('dark-mode'); else document.documentElement.classList.remove('dark-mode');
+        }
+      } catch(e){}
+    })();
+  </script>
+</head>
+<body>
+  <!-- Navigation -->
+  <header>
+    <nav class="navbar">
+      <div class="logo" style="width:140px;height:48px;display:inline-block;overflow:hidden;vertical-align:middle;">
+        <img src="assets/images/assemblylab-logo.png" alt="AssemblyLab Logo" style="width:auto;height:100%;object-fit:contain;display:block;">
+      </div>
+      <ul class="nav-links">
+        <li><a href="#features">Features</a></li>
+        <li><a href="emulator.html">Emulator</a></li>
+        <li><a href="#" onclick="goToQuiz(event)">Quizzes</a></li>
+        <li><a href="#about">About</a></li>
+        <li><a href="login.html">Login</a></li>
+        <li><a href="register.html" class="btn primary">Get Started</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <!-- Hero Section -->
+<section class="hero">
+
+  <div class="hero-text reveal">
+    <span class="badge">New: 8086 Instruction Visualizer</span>
+    <h1>
+      Master 8086 <br>
+      <span>Assembly</span> with Ease
+    </h1>
+
+    <p>
+      Dive deep into low-level programming with our interactive simulator,
+      guided lessons, and real-time debugging tools.
+    </p>
+
+    <div class="hero-buttons">
+      <a href="home.html" class="btn primary">Start Learning Now</a>
+      <!-- <a href="simulator.html" class="btn secondary">View Demo</a> -->
+    </div>
+
+    <p class="subtext">Joined by 5,000+ computer science students</p>
+  </div>
+
+  <!-- KEEP YOUR EXISTING CODE SNIPPET -->
+  <div class="code-snippet reveal delay-1">
+    <pre>
+01 MOV AX, 4C00h
+02 INT 21h
+03 ; Initialization
+04 MOV DX, AX
+05 START:
+06 ADD CX, BX
+07 JZ FINISH
+08 LOOP START
+AX: 04C00F
+BX: 00C0FF
+    </pre>
+  </div>
+
+</section>
+
+  <!-- Features -->
+  <section id="features" class="features">
+    <h2 class="reveal">Everything you need to master Assembly</h2>
+    <div class="feature-grid">
+      <div class="feature reveal delay-1">
+        <h3>Interactive Simulator</h3>
+        <p>Run and debug your 8086 code directly in the browser. Step through instructions and watch register states update in real-time.</p>
+      </div>
+      <div class="feature reveal delay-2">
+        <h3>Engaging Quizzes</h3>
+        <p>Test your knowledge with bite-sized challenges designed to reinforce computer architecture concepts and memory addressing.</p>
+      </div>
+      <div class="feature reveal delay-3">
+        <h3>Performance Tracking</h3>
+        <p>Monitor your progress with detailed analytics. Identify weak spots and track your journey from novice to assembly expert.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Mission -->
+  <section class="mission">
+    <div class="mission-content reveal">
+    <h2>Demystifying how computers work</h2>
+    <p>Assembly Lab was created by engineers for students and hobbyists who want to understand the heartbeat of modern technology.</p>
+    <ul>
+      <li>Curriculum designed by industry experts</li>
+      <li>Open source community and support</li>
+      <li>Focus on practical, hands-on debugging</li>
+    </ul>
+    </div>
+  </section>
+
+  <!-- Call to Action -->
+  <section class="cta">    <div class="cta-content reveal">    <h2>Ready to speak the computer’s native language?</h2>
+    <p>Join thousands of students and start your journey into the world of low-level programming today. No setup required.</p>
+    <div class="cta-buttons">
+      <a href="register.html" class="btn primary">Create Free Account</a>
+      <a href="home.html" class="btn secondary">Browse Lessons</a>
+    </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer>
+    <div class="footer-grid">
+      <div>
+        <h4>Platform</h4>
+        <ul>
+          <li>Simulator</li>
+          <li>Instructions</li>
+          <li>Quizzes</li>
+          <li>Cheat Sheet</li>
+        </ul>
+      </div>
+      <div>
+        <h4>Company</h4>
+        <ul>
+          <li>About Us</li>
+          <li>Contact</li>
+          <li>Careers</li>
+          <li>Blog</li>
+        </ul>
+      </div>
+      <div>
+        <h4>Legal</h4>
+        <ul>
+          <li>Privacy Policy</li>
+          <li>Terms of Service</li>
+          <li>Cookie Policy</li>
+        </ul>
+      </div>
+    </div>
+    <p>© 2026 Assembly Lab, All rights reserved.</p>
+  </footer>
+
+  <script>
+    function goToQuiz(event) {
+      event.preventDefault();
+      const userRole = localStorage.getItem('userRole');
+      
+      if (!userRole) {
+        // Not logged in - redirect to login page
+        window.location.href = 'login.html';
+      } else if (userRole === 'teacher') {
+        window.location.href = 'teacherQuiz.html';
+      } else if (userRole === 'student') {
+        window.location.href = 'studentQuiz.html';
+      }
+    }
+  </script>
+</body>
+</html>

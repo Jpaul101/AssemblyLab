@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Teacher Approval Pending | AssemblyLab</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Sora:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/teacher-pending.css" />
+</head>
+<body class="pending-page">
+  <div class="pending-bg pending-bg-a"></div>
+  <div class="pending-bg pending-bg-b"></div>
+
+  <main class="pending-wrap">
+    <section class="pending-card">
+      <p class="eyebrow">AssemblyLab Teacher Onboarding</p>
+      <h1>Account Under Review</h1>
+      <p class="lead">
+        Your teacher account is created and waiting for admin approval.
+        You will unlock the teacher dashboard once approved.
+      </p>
+
+      <div class="status-box">
+        <span id="statusChip" class="chip pending">Pending Approval</span>
+        <p id="pendingMessage">Checking your approval status...</p>
+      </div>
+
+      <div class="actions">
+        <button id="refreshStatus" class="btn btn-primary" type="button">Check Status</button>
+        <button id="continueAsStudentBtn" class="btn btn-secondary" type="button">Continue as Student</button>
+        <button id="signOutBtn" class="btn btn-ghost" type="button">Sign out</button>
+      </div>
+
+      <div id="rejectedActions" class="rejected-actions hidden" aria-live="polite">
+        <p class="rejected-title">Need another review?</p>
+        <p class="rejected-copy">You can re-apply your teacher request so admin can evaluate it again.</p>
+        <div class="actions">
+          <button id="reapplyBtn" class="btn btn-primary" type="button">Request Re-review</button>
+          <button id="registerAgainBtn" class="btn btn-ghost" type="button">Register Different Account</button>
+        </div>
+      </div>
+
+      <p class="hint">If approved, you will be redirected automatically to your teacher dashboard.</p>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.29.0/dist/umd/supabase.min.js"></script>
+  <script>
+    const SUPABASE_URL = 'https://vrjzqlqhvaphzbbtwlsw.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZyanpxbHFodmFwaHpiYnR3bHN3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMDk1NDksImV4cCI6MjA5NzY4NTU0OX0.B_XlitzoiOm1gQYGHVK2d0CC68UvjtN-RjvVLS1CAsI';
+    window.supabase = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  </script>
+  <script src="js/teacher-pending.js"></script>
+</body>
+</html>
