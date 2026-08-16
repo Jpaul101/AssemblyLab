@@ -473,21 +473,14 @@ function logoutUser() {
     'Sign Out?',
     'Are you sure you want to sign out? You will be redirected to the landing page.',
     'Sign Out',
-    function () {
+    async function () {
       try {
-        if (window.supabase && typeof window.supabase.auth.signOut === 'function') {
-          window.supabase.auth.signOut().then(function () {
-            localStorage.removeItem("userRole");
-            window.location.href = "landingPage.html";
-          }).catch(function () {
-            localStorage.removeItem("userRole");
-            window.location.href = "landingPage.html";
-          });
-          return;
-        }
-      } catch (e) { }
-      localStorage.removeItem("userRole");
-      window.location.href = "landingPage.html";
+        if (!window.AssemblyLabAuth) throw new Error("Authentication is unavailable.");
+        await window.AssemblyLabAuth.signOut({ redirectTo: "landingPage.html" });
+      } catch (error) {
+        console.error("Logout error:", error);
+        alert("Logout failed. Your session is still active. Please try again.");
+      }
     }
   );
 }
@@ -575,18 +568,11 @@ function loadProfessorStats(userId) {
 
 // Initialize dashboard with Supabase session
 async function initDashboard() {
-  // Only run on actual dashboard pages
   const path = (window.location.pathname || "").toLowerCase();
   const isDashboardPage = path.indexOf("student-dashboard.html") !== -1 || path.indexOf("professor-dashboard.html") !== -1;
-  if (!isDashboardPage) {
+  const isProtectedPage = Boolean(document.body && document.body.getAttribute("data-role"));
+  if (!isDashboardPage && !isProtectedPage) {
     return;
-  }
-
-  // shared-profile.js is injected dynamically and may still be loading.
-  // Wait briefly for its helpers so profile data renders on the dashboard.
-  for (let i = 0; i < 100; i++) {
-    if (typeof readDashboardProfileCache === "function" && typeof syncProfileUI === "function") break;
-    await new Promise((resolve) => setTimeout(resolve, 20));
   }
 
   try {
@@ -597,11 +583,25 @@ async function initDashboard() {
       return;
     }
 
+    if (window.AssemblyLabAuth) {
+      window.AssemblyLabAuth.watchForSignOut("login.html");
+    }
+
     const { data: { session }, error: sessionError } = await supabaseClient.auth.getSession();
 
     if (sessionError || !session || !session.user) {
       window.location.href = "login.html";
       return;
+    }
+
+    // Feature pages that load this shared script need the session guard, but
+    // dashboard-only profile and statistics setup should not run on them.
+    if (!isDashboardPage) return;
+
+    // shared-profile.js is injected dynamically and may still be loading.
+    for (let i = 0; i < 100; i++) {
+      if (typeof readDashboardProfileCache === "function" && typeof syncProfileUI === "function") break;
+      await new Promise((resolve) => setTimeout(resolve, 20));
     }
 
     const user = session.user;

@@ -335,15 +335,11 @@ function toggleLoginPassword() {
 /* ========================= */
 async function logoutUser() {
     try {
-        const { error } = await supabase.auth.signOut();
-        if (error) throw error;
-
-        localStorage.removeItem("userRole");
-        localStorage.removeItem("selectedLoginRole");
-        window.location.href = "landingPage.html";
+        if (!window.AssemblyLabAuth) throw new Error("Authentication is unavailable.");
+        await window.AssemblyLabAuth.signOut({ redirectTo: "landingPage.html" });
     } catch (err) {
         console.error("Logout error:", err);
-        alert("Logout failed. Please try again.");
+        alert("Logout failed. Your session is still active. Please try again.");
     }
 }
 
@@ -397,7 +393,11 @@ document.addEventListener("DOMContentLoaded", async () => {
                 redirectUser(role, approved);
             } else {
                 console.warn("Session detected but no database user_profile found. Force clearing stale auth token.");
-                await supabase.auth.signOut();
+                if (window.AssemblyLabAuth) {
+                    await window.AssemblyLabAuth.signOut({ redirectTo: "login.html" });
+                } else {
+                    await supabase.auth.signOut();
+                }
             }
         }
     } catch (err) {

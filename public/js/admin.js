@@ -17,6 +17,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   const supabase = window.supabase;
 
+  if (window.AssemblyLabAuth) {
+    window.AssemblyLabAuth.watchForSignOut('login.html');
+  }
+
   // Check auth state
   const { data: { session }, error: sessionError } = await supabase.auth.getSession();
 
@@ -913,14 +917,11 @@ document.addEventListener('DOMContentLoaded', async () => {
       'btn-reject',
       async () => {
         try {
-          await supabase.auth.signOut();
-          localStorage.removeItem('userRole');
-          showToast('Signed out successfully.', 'info');
-          setTimeout(() => { window.location.href = 'landingPage.html'; }, 500);
+          if (!window.AssemblyLabAuth) throw new Error('Authentication is unavailable.');
+          await window.AssemblyLabAuth.signOut({ redirectTo: 'landingPage.html' });
         } catch (err) {
           console.error('Sign out error:', err);
-          localStorage.removeItem('userRole');
-          window.location.href = 'landingPage.html';
+          showToast('Sign out failed. Your session is still active.', 'error');
         }
       }
     );

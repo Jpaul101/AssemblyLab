@@ -28,6 +28,92 @@
     return window.supabase;
   }
 
+  var authState = {
+    signingOut: false,
+    suppressSignOutRedirect: false,
+    watching: false
+  };
+
+  function clearAuthCaches() {
+    try {
+      localStorage.removeItem('userRole');
+      localStorage.removeItem('selectedLoginRole');
+
+      for (var i = localStorage.length - 1; i >= 0; i--) {
+        var key = localStorage.key(i) || '';
+        if (key.indexOf('dashboardProfileCache_') === 0 || key.indexOf('cachedSharedSidebar') === 0) {
+          localStorage.removeItem(key);
+        }
+      }
+    } catch (error) {
+      console.warn('Unable to clear local authentication caches:', error);
+    }
+
+    try {
+      sessionStorage.removeItem('cachedRole');
+    } catch (error) {
+      console.warn('Unable to clear session authentication caches:', error);
+    }
+  }
+
+  async function getSession() {
+    var client = createSupabaseClient();
+    if (!client) throw new Error('Supabase authentication is unavailable.');
+
+    var result = await client.auth.getSession();
+    if (result.error) throw result.error;
+    return result.data.session || null;
+  }
+
+  async function signOut(options) {
+    var settings = options || {};
+    var client = createSupabaseClient();
+    if (!client) throw new Error('Supabase authentication is unavailable.');
+
+    var completed = false;
+    authState.signingOut = true;
+    authState.suppressSignOutRedirect = Boolean(settings.redirectTo);
+    try {
+      var result = await client.auth.signOut();
+      if (result.error) throw result.error;
+
+      var remainingSession = await getSession();
+      if (remainingSession) {
+        throw new Error('Supabase did not clear the local session.');
+      }
+
+      clearAuthCaches();
+      completed = true;
+    } finally {
+      authState.signingOut = false;
+      if (!completed || !settings.redirectTo) authState.suppressSignOutRedirect = false;
+    }
+
+    if (settings.redirectTo) {
+      window.location.replace(settings.redirectTo);
+    }
+  }
+
+  function watchForSignOut(redirectTo) {
+    var client = createSupabaseClient();
+    if (!client || authState.watching) return;
+
+    authState.watching = true;
+    client.auth.onAuthStateChange(function (event) {
+      if (event !== 'SIGNED_OUT') return;
+      clearAuthCaches();
+      if (authState.signingOut || authState.suppressSignOutRedirect) return;
+      window.location.replace(redirectTo || 'login.html');
+    });
+  }
+
+  window.AssemblyLabAuth = {
+    clearAuthCaches: clearAuthCaches,
+    getSession: getSession,
+    signOut: signOut,
+    watchForSignOut: watchForSignOut
+  };
+
   if (!createSupabaseClient()) {
     // Retry once the document is ready in case of slow CDN resolution.
     document.addEventListener('DOMContentLoaded', createSupabaseClient);

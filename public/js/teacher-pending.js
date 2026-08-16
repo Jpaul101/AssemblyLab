@@ -103,6 +103,10 @@
         return;
       }
 
+      if (window.AssemblyLabAuth) {
+        window.AssemblyLabAuth.watchForSignOut('login.html');
+      }
+
       var { data: { session }, error: sessionError } = await supabaseClient.auth.getSession();
 
       if (sessionError || !session || !session.user) {
@@ -136,19 +140,16 @@
   }
 
   if (elements.signOutBtn) {
-    elements.signOutBtn.addEventListener('click', function () {
+    elements.signOutBtn.addEventListener('click', async function () {
+      elements.signOutBtn.disabled = true;
       try {
-        if (window.supabase && supabase.auth && typeof supabase.auth.signOut === 'function') {
-          supabase.auth.signOut().then(function () {
-            window.location.href = 'landingPage.html';
-          }).catch(function () {
-            window.location.href = 'landingPage.html';
-          });
-          return;
-        }
-      } catch (e) {}
-
-      window.location.href = 'landingPage.html';
+        if (!window.AssemblyLabAuth) throw new Error('Authentication is unavailable.');
+        await window.AssemblyLabAuth.signOut({ redirectTo: 'landingPage.html' });
+      } catch (error) {
+        console.error('Sign out error:', error);
+        setPendingMessage('Sign out failed. Your session is still active. Please try again.');
+        elements.signOutBtn.disabled = false;
+      }
     });
   }
 
@@ -197,19 +198,16 @@
   }
 
   if (elements.registerAgainBtn) {
-    elements.registerAgainBtn.addEventListener('click', function () {
+    elements.registerAgainBtn.addEventListener('click', async function () {
+      elements.registerAgainBtn.disabled = true;
       try {
-        if (window.supabase && supabase.auth && typeof supabase.auth.signOut === 'function') {
-          supabase.auth.signOut().then(function () {
-            window.location.href = 'register.html';
-          }).catch(function () {
-            window.location.href = 'register.html';
-          });
-          return;
-        }
-      } catch (e) {}
-
-      window.location.href = 'register.html';
+        if (!window.AssemblyLabAuth) throw new Error('Authentication is unavailable.');
+        await window.AssemblyLabAuth.signOut({ redirectTo: 'register.html' });
+      } catch (error) {
+        console.error('Sign out before registration error:', error);
+        setPendingMessage('Unable to end your current session. Please try again.');
+        elements.registerAgainBtn.disabled = false;
+      }
     });
   }
 

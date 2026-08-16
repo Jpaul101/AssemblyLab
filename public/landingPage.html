@@ -178,18 +178,41 @@ BX: 00C0FF
     <p>© 2026 Assembly Lab, All rights reserved.</p>
   </footer>
 
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.29.0/dist/umd/supabase.min.js"></script>
+  <script src="supabase-config.js"></script>
   <script>
-    function goToQuiz(event) {
+    async function goToQuiz(event) {
       event.preventDefault();
-      const userRole = localStorage.getItem('userRole');
-      
-      if (!userRole) {
-        // Not logged in - redirect to login page
+
+      try {
+        const session = await window.AssemblyLabAuth.getSession();
+        if (!session || !session.user) {
+          window.AssemblyLabAuth.clearAuthCaches();
+          window.location.href = 'login.html';
+          return;
+        }
+
+        const { data: profile, error } = await window.supabase
+          .from('user_profiles')
+          .select('role')
+          .eq('id', session.user.id)
+          .maybeSingle();
+
+        if (error || !profile) throw error || new Error('User profile not found.');
+
+        const role = String(profile.role || 'student').trim().toLowerCase();
+        const selectedWorkspace = String(localStorage.getItem('userRole') || '').trim().toLowerCase();
+
+        if (role === 'admin') {
+          window.location.href = 'admin-dashboard.html';
+        } else if ((role === 'teacher' || role === 'professor') && selectedWorkspace !== 'student') {
+          window.location.href = 'teacherQuiz.html';
+        } else {
+          window.location.href = 'studentQuiz.html';
+        }
+      } catch (error) {
+        console.error('Unable to route to quizzes:', error);
         window.location.href = 'login.html';
-      } else if (userRole === 'teacher') {
-        window.location.href = 'teacherQuiz.html';
-      } else if (userRole === 'student') {
-        window.location.href = 'studentQuiz.html';
       }
     }
   </script>
