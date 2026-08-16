@@ -2,18 +2,18 @@
   "rewrites": [
     {
       "source": "/run",
-      "destination": "/api/run.js"
+      "destination": "/api/run"
     }
   ],
   "redirects": [
     {
       "source": "/",
-      "destination": "/public/landingPage.html",
+      "destination": "/landingPage.html",
       "permanent": false
     },
     {
       "source": "/index.html",
-      "destination": "/public/landingPage.html",
+      "destination": "/landingPage.html",
       "permanent": false
     }
   ],
