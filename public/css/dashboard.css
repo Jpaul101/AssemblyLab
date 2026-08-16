@@ -348,7 +348,7 @@ button {
 .student-theme .student-app {
   min-height: 100vh;
   display: grid;
-  grid-template-columns: 280px 1fr;
+  grid-template-columns: 280px minmax(0, 1fr);
 }
 
 .emulator-app {
@@ -1303,6 +1303,40 @@ button {
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+/* Phones/small tablets: single-column content. The sidebar itself is turned
+   into an off-canvas drawer by shared-sidebar.css at this same breakpoint. */
+@media (max-width: 768px) {
+  .student-theme .student-main {
+    padding: 16px;
+  }
+
+  .student-theme .student-stats,
+  .student-theme .student-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .student-theme .profile-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .student-theme .profile-modal {
+    padding: 16px;
+  }
+
+  .student-theme .student-app.dashboard-dynamic .dashboard-sidebar-toggle {
+    display: none;
+  }
+
+  .dash-header {
+    flex-wrap: wrap;
+  }
+
+  .stats-grid,
+  .content-grid {
+    grid-template-columns: 1fr;
   }
 }
 

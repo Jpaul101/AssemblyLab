@@ -32,8 +32,6 @@
     html {
       width: 100% !important;
       max-width: 100% !important;
-      overflow-x: hidden !important;
-      /* Disables horizontal scrollbar at the viewport level */
       overflow-y: auto !important;
       /* Uses native browser vertical scrollbar */
       background-color: #f8fafc !important;
@@ -518,6 +516,43 @@
 
     .hidden {
       display: none !important;
+    }
+
+    /* ── Mobile: stack the action bar, tighten paddings, keep everything in-view ── */
+    @media (max-width: 768px) {
+      .student-main {
+        padding: 16px 16px 32px !important;
+      }
+
+      .top-action-bar {
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 10px;
+        padding: 12px 14px;
+        top: 8px;
+      }
+
+      .header-actions {
+        justify-content: center;
+        width: 100%;
+      }
+
+      .question-type-grid {
+        grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
+      }
+
+      .mc-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .type-selection-title {
+        font-size: 18px;
+      }
+
+      .tf-btn {
+        padding: 18px 10px;
+        font-size: 16px;
+      }
     }
   </style>
 </head>

@@ -311,7 +311,10 @@ const isProfessor = role === "professor" || role === "teacher";
         document.querySelector('.student-app') ||
         document.querySelector('.professor-app');
 
-      if (app && shouldCollapse !== null) {
+      // On phones the sidebar is an off-canvas drawer (shared-sidebar.css <=768px);
+      // never apply the persisted desktop expanded/collapsed column state there.
+      const isMobileViewport = window.matchMedia('(max-width: 768px)').matches;
+      if (app && shouldCollapse !== null && !isMobileViewport) {
         app.classList.toggle('sidebar-collapsed', shouldCollapse);
         app.classList.toggle('sidebar-expanded', !shouldCollapse);
       }
@@ -325,6 +328,57 @@ const isProfessor = role === "professor" || role === "teacher";
     } catch (e) {
       // ignore storage errors
     }
+    // Mobile off-canvas drawer: floating hamburger + backdrop (shown only <=768px via CSS).
+    (function attachMobileNav() {
+      if (document.getElementById('mobileNavToggle')) return;
+
+      var btn = document.createElement('button');
+      btn.id = 'mobileNavToggle';
+      btn.className = 'mobile-nav-toggle';
+      btn.type = 'button';
+      btn.setAttribute('aria-label', 'Open menu');
+      btn.setAttribute('aria-expanded', 'false');
+      btn.innerHTML = '<i class="fa-solid fa-bars" aria-hidden="true"></i>';
+
+      var backdrop = document.createElement('div');
+      backdrop.id = 'mobileNavBackdrop';
+      backdrop.className = 'mobile-nav-backdrop';
+
+      function setMenuState(open) {
+        document.body.classList.toggle('mobile-nav-open', open);
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        btn.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+        btn.innerHTML = open
+          ? '<i class="fa-solid fa-xmark" aria-hidden="true"></i>'
+          : '<i class="fa-solid fa-bars" aria-hidden="true"></i>';
+      }
+
+      btn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        setMenuState(!document.body.classList.contains('mobile-nav-open'));
+      });
+      backdrop.addEventListener('click', function () { setMenuState(false); });
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' || e.key === 'Esc') setMenuState(false);
+      });
+
+      // Close the drawer after tapping a nav link so the target page is visible.
+      var nav = mount.querySelector('.student-nav');
+      if (nav) {
+        nav.addEventListener('click', function (e) {
+          if (e.target.closest('a')) setMenuState(false);
+        });
+      }
+
+      // Growing past the mobile breakpoint must drop the drawer state.
+      window.addEventListener('resize', function () {
+        if (window.innerWidth > 768) setMenuState(false);
+      });
+
+      document.body.appendChild(backdrop);
+      document.body.appendChild(btn);
+    })();
+
     // Note: shared-profile.js is only loaded once (deferred, injected at the
     // top of this file). Injecting it again here would re-execute the file
     // and reset currentDashboardUser back to null mid-session.

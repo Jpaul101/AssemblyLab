@@ -20,7 +20,7 @@ body {
   transition: opacity 320ms ease;
 }
 .content{display:flex;justify-content:center;align-items:center;flex:1;padding:24px;}
-.container{position:relative;display:flex;width:1000px;border-radius:24px;overflow:hidden;box-shadow: 0 24px 60px rgba(30, 64, 175, 0.16);background:white;animation: card-in 0.6s ease forwards;}
+.container{position:relative;display:flex;width:min(1000px,100%);border-radius:24px;overflow:hidden;box-shadow: 0 24px 60px rgba(30, 64, 175, 0.16);background:white;animation: card-in 0.6s ease forwards;}
 .back-btn{position:absolute;top:18px;left:18px;z-index:2;display:inline-flex;align-items:center;gap:8px;padding:10px 15px;border-radius:999px;background:linear-gradient(135deg, rgba(255,255,255,0.92), rgba(239,246,255,0.92));border:1px solid rgba(37,99,235,0.14);color:#0f172a;text-decoration:none;font-size:13px;font-weight:600;box-shadow:0 12px 28px rgba(15,23,42,0.08);backdrop-filter:blur(10px);transition:transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease, color 0.2s ease;}
 .back-btn:hover{transform:translateY(-1px);border-color:#93c5fd;color:#2563eb;box-shadow:0 16px 32px rgba(37,99,235,0.12);}
 
@@ -75,6 +75,13 @@ body {
 .loading-spinner.hidden{display:none;}
 @keyframes spin{0%{transform:rotate(0deg);}100%{transform:rotate(360deg);}}
 .error-msg{color:#ef4444;font-size:13px;margin-top:5px;}
+
+@media (max-width: 860px) {
+  .container{flex-direction:column;width:100%;}
+  .left{padding:36px 28px;}
+  .left h1{font-size:26px;}
+  .login-card{padding:36px 28px;animation:none;opacity:1;}
+}
 </style>
 </head>
 

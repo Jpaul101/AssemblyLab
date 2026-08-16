@@ -86,18 +86,21 @@
 }
 
 /* Ensure professor and student app wrappers inherit the same emulator sidebar behavior
-   so the teacher side's sidebar looks and behaves like the student/emulator side. */
-.student-theme .student-app,
-.student-theme .professor-app {
-  min-height: 100vh !important;
-  display: grid !important;
-  grid-template-columns: 76px minmax(0, 1fr) !important;
-  transition: none !important;
-}
+   so the teacher side's sidebar looks and behaves like the student/emulator side.
+   Desktop/tablet only — on phones (<=768px) the sidebar becomes an off-canvas drawer. */
+@media (min-width: 769px) {
+  .student-theme .student-app,
+  .student-theme .professor-app {
+    min-height: 100vh !important;
+    display: grid !important;
+    grid-template-columns: 76px minmax(0, 1fr) !important;
+    transition: none !important;
+  }
 
-.student-theme .student-app.sidebar-expanded,
-.student-theme .professor-app.sidebar-expanded {
-  grid-template-columns: 280px minmax(0, 1fr) !important;
+  .student-theme .student-app.sidebar-expanded,
+  .student-theme .professor-app.sidebar-expanded {
+    grid-template-columns: 280px minmax(0, 1fr) !important;
+  }
 }
 
 .student-theme .student-app .student-sidebar,
@@ -300,15 +303,17 @@
   padding: 8px 10px 12px !important;
 }
 
-/* Make professor sidebar fully match emulator collapsed/expanded behavior */
-.student-theme .professor-app,
-.student-theme .professor-app .student-app {
-  min-height: 100vh !important;
-  display: grid !important;
-  grid-template-columns: 76px minmax(0, 1fr) !important;
-}
-.student-theme .professor-app.sidebar-expanded {
-  grid-template-columns: 280px minmax(0, 1fr) !important;
+/* Make professor sidebar fully match emulator collapsed/expanded behavior (desktop only) */
+@media (min-width: 769px) {
+  .student-theme .professor-app,
+  .student-theme .professor-app .student-app {
+    min-height: 100vh !important;
+    display: grid !important;
+    grid-template-columns: 76px minmax(0, 1fr) !important;
+  }
+  .student-theme .professor-app.sidebar-expanded {
+    grid-template-columns: 280px minmax(0, 1fr) !important;
+  }
 }
 
 .student-theme .professor-app .student-sidebar {
@@ -491,70 +496,164 @@
   overflow-y: auto;
 }
 
-@media (max-width: 420px) {
+/* ============================================================
+   MOBILE (<=768px): the shared sidebar becomes an off-canvas drawer.
+   A floating hamburger button + backdrop are injected by shared-sidebar.js.
+   ============================================================ */
+.mobile-nav-toggle {
+  display: none;
+}
+
+.mobile-nav-backdrop {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  body.mobile-nav-open {
+    overflow: hidden;
+  }
+
+  /* Single-column shells: content takes the full viewport width. */
+  .student-theme .student-app,
+  .student-theme .professor-app,
   .student-theme .emulator-app {
-    position: relative;
-    inset: auto;
-    height: auto;
+    display: grid !important;
+    grid-template-columns: 1fr !important;
     min-height: 100vh;
-    overflow: visible;
-    grid-template-columns: 1fr;
   }
 
-  .student-theme .emulator-app .student-sidebar {
-    border-right: none;
-    border-bottom: 1px solid var(--border);
-    width: 100%;
-    height: auto;
-    padding: 18px 10px 10px;
-  }
-
-  .student-theme .emulator-app .student-brand-title,
-  .student-theme .emulator-app .student-brand-sub,
-  .student-theme .emulator-app .student-profile-meta,
-  .student-theme .emulator-app .student-nav span,
-  .student-theme .emulator-app .profile-caret {
-    display: block;
-    opacity: 1;
-  }
-
-  .student-theme .emulator-app .sidebar-toggle-btn {
-    display: none;
-  }
-
-  .student-theme .emulator-app .student-nav a {
-    justify-content: flex-start;
-  }
-
-  .student-theme .emulator-app .student-side-actions {
-    align-items: stretch;
-    position: static;
-    left: auto;
-    right: auto;
-    bottom: auto;
+  /* Emulator shells are position:fixed on desktop; let the page scroll on mobile. */
+  .student-theme .emulator-app {
+    position: relative !important;
+    inset: auto !important;
+    height: auto !important;
+    min-height: 100vh;
+    overflow: visible !important;
   }
 
   .student-theme .emulator-app .student-main,
   .student-theme .emulator-app .emulator-main {
-    height: auto;
-    overflow: visible;
+    height: auto !important;
+    overflow: visible !important;
   }
 
-  .student-theme .emulator-app .student-profile-btn {
-    justify-content: flex-start;
+  /* The sidebar itself slides in from the left when body.mobile-nav-open.
+     animation:none kills the .reveal entrance animation — its "forwards" fill
+     pins transform:translateY(0) forever, which would override the drawer's
+     translateX and leave the panel stuck open over the page. */
+  .student-theme .student-sidebar,
+  .student-theme .student-app .student-sidebar,
+  .student-theme .professor-app .student-sidebar,
+  .student-theme .emulator-app .student-sidebar {
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    bottom: 0 !important;
+    height: 100dvh !important;
+    width: 280px !important;
+    max-width: 85vw !important;
+    padding: 18px 14px !important;
+    border-right: 1px solid var(--border) !important;
+    transform: translateX(-100%) !important;
+    transition: transform 0.25s ease;
+    z-index: 1200 !important;
+    overflow-y: auto !important;
+    box-shadow: 0 0 40px rgba(2, 6, 23, 0.25);
+    background: var(--surface, #fff);
+    animation: none !important;
+    opacity: 1 !important;
   }
 
-  .student-theme .emulator-app .profile-menu {
-    position: static;
-    width: 100%;
+  /* .student-theme may be the <body> itself (no space) or a wrapper div (space form). */
+  body.mobile-nav-open.student-theme .student-sidebar,
+  body.mobile-nav-open.student-theme .student-app .student-sidebar,
+  body.mobile-nav-open .student-app .student-sidebar,
+  body.mobile-nav-open .professor-app .student-sidebar,
+  body.mobile-nav-open .emulator-app .student-sidebar {
+    transform: translateX(0) !important;
   }
 
-  .student-theme .emulator-app .profile-theme-flyout {
-    top: auto;
-    position: static;
-    transform: none;
-    left: auto;
-    right: auto;
+  /* Always show labels inside the drawer, whatever the collapsed/expanded state. */
+  .student-theme .student-sidebar .student-brand-title,
+  .student-theme .student-sidebar .student-brand-sub,
+  .student-theme .student-sidebar .student-profile-meta,
+  .student-theme .student-sidebar .student-nav span,
+  .student-theme .student-sidebar .profile-caret {
+    visibility: visible !important;
+    opacity: 1 !important;
+    display: block !important;
+  }
+
+  /* Match the specificity of the professor collapsed-state display:none above. */
+  .student-theme .professor-app.sidebar-collapsed .student-brand-title,
+  .student-theme .professor-app.sidebar-collapsed .student-brand-sub,
+  .student-theme .professor-app.sidebar-collapsed .student-profile-meta,
+  .student-theme .professor-app.sidebar-collapsed .student-nav span,
+  .student-theme .professor-app.sidebar-collapsed .profile-caret {
+    display: block !important;
+    opacity: 1 !important;
+  }
+
+  .student-theme .student-sidebar .student-brand > div:last-child {
+    display: block !important;
+  }
+
+  /* Floating hamburger button (injected by shared-sidebar.js). */
+  .mobile-nav-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: fixed;
+    top: 14px;
+    left: 14px;
+    z-index: 1300;
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--surface, #fff);
+    color: var(--ink, #0f172a);
+    font-size: 18px;
+    cursor: pointer;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+  }
+
+  /* Dimmed backdrop behind the open drawer. */
+  .mobile-nav-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.45);
+    z-index: 1100;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease;
+  }
+
+  body.mobile-nav-open .mobile-nav-backdrop {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  /* Hide the desktop expand/collapse toggle inside the drawer. */
+  .student-theme .student-sidebar .sidebar-toggle-btn {
+    display: none !important;
+  }
+
+  /* Left-align the profile button (collapsed desktop state centers icons only). */
+  .student-theme .student-sidebar .student-profile-btn.card {
+    justify-content: flex-start !important;
+  }
+
+  .student-theme .student-sidebar .student-profile-avatar,
+  .student-theme .student-app .student-profile-avatar,
+  .student-theme .professor-app .student-profile-avatar,
+  .student-theme .emulator-app .student-profile-avatar {
+    margin: 0 !important;
+  }
+
+  .student-theme .student-sidebar .student-nav a {
+    justify-content: flex-start !important;
   }
 }
 
