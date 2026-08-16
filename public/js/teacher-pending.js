@@ -166,7 +166,7 @@
         elements.reapplyBtn.disabled = true;
         setPendingMessage('Submitting your request for another review...');
 
-        fetch("http://localhost:3000/api/request-teacher-role", {
+        fetch((window.SUPABASE_CONFIG && window.SUPABASE_CONFIG.apiBase || "") + "/api/request-teacher-role", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",

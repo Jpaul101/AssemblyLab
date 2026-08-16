@@ -1,0 +1,21 @@
+{
+  "rewrites": [
+    {
+      "source": "/run",
+      "destination": "/api/run.js"
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/",
+      "destination": "/public/landingPage.html",
+      "permanent": false
+    },
+    {
+      "source": "/index.html",
+      "destination": "/public/landingPage.html",
+      "permanent": false
+    }
+  ],
+  "cleanOutputs": true
+}

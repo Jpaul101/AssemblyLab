@@ -509,11 +509,20 @@ function isDashboardLandingPage() {
   return path.indexOf("student-dashboard.html") !== -1 || path.indexOf("professor-dashboard.html") !== -1;
 }
 
+function escDashHtml(value) {
+  return String(value == null ? "" : value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 function renderTimelineItems(items) {
   const timeline = document.querySelector(".timeline");
   if (!timeline || !Array.isArray(items) || !items.length) return;
   timeline.innerHTML = items.map(function (item) {
-    return "<div><p>" + (item.message || "Activity recorded") + "</p><span>" + (item.time || "Recently") + "</span></div>";
+    return "<div><p>" + escDashHtml(item.message || "Activity recorded") + "</p><span>" + escDashHtml(item.time || "Recently") + "</span></div>";
   }).join("");
 }
 
@@ -521,13 +530,13 @@ function renderTaskList(items) {
   const taskList = document.querySelector(".task-list");
   if (!taskList || !Array.isArray(items) || !items.length) return;
   taskList.innerHTML = items.map(function (item) {
-    return "<li><strong>" + (item.title || "Task") + "</strong><span>" + (item.detail || "") + "</span></li>";
+    return "<li><strong>" + escDashHtml(item.title || "Task") + "</strong><span>" + escDashHtml(item.detail || "") + "</span></li>";
   }).join("");
 }
 
-// Safe stats loader that doesn't depend on Firebase
+// Safe stats loader with no backend dependency
 function loadStudentStats(userId) {
-  // Firebase is not loaded — just show placeholder data
+  // Backend unavailable — show placeholder data
   setText("stat1", "--");
   setText("stat2", "--");
   setText("stat3", "On Track");
@@ -546,7 +555,7 @@ function loadStudentStats(userId) {
 }
 
 function loadProfessorStats(userId) {
-  // Firebase is not loaded — just show placeholder data
+  // Backend unavailable — show placeholder data
   setText("stat1", "0");
   setText("stat2", "--");
   setText("stat3", "0");
@@ -700,7 +709,8 @@ async function initDashboard() {
         }
 
         try {
-          const response = await fetch("http://localhost:3000/api/request-teacher-role", {
+          const apiBase = (window.SUPABASE_CONFIG && window.SUPABASE_CONFIG.apiBase) || "";
+          const response = await fetch(apiBase + "/api/request-teacher-role", {
             method: "POST",
             headers: {
               "Content-Type": "application/json",

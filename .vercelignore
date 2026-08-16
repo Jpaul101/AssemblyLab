@@ -1,0 +1,8 @@
+backend/
+react-frontend/
+scripts/
+docs/
+node_modules/
+.zcode/
+.vscode/
+.git/

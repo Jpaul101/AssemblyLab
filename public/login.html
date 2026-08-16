@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Login - AssemblyLab</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/animations.css">
@@ -151,21 +152,9 @@ body {
 </div>
 
 <!-- Replace your script tags at the bottom with this: -->
-<script type="module">
-  import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.29.0/+esm';
-  
-  const SUPABASE_URL = 'https://vrjzqlqhvaphzbbtwlsw.supabase.co';
-  const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZyanpxbHFodmFwaHpiYnR3bHN3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMDk1NDksImV4cCI6MjA5NzY4NTU0OX0.B_XlitzoiOm1gQYGHVK2d0CC68UvjtN-RjvVLS1CAsI';
-  
-  // 1. Establish global window instance
-  window.supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-
-  // 2. Load auth logic only after window.supabase is safely ready
-  const authScript = document.createElement("script");
-  authScript.src = "js/auth.js";
-  document.body.appendChild(authScript);
-</script>
-
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.29.0/dist/umd/supabase.min.js"></script>
+  <script src="supabase-config.js"></script>
+  <script src="js/auth.js"></script>
 <script src="js/page-transitions.js"></script>
 
 </html>

@@ -80,12 +80,8 @@
 
   <!-- Supabase Client -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.29.0/dist/umd/supabase.min.js"></script>
-  <script>
-    const SUPABASE_URL = 'https://vrjzqlqhvaphzbbtwlsw.supabase.co';
-    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZyanpxbHFodmFwaHpiYnR3bHN3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMDk1NDksImV4cCI6MjA5NzY4NTU0OX0.B_XlitzoiOm1gQYGHVK2d0CC68UvjtN-RjvVLS1CAsI';
-    window.supabase = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-  </script>
-  <script src="js/shared-sidebar.js"></script>
+  <script src="supabase-config.js"></script>
+<script src="js/shared-sidebar.js"></script>
   <script src="js/dashboard.js"></script>
   <script>
     (function () {
@@ -202,7 +198,7 @@
       async function saveReview() {
         const body = document.getElementById("progressReviewBody");
         const inputs = body.querySelectorAll("input[data-manual-score='1']");
-        const updateMap = {};
+        const manualScores = {};
         let manualPoints = 0;
 
         for (let i = 0; i < inputs.length; i++) {
@@ -213,8 +209,7 @@
           if (isNaN(score)) continue;
           const clampedScore = Math.max(0, Math.min(maxPoints, score));
           manualPoints += clampedScore;
-          updateMap["answers." + questionId + ".earnedPoints"] = clampedScore;
-          updateMap["answers." + questionId + ".reviewedBy"] = state.user.uid;
+          manualScores[questionId] = { earnedPoints: clampedScore, reviewedBy: state.user.uid };
         }
 
         const totalPoints = Math.max(1, state.manualEntries.reduce(function (sum, entry) {
@@ -239,10 +234,30 @@
         }
 
         try {
-          const payload = Object.assign({}, patch);
-          Object.keys(updateMap).forEach(function (key) {
-            payload[key] = updateMap[key];
+          // PostgREST cannot patch nested JSON keys via dotted field names, so
+          // read the answers JSON, merge the manual scores in JS, and write the
+          // whole object back.
+          const { data: currentRow, error: fetchError } = await window.supabase
+            .from("lesson_attempts")
+            .select("id, answers")
+            .eq("id", state.attemptId)
+            .maybeSingle();
+          if (fetchError) throw fetchError;
+
+          const answers = currentRow && currentRow.answers && typeof currentRow.answers === "object"
+            ? currentRow.answers
+            : {};
+          Object.keys(manualScores).forEach(function (questionId) {
+            let entry = answers[questionId];
+            if (!entry || typeof entry !== "object") {
+              entry = {};
+              answers[questionId] = entry;
+            }
+            entry.earnedPoints = manualScores[questionId].earnedPoints;
+            entry.reviewedBy = manualScores[questionId].reviewedBy;
           });
+
+          const payload = Object.assign({}, patch, { answers: answers });
 
           const { error } = await window.supabase
             .from("lesson_attempts")
@@ -281,6 +296,18 @@
             uid: session.user.id,
             email: session.user.email || ""
           };
+
+          // Only teachers/professors may review and grade attempts.
+          const { data: profile, error: profileError } = await supabaseClient
+            .from("user_profiles")
+            .select("role")
+            .eq("id", session.user.id)
+            .maybeSingle();
+          const role = String((profile && profile.role) || "").toLowerCase();
+          if (profileError || (role !== "teacher" && role !== "professor")) {
+            window.location.href = "student-dashboard.html";
+            return;
+          }
 
           state.attemptId = parseAttemptId();
           if (!state.attemptId) {

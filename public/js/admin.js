@@ -751,7 +751,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const tempPassword = Math.random().toString(36).substring(2, 10);
 
-    const API_URL = 'http://localhost:3000/api/import-students';
+    const API_URL = ((window.SUPABASE_CONFIG && window.SUPABASE_CONFIG.apiBase) || "") + "/api/import-students";
     const response = await fetch(API_URL, {
       method: 'POST',
       headers: {

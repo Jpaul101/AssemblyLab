@@ -534,6 +534,7 @@
       }
 
       function showReady() {
+        if (window.__QUIZ_TAKE_WATCHDOG) { clearTimeout(window.__QUIZ_TAKE_WATCHDOG); window.__QUIZ_TAKE_WATCHDOG = null; }
         if (loadingScreen) loadingScreen.classList.add("hidden");
         if (readyScreen) readyScreen.classList.remove("hidden");
       }
@@ -555,6 +556,7 @@
                   const teacherDuration = Number(quiz && quiz.durationMinutes ? quiz.durationMinutes : 0);
                   const duration = overrideDuration > 0 ? overrideDuration : (teacherDuration > 0 ? teacherDuration : 60);
                   // hide loading/ready and begin session
+                  if (window.__QUIZ_TAKE_WATCHDOG) { clearTimeout(window.__QUIZ_TAKE_WATCHDOG); window.__QUIZ_TAKE_WATCHDOG = null; }
                   if (loadingScreen) loadingScreen.classList.add('hidden');
                   if (readyScreen) readyScreen.classList.add('hidden');
                   startFn();
@@ -619,13 +621,45 @@
       };
 
       showLoading();
+
+      // Watchdog: if nothing has happened 12s after load (no ready screen,
+      // no quiz workspace, no error banner), replace the spinner with a
+      // visible panel so a stalled join is never a silent infinite loader.
+      window.__QUIZ_TAKE_WATCHDOG = setTimeout(function () {
+        const quizWorkspace = document.getElementById("quizWorkspace");
+        const errorBanner = document.getElementById("takeErrorBanner");
+        const readyVisible = readyScreen && !readyScreen.classList.contains("hidden");
+        const quizVisible = quizWorkspace && !quizWorkspace.classList.contains("hidden");
+        if (readyVisible || quizVisible || errorBanner) return;
+
+        if (loadingScreen) loadingScreen.classList.add("hidden");
+
+        let panel = document.getElementById("takeWatchdogPanel");
+        if (!panel) {
+          panel = document.createElement("div");
+          panel.id = "takeWatchdogPanel";
+          panel.style.cssText = "max-width:56rem;margin:0 auto;padding:16px;";
+          panel.innerHTML = ""
+            + "<div style='background:#fffbeb;border:1px solid #fde68a;border-radius:12px;padding:18px 20px;color:#92400e;'>"
+            + "  <h3 style='margin:0 0 6px;font-size:16px;font-weight:800;'>Still loading this quiz…</h3>"
+            + "  <p style='margin:0 0 14px;font-size:14px;line-height:1.5;'>It is taking longer than expected. Your browser may be running an outdated cached version — try a hard refresh (Ctrl+F5), or reload below.</p>"
+            + "  <div style='display:flex;gap:10px;flex-wrap:wrap;'>"
+            + "    <button id='takeWatchdogReloadBtn' type='button' style='padding:10px 18px;border:none;border-radius:10px;background:#d97706;color:#fff;font-weight:700;cursor:pointer;'>Reload</button>"
+            + "    <button id='takeWatchdogBackBtn' type='button' style='padding:10px 18px;border:1px solid #fcd34d;border-radius:10px;background:#fff;color:#92400e;font-weight:700;cursor:pointer;'>Back to Quiz Hub</button>"
+            + "  </div>"
+            + "</div>";
+          const main = document.querySelector("main");
+          (main || document.body).insertBefore(panel, (main || document.body).firstChild);
+
+          const reloadBtn = panel.querySelector("#takeWatchdogReloadBtn");
+          const backBtn = panel.querySelector("#takeWatchdogBackBtn");
+          if (reloadBtn) reloadBtn.addEventListener("click", function () { window.location.reload(); });
+          if (backBtn) backBtn.addEventListener("click", function () { window.location.href = "studentQuiz.html"; });
+        }
+        panel.style.display = "block";
+      }, 12000);
     })();
   </script>
-  <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-auth.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-firestore.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-storage.js"></script>
-  <script src="firebase-config.js"></script>
   <script>
     // Ensure main content has enough bottom padding so fixed action bar doesn't cover choices
     (function () {
@@ -676,6 +710,26 @@
       });
     })();
   </script>
+  <div id="toastContainer" aria-live="polite"></div>
+  <style>
+    #toastContainer {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      z-index: 9999;
+    }
+    #toastContainer .toast {
+      background: rgba(15, 23, 42, 0.95);
+      color: #fff;
+      padding: 10px 14px;
+      border-radius: 10px;
+      margin-top: 8px;
+      box-shadow: 0 8px 24px rgba(2, 6, 23, 0.3);
+      transition: opacity 0.3s ease;
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.29.0/dist/umd/supabase.min.js"></script>
+  <script src="supabase-config.js"></script>
   <script src="js/student-quiz.js"></script>
 </body>
 </html>

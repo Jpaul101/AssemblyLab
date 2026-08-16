@@ -25,15 +25,45 @@ const supabase = SUPABASE_URL && SUPABASE_SERVICE_ROLE_KEY
   : null;
 
 // Middleware to verify admin role
-function requireAdmin(req, res, next) {
+async function requireAdmin(req, res, next) {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith("Bearer ")) {
     return res.status(401).json({ error: "Missing or invalid authorization header" });
   }
 
-  // For now, we'll trust the token exists (proper validation would require Supabase Admin API)
-  // In production, you'd verify the JWT and check admin role here
-  next();
+  if (!supabase) {
+    return res.status(500).json({ error: "Supabase service not configured. Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in .env" });
+  }
+
+  const token = authHeader.split(" ")[1];
+
+  try {
+    // 1. Verify the JWT with Supabase (rejects forged/expired tokens)
+    const { data: { user }, error: authError } = await supabase.auth.getUser(token);
+    if (authError || !user) {
+      return res.status(401).json({ error: "Invalid or expired token" });
+    }
+
+    // 2. Confirm the caller actually has the admin role in user_profiles
+    const { data: profile, error: profileError } = await supabase
+      .from("user_profiles")
+      .select("role")
+      .eq("id", user.id)
+      .single();
+
+    if (profileError || !profile) {
+      return res.status(403).json({ error: "No profile found for this account" });
+    }
+    if (profile.role !== "admin") {
+      return res.status(403).json({ error: "Admin access required" });
+    }
+
+    req.adminUser = user;
+    next();
+  } catch (err) {
+    console.error("requireAdmin error:", err);
+    return res.status(500).json({ error: "Authorization check failed" });
+  }
 }
 
 // POST endpoint to simulate code execution

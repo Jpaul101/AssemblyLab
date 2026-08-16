@@ -648,30 +648,24 @@
 
     <!-- Supabase Client -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.29.0/dist/umd/supabase.min.js"></script>
-    <script>
-      const SUPABASE_URL = 'https://vrjzqlqhvaphzbbtwlsw.supabase.co';
-      const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZyanpxbHFodmFwaHpiYnR3bHN3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMDk1NDksImV4cCI6MjA5NzY4NTU0OX0.B_XlitzoiOm1gQYGHVK2d0CC68UvjtN-RjvVLS1CAsI';
-      window.supabase = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-    </script>
-    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-firestore.js"></script>
-    <script src="firebase-config.js"></script>
+  <script src="supabase-config.js"></script>
     <script src="js/shared-sidebar.js"></script>
     <script src="js/dashboard.js"></script>
     <script src="js/scroll-anim.js"></script>
     <script src="js/student-quiz.js"></script>
     <script>
-        // ── Demo data & rendering for quiz cards ──
+        // ── Live published quizzes from Supabase ──
         (function() {
-            const quizData = [
-                { id: 1, title: '8086 Architecture Basics', description: 'Test your knowledge on the internal architecture of the 8086 microprocessor, including registers and execution units.', questions: 10, difficulty: 'Easy', timeMinutes: 15, color: '#22c55e', icon: '📝' },
-                { id: 2, title: 'Addressing Modes', description: 'Master the different addressing modes of the 8086 — immediate, direct, register, and indexed.', questions: 12, difficulty: 'Medium', timeMinutes: 20, color: '#eab308', icon: '📝' },
-                { id: 3, title: 'Instruction Set & Opcodes', description: 'Challenge yourself on MOV, ADD, SUB, JMP, LOOP, and other essential 8086 instructions.', questions: 15, difficulty: 'Hard', timeMinutes: 25, color: '#ef4444', icon: '📝' },
-            ];
+            let quizData = [];
 
-            const difficultyMap = {
-                Easy: '🟢 Easy', Medium: '🟡 Medium', Hard: '🔴 Hard'
-            };
+            const difficultyColors = { easy: '#22c55e', medium: '#eab308', hard: '#ef4444' };
+            const difficultyMap = { easy: '🟢 Easy', medium: '🟡 Medium', hard: '🔴 Hard' };
+
+            function esc(value) {
+                return String(value == null ? '' : value)
+                    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+            }
 
             const container = document.getElementById('quizGridContainer');
             const searchInput = document.getElementById('quizSearchInput');
@@ -681,9 +675,43 @@
             const emptyDesc = document.getElementById('emptyStateDesc');
             const clearBtn = document.getElementById('clearSearchBtn');
 
+            async function loadQuizzes() {
+                if (!window.supabase) return;
+                const { data, error } = await window.supabase
+                    .from('quizzes')
+                    .select('id, title, description, type, difficulty, "durationMinutes", questions, share_code, dueAt, publishDueAt')
+                    .eq('status', 'published')
+                    .order('createdAt', { ascending: false })
+                    .limit(60);
+                if (error) {
+                    console.warn('Unable to load published quizzes:', error);
+                    return;
+                }
+                const now = Date.now();
+                quizData = (data || []).filter(function (row) {
+                    const dueRaw = row.dueAt || row.publishDueAt || null;
+                    const dueMs = dueRaw ? new Date(dueRaw).getTime() : null;
+                    return dueMs == null || Number.isNaN(dueMs) || dueMs > now;
+                }).map(function (row) {
+                    const diff = String(row.difficulty || 'medium').toLowerCase();
+                    const questions = Array.isArray(row.questions) ? row.questions.length : 0;
+                    return {
+                        id: row.id,
+                        title: row.title || 'Untitled Quiz',
+                        description: row.description || (row.type ? row.type + ' quiz' : ''),
+                        questions: questions,
+                        difficulty: diff,
+                        timeMinutes: Number(row.durationMinutes) || 60,
+                        color: difficultyColors[diff] || '#2563eb',
+                        shareCode: row.share_code || ''
+                    };
+                });
+                renderQuizzes();
+            }
+
             function renderQuizzes() {
                 const search = (searchInput.value || '').toLowerCase();
-                const diff = diffFilter.value;
+                const diff = diffFilter.value ? String(diffFilter.value).toLowerCase() : 'all';
 
                 const filtered = quizData.filter(q => {
                     const matchSearch = q.title.toLowerCase().includes(search);
@@ -696,11 +724,11 @@
                     emptyState.classList.remove('hidden');
                     if (search || diff !== 'all') {
                         emptyTitle.textContent = 'No Matching Quizzes';
-                        emptyDesc.textContent = `No quizzes match your search criteria. Try a different search term or filter.`;
+                        emptyDesc.textContent = 'No quizzes match your search criteria. Try a different search term or filter.';
                         clearBtn.classList.remove('hidden');
                     } else {
                         emptyTitle.textContent = 'No Quizzes Available';
-                        emptyDesc.textContent = 'Your professors haven\'t assigned any quizzes yet. Check back later or ask your instructor to create one.';
+                        emptyDesc.textContent = "Your professors haven't published any quizzes yet. Check back later or join with a code below.";
                         clearBtn.classList.add('hidden');
                     }
                     return;
@@ -708,23 +736,26 @@
 
                 emptyState.classList.add('hidden');
                 container.innerHTML = filtered.map(q => {
-                    const borderColor = getComputedStyle(document.body).getPropertyValue('--border').trim() || '#dbe3ef';
+                    const badge = difficultyMap[q.difficulty] || '🟡 Medium';
+                    const startHref = q.shareCode
+                        ? 'quiz-take.html?code=' + encodeURIComponent(q.shareCode)
+                        : '#';
                     return `
-                    <div class="quiz-card" data-id="${q.id}"
+                    <div class="quiz-card" data-id="${esc(q.id)}"
                          onmouseenter="this.style.borderColor='${q.color}50';this.style.boxShadow='var(--lift)'"
                          onmouseleave="this.style.borderColor='var(--border)';this.style.boxShadow='none'">
                         <div class="accent-bar" style="background:linear-gradient(90deg, ${q.color}, transparent);opacity:0.6;"></div>
                         <div class="card-header">
-                            <div class="card-icon" style="background:${q.color}20;">${q.icon}</div>
-                            <span class="difficulty-badge ${q.difficulty.toLowerCase()}">${difficultyMap[q.difficulty]}</span>
+                            <div class="card-icon" style="background:${q.color}20;">📝</div>
+                            <span class="difficulty-badge ${esc(q.difficulty)}">${badge}</span>
                         </div>
-                        <h3>${q.title}</h3>
-                        <p class="description">${q.description}</p>
+                        <h3>${esc(q.title)}</h3>
+                        <p class="description">${esc(q.description)}</p>
                         <div class="meta-row">
                             <span><i class="fa-regular fa-circle-question"></i> ${q.questions} questions</span>
                             <span><i class="fa-regular fa-clock"></i> ${q.timeMinutes} min</span>
                         </div>
-                        <button class="start-btn" style="--quiz-color:${q.color};" onclick="window.location.href='quiz-take.html?id=${q.id}'">
+                        <button class="start-btn" style="--quiz-color:${q.color};" ${q.shareCode ? `onclick="window.location.href='${startHref}'"` : 'disabled title="No join code yet"'}>
                             Start Quiz <i class="fa-solid fa-arrow-right" style="font-size:12px;"></i>
                         </button>
                     </div>
@@ -735,9 +766,14 @@
             diffFilter.addEventListener('change', renderQuizzes);
             clearBtn.addEventListener('click', function() { searchInput.value = ''; diffFilter.value = 'all'; renderQuizzes(); });
 
-            document.getElementById('refreshQuizzesBtn').addEventListener('click', renderQuizzes);
+            document.getElementById('refreshQuizzesBtn').addEventListener('click', loadQuizzes);
+
+            loadQuizzes();
+            window.__quizData = quizData;
+        })();
 
             // Join button logic
+            (function() {
             const codeInput = document.getElementById('quizCodeInput');
             const joinBtn = document.getElementById('heroJoinBtn');
 
@@ -765,12 +801,8 @@
                 }
             });
 
-            // Initialize
-            renderQuizzes();
-
-            // Expose quiz data for potential external use
-            window.__quizData = quizData;
-        })();
+            updateJoinBtn();
+            })();
     </script>
 </body>
 </html>

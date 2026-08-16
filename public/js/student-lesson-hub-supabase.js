@@ -218,17 +218,26 @@
       return ""
         + "<article class='library-card'>"
         + "<div class='library-top'>"
-        + "<h4 class='library-title'>" + String(item.lessonTitle || "Untitled Lesson") + "</h4>"
-        + "<button type='button' class='ghost-btn' data-lesson-id='" + String(item.lessonId || "") + "'>" + (item.completed ? "Review" : "Resume") + "</button>"
+        + "<h4 class='library-title'>" + escHubHtml(item.lessonTitle || "Untitled Lesson") + "</h4>"
+        + "<button type='button' class='ghost-btn' data-lesson-id='" + escHubHtml(item.lessonId || "") + "'>" + (item.completed ? "Review" : "Resume") + "</button>"
         + "</div>"
         + "<div class='library-badges'>"
         + "<span class='library-badge " + (item.completed ? "complete" : "progress") + "'>" + (item.completed ? "Completed" : "In progress") + "</span>"
         + "<span class='library-badge'>" + progress + "%</span>"
         + "</div>"
         + "<div class='library-progress-track'><span class='library-progress-fill' style='width:" + progress + "%'></span></div>"
-        + "<p class='library-meta'>Last opened: " + String(item.lastAccessedLabel || "Recently") + "</p>"
+        + "<p class='library-meta'>Last opened: " + escHubHtml(item.lastAccessedLabel || "Recently") + "</p>"
         + "</article>";
     }).join("");
+  }
+
+  function escHubHtml(value) {
+    return String(value == null ? "" : value)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
   }
 
   function getFilteredItems() {

@@ -206,10 +206,11 @@
     });
   }
 
-  // wait for firebase auth to be ready (student-quiz.js handles redirects)
-  if (window.auth && typeof window.auth.onAuthStateChanged === "function") {
-    window.auth.onAuthStateChanged(function (u) {
-      if (!u) return; // student-quiz will redirect to login
+  // Wait for a Supabase session (student-quiz.js handles redirects).
+  if (window.supabase && typeof window.supabase.auth.getSession === "function") {
+    window.supabase.auth.getSession().then(function (result) {
+      const session = result && result.data && result.data.session;
+      if (!session) return; // student-quiz will redirect to login
       initOnceAuthenticated();
     });
   } else {

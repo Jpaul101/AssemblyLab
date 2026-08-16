@@ -26,16 +26,26 @@
     /* =========================================================
        1. REMOVE EMULATOR LIMITS & FORCE 100% FULLSCREEN LAYOUT
        ========================================================= */
-    html,
+    /* Overflow lives on <html> only. Setting overflow on <body> makes it its
+       own scroll container, which breaks position: sticky for the sidebar
+       rail and the top action bar. */
+    html {
+      width: 100% !important;
+      max-width: 100% !important;
+      overflow-x: hidden !important;
+      /* Disables horizontal scrollbar at the viewport level */
+      overflow-y: auto !important;
+      /* Uses native browser vertical scrollbar */
+      background-color: #f8fafc !important;
+      color: var(--wg-text-main);
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+
     body {
       width: 100% !important;
       max-width: 100% !important;
       margin: 0 !important;
       padding: 0 !important;
-      overflow-x: hidden !important;
-      /* Disables horizontal scrollbar */
-      overflow-y: auto !important;
-      /* Uses native browser vertical scrollbar */
       background-color: #f8fafc !important;
       color: var(--wg-text-main);
       font-family: 'Inter', system-ui, -apple-system, sans-serif;
@@ -134,6 +144,39 @@
       display: flex;
       align-items: center;
       gap: 12px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    /* Deadline Picker (optional, capped at 1 month ahead via JS) */
+    .deadline-field {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: #f1f5f9;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--wg-text-muted);
+      cursor: default;
+      white-space: nowrap;
+    }
+
+    .deadline-field input[type="datetime-local"] {
+      border: 1px solid var(--wg-border);
+      border-radius: 8px;
+      padding: 4px 8px;
+      font-size: 12px;
+      font-weight: 700;
+      font-family: inherit;
+      color: var(--wg-text-main);
+      background: #ffffff;
+      outline: none;
+    }
+
+    .deadline-field input[type="datetime-local"]:focus {
+      border-color: var(--wg-primary);
     }
 
     /* Stat Badges */
@@ -395,6 +438,24 @@
       display: flex;
       flex-direction: column;
       gap: 12px;
+      /* Long item lists scroll inside the card so the question type cards
+         and the sticky action bar stay in view. */
+      max-height: 58vh;
+      overflow-y: auto;
+      padding-right: 6px;
+    }
+
+    .item-list-container::-webkit-scrollbar {
+      width: 8px;
+    }
+
+    .item-list-container::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 999px;
+    }
+
+    .item-list-container::-webkit-scrollbar-track {
+      background: transparent;
     }
 
     .question-summary-item {
@@ -482,6 +543,11 @@
         <div class="header-actions">
           <span class="badge-pill" id="questionsCountDisplay"><i class="fa-solid fa-list-check"></i> 0 Questions</span>
           <span class="badge-pill" id="totalPointsDisplay"><i class="fa-solid fa-star"></i> 0 Pts</span>
+          <label class="deadline-field" for="publishDueAtInput"
+            title="Optional. Students can no longer submit after this time. Maximum 1 month ahead.">
+            <i class="fa-regular fa-clock"></i> Deadline
+            <input type="datetime-local" id="publishDueAtInput">
+          </label>
           <button id="saveDraftQuizBtn" class="btn-wg btn-wg-secondary" type="button">Save Draft</button>
           <button id="publishQuizBtn" class="btn-wg btn-wg-success" type="button"><i
               class="fa-solid fa-paper-plane"></i> Publish Quiz</button>
@@ -565,6 +631,13 @@
             <label
               style="display:block; font-size:12px; font-weight:800; text-transform:uppercase; color:var(--wg-text-muted); margin-bottom:8px;">Answer
               Choices (Mark the radio button for the correct answer)</label>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:10px;">
+              <span style="font-size:11px; font-weight:800; color:var(--wg-text-muted); letter-spacing:0.05em;">QUICK FILL:</span>
+              <button type="button" class="mc-preset-chip" data-preset="true-false" style="border:1px solid var(--wg-border); background:#f8fafc; color:#334155; border-radius:999px; padding:4px 12px; font-size:12px; font-weight:700; cursor:pointer;">True / False</button>
+              <button type="button" class="mc-preset-chip" data-preset="yes-no" style="border:1px solid var(--wg-border); background:#f8fafc; color:#334155; border-radius:999px; padding:4px 12px; font-size:12px; font-weight:700; cursor:pointer;">Yes / No</button>
+              <button type="button" class="mc-preset-chip" data-preset="registers" style="border:1px solid var(--wg-border); background:#f8fafc; color:#334155; border-radius:999px; padding:4px 12px; font-size:12px; font-weight:700; cursor:pointer;">AX / BX / CX / DX</button>
+              <button type="button" class="mc-preset-chip" data-preset="last" style="border:1px solid var(--wg-border); background:#eff6ff; color:#1d4ed8; border-radius:999px; padding:4px 12px; font-size:12px; font-weight:700; cursor:pointer;"><i class="fa-solid fa-repeat"></i> Reuse last options</button>
+            </div>
             <div class="mc-grid">
               <div class="mc-choice-card">
                 <span class="choice-badge badge-a">A</span>
@@ -635,19 +708,27 @@
         </select>
         <input type="number" id="quizDurationInput" value="60">
         <select id="publishClassSelect"></select>
-        <input type="datetime-local" id="publishDueAtInput">
       </div>
     </main>
   </div>
 
+  <!-- Save Draft / Publish Confirmation Modal -->
+  <div id="quizConfirmModal" class="modal-overlay hidden" role="dialog" aria-modal="true"
+    aria-labelledby="quizConfirmTitle">
+    <div class="modal-box">
+      <h3 id="quizConfirmTitle" class="modal-title"></h3>
+      <p id="quizConfirmBody" class="modal-body"></p>
+      <div class="modal-actions">
+        <button id="quizConfirmCancelBtn" class="ghost-btn" type="button">Cancel</button>
+        <button id="quizConfirmOkBtn" class="solid-btn" type="button"></button>
+      </div>
+    </div>
+  </div>
+
   <!-- Supabase Client -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.29.0/dist/umd/supabase.min.js"></script>
-  <script>
-    const SUPABASE_URL = 'https://vrjzqlqhvaphzbbtwlsw.supabase.co';
-    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZyanpxbHFodmFwaHpiYnR3bHN3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMDk1NDksImV4cCI6MjA5NzY4NTU0OX0.B_XlitzoiOm1gQYGHVK2d0CC68UvjtN-RjvVLS1CAsI';
-    window.supabase = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-  </script>
-  <script src="js/shared-sidebar.js"></script>
+  <script src="supabase-config.js"></script>
+<script src="js/shared-sidebar.js"></script>
   <script src="js/dashboard.js"></script>
   <script src="js/teacher-quiz-create.js"></script>
 
@@ -678,6 +759,7 @@
 
       let activeType = 'multiple-choice';
       let selectedTfValue = 'True';
+      let editingIndex = null; // null = adding a new item, number = editing that item
       // Reuse array created by teacher-quiz-create.js if it exists
       const createdQuestions = Array.isArray(window.teacherQuizQuestions) ? window.teacherQuizQuestions : [];
       // Expose to external database script (teacher-quiz-create.js)
@@ -699,29 +781,91 @@
         });
       });
 
+      function resetEditorFields() {
+        // Clear every field so a new item never inherits the previous item's
+        // options or answers.
+        document.getElementById('questionPromptInput').value = '';
+        document.getElementById('itemPointsInput').value = '1';
+        ['mcOptA', 'mcOptB', 'mcOptC', 'mcOptD'].forEach(function (id) {
+          document.getElementById(id).value = '';
+        });
+        const firstRadio = document.querySelector('input[name="mcCorrectChoice"][value="0"]');
+        if (firstRadio) firstRadio.checked = true;
+        selectedTfValue = 'True';
+        tfTrueBtn.classList.add('active');
+        tfFalseBtn.classList.remove('active');
+        document.getElementById('saCorrectInput').value = '';
+      }
+
+      function typeLabel(type) {
+        if (type === 'multiple-choice') return 'Multiple Choice';
+        if (type === 'true-false') return 'True / False';
+        if (type === 'code-snippet') return 'Code Snippet';
+        return 'Short Answer';
+      }
+
       function openEditor(type) {
         selectionView.classList.add('hidden');
         editorView.classList.remove('hidden');
 
-        document.getElementById('questionPromptInput').value = '';
+        resetEditorFields();
+        editingIndex = null;
 
         mcEditor.classList.add('hidden');
         tfEditor.classList.add('hidden');
         saEditor.classList.add('hidden');
 
         if (type === 'multiple-choice') {
-          editorTypeTitle.innerText = "Add Multiple Choice Question";
           mcEditor.classList.remove('hidden');
         } else if (type === 'true-false') {
-          editorTypeTitle.innerText = "Add True / False Question";
           tfEditor.classList.remove('hidden');
         } else {
-          editorTypeTitle.innerText = "Add Text Question";
           saEditor.classList.remove('hidden');
         }
+
+        editorTypeTitle.innerText = "Add " + typeLabel(type) + " Question";
+        document.getElementById('saveQuestionBtn').innerHTML = '<i class="fa-solid fa-check"></i> Save Item & Return';
       }
 
+      // Load an existing question into the editor for in-place editing.
+      function startEditQuestion(idx) {
+        const q = createdQuestions[idx];
+        if (!q) return;
+        activeType = q.type || 'short-answer';
+        openEditor(activeType);
+        editingIndex = idx;
+
+        document.getElementById('questionPromptInput').value = q.prompt || '';
+        document.getElementById('itemPointsInput').value = q.points || 1;
+
+        if (activeType === 'multiple-choice') {
+          const opts = Array.isArray(q.options) ? q.options : [];
+          ['mcOptA', 'mcOptB', 'mcOptC', 'mcOptD'].forEach(function (id, i) {
+            document.getElementById(id).value = opts[i] || '';
+          });
+          let ci = Number.isInteger(q.correctIndex) ? q.correctIndex : -1;
+          if (ci < 0 && q.answer) {
+            ci = opts.findIndex(function (o) { return String(o).toLowerCase() === String(q.answer).toLowerCase(); });
+          }
+          if (ci < 0) ci = 0;
+          const radio = document.querySelector('input[name="mcCorrectChoice"][value="' + ci + '"]');
+          if (radio) radio.checked = true;
+        } else if (activeType === 'true-false') {
+          selectedTfValue = String(q.answer || 'True').toLowerCase() === 'false' ? 'False' : 'True';
+          tfTrueBtn.classList.toggle('active', selectedTfValue === 'True');
+          tfFalseBtn.classList.toggle('active', selectedTfValue === 'False');
+        } else {
+          document.getElementById('saCorrectInput').value = q.answer || '';
+        }
+
+        editorTypeTitle.innerText = "Edit " + typeLabel(activeType) + " Question";
+        document.getElementById('saveQuestionBtn').innerHTML = '<i class="fa-solid fa-check"></i> Update Item';
+      }
+
+      window.editQuestion = function (idx) { startEditQuestion(idx); };
+
       document.getElementById('cancelEditorBtn').addEventListener('click', () => {
+        editingIndex = null;
         editorView.classList.add('hidden');
         selectionView.classList.remove('hidden');
       });
@@ -764,12 +908,21 @@
           itemData.answer = opts[correctIdx];
           itemData.correctIndex = parseInt(correctIdx, 10);
         } else if (activeType === 'true-false') {
+          itemData.options = ['True', 'False'];
           itemData.answer = selectedTfValue;
+          itemData.correctIndex = selectedTfValue === 'False' ? 1 : 0;
         } else {
           itemData.answer = document.getElementById('saCorrectInput').value;
         }
 
-        createdQuestions.push(itemData);
+        if (editingIndex !== null && createdQuestions[editingIndex]) {
+          // Keep the stable id so saved quizzes don't duplicate the item.
+          itemData.id = createdQuestions[editingIndex].id;
+          createdQuestions[editingIndex] = itemData;
+        } else {
+          createdQuestions.push(itemData);
+        }
+        editingIndex = null;
         renderQuestionsList();
 
         editorView.classList.add('hidden');
@@ -807,6 +960,9 @@
               </div>
               <div class="flex items-center gap-2">
                 <span class="badge-pill">${q.points} pt(s)</span>
+                <button onclick="editQuestion(${idx})" style="border:none; background:none; color:#2563eb; cursor:pointer;" title="Edit Item">
+                  <i class="fa-solid fa-pen"></i>
+                </button>
                 <button onclick="deleteQuestion(${idx})" style="border:none; background:none; color:#ef4444; cursor:pointer;" title="Delete Item">
                   <i class="fa-solid fa-trash"></i>
                 </button>
@@ -823,14 +979,46 @@
 
       window.deleteQuestion = function (idx) {
         createdQuestions.splice(idx, 1);
+        // Editing an item that no longer exists makes no sense; drop edit state.
+        if (editingIndex === idx) editingIndex = null;
+        else if (editingIndex !== null && editingIndex > idx) editingIndex -= 1;
         renderQuestionsList();
       };
 
       document.getElementById('clearAllQuestionsBtn').addEventListener('click', () => {
         if (confirm('Clear all items?')) {
           createdQuestions.length = 0;
+          editingIndex = null;
           renderQuestionsList();
         }
+      });
+
+      // Quick Fill chips: one-click option sets for repeated choice patterns.
+      const mcPresetSets = {
+        'true-false': ['True', 'False', '', ''],
+        'yes-no': ['Yes', 'No', '', ''],
+        'registers': ['AX', 'BX', 'CX', 'DX']
+      };
+      document.querySelectorAll('.mc-preset-chip').forEach(chip => {
+        chip.addEventListener('click', () => {
+          const preset = chip.dataset.preset;
+          let values = null;
+          if (preset === 'last') {
+            for (let i = createdQuestions.length - 1; i >= 0; i--) {
+              const q = createdQuestions[i];
+              if (q.type === 'multiple-choice' && Array.isArray(q.options) && q.options.length) {
+                values = [q.options[0] || '', q.options[1] || '', q.options[2] || '', q.options[3] || ''];
+                break;
+              }
+            }
+            if (!values) { alert('No multiple-choice item exists yet to reuse options from.'); return; }
+          } else {
+            values = mcPresetSets[preset];
+          }
+          ['mcOptA', 'mcOptB', 'mcOptC', 'mcOptD'].forEach((id, i) => {
+            document.getElementById(id).value = values[i] || '';
+          });
+        });
       });
 
       // Expose render function to external database script for edit-mode loading

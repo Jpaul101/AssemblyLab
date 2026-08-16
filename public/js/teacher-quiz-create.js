@@ -1,8 +1,17 @@
 ﻿(function () {
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const DEADLINE_MAX_DAYS = 31; // quizzes are short-lived: cap deadlines at 1 month
+
   const state = {
     user: null,
     userDisplayName: "",
     editQuizId: null
+  };
+
+  const confirmModalState = {
+    open: false,
+    busy: false,
+    onConfirm: null
   };
 
   function parseEditQuizId() {
@@ -37,11 +46,22 @@
         points: Math.max(1, Number(question.points || 1) || 1)
       };
       if (question.type === "multiple-choice" || question.type === "true-false") {
-        normalized.options = (question.options || []).map(function (optionText) {
+        var isTrueFalse = question.type === "true-false";
+        var options = (question.options || []).map(function (optionText) {
           return String(optionText || "").trim();
         }).filter(Boolean);
-        normalized.correctIndex = Number.isInteger(question.correctIndex) ? question.correctIndex : 0;
-        normalized.correctAnswer = String(question.answer || "").trim();
+
+        // True/False drafts may only carry an answer; expand them into the
+        // canonical two-option shape the student grader expects.
+        if (isTrueFalse && options.length < 2) {
+          options = ["True", "False"];
+          normalized.correctIndex = String(question.answer || "").trim().toLowerCase() === "false" ? 1 : 0;
+          normalized.correctAnswer = normalized.correctIndex === 1 ? "False" : "True";
+        } else {
+          normalized.correctIndex = Number.isInteger(question.correctIndex) ? question.correctIndex : 0;
+          normalized.correctAnswer = String(question.answer || "").trim();
+        }
+        normalized.options = options;
         normalized.gradingRule = { mode: "exact", passThreshold: 100 };
       } else {
         var mode = String(question.gradingMode || "keyword").trim();
@@ -65,6 +85,8 @@
 
     if (!title) errors.push("Quiz title is required.");
 
+    validateDeadline(errors);
+
     var questions = getQuestions();
     if (!questions.length) errors.push("Add at least one question.");
 
@@ -72,12 +94,17 @@
       var label = "Question " + (index + 1);
       if (!String(question.prompt || "").trim()) errors.push(label + ": prompt is required.");
       if (Number(question.points || 0) < 1) errors.push(label + ": points must be at least 1.");
-      if (question.type === "multiple-choice" || question.type === "true-false") {
+      if (question.type === "multiple-choice") {
         var normalizedOptions = (question.options || []).map(function (item) { return String(item || "").trim(); });
         var validOptions = normalizedOptions.filter(Boolean);
         if (validOptions.length < 2) errors.push(label + ": at least two non-empty options are required.");
         var idx = Number(question.correctIndex);
         if (!Number.isInteger(idx) || !normalizedOptions[idx]) errors.push(label + ": selected correct option cannot be blank.");
+      } else if (question.type === "true-false") {
+        var tfAnswer = String(question.answer || "").trim().toLowerCase();
+        if (tfAnswer !== "true" && tfAnswer !== "false") {
+          errors.push(label + ": select True or False as the correct answer.");
+        }
       }
     });
     return errors;
@@ -95,6 +122,84 @@
     try {
       window.alert(message);
     } catch (e) { /* ignore */ }
+  }
+
+  function getDeadlineRawValue() {
+    var dueEl = document.getElementById("publishDueAtInput");
+    return dueEl ? String(dueEl.value || "").trim() : "";
+  }
+
+  function validateDeadline(errors) {
+    var raw = getDeadlineRawValue();
+    if (!raw) return; // deadline is optional
+
+    var dueMs = new Date(raw).getTime();
+    if (isNaN(dueMs)) {
+      errors.push("Deadline: please enter a valid date and time.");
+      return;
+    }
+    var nowMs = Date.now();
+    if (dueMs <= nowMs) {
+      errors.push("Deadline must be in the future.");
+    } else if (dueMs > nowMs + DEADLINE_MAX_DAYS * DAY_MS) {
+      errors.push("Deadline cannot be more than 1 month (" + DEADLINE_MAX_DAYS + " days) ahead.");
+    }
+  }
+
+  function applyDeadlineInputBounds() {
+    var dueEl = document.getElementById("publishDueAtInput");
+    if (!dueEl) return;
+    var now = new Date();
+    dueEl.min = toDateTimeLocalValue(now);
+    dueEl.max = toDateTimeLocalValue(new Date(now.getTime() + DEADLINE_MAX_DAYS * DAY_MS));
+  }
+
+  function formatDeadlineLabel(raw) {
+    var date = new Date(raw);
+    if (isNaN(date.getTime())) return "";
+    try {
+      return date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+    } catch (e) {
+      return date.toLocaleString();
+    }
+  }
+
+  function closeConfirmModal() {
+    if (confirmModalState.busy) return; // a save is in flight; wait for it to finish
+    var modal = document.getElementById("quizConfirmModal");
+    if (modal) modal.classList.add("hidden");
+    confirmModalState.open = false;
+    confirmModalState.onConfirm = null;
+  }
+
+  function openConfirmModal(options) {
+    var modal = document.getElementById("quizConfirmModal");
+    var titleEl = document.getElementById("quizConfirmTitle");
+    var bodyEl = document.getElementById("quizConfirmBody");
+    var okBtn = document.getElementById("quizConfirmOkBtn");
+    if (!modal || !titleEl || !bodyEl || !okBtn || confirmModalState.open) return;
+
+    confirmModalState.open = true;
+    confirmModalState.onConfirm = options.onConfirm || null;
+
+    titleEl.textContent = options.title || "Are you sure?";
+    bodyEl.textContent = options.body || "";
+    okBtn.disabled = false;
+    okBtn.innerHTML = options.confirmText || "Confirm";
+    okBtn.style.background = options.confirmBackground || "";
+
+    modal.classList.remove("hidden");
+    okBtn.focus();
+  }
+
+  function setConfirmBusy(status) {
+    confirmModalState.busy = true;
+    var okBtn = document.getElementById("quizConfirmOkBtn");
+    if (okBtn) {
+      okBtn.disabled = true;
+      okBtn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> ' +
+        (status === "published" ? "Publishing..." : "Saving...");
+    }
   }
 
   function setFeedback(message, isError) {
@@ -167,10 +272,12 @@
     var errors = validateQuizForSave();
     if (errors.length) {
       setFeedback("Please fix validation errors before saving:\n\n" + errors.join("\n"), true);
+      closeConfirmModal();
       return;
     }
 
     setButtonsDisabled(true);
+    setConfirmBusy(status);
     var payload = buildPayload(status);
 
     try {
@@ -212,11 +319,12 @@
         try {
           sessionStorage.setItem("teacherQuizPublishNotice", "Quiz published. Join code: " + payload.share_code);
         } catch (e) { /* ignore */ }
-        window.location.href = "teacherQuiz.html";
-        return;
+      } else {
+        try {
+          sessionStorage.setItem("teacherQuizDraftNotice", "Draft saved successfully.");
+        } catch (e) { /* ignore */ }
       }
-
-      setFeedback("Quiz saved successfully as draft.", false);
+      window.location.href = "teacherQuiz.html";
     } catch (error) {
       console.error("Unable to save quiz:", error);
       // Show the actual error message from Supabase for debugging
@@ -233,9 +341,44 @@
       if (error && error.code) {
         errorMsg += "\nCode: " + error.code;
       }
+      confirmModalState.busy = false;
+      closeConfirmModal();
       setFeedback(errorMsg, true);
     } finally {
+      confirmModalState.busy = false;
       setButtonsDisabled(false);
+    }
+  }
+
+  function requestSaveQuiz(status) {
+    if (confirmModalState.open) return;
+
+    var errors = validateQuizForSave();
+    if (errors.length) {
+      setFeedback("Please fix validation errors before saving:\n\n" + errors.join("\n"), true);
+      return;
+    }
+
+    if (status === "published") {
+      var rawDeadline = getDeadlineRawValue();
+      var body = "Students will be able to view and take this quiz immediately.";
+      if (rawDeadline) {
+        body += " Deadline: " + formatDeadlineLabel(rawDeadline) + ".";
+      }
+      openConfirmModal({
+        title: "Publish this quiz?",
+        body: body,
+        confirmText: '<i class="fa-solid fa-paper-plane"></i> Publish Quiz',
+        confirmBackground: "#10b981",
+        onConfirm: function () { saveQuiz("published"); }
+      });
+    } else {
+      openConfirmModal({
+        title: "Save as draft?",
+        body: "Your quiz will be saved as a draft and you will be taken back to Quiz Home. You can publish it anytime from there.",
+        confirmText: "Save Draft",
+        onConfirm: function () { saveQuiz("draft"); }
+      });
     }
   }
 
@@ -307,15 +450,31 @@
       };
     });
 
-    // Populate inline script's questions array and re-render
+    // Populate inline script's questions array and re-render. The inline
+    // builder script initializes window.teacherQuizQuestions on DOMContentLoaded;
+    // if auth resolved faster than that, defer until the array exists.
+    applyBuilderQuestions(builderQuestions);
+  }
+
+  function applyBuilderQuestions(builderQuestions, attempt) {
+    attempt = attempt || 0;
     if (Array.isArray(window.teacherQuizQuestions)) {
       window.teacherQuizQuestions.length = 0;
       builderQuestions.forEach(function (q) { window.teacherQuizQuestions.push(q); });
+      if (typeof window.renderBuilderQuestions === "function") {
+        window.renderBuilderQuestions();
+      }
+      return;
     }
-
-    // Re-render the questions list using the inline script's exposed function
-    if (typeof window.renderBuilderQuestions === "function") {
-      window.renderBuilderQuestions();
+    // The inline builder script initializes the array inside its own
+    // DOMContentLoaded handler; retry until it has run (bounded).
+    if (attempt >= 50) return;
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", function () {
+        applyBuilderQuestions(builderQuestions, attempt + 1);
+      }, { once: true });
+    } else {
+      setTimeout(function () { applyBuilderQuestions(builderQuestions, attempt + 1); }, 50);
     }
   }
 
@@ -324,22 +483,47 @@
     var publishBtn = document.getElementById("publishQuizBtn");
 
     if (saveBtn) {
-      saveBtn.addEventListener("click", function () { saveQuiz("draft"); });
+      saveBtn.addEventListener("click", function () { requestSaveQuiz("draft"); });
     }
     if (publishBtn) {
-      publishBtn.addEventListener("click", function () { saveQuiz("published"); });
+      publishBtn.addEventListener("click", function () { requestSaveQuiz("published"); });
+    }
+
+    var confirmModal = document.getElementById("quizConfirmModal");
+    var cancelBtn = document.getElementById("quizConfirmCancelBtn");
+    var okBtn = document.getElementById("quizConfirmOkBtn");
+
+    if (confirmModal) {
+      confirmModal.addEventListener("click", function (event) {
+        if (event.target === confirmModal) closeConfirmModal();
+      });
+    }
+    if (cancelBtn) {
+      cancelBtn.addEventListener("click", closeConfirmModal);
+    }
+    if (okBtn) {
+      okBtn.addEventListener("click", function () {
+        var action = confirmModalState.onConfirm;
+        if (typeof action === "function") action();
+      });
     }
 
     document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && confirmModalState.open) {
+        closeConfirmModal();
+        return;
+      }
       if ((event.ctrlKey || event.metaKey) && event.key === "s") {
         event.preventDefault();
-        saveQuiz("draft");
+        requestSaveQuiz("draft");
       }
       if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
         event.preventDefault();
-        saveQuiz("published");
+        requestSaveQuiz("published");
       }
     });
+
+    applyDeadlineInputBounds();
   }
 
   async function initializeForProfessor(user) {

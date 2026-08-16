@@ -2,7 +2,6 @@
   const state = {
     user: null,
     userData: null,
-    assignedQuizItems: [],
     currentQuiz: null,
     currentQuestionIndex: 0,
     answers: {},
@@ -146,6 +145,11 @@
     showJoinFeedback(reason, "error");
     // Force modal call as a fail-safe even if feedback rendering changes.
     showJoinErrorModal(reason);
+    // The take page keeps its own spinner behind the error modal; stop it.
+    if (window.__QUIZ_TAKE_MODE) {
+      const loadingScreen = document.getElementById("takeLoadingScreen");
+      if (loadingScreen) loadingScreen.classList.add("hidden");
+    }
   }
 
   function ensureJoinLoadingOverlay() {
@@ -339,6 +343,48 @@
   function showError(message) {
     elements.errorMessage.textContent = message || "Something went wrong while loading quiz data.";
     setView("error");
+
+    // quiz-take.html renders its own full-screen spinner; the compat error
+    // nodes above are hidden there, so surface the failure visibly instead
+    // of leaving the student staring at an endless loader.
+    if (window.__QUIZ_TAKE_MODE) {
+      showTakeModeError(message || "Something went wrong while loading quiz data.");
+    }
+  }
+
+  function showTakeModeError(message) {
+    const loadingScreen = document.getElementById("takeLoadingScreen");
+    const readyScreen = document.getElementById("takeReadyScreen");
+    if (loadingScreen) loadingScreen.classList.add("hidden");
+    if (readyScreen) readyScreen.classList.add("hidden");
+
+    let banner = document.getElementById("takeErrorBanner");
+    if (!banner) {
+      banner = document.createElement("div");
+      banner.id = "takeErrorBanner";
+      banner.style.cssText = "max-width:56rem;margin:0 auto;padding:16px;";
+      banner.innerHTML = ""
+        + "<div style='background:#fef2f2;border:1px solid #fecaca;border-radius:12px;padding:18px 20px;color:#991b1b;'>"
+        + "  <h3 style='margin:0 0 6px;font-size:16px;font-weight:800;'>Unable to load this quiz</h3>"
+        + "  <p id='takeErrorBannerMessage' style='margin:0 0 14px;font-size:14px;line-height:1.5;'></p>"
+        + "  <div style='display:flex;gap:10px;flex-wrap:wrap;'>"
+        + "    <button id='takeErrorReloadBtn' type='button' style='padding:10px 18px;border:none;border-radius:10px;background:#dc2626;color:#fff;font-weight:700;cursor:pointer;'>Reload</button>"
+        + "    <button id='takeErrorBackBtn' type='button' style='padding:10px 18px;border:1px solid #fca5a5;border-radius:10px;background:#fff;color:#991b1b;font-weight:700;cursor:pointer;'>Back to Quiz Hub</button>"
+        + "  </div>"
+        + "</div>";
+      const main = document.querySelector("main");
+      (main || document.body).insertBefore(banner, (main || document.body).firstChild);
+
+      const reloadBtn = banner.querySelector("#takeErrorReloadBtn");
+      const backBtn = banner.querySelector("#takeErrorBackBtn");
+      if (reloadBtn) reloadBtn.addEventListener("click", function () { window.location.reload(); });
+      if (backBtn) backBtn.addEventListener("click", function () { window.location.href = "studentQuiz.html"; });
+    }
+
+    const msgEl = banner.querySelector("#takeErrorBannerMessage");
+    if (msgEl) msgEl.textContent = message;
+    banner.classList.remove("hidden");
+    banner.style.display = "block";
   }
 
   function getDisplayName(userDocData, authUser) {
@@ -512,39 +558,6 @@
     }
 
     return { ok: true, reason: "" };
-  }
-
-  async function ensureSourceDueAtMs(source) {
-    if (!source) {
-      return null;
-    }
-
-    const existing = getTimeMs(source.dueAtMs);
-    if (existing != null) {
-      return existing;
-    }
-
-    const classPath = String(source.classPath || "").trim();
-    const assignmentId = String(source.assignmentId || "").trim();
-    if (!classPath || !assignmentId) {
-      return null;
-    }
-
-    try {
-      const assignmentDoc = await db.doc(classPath).collection("assignments").doc(assignmentId).get();
-      if (!assignmentDoc.exists) {
-        return null;
-      }
-
-      const assignmentData = assignmentDoc.data() || {};
-      const dueAtMs = getDueAtMsFromData(assignmentData);
-      if (dueAtMs != null) {
-        source.dueAtMs = dueAtMs;
-      }
-      return dueAtMs;
-    } catch (error) {
-      return null;
-    }
   }
 
   function normalizeQuizDocument(docId, data, source) {
@@ -1169,47 +1182,6 @@
     } catch (e) { console.warn('launchConfetti error', e); }
   }
 
-  async function writeClassAttemptRecord(attemptId, submissionData) {
-    const source = state.currentQuiz.source || {};
-    if (!source.classPath) {
-      return;
-    }
-
-    const classRef = db.doc(source.classPath);
-    const summary = {
-      attemptId: attemptId,
-      quizId: submissionData.quizId,
-      quizTitle: submissionData.quizTitle,
-      quizAuthorUid: submissionData.quizAuthorUid || "",
-      quizAuthorEmail: submissionData.quizAuthorEmail || "",
-      quizAuthorName: submissionData.quizAuthorName || "",
-      createdByName: submissionData.quizAuthorName || "",
-      userId: submissionData.userId,
-      userEmail: submissionData.userEmail,
-      studentName: getDisplayName(state.userData || {}, state.user),
-      submittedAt: firebase.firestore.FieldValue.serverTimestamp(),
-      answeredCount: submissionData.answeredCount,
-      totalQuestions: submissionData.totalQuestions,
-      earnedPoints: submissionData.earnedPoints,
-      autoGradablePoints: submissionData.autoGradablePoints,
-      percent: submissionData.percent,
-      status: submissionData.status,
-      assignmentId: source.assignmentId || "",
-      joinMethod: source.joinMethod || "direct"
-    };
-
-    await classRef.collection("attempts").doc(attemptId).set(summary, { merge: true });
-
-    if (source.assignmentId) {
-      await classRef
-        .collection("assignments")
-        .doc(source.assignmentId)
-        .collection("attempts")
-        .doc(attemptId)
-        .set(summary, { merge: true });
-    }
-  }
-
   async function submitQuiz() {
     if (!state.currentQuiz || state.submitting) {
       return;
@@ -1228,6 +1200,8 @@
         || deriveNameFromEmail(state.currentQuiz.quizAuthorEmail)
         || "";
 
+      const submittedAtIso = new Date().toISOString();
+      const startedAtIso = new Date(state.startedAtMs).toISOString();
       const submissionData = {
         quizId: state.currentQuiz.id,
         quizTitle: state.currentQuiz.title,
@@ -1238,8 +1212,8 @@
         userEmail: state.user.email || "",
         studentName: getDisplayName(state.userData || {}, state.user),
         answers: buildAnswerPayload(),
-        startedAt: firebase.firestore.Timestamp.fromMillis(state.startedAtMs),
-        submittedAt: firebase.firestore.FieldValue.serverTimestamp(),
+        startedAt: startedAtIso,
+        submittedAt: submittedAtIso,
         durationSeconds: durationSeconds,
         totalQuestions: result.totalQuestions,
         answeredCount: result.answeredCount,
@@ -1252,9 +1226,39 @@
         source: state.currentQuiz.source || { kind: "global" }
       };
 
-      const attemptRef = db.collection("quizAttempts").doc();
-      await attemptRef.set(submissionData);
-      await writeClassAttemptRecord(attemptRef.id, submissionData);
+      // Insert into Supabase quiz_attempts. Snake_case columns match the base
+      // table schema; camelCase columns are what the teacher review UI reads.
+      const insertPayload = {
+        user_id: state.user.uid,
+        quiz_id: state.currentQuiz.id,
+        score: Number(result.earnedPoints) || 0,
+        status: submissionData.status,
+        answers: submissionData.answers,
+        started_at: startedAtIso,
+        finished_at: submittedAtIso,
+        quizId: submissionData.quizId,
+        quizTitle: submissionData.quizTitle,
+        quizAuthorUid: submissionData.quizAuthorUid,
+        quizAuthorEmail: submissionData.quizAuthorEmail,
+        quizAuthorName: submissionData.quizAuthorName,
+        userEmail: submissionData.userEmail,
+        studentName: submissionData.studentName,
+        startedAt: startedAtIso,
+        submittedAt: submittedAtIso,
+        durationSeconds: durationSeconds,
+        totalQuestions: result.totalQuestions,
+        answeredCount: result.answeredCount,
+        totalPoints: result.totalPoints,
+        autoGradablePoints: result.autoGradablePoints,
+        earnedPoints: result.earnedPoints,
+        percent: result.percent,
+        quizType: state.currentQuiz.type
+      };
+
+      const { error: insertError } = await window.supabase
+        .from("quiz_attempts")
+        .insert(insertPayload);
+      if (insertError) throw insertError;
       clearDraftFromStorage();
 
       const message = submissionData.status === "pending_review"
@@ -1281,122 +1285,32 @@
     }
   }
 
-  async function ensureStudentInClass(classPath) {
-    if (!classPath) {
-      return;
-    }
-
-    const classRef = db.doc(classPath);
-    const studentRef = classRef.collection("students").doc(state.user.uid);
-    await studentRef.set({
-      name: getDisplayName(state.userData || {}, state.user),
-      email: state.user.email || "",
-      uid: state.user.uid,
-      joinedViaQuiz: true,
-      lastActiveAt: firebase.firestore.FieldValue.serverTimestamp()
-    }, { merge: true });
-  }
-
-  async function getAssignedQuizItemsForUser(user) {
-    const classRefs = [];
-    const byEmail = await db.collectionGroup("students").where("email", "==", user.email || "").get();
-
-    byEmail.forEach(function (studentDoc) {
-      const classRef = studentDoc.ref.parent.parent;
-      if (classRef) {
-        classRefs.push(classRef);
-      }
-    });
-
-    const fieldPath = firebase.firestore.FieldPath.documentId();
-    const byUid = await db.collectionGroup("students").where(fieldPath, "==", user.uid).get();
-
-    byUid.forEach(function (studentDoc) {
-      const classRef = studentDoc.ref.parent.parent;
-      if (classRef) {
-        classRefs.push(classRef);
-      }
-    });
-
-    const uniqueClassRefs = [];
-    const seenPaths = new Set();
-    classRefs.forEach(function (ref) {
-      if (!ref || seenPaths.has(ref.path)) {
-        return;
-      }
-      seenPaths.add(ref.path);
-      uniqueClassRefs.push(ref);
-    });
-
-    const assignmentGroups = await Promise.all(uniqueClassRefs.map(async function (classRef) {
-      const classDoc = await classRef.get();
-      const classData = classDoc.exists ? classDoc.data() : {};
-      const className = classData.name || classData.code || "Class";
-      const assignmentSnap = await classRef.collection("assignments").get();
-
-      const items = [];
-      assignmentSnap.forEach(function (assignmentDoc) {
-        const assignmentData = assignmentDoc.data() || {};
-        if (!assignmentData.quizId) {
-          return;
-        }
-
-        items.push({
-          quizId: String(assignmentData.quizId),
-          source: {
-            kind: "assignment",
-            classPath: classRef.path,
-            className: className,
-            assignmentId: assignmentDoc.id,
-            joinCode: String(assignmentData.joinCode || assignmentData.code || "").trim().toUpperCase(),
-            dueAtMs: getDueAtMsFromData(assignmentData),
-            joinMethod: "assigned"
-          }
-        });
-      });
-
-      return items;
-    }));
-
-    const seenKeys = new Set();
-    return assignmentGroups.flat().filter(function (item) {
-      const key = item.quizId + "::" + item.source.classPath;
-      if (seenKeys.has(key)) {
-        return false;
-      }
-      seenKeys.add(key);
-      return true;
-    });
-  }
-
   async function fetchQuizById(quizId, source) {
-    const doc = await db.collection("quizzes").doc(quizId).get();
-    if (!doc.exists) {
+    const { data, error } = await window.supabase
+      .from("quizzes")
+      .select("*")
+      .eq("id", quizId)
+      .maybeSingle();
+    if (error) {
+      console.error("fetchQuizById error:", error);
+      return null;
+    }
+    if (!data) {
       return null;
     }
 
-    const quiz = normalizeQuizDocument(doc.id, doc.data(), source);
+    const quiz = normalizeQuizDocument(data.id, data, source);
     return quiz.questions.length > 0 ? quiz : null;
   }
 
-  async function hydrateAssignedQuizItems() {
-    const hydrated = await Promise.all(state.assignedQuizItems.map(async function (item) {
-      const quiz = await fetchQuizById(item.quizId, item.source);
-      if (!quiz) {
-        return null;
-      }
-      return {
-        quizId: quiz.id,
-        quizTitle: quiz.title,
-        questionCount: quiz.questions.length,
-        source: item.source
-      };
-    }));
-
-    return hydrated.filter(Boolean);
+  function escHtml(value) {
+    return String(value == null ? "" : value)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
   }
-
-  // Assigned-quiz UI removed; no render function needed
 
   function formatAttemptDate(value) {
     if (!value) {
@@ -1513,15 +1427,15 @@
         + "<article class='result-item' data-idx='" + idx + "'>"
         + "<div class='result-row'>"
         + "<div class='result-main'>"
-        + "<h4>" + (attempt.quizTitle || "Untitled Quiz") + "</h4>"
-        + "<p>Author: " + authorText + "</p>"
-        + "<p>Score: " + scoreLabel + " • Submitted: " + formatAttemptDate(attempt.submittedAt) + "</p>"
+        + "<h4>" + escHtml(attempt.quizTitle || "Untitled Quiz") + "</h4>"
+        + "<p>Author: " + escHtml(authorText) + "</p>"
+        + "<p>Score: " + escHtml(scoreLabel) + " • Submitted: " + escHtml(formatAttemptDate(attempt.submittedAt)) + "</p>"
         + "</div>"
-        + "<div class='result-meta'><span class='grade-chip " + badge.className + "'>" + badge.label + "</span></div>"
+        + "<div class='result-meta'><span class='grade-chip " + escHtml(badge.className) + "'>" + escHtml(badge.label) + "</span></div>"
         + "</div>"
         + "<div class='result-details' aria-hidden='true'>"
-        + "<div class='text-sm text-slate-500 mt-3'>Duration: " + (attempt.durationSeconds ? (Math.round(attempt.durationSeconds/60) + ' min') : '—') + " • Questions: " + (attempt.totalQuestions||'—') + "</div>"
-        + "<div class='mt-3 text-sm text-slate-700'>" + (attempt.studentNote ? ('Note: ' + attempt.studentNote) : '') + "</div>"
+        + "<div class='text-sm text-slate-500 mt-3'>Duration: " + (attempt.durationSeconds ? (Math.round(attempt.durationSeconds/60) + ' min') : '—') + " • Questions: " + escHtml(attempt.totalQuestions || '—') + "</div>"
+        + "<div class='mt-3 text-sm text-slate-700'>" + (attempt.studentNote ? ('Note: ' + escHtml(attempt.studentNote)) : '') + "</div>"
         + "</div>"
         + "</article>";
     }).join("");
@@ -1564,106 +1478,80 @@
       return String(attempt.quizId || '').trim();
     }).filter(Boolean)));
 
-    const quizMetaById = {};
-    await Promise.all(quizIds.map(function (quizId) {
-      return db.collection('quizzes').doc(quizId).get().then(function (doc) {
-        if (!doc.exists) {
-          return;
-        }
-        const data = doc.data() || {};
-        quizMetaById[quizId] = {
-          createdBy: String(data.createdBy || ''),
-          createdByEmail: String(data.createdByEmail || ''),
-          createdByName: String(data.createdByName || '')
-        };
-      }).catch(function () {
-        // Ignore individual lookup failures and continue.
-      });
-    }));
+    const { data: quizRows, error } = await window.supabase
+      .from("quizzes")
+      .select("id, createdBy, createdByEmail, createdByName")
+      .in("id", quizIds);
+    if (error) {
+      console.warn("enrichAttemptAuthors lookup failed:", error);
+      return;
+    }
 
-    const ownerIds = Array.from(new Set(Object.keys(quizMetaById).map(function (quizId) {
-      return String((quizMetaById[quizId] && quizMetaById[quizId].createdBy) || '').trim();
-    }).filter(Boolean)));
-
-    const ownerMetaByUid = {};
-    await Promise.all(ownerIds.map(function (uid) {
-      return db.collection('users').doc(uid).get().then(function (doc) {
-        if (!doc.exists) {
-          return;
-        }
-        const data = doc.data() || {};
-        const fullName = [String(data.firstname || '').trim(), String(data.lastname || '').trim()].filter(Boolean).join(' ').trim();
-        ownerMetaByUid[uid] = {
-          name: fullName,
-          email: String(data.email || '')
-        };
-      }).catch(function () {
-        // Ignore individual lookup failures and continue.
-      });
-    }));
+    const metaById = {};
+    (quizRows || []).forEach(function (row) {
+      metaById[row.id] = row;
+    });
 
     attempts.forEach(function (attempt) {
       if (String(attempt.quizAuthorName || attempt.quizAuthorEmail || '').trim()) {
         return;
       }
-
-      const quizId = String(attempt.quizId || '').trim();
-      const meta = quizMetaById[quizId];
+      const meta = metaById[String(attempt.quizId || '').trim()];
       if (!meta) {
         return;
       }
-
-      const owner = ownerMetaByUid[meta.createdBy] || {};
-      attempt.quizAuthorUid = meta.createdBy || '';
-      attempt.quizAuthorEmail = meta.createdByEmail || owner.email || '';
+      attempt.quizAuthorUid = String(meta.createdBy || '');
+      attempt.quizAuthorEmail = String(meta.createdByEmail || '');
       attempt.quizAuthorName =
         cleanAuthorName(meta.createdByName)
-        || cleanAuthorName(owner.name)
         || deriveNameFromEmail(meta.createdByEmail)
-        || deriveNameFromEmail(owner.email)
         || '';
     });
   }
 
   async function fetchPastAttemptsForUser(user) {
-    const attempts = [];
-    const seen = new Set();
-
-    const byUid = await db.collection("quizAttempts")
-      .where("userId", "==", user.uid)
-      .limit(30)
-      .get();
-
-    byUid.forEach(function (doc) {
-      if (!seen.has(doc.id)) {
-        seen.add(doc.id);
-        const data = doc.data() || {};
-        data._attemptId = doc.id;
-        attempts.push(data);
-      }
-    });
-
-    if (user.email) {
-      const byEmail = await db.collection("quizAttempts")
-        .where("userEmail", "==", user.email)
-        .limit(30)
-        .get();
-
-      byEmail.forEach(function (doc) {
-        if (!seen.has(doc.id)) {
-          seen.add(doc.id);
-          const data = doc.data() || {};
-          data._attemptId = doc.id;
-          attempts.push(data);
-        }
-      });
+    if (!user) {
+      return [];
     }
+
+    let query = window.supabase
+      .from("quiz_attempts")
+      .select("*")
+      .limit(200);
+
+    // Match attempts by user id, or by email for rows written before the
+    // student's account existed.
+    if (user.email) {
+      query = query.or(`user_id.eq.${user.id},userEmail.eq.${user.email}`);
+    } else {
+      query = query.eq("user_id", user.id);
+    }
+
+    const { data: rows, error } = await query;
+    if (error) {
+      console.warn("fetchPastAttemptsForUser query failed:", error);
+      return [];
+    }
+
+    const attempts = (rows || []).map(function (row) {
+      const data = Object.assign({}, row);
+      data._attemptId = row.id;
+      // Teacher review columns keep the attempt current; fall back to the
+      // base finished_at column for legacy rows.
+      if (!data.submittedAt && data.finished_at) {
+        data.submittedAt = data.finished_at;
+      }
+      if (!data.startedAt && data.started_at) {
+        data.startedAt = data.started_at;
+      }
+      return data;
+    });
 
     await enrichAttemptAuthors(attempts);
 
     attempts.sort(function (a, b) {
-      const aMs = a.submittedAt && typeof a.submittedAt.toMillis === "function" ? a.submittedAt.toMillis() : 0;
-      const bMs = b.submittedAt && typeof b.submittedAt.toMillis === "function" ? b.submittedAt.toMillis() : 0;
+      const aMs = getTimeMs(a.submittedAt) || 0;
+      const bMs = getTimeMs(b.submittedAt) || 0;
       return bMs - aMs;
     });
 
@@ -1943,65 +1831,6 @@
     setElementText(elements.quizSubtitle, "Join with code or invite link to begin.");
   }
 
-  async function joinUsingAssignmentMeta(item) {
-    try {
-      if (!item || !item.quizId) {
-        notifyJoinFailure("Invalid assignment details.");
-        return;
-      }
-
-      await ensureSourceDueAtMs(item.source || {});
-
-      const quiz = await fetchQuizById(item.quizId, item.source);
-      if (!quiz) {
-        notifyJoinFailure("Quiz not found or no questions yet.");
-        return;
-      }
-
-      const availability = evaluateQuizAvailability(quiz, item.source || {});
-      if (!availability.ok) {
-        notifyJoinFailure(availability.reason);
-        return;
-      }
-
-      const isTakeMode = Boolean(window.__QUIZ_TAKE_MODE);
-      // If we're not in the dedicated focus page, navigate there instead
-      if (!isTakeMode) {
-        if (item.source && item.source.classPath) {
-          await ensureStudentInClass(item.source.classPath);
-        }
-
-        const params = new URLSearchParams();
-        params.set("quiz", String(item.quizId));
-        if (item.source) {
-          if (item.source.classPath) params.set("classPath", item.source.classPath);
-          if (item.source.assignmentId) params.set("assignmentId", item.source.assignmentId);
-          if (item.source.joinCode) params.set("code", item.source.joinCode);
-        }
-        if (item.source && item.source.durationMinutes) {
-          params.set("duration", String(item.source.durationMinutes));
-        }
-
-        window.location.href = "quiz-take.html?" + params.toString();
-        return;
-      }
-
-      if (item.source && item.source.classPath) {
-        await ensureStudentInClass(item.source.classPath);
-      }
-
-      const joinedDueMs = getQuizDueAtMs(quiz, item.source || {});
-      const joinedDueText = joinedDueMs != null
-        ? ("Joined successfully. Deadline: " + formatDueLabelFromMs(joinedDueMs) + ".")
-        : "Joined successfully. No deadline for this quiz.";
-      showJoinFeedback(joinedDueText, "success");
-      applyQuiz(quiz);
-    } catch (error) {
-      console.error("Join failed:", error);
-      notifyJoinFailure("Unable to join this quiz right now.");
-    }
-  }
-
   async function joinUsingCode(codeRaw) {
     if (state.joinLoading) {
       return;
@@ -2018,106 +1847,28 @@
     showJoinFeedback("Checking code...", "neutral");
 
     try {
-      // 1. Try assignments first (original logic)
-      let snap = await db.collectionGroup("assignments").where("joinCode", "==", code).limit(10).get();
-      if (snap.empty) {
-        snap = await db.collectionGroup("assignments").where("code", "==", code).limit(10).get();
-      }
+      // Teachers publish quizzes with a share_code; join directly by code.
+      const { data: quizRow, error } = await window.supabase
+        .from("quizzes")
+        .select("*")
+        .eq("share_code", code)
+        .limit(1)
+        .maybeSingle();
 
-      if (!snap.empty) {
-        const candidates = snap.docs.map(function (assignmentDoc) {
-          const assignmentData = assignmentDoc.data() || {};
-          return {
-            doc: assignmentDoc,
-            data: assignmentData,
-            dueAtMs: getDueAtMsFromData(assignmentData),
-            assignedAtMs: getTimeMs(assignmentData.assignedAt || assignmentData.updatedAt || assignmentData.createdAt)
-          };
-        }).filter(function (entry) {
-          return Boolean(entry.data && entry.data.quizId);
-        });
-
-        if (!candidates.length) {
-          notifyJoinFailure("This code has no quiz assigned yet.");
-          return;
-        }
-
-        const nowMs = Date.now();
-        const byRecent = candidates.slice().sort(function (a, b) {
-          return (Number(b.assignedAtMs) || 0) - (Number(a.assignedAtMs) || 0);
-        });
-        const dueValues = candidates
-          .map(function (entry) { return entry.dueAtMs; })
-          .filter(function (value) { return value != null; });
-        const hasFutureDue = dueValues.some(function (value) { return value > nowMs; });
-        const hasPastOrNowDue = dueValues.some(function (value) { return value <= nowMs; });
-
-        // If every known deadline for this code is already due, block immediately.
-        if (dueValues.length > 0 && !hasFutureDue && hasPastOrNowDue) {
-          const latestDue = dueValues.slice().sort(function (a, b) { return b - a; })[0];
-          notifyJoinFailure("This quiz is no longer available because the deadline passed on " + formatDueLabelFromMs(latestDue) + ".");
-          return;
-        }
-
-        const activeEntry = byRecent.find(function (entry) {
-          return entry.dueAtMs == null || entry.dueAtMs > nowMs;
-        }) || byRecent[0];
-
-        const assignmentDoc = activeEntry.doc;
-        const assignmentData = activeEntry.data;
-
-        const classRef = assignmentDoc.ref.parent.parent;
-        let className = "Class";
-        if (classRef) {
-          const classDoc = await classRef.get();
-          const classData = classDoc.exists ? classDoc.data() : {};
-          className = classData.name || classData.code || "Class";
-        }
-
-        await joinUsingAssignmentMeta({
-          quizId: String(assignmentData.quizId),
-          source: {
-            kind: "assignment",
-            classPath: classRef ? classRef.path : "",
-            className: className,
-            assignmentId: assignmentDoc.id,
-            joinCode: code,
-            dueAtMs: activeEntry.dueAtMs,
-            joinMethod: "code"
-          }
-        });
-        return;
-      }
-
-      // 2. If not found in assignments, try quizzes collection (direct join)
-      // try multiple common field names teachers might have used for join code
-      const quizFields = ["share_code", "shareCode", "join_code", "joinCode", "code"];
-      let quizDoc = null;
-      for (let i = 0; i < quizFields.length; i++) {
-        const field = quizFields[i];
-        const snap = await db.collection("quizzes").where(field, "==", code).limit(1).get();
-        if (!snap.empty) {
-          quizDoc = snap.docs[0];
-          console.log("joinUsingCode: matched quiz field", field);
-          break;
-        }
-      }
-
-      if (!quizDoc) {
-        console.warn("joinUsingCode: no quiz matched code", code);
+      if (error || !quizRow) {
+        console.warn("joinUsingCode: no quiz matched code", code, error);
         notifyJoinFailure("Code not found. Check with your teacher.");
         return;
       }
-      const quizData = quizDoc.data() || {};
-      // Use a generic source for direct join
-      const quiz = normalizeQuizDocument(quizDoc.id, quizData, { kind: "direct", joinCode: code });
+
+      const quiz = normalizeQuizDocument(quizRow.id, quizRow, { kind: "direct", joinCode: code });
       const availability = evaluateQuizAvailability(quiz, { kind: "direct", joinCode: code });
       if (!availability.ok) {
         notifyJoinFailure(availability.reason);
         return;
       }
       const isTakeMode = Boolean(window.__QUIZ_TAKE_MODE);
-      // If not in focus mode, open the focus page instead of applying inline
+      // If not in take mode, open the take page instead of applying inline
       if (!isTakeMode) {
         const params = new URLSearchParams();
         params.set("code", code);
@@ -2139,6 +1890,47 @@
     }
   }
 
+  async function joinUsingQuizId(quizId) {
+    if (!quizId) {
+      notifyJoinFailure("Invite link is missing quiz ID.");
+      return;
+    }
+
+    setJoinLoading(true, "Opening invite link...");
+    try {
+      const quiz = await fetchQuizById(quizId, { kind: "direct" });
+      if (!quiz) {
+        notifyJoinFailure("Quiz not found or no questions yet.");
+        return;
+      }
+
+      const availability = evaluateQuizAvailability(quiz, quiz.source || {});
+      if (!availability.ok) {
+        notifyJoinFailure(availability.reason);
+        return;
+      }
+
+      if (!window.__QUIZ_TAKE_MODE) {
+        const params = new URLSearchParams();
+        params.set("quiz", String(quizId));
+        window.location.href = "quiz-take.html?" + params.toString();
+        return;
+      }
+
+      const joinedDueMs = getQuizDueAtMs(quiz, quiz.source || {});
+      const joinedDueText = joinedDueMs != null
+        ? ("Joined successfully. Deadline: " + formatDueLabelFromMs(joinedDueMs) + ".")
+        : "Joined successfully. No deadline for this quiz.";
+      showJoinFeedback(joinedDueText, "success");
+      applyQuiz(quiz);
+    } catch (error) {
+      console.error("Error joining with quiz id:", error);
+      notifyJoinFailure("Unable to open invite link.");
+    } finally {
+      setJoinLoading(false);
+    }
+  }
+
   function parseLink(value) {
     const raw = String(value || "").trim();
     if (!raw) {
@@ -2155,23 +1947,8 @@
       }
 
       const quizId = params.get("quiz") || params.get("quizId");
-      const classPath = params.get("classPath");
-      const professorId = params.get("professorId");
-      const classId = params.get("classId");
-      const assignmentId = params.get("assignmentId");
-
-      let resolvedClassPath = classPath || "";
-      if (!resolvedClassPath && professorId && classId) {
-        resolvedClassPath = "professors/" + professorId + "/classes/" + classId;
-      }
-
       if (quizId) {
-        return {
-          mode: "direct",
-          quizId: quizId,
-          classPath: resolvedClassPath,
-          assignmentId: assignmentId || ""
-        };
+        return { mode: "direct", quizId: quizId };
       }
 
       return null;
@@ -2208,30 +1985,8 @@
       return;
     }
 
-    if (!parsed.classPath) {
-      notifyJoinFailure("Invite link must include class details so the attempt goes to teacher records.");
-      setJoinLoading(false);
-      return;
-    }
-
     try {
-      let className = "Class";
-      if (parsed.classPath) {
-        const classDoc = await db.doc(parsed.classPath).get();
-        const classData = classDoc.exists ? classDoc.data() : {};
-        className = classData.name || classData.code || "Class";
-      }
-
-      await joinUsingAssignmentMeta({
-        quizId: parsed.quizId,
-        source: {
-          kind: "invite-link",
-          classPath: parsed.classPath || "",
-          className: className,
-          assignmentId: parsed.assignmentId || "",
-          joinMethod: "link"
-        }
-      });
+      await joinUsingQuizId(parsed.quizId);
     } catch (error) {
       console.error("Error joining with link:", error);
       notifyJoinFailure("Unable to open invite link.");
@@ -2342,19 +2097,33 @@
       return { type: "link", value: invite };
     }
 
+    const quizId = params.get("quiz") || params.get("quizId");
+    if (quizId) {
+      return { type: "quiz", value: quizId };
+    }
+
     return null;
   }
 
   async function initializeForAuthenticatedUser(user) {
-    state.user = user;
+    // Supabase session users expose `.id`; Firebase used `.uid`. Normalize
+    // once at the boundary so every downstream reference works.
+    state.user = user
+      ? { uid: user.uid || user.id, id: user.id || user.uid, email: user.email || "" }
+      : user;
 
-    const userDoc = await db.collection("users").doc(user.uid).get();
-    if (!userDoc.exists) {
+    const { data: profile, error: profileError } = await window.supabase
+      .from("user_profiles")
+      .select("*")
+      .eq("id", user.id || user.uid)
+      .maybeSingle();
+
+    if (profileError || !profile) {
       throw new Error("User profile not found.");
     }
 
-    const userData = userDoc.data() || {};
-const role = String(userData.role || "student").toLowerCase();
+    const userData = profile;
+    const role = String(userData.role || "student").toLowerCase();
     if (role !== "student") {
       window.location.href = (role === "professor" || role === "teacher") ? "professor-dashboard.html" : "landingPage.html";
       return;
@@ -2369,6 +2138,8 @@ const role = String(userData.role || "student").toLowerCase();
     if (prefilled) {
       if (prefilled.type === "code") {
         await joinUsingCode(prefilled.value);
+      } else if (prefilled.type === "quiz") {
+        await joinUsingQuizId(prefilled.value);
       } else {
         await joinUsingLink(prefilled.value);
       }
@@ -2387,15 +2158,20 @@ const role = String(userData.role || "student").toLowerCase();
     }
     attachEvents();
 
-    auth.onAuthStateChanged(function (user) {
+    if (!window.supabase) {
+      showError("Unable to connect. Please refresh the page.");
+      return;
+    }
+
+    window.supabase.auth.getSession().then(function (result) {
+      const session = result.data && result.data.session;
+      const user = session && session.user;
       if (!user) {
-        if (typeof window.supabase !== 'undefined') {
-          window.location.href = "login.html";
-        }
+        window.location.href = "login.html";
         return;
       }
 
-      initializeForAuthenticatedUser(user)
+      return initializeForAuthenticatedUser(user)
         .catch(function (error) {
           console.error("Student quiz initialization error:", error);
           showError(error.message || "Unable to initialize the student quiz module.");

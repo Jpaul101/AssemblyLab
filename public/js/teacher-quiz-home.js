@@ -278,7 +278,7 @@
     var attemptData = state.activeManualAttempt.attemptData || {};
 
     var inputs = elements.manualReviewBody.querySelectorAll("input[data-manual-score='1']");
-    var updateMap = {};
+    var manualScores = {};
     var manualPoints = 0;
 
     for (var i = 0; i < inputs.length; i++) {
@@ -296,8 +296,7 @@
       score = Math.max(0, Math.min(maxPoints, score));
       score = Math.round(score * 100) / 100;
       manualPoints += score;
-      updateMap["answers." + questionId + ".earnedPoints"] = score;
-      updateMap["answers." + questionId + ".reviewedBy"] = state.user.uid;
+      manualScores[questionId] = { earnedPoints: score, reviewedBy: state.user.uid };
     }
 
     var totalPoints = Math.max(1, Number(attemptData.totalPoints || 0) || manualEntries.reduce(function (sum, entry) {
@@ -328,10 +327,30 @@
     }
 
     try {
-      var updatePayload = Object.assign({}, patch);
-      Object.keys(updateMap).forEach(function (key) {
-        updatePayload[key] = updateMap[key];
+      // PostgREST cannot patch nested JSON keys via dotted field names, so
+      // read the answers JSON, merge the manual scores in JS, and write the
+      // whole object back.
+      var { data: currentRow, error: fetchError } = await window.supabase
+        .from("quiz_attempts")
+        .select("id, answers")
+        .eq("id", attemptId)
+        .maybeSingle();
+      if (fetchError) throw fetchError;
+
+      var answers = currentRow && currentRow.answers && typeof currentRow.answers === "object"
+        ? currentRow.answers
+        : {};
+      Object.keys(manualScores).forEach(function (questionId) {
+        var entry = answers[questionId];
+        if (!entry || typeof entry !== "object") {
+          entry = {};
+          answers[questionId] = entry;
+        }
+        entry.earnedPoints = manualScores[questionId].earnedPoints;
+        entry.reviewedBy = manualScores[questionId].reviewedBy;
       });
+
+      var updatePayload = Object.assign({}, patch, { answers: answers });
 
       var { error: updateError } = await window.supabase
         .from("quiz_attempts")
@@ -552,6 +571,10 @@
     try {
       notice = String(sessionStorage.getItem("teacherQuizPublishNotice") || "").trim();
       if (notice) sessionStorage.removeItem("teacherQuizPublishNotice");
+      if (!notice) {
+        notice = String(sessionStorage.getItem("teacherQuizDraftNotice") || "").trim();
+        if (notice) sessionStorage.removeItem("teacherQuizDraftNotice");
+      }
     } catch (e) {
       notice = "";
     }

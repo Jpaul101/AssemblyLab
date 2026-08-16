@@ -1,116 +1,90 @@
-    <!-- <!DOCTYPE html>
-    <html>
-    <head>
-    <title>Register - AssemblyLab</title>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="css/animations.css">
-    <style>
-    *{margin:0;padding:0;box-sizing:border-box;font-family:'Inter',sans-serif;}
-    body{
-      background: radial-gradient(circle at 8% 12%, rgba(37, 99, 235, 0.16), transparent 36%),
-                  radial-gradient(circle at 88% 18%, rgba(249, 115, 22, 0.13), transparent 34%),
-                  linear-gradient(145deg, #eef2ff, #eff6ff 42%, #ffffff);
-      display:flex;justify-content:center;align-items:center;min-height:100vh;padding:24px;
-      opacity: 0;
-      transition: opacity 320ms ease;
-    }
-    .container{position:relative;display:flex;width:1000px;border-radius:24px;overflow:hidden;box-shadow: 0 24px 60px rgba(30, 64, 175, 0.16);background:white;animation: card-in 0.6s ease forwards;}
-    .back-btn{position:absolute;top:18px;left:18px;z-index:2;display:inline-flex;align-items:center;gap:8px;padding:10px 15px;border-radius:999px;background:linear-gradient(135deg, rgba(255,255,255,0.92), rgba(239,246,255,0.92));border:1px solid rgba(37,99,235,0.14);color:#0f172a;text-decoration:none;font-size:13px;font-weight:600;box-shadow:0 12px 28px rgba(15,23,42,0.08);backdrop-filter:blur(10px);transition:transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease, color 0.2s ease;}
-    .back-btn:hover{transform:translateY(-1px);border-color:#93c5fd;color:#2563eb;box-shadow:0 16px 32px rgba(37,99,235,0.12);}
-    .left{flex:1;background:linear-gradient(135deg,#6366f1,#4f46e5);color:white;padding:60px;display:flex;flex-direction:column;justify-content:center;}
-    .left h1{font-size:36px;margin-bottom:20px;}
-    .left p{opacity:0.9;font-size:16px;}
-    .login-card{flex:1;padding:60px;animation: slide-left 0.6s ease 0.1s forwards;opacity: 0;}
-    .login-card h2{font-size:28px;margin-bottom:20px;}
-    .sub{color:#64748b;margin-bottom:20px;}
-    .register-link{text-align:center;margin-top:15px;font-size:14px;color:#64748b;}
-    .input-group{position:relative;margin-bottom:15px;}
-    .input-group input{width:100%;padding:14px 14px 14px 40px;border-radius:12px;border:1px solid #e5e7eb;font-size:14px;}
-    .input-group input:focus{outline:none;border-color:#6366f1;box-shadow:0 0 0 3px #e0e7ff;}
-    .icon{position:absolute;left:12px;top:12px;color:#64748b;font-size:14px;}
-    .password-wrapper{position:relative;}
-    .toggle-eye{position:absolute;right:12px;top:12px;cursor:pointer;}
-    .name-row{display:flex;gap:10px;flex-wrap:wrap;}
-    .input-half{flex:1;}
-    .role-switch{display:flex;background:#f1f5f9;border-radius:999px;padding:4px;margin-bottom:20px;}
-    .role{flex:1;text-align:center;padding:8px;border-radius:999px;cursor:pointer;font-size:14px;color:#475569;}
-    .role.active{background:white;box-shadow:0 2px 6px rgba(0,0,0,0.1);font-weight:500;color:#111827;}
-    .password-hint{font-size:12px;color:#64748b;margin-bottom:10px;}
-    .error-msg{color:#ef4444;font-size:13px;margin-top:5px;}
-    .login-btn{width:100%;padding:14px;border:none;border-radius:999px;background:linear-gradient(135deg,#6366f1,#4f46e5);color:white;font-weight:600;cursor:pointer;position:relative;overflow:hidden;}
-    .login-btn::after{content:"";position:absolute;inset:0;background: rgba(255,255,255,0.15);opacity:0;}
-    .login-btn:hover::after{opacity:1;}
-    </style>
-    </head>
-    <body>
-    <div class="container">
-      <a class="back-btn" href="landingPage.html" aria-label="Back">&lt;</a>
-      <div class="left">
-        <span style="display:inline-block;width:48px;height:48px;margin-bottom:18px;overflow:hidden;">
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Get Access - AssemblyLab</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/animations.css">
 
-        </span>
-        <h1>Join AssemblyLab</h1>
-        <p>Start mastering Assembly language with interactive tools.</p>
-      </div>
-      <div class="login-card">
-        <h2>Create Account</h2>
-        <div class="name-row">
-          <div class="input-group input-half">
-            <span class="icon">👤</span>
-            <input type="text" id="firstname" placeholder="First Name" onkeyup="validateForm()" pattern="[A-Za-z]+(?:[ '-][A-Za-z]+)*" title="First name must contain letters only." autocomplete="given-name">
-          </div>
-          <div class="input-group input-half">
-            <span class="icon">👤</span>
-            <input type="text" id="lastname" placeholder="Last Name" onkeyup="validateForm()" pattern="[A-Za-z]+(?:[ '-][A-Za-z]+)*" title="Last name must contain letters only." autocomplete="family-name">
-          </div>
-        </div>
-        <small id="nameError" class="error-msg"></small>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; font-family:'Inter',sans-serif; }
+body {
+  background: radial-gradient(circle at 8% 12%, rgba(37, 99, 235, 0.16), transparent 36%),
+              radial-gradient(circle at 88% 18%, rgba(249, 115, 22, 0.13), transparent 34%),
+              linear-gradient(145deg, #eef2ff, #eff6ff 42%, #ffffff);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+.content{display:flex;justify-content:center;align-items:center;flex:1;padding:24px;}
+.container{position:relative;display:flex;width:1000px;border-radius:24px;overflow:hidden;box-shadow:0 24px 60px rgba(30,64,175,0.16);background:white;animation:card-in 0.6s ease forwards;}
+.back-btn{position:absolute;top:18px;left:18px;z-index:2;display:inline-flex;align-items:center;gap:8px;padding:10px 15px;border-radius:999px;background:linear-gradient(135deg, rgba(255,255,255,0.92), rgba(239,246,255,0.92));border:1px solid rgba(37,99,235,0.14);color:#0f172a;text-decoration:none;font-size:13px;font-weight:600;box-shadow:0 12px 28px rgba(15,23,42,0.08);backdrop-filter:blur(10px);transition:transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease, color 0.2s ease;}
+.back-btn:hover{transform:translateY(-1px);border-color:#93c5fd;color:#2563eb;box-shadow:0 16px 32px rgba(37,99,235,0.12);}
 
-        <div class="role-switch">
-          <div class="role active" onclick="selectRole('student', this)">Student</div>
-          <div class="role" onclick="selectRole('professor', this)">Teacher</div>
-        </div>
+.left{flex:1;background:linear-gradient(135deg,#6366f1,#4f46e5);color:white;padding:60px;display:flex;flex-direction:column;justify-content:center;}
+.left h1{font-size:38px;margin:20px 0;}
+.left p{opacity:0.9;line-height:1.6;}
+.circle-group{display:flex;margin-top:30px;gap:10px;}
+.circle{width:14px;height:14px;border-radius:50%;background:#bfdbfe;}
+.circle:nth-child(2){background:#93c5fd;}
+.circle:nth-child(3){background:#60a5fa;}
 
-        <div class="input-group">
-          <span class="icon">✉</span>
-          <input type="email" id="email" placeholder="Email" onkeyup="validateForm()">
-        </div>
+.info-card{flex:1;padding:60px;display:flex;flex-direction:column;justify-content:center;animation:slide-left 0.6s ease 0.1s forwards;opacity:0;}
+.info-card h2{font-size:28px;margin-bottom:8px;}
+.sub{color:#64748b;margin-bottom:24px;}
 
-        <div class="input-group password-wrapper">
-          <span class="icon">🔒</span>
-          <input type="password" id="password" placeholder="Password" onkeyup="validatePassword()">
-          <span class="toggle-eye" onclick="togglePassword('password')"></span>
-        </div>
+.steps{list-style:none;display:flex;flex-direction:column;gap:14px;margin-bottom:28px;}
+.steps li{display:flex;gap:12px;align-items:flex-start;font-size:14px;color:#334155;line-height:1.55;}
+.step-num{flex-shrink:0;width:28px;height:28px;border-radius:50%;background:#eef2ff;color:#4f46e5;font-weight:700;font-size:13px;display:grid;place-items:center;}
 
-        <div class="password-hint" id="passwordHint">
-          <p id="length">✔ At least 8 characters</p>
-          <p id="uppercase">✔ Uppercase letter</p>
-          <p id="number">✔ Number</p>
-          <p id="special">✔ Special character</p>
-        </div>
+.note{background:#fffbeb;border:1px solid #fde68a;border-radius:12px;padding:12px 14px;font-size:13px;color:#92400e;line-height:1.5;margin-bottom:24px;}
 
-        <div class="input-group password-wrapper">
-          <span class="icon">🔒</span>
-          <input type="password" id="confirmPassword" placeholder="Confirm Password" onkeyup="validateForm()">
-          <span class="toggle-eye" onclick="togglePassword('confirmPassword')"></span>
-        </div>
-        <small id="confirmError" class="error-msg"></small>
+.login-link-btn{display:inline-block;width:fit-content;padding:13px 28px;border:none;border-radius:999px;background:linear-gradient(135deg,#6366f1,#4f46e5);color:white;font-weight:600;cursor:pointer;text-decoration:none;transition:opacity 0.2s ease;}
+.login-link-btn:hover{opacity:0.92;}
 
-        <button onclick="registerUser()" class="login-btn" id="registerBtn" disabled>Create Account</button>
-        <p class="register-link">Already have an account? <a href="login.html">Login</a></p>
+@media (max-width: 860px) {
+  .container{flex-direction:column;width:100%;}
+  .left{padding:36px 28px;}
+  .left h1{font-size:26px;}
+  .info-card{padding:36px 28px;}
+}
+</style>
+</head>
+
+<body>
+<div class="content">
+  <div class="container">
+    <a class="back-btn" href="landingPage.html" aria-label="Back">&lt;</a>
+
+    <div class="left">
+      <div>🚀</div>
+      <h1>Get access to AssemblyLab.</h1>
+      <p>The unified workspace where students collaborate and teachers lead with cutting-edge digital tools.</p>
+      <div class="circle-group">
+        <div class="circle"></div><div class="circle"></div><div class="circle"></div>
       </div>
     </div>
 
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.29.0/+esm" type="module"></script>
-    <script type="module">
-      import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.29.0/+esm';
-      
-      const SUPABASE_URL = 'https://YOUR_SUPABASE_URL.supabase.co';
-      const SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY';
-      
-      window.supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-    </script>
-    <script src="js/auth.js"></script>
-    <script src="js/page-transitions.js"></script>
-    </body>
-    </html> -->
+    <div class="info-card">
+      <h2>Accounts are provisioned</h2>
+      <p class="sub">AssemblyLab does not offer self-registration</p>
+
+      <ul class="steps">
+        <li><span class="step-num">1</span><span>Your administrator imports the class roster from the registrar.</span></li>
+        <li><span class="step-num">2</span><span>The system creates your account and emails you your credentials.</span></li>
+        <li><span class="step-num">3</span><span>Sign in with the email and password you received.</span></li>
+      </ul>
+
+      <p class="note">Already in the roster but haven't received your credentials? Contact your instructor or administrator — they can resend your account details.</p>
+
+      <a class="login-link-btn" href="login.html">Go to Sign In</a>
+    </div>
+
+  </div>
+</div>
+
+<script src="js/page-transitions.js"></script>
+
+</body>
+</html>

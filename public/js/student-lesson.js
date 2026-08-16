@@ -5,7 +5,7 @@
     lesson: null,
     currentSectionIndex: 0,
     attemptId: null,
-    progressDocId: null,
+    progressRowId: null,
     sectionChecks: {},
     xp: 0,
     streak: 0,
@@ -355,6 +355,33 @@
     if (elements.solvedChip) elements.solvedChip.textContent = "Solved: " + state.solvedCount;
   }
 
+  function getCurrentChallengeAnswer() {
+    const section = state.lesson && state.lesson.sections[state.currentSectionIndex];
+    if (!section || !section.interaction) return "";
+    const type = String(section.interaction.type || "none");
+
+    if (type === "fill_blank") {
+      return String(elements.challengeAnswerInput ? elements.challengeAnswerInput.value : "").trim();
+    }
+    if (type === "mcq") {
+      const chosen = elements.challengeOptions
+        ? elements.challengeOptions.querySelector("input[name='challengeOption']:checked")
+        : null;
+      if (!chosen) return "";
+      const options = Array.isArray(section.interaction.options) ? section.interaction.options : [];
+      const idx = Number(chosen.value);
+      return String(options[idx] != null ? options[idx] : ("Option " + (idx + 1)));
+    }
+    if (type === "flag_toggle") {
+      const flags = [];
+      if (elements.flagZfInput && elements.flagZfInput.checked) flags.push("ZF");
+      if (elements.flagCfInput && elements.flagCfInput.checked) flags.push("CF");
+      if (elements.flagSfInput && elements.flagSfInput.checked) flags.push("SF");
+      return flags.join(" ");
+    }
+    return "";
+  }
+
   function markSectionAttempt(section, solved) {
     if (!section) return;
     const key = section.content_id;
@@ -362,7 +389,8 @@
     const wasSolved = previous.solved;
     state.sectionChecks[key] = {
       solved: previous.solved || solved,
-      attempts: previous.attempts + 1
+      attempts: previous.attempts + 1,
+      lastAnswer: getCurrentChallengeAnswer()
     };
 
     if (solved) {
@@ -510,7 +538,7 @@
         return ""
           + "<label style='display:flex;gap:8px;align-items:flex-start;'>"
           + "<input type='radio' name='challengeOption' value='" + index + "'>"
-          + "<span>" + String(option || "") + "</span>"
+          + "<span>" + esc(option) + "</span>"
           + "</label>";
       }).join("");
       elements.challengeOptions.classList.remove("hidden");
@@ -555,8 +583,8 @@
         + "<button type='button' class='" + nodeClass + unlockFx + "' data-path-index='" + index + "' " + (isUnlocked ? "" : "disabled") + ">"
         + "<span class='map-node-index'>" + (index + 1) + "</span>"
         + "<span class='map-node-text'>"
-        + "<strong>" + String(section.title || "Section") + "</strong>"
-        + "<small>Bloom: " + String(section.bloomLevel || "remember").toUpperCase() + "</small>"
+        + "<strong>" + esc(section.title || "Section") + "</strong>"
+        + "<small>Bloom: " + esc(String(section.bloomLevel || "remember").toUpperCase()) + "</small>"
         + (milestone ? "<span class='map-milestone'><i class='fa-solid " + milestone.icon + "'></i> " + milestone.label + "</span>" : "")
         + "</span>"
         + "<span class='map-node-state'>" + (solved ? "Solved" : (isCurrent ? "Current" : (isUnlocked ? "Unlocked" : "Locked"))) + "</span>"
@@ -630,6 +658,15 @@
     return true;
   }
 
+  function esc(value) {
+    return String(value == null ? "" : value)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
   function hydrateLesson(docId, data) {
     return {
       id: docId,
@@ -648,37 +685,35 @@
     const code = String(rawCode || "").trim().toUpperCase();
     if (!code) return null;
 
-    const snap = await db.collection("lessons")
-      .where("share_code", "==", code)
+    const { data, error } = await window.supabase
+      .from("lessons")
+      .select("*")
+      .eq("share_code", code)
+      .eq("status", "published")
       .limit(1)
-      .get();
+      .maybeSingle();
+    if (error || !data) return null;
+    if (data.is_active === false) return null;
 
-    if (snap.empty) return null;
-    const doc = snap.docs[0];
-    const data = doc.data() || {};
-    if (String(data.status || "").toLowerCase() !== "published") {
-      return null;
-    }
-    if (data.is_active === false) {
-      return null;
-    }
-
-    return hydrateLesson(doc.id, data);
+    return hydrateLesson(data.id, data);
   }
 
   async function findLessonById(lessonId) {
     const id = String(lessonId || "").trim();
     if (!id) return null;
-    const doc = await db.collection("lessons").doc(id).get();
-    if (!doc.exists) return null;
-    const data = doc.data() || {};
+    const { data, error } = await window.supabase
+      .from("lessons")
+      .select("*")
+      .eq("id", id)
+      .maybeSingle();
+    if (error || !data) return null;
     if (String(data.status || "").toLowerCase() !== "published") {
       return null;
     }
     if (data.is_active === false) {
       return null;
     }
-    return hydrateLesson(doc.id, data);
+    return hydrateLesson(data.id, data);
   }
 
   function setAssessmentLibraryState(items) {
@@ -699,7 +734,7 @@
       return ""
         + "<article class='library-card'>"
         + "<div class='library-top'>"
-        + "<h4 class='library-title'>" + title + "</h4>"
+        + "<h4 class='library-title'>" + esc(title) + "</h4>"
         + "<button type='button' class='ghost-btn' data-resume-lesson-id='" + String(item.lessonId || "") + "'>" + (completed ? "Review" : "Resume") + "</button>"
         + "</div>"
         + "<p class='library-meta'>Progress: " + progress + "% • " + (completed ? "Completed" : "In progress") + "</p>"
@@ -729,12 +764,16 @@
     }
 
     try {
-      const snap = await db.collection("lessonProgress")
-        .where("student_id", "==", state.user.uid)
-        .limit(24)
-        .get();
+      const { data: rows, error } = await window.supabase
+        .from("lesson_progress")
+        .select("*")
+        .eq("student_id", state.user.uid)
+        .order("last_accessed_at", { ascending: false })
+        .limit(24);
 
-      if (snap.empty) {
+      if (error) throw error;
+
+      if (!rows || !rows.length) {
         setAssessmentLibraryState([]);
         if (elements.assessmentLibraryEmpty) {
           elements.assessmentLibraryEmpty.textContent = "No lesson attempts yet. Join a lesson using a code to begin.";
@@ -742,22 +781,17 @@
         return;
       }
 
-      const items = snap.docs.map(function (doc) {
-        const data = doc.data() || {};
+      const items = rows.map(function (row) {
         return {
-          lessonId: String(data.lesson_id || ""),
-          lessonTitle: String(data.lesson_title || "Untitled Lesson"),
-          progressPercent: Number(data.progress_percent || 0) || 0,
-          completed: Boolean(data.completed),
-          lastAccessed: data.last_accessed_at || null,
-          lastAccessedLabel: formatLastAccessed(data.last_accessed_at)
+          lessonId: String(row.lesson_id || ""),
+          lessonTitle: String(row.lesson_title || "Untitled Lesson"),
+          progressPercent: Number(row.progress_percent || 0) || 0,
+          completed: Boolean(row.completed),
+          lastAccessed: row.last_accessed_at || null,
+          lastAccessedLabel: formatLastAccessed(row.last_accessed_at)
         };
       }).filter(function (item) {
         return Boolean(item.lessonId);
-      }).sort(function (a, b) {
-        const at = a.lastAccessed && a.lastAccessed.toMillis ? a.lastAccessed.toMillis() : 0;
-        const bt = b.lastAccessed && b.lastAccessed.toMillis ? b.lastAccessed.toMillis() : 0;
-        return bt - at;
       });
 
       setAssessmentLibraryState(items);
@@ -801,28 +835,69 @@
     await startLessonSession(lesson, "Lesson resumed from your library.");
   }
 
+  function getStudentDisplayName() {
+    const profile = state.userData || {};
+    const full = [profile.firstname, profile.lastname].filter(Boolean).join(" ").trim();
+    return full || (state.user && state.user.email ? state.user.email.split("@")[0] : "Student");
+  }
+
+  function getStudentEmail() {
+    return (state.user && state.user.email) || "";
+  }
+
+  function buildAttemptAnswers() {
+    // Build the per-challenge answers object the teacher review page reads:
+    // { [content_id]: { prompt, answer, points, earnedPoints } }
+    const answers = {};
+    (state.lesson && state.lesson.sections || []).forEach(function (section) {
+      if (!section || !section.content_id) return;
+      const interaction = section.interaction || { type: "none" };
+      if (!interaction || String(interaction.type || "none") === "none") return;
+
+      const check = (state.sectionChecks || {})[section.content_id] || {};
+      const answered = String(check.lastAnswer || "");
+      answers[section.content_id] = {
+        prompt: String(interaction.prompt || section.title || "Challenge"),
+        answer: answered,
+        points: 1,
+        earnedPoints: check.solved ? 1 : 0
+      };
+    });
+    return answers;
+  }
+
+  function countChallenges() {
+    return (state.lesson && state.lesson.sections || []).filter(function (section) {
+      return section && section.interaction && String(section.interaction.type || "none") !== "none";
+    }).length;
+  }
+
   async function ensureLessonAttempt() {
     if (!state.lesson || !state.user) return;
 
-    const attemptRef = db.collection("lessonAttempts").doc();
-    state.attemptId = attemptRef.id;
-
-    await attemptRef.set({
-      attempt_id: state.attemptId,
+    const payload = {
       lesson_id: state.lesson.id,
-      student_id: state.user.uid,
-      started_at: firebase.firestore.FieldValue.serverTimestamp(),
-      completed_at: null,
       lesson_title: state.lesson.title,
-      author_uid: state.lesson.authorUid,
-      author_name: state.lesson.authorName
-    });
+      user_id: state.user.uid,
+      student_name: getStudentDisplayName(),
+      user_email: getStudentEmail(),
+      created_by_uid: state.lesson.authorUid || null,
+      status: "in_progress",
+      started_at: new Date().toISOString()
+    };
 
-    state.progressDocId = state.lesson.id + "_" + state.user.uid;
+    const { data, error } = await window.supabase
+      .from("lesson_attempts")
+      .insert(payload)
+      .select("id")
+      .single();
+    if (error) throw error;
+
+    state.attemptId = data.id;
   }
 
   async function saveProgress(completed) {
-    if (!state.lesson || !state.user || !state.progressDocId) return;
+    if (!state.lesson || !state.user) return;
 
     const sections = state.lesson.sections || [];
     const total = sections.length || 1;
@@ -830,32 +905,64 @@
     const progressPercent = Math.round(((current + 1) / total) * 100);
     const currentSection = sections[current] || null;
 
-    await db.collection("lessonProgress").doc(state.progressDocId).set({
-      progress_id: state.progressDocId,
+    // Columns the lesson hub reads live on the row; resume state (section
+    // checks, gamification, current position) is kept in progress_data JSON.
+    const rowData = {
       student_id: state.user.uid,
       lesson_id: state.lesson.id,
-      current_content_id: currentSection ? currentSection.content_id : "",
-      completed: Boolean(completed),
+      lesson_title: state.lesson.title,
       progress_percent: progressPercent,
-      section_checks: state.sectionChecks,
-      gamification: {
-        xp: state.xp,
-        streak: state.streak,
-        solvedCount: state.solvedCount
-      },
-      last_accessed_at: firebase.firestore.FieldValue.serverTimestamp(),
-      lesson_title: state.lesson.title
-    }, { merge: true });
+      completed: Boolean(completed),
+      last_accessed_at: new Date().toISOString(),
+      progress_data: {
+        current_content_id: currentSection ? currentSection.content_id : "",
+        section_checks: state.sectionChecks || {},
+        gamification: {
+          xp: state.xp,
+          streak: state.streak,
+          solvedCount: state.solvedCount
+        }
+      }
+    };
+
+    if (state.progressRowId) {
+      const { error } = await window.supabase
+        .from("lesson_progress")
+        .update(rowData)
+        .eq("id", state.progressRowId);
+      if (error) throw error;
+    } else {
+      const { data, error } = await window.supabase
+        .from("lesson_progress")
+        .upsert(rowData, { onConflict: "student_id,lesson_id" })
+        .select("id")
+        .maybeSingle();
+      if (error) throw error;
+      if (data && data.id) state.progressRowId = data.id;
+    }
 
     showSaveToast();
   }
 
   async function loadSavedProgress() {
-    if (!state.progressDocId) return;
-    const progressDoc = await db.collection("lessonProgress").doc(state.progressDocId).get();
-    if (!progressDoc.exists) return;
+    if (!state.lesson || !state.user) return;
 
-    const data = progressDoc.data() || {};
+    const { data: row, error } = await window.supabase
+      .from("lesson_progress")
+      .select("*")
+      .eq("student_id", state.user.uid)
+      .eq("lesson_id", state.lesson.id)
+      .maybeSingle();
+    if (error || !row) return;
+
+    state.progressRowId = row.id;
+    const payload = row.progress_data || {};
+    const data = {
+      section_checks: payload.section_checks,
+      gamification: payload.gamification || {},
+      completed: row.completed,
+      current_content_id: payload.current_content_id
+    };
     const checks = data.section_checks;
     const game = data.gamification || {};
 
@@ -894,7 +1001,7 @@
       ? state.lesson.bloomTaxonomy.outcomes
       : [];
     elements.lessonOutcomeList.innerHTML = outcomes.length
-      ? outcomes.map(function (item) { return "<li>" + String(item || "") + "</li>"; }).join("")
+      ? outcomes.map(function (item) { return "<li>" + esc(item) + "</li>"; }).join("")
       : "<li>No outcomes listed.</li>";
 
     updateGamificationChips();
@@ -1049,9 +1156,27 @@
 
     try {
       await saveProgress(true);
-      await db.collection("lessonAttempts").doc(state.attemptId).set({
-        completed_at: firebase.firestore.FieldValue.serverTimestamp()
-      }, { merge: true });
+
+      // Move the attempt to pending_review and attach per-challenge answers
+      // so the attempt appears in the teacher's review queue with data.
+      const answers = buildAttemptAnswers();
+      const challenges = countChallenges();
+      const solvedCount = Object.keys(answers).filter(function (key) {
+        return answers[key].earnedPoints > 0;
+      }).length;
+
+      const { error: updateError } = await window.supabase
+        .from("lesson_attempts")
+        .update({
+          completed_at: new Date().toISOString(),
+          status: "pending_review",
+          answers: answers,
+          earnedPoints: solvedCount,
+          percent: challenges > 0 ? Math.round((solvedCount / challenges) * 100) : 100
+        })
+        .eq("id", state.attemptId);
+      if (updateError) throw updateError;
+
       state.lessonCompleted = true;
       setJoinFeedback("Lesson complete. Excellent work, keep your streak alive.", "success");
       if (!state.completionModalShown || options.autoTriggered) {
@@ -1105,10 +1230,20 @@
     setJoinFeedback("Retake started. Good luck.", "success");
 
     if (state.attemptId) {
-      await db.collection("lessonAttempts").doc(state.attemptId).set({
-        completed_at: null,
-        retake_started_at: firebase.firestore.FieldValue.serverTimestamp()
-      }, { merge: true });
+      const { error } = await window.supabase
+        .from("lesson_attempts")
+        .update({
+          completed_at: null,
+          retake_started_at: new Date().toISOString(),
+          status: "in_progress",
+          answers: {},
+          earnedPoints: 0,
+          percent: 0
+        })
+        .eq("id", state.attemptId);
+      if (error) {
+        console.warn("Unable to reset attempt for retake:", error);
+      }
     }
 
     await saveProgress(false);
@@ -1128,17 +1263,15 @@
     }
 
     try {
-      await db.collection("lessonFeedback").add({
-        feedback_id: "",
+      const { error } = await window.supabase.from("lesson_feedback").insert({
+        user_id: state.user.uid,
         lesson_id: state.lesson.id,
         content_id: (state.lesson.sections[state.currentSectionIndex] && state.lesson.sections[state.currentSectionIndex].content_id) || "",
-        student_id: state.user.uid,
         feedback_type: "reflection",
-        message: message,
-        status: "submitted",
-        created_at: firebase.firestore.FieldValue.serverTimestamp(),
-        updated_at: firebase.firestore.FieldValue.serverTimestamp()
+        feedback_text: message,
+        status: "submitted"
       });
+      if (error) throw error;
       setReflectionFeedback("Reflection saved.", "success");
     } catch (error) {
       console.error("Unable to save reflection:", error);
@@ -1306,16 +1439,25 @@
   }
 
   async function initializeForStudent(user) {
-    state.user = user;
+    // Supabase session users expose `.id`; Firebase used `.uid`. Normalize
+    // once at the boundary so every downstream reference works.
+    state.user = user
+      ? { uid: user.uid || user.id, id: user.id || user.uid, email: user.email || "" }
+      : user;
 
-    const userDoc = await db.collection("users").doc(user.uid).get();
-    if (!userDoc.exists) {
+    const { data: profile, error: profileError } = await window.supabase
+      .from("user_profiles")
+      .select("*")
+      .eq("id", user.id || user.uid)
+      .maybeSingle();
+
+    if (profileError || !profile) {
       throw new Error("User profile not found.");
     }
 
-    const userData = userDoc.data() || {};
-const role = String(userData.role || "student").toLowerCase();
-if (role !== "student") {
+    const userData = profile;
+    const role = String(userData.role || "student").toLowerCase();
+    if (role !== "student") {
       window.location.href = (role === "professor" || role === "teacher") ? "professor-dashboard.html" : "landingPage.html";
       return;
     }
@@ -1329,15 +1471,21 @@ if (role !== "student") {
     await loadAssessmentLibrary();
   }
 
-  firebase.auth().onAuthStateChanged(function (user) {
-    if (!user) {
-      window.location.href = "login.html";
-      return;
-    }
+  if (!window.supabase) {
+    setJoinFeedback("Unable to connect. Please refresh the page.", "error");
+  } else {
+    window.supabase.auth.getSession().then(function (result) {
+      const session = result && result.data && result.data.session;
+      const user = session && session.user;
+      if (!user) {
+        window.location.href = "login.html";
+        return;
+      }
 
-    initializeForStudent(user).catch(function (error) {
-      console.error("Student lesson initialize error:", error);
-      setJoinFeedback(error.message || "Unable to initialize lesson module.", "error");
+      return initializeForStudent(user).catch(function (error) {
+        console.error("Student lesson initialize error:", error);
+        setJoinFeedback(error.message || "Unable to initialize lesson module.", "error");
+      });
     });
-  });
+  }
 })();
