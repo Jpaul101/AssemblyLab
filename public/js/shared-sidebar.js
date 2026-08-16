@@ -217,24 +217,22 @@ const isProfessor = role === "professor" || role === "teacher";
       return;
     }
 
-    // Check if cached sidebar matches current page role to avoid showing wrong UI
-    const bodyRole = (document.body && document.body.getAttribute("data-role")) || "";
-    const cachedSidebar = localStorage.getItem('cachedSharedSidebar');
-    let skipCache = false;
-
-    if (cachedSidebar && bodyRole) {
-      // If body has a professor/admin role, don't use cache that might have student UI
-      if ((bodyRole === "professor" || bodyRole === "teacher" || bodyRole === "admin") && 
-          !cachedSidebar.includes("Professor User") && !cachedSidebar.includes("Admin")) {
-        skipCache = true;
-      }
+    // Cached sidebar HTML is scoped per role so a professor never gets a
+    // student sidebar flashed (or vice versa) after switching accounts.
+    const cacheKey = 'cachedSharedSidebar_' + getCurrentRole();
+    let cachedSidebar = null;
+    try {
+      cachedSidebar = localStorage.getItem(cacheKey);
+      localStorage.removeItem('cachedSharedSidebar'); // legacy unscoped cache
+    } catch (e) {
+      // ignore storage errors
     }
 
-    // If we previously cached the sidebar HTML, inject it immediately to
-    // reduce flicker on full-page navigation. We'll update with fresh
-    // markup afterwards to keep it current.
+    // If we previously cached the sidebar HTML for this role, inject it
+    // immediately to reduce flicker on full-page navigation. We'll update
+    // with fresh markup afterwards to keep it current.
     try {
-      if (cachedSidebar && !skipCache) {
+      if (cachedSidebar) {
         mount.innerHTML = cachedSidebar;
       }
     } catch (e) {
@@ -244,7 +242,7 @@ const isProfessor = role === "professor" || role === "teacher";
     // Build fresh markup and replace (also update cache)
     const fresh = buildSidebarMarkup();
     mount.innerHTML = fresh;
-    try { localStorage.setItem('cachedSharedSidebar', fresh); } catch (e) {}
+    try { localStorage.setItem(cacheKey, fresh); } catch (e) {}
     // Force logo size when sidebar is collapsed
     const sidebar = mount.querySelector('.student-sidebar');
     const logoContainer = mount.querySelector('.sidebar-logo-container, span[style*="width:40px"]');
@@ -277,6 +275,28 @@ const isProfessor = role === "professor" || role === "teacher";
         document.body.appendChild(profileOverlay);
       }
     }
+    // Inject the shared confirmation modal on pages that don't already have
+    // their own markup, so logout (and any confirm flow) shows the styled
+    // modal everywhere instead of falling back to window.confirm().
+    if (!document.getElementById('confirmModal')) {
+      var confirmModal = document.createElement('div');
+      confirmModal.id = 'confirmModal';
+      confirmModal.className = 'modal-overlay hidden';
+      confirmModal.setAttribute('role', 'dialog');
+      confirmModal.setAttribute('aria-modal', 'true');
+      confirmModal.setAttribute('aria-labelledby', 'modalTitle');
+      confirmModal.innerHTML = [
+        '<div class="modal-box">',
+        '  <h3 id="modalTitle" class="modal-title">Sign Out?</h3>',
+        '  <p id="modalBody" class="modal-body">Are you sure you want to sign out?</p>',
+        '  <div class="modal-actions">',
+        '    <button id="modalCancelBtn" class="ghost-btn" type="button">Cancel</button>',
+        '    <button id="modalConfirmBtn" class="solid-btn" type="button" style="background:linear-gradient(120deg,#ef4444,#dc2626);">Sign Out</button>',
+        '  </div>',
+        '</div>'
+      ].join("\n");
+      document.body.appendChild(confirmModal);
+    }
     // Restore saved collapsed/expanded sidebar state so user preference persists.
     try {
       const stateValue =
@@ -305,13 +325,9 @@ const isProfessor = role === "professor" || role === "teacher";
     } catch (e) {
       // ignore storage errors
     }
-    // Dynamically load shared-profile.js once so modal behavior is centralized.
-    if (!document.querySelector('script[src="js/shared-profile.js"]')) {
-      var sp = document.createElement('script');
-      sp.src = 'js/shared-profile.js';
-      sp.defer = true;
-      document.body.appendChild(sp);
-    }
+    // Note: shared-profile.js is only loaded once (deferred, injected at the
+    // top of this file). Injecting it again here would re-execute the file
+    // and reset currentDashboardUser back to null mid-session.
 
     // Close flyouts/menus when clicking or tapping outside them.
     // This ensures the theme flyout/profile menu close on outside clicks.

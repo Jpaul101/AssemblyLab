@@ -13,46 +13,10 @@ function applySavedThemeImmediately() {
 
 applySavedThemeImmediately();
 
-function getDashboardProfileCacheKey(uid) {
-  if (typeof window.getDashboardProfileCacheKey === 'function') return window.getDashboardProfileCacheKey(uid);
-  return "dashboardProfileCache_" + uid;
-}
-
-function readDashboardProfileCache(uid) {
-  if (!uid) return null;
-  try {
-    const raw = localStorage.getItem(getDashboardProfileCacheKey(uid));
-    return raw ? JSON.parse(raw) : null;
-  } catch (error) {
-    console.warn("Failed to read cached dashboard profile:", error);
-    return null;
-  }
-}
-
-function writeDashboardProfileCache(userData) {
-  if (typeof window.writeDashboardProfileCache === 'function') return window.writeDashboardProfileCache(userData);
-  if (!userData || !userData.uid) return;
-  const cacheData = {
-    uid: userData.uid,
-    firstname: userData.firstname || "",
-    lastname: userData.lastname || "",
-    email: userData.email || "",
-    role: userData.role || "student",
-    profilePhotoDataUrl: userData.profilePhotoDataUrl || "",
-    profilePhotoUrl: userData.profilePhotoUrl || "",
-    profilePhotoPath: userData.profilePhotoPath || ""
-  };
-  try { localStorage.setItem(getDashboardProfileCacheKey(userData.uid), JSON.stringify(cacheData)); }
-  catch (error) { console.warn("Failed to write cached dashboard profile:", error); }
-}
-
-function getAuthFirstName(user) {
-  if (typeof window.getAuthFirstName === 'function') return window.getAuthFirstName(user);
-  const displayName = (user && user.displayName ? user.displayName : "").trim();
-  if (displayName) return displayName.split(/\s+/)[0];
-  const emailPrefix = ((user && user.email ? user.email : "").split("@")[0] || "").trim();
-  return emailPrefix || "there";
-}
+// Profile cache/user helpers (readDashboardProfileCache, syncProfileUI,
+// openProfileModal, saveProfileChanges, etc.) live exclusively in
+// js/shared-profile.js, which shared-sidebar.js injects on every page.
+// Never redeclare them here.
 
 function setDashboardSidebarState(collapsed) {
   const app =
@@ -460,108 +424,6 @@ function logoutFromMenu() {
   logoutUser();
 }
 
-function clearPendingProfilePhotoPreview() {
-  if (pendingProfilePhotoPreviewUrl) {
-    URL.revokeObjectURL(pendingProfilePhotoPreviewUrl);
-    pendingProfilePhotoPreviewUrl = "";
-  }
-}
-
-function getDisplayName(userData) {
-  return [userData.firstname, userData.lastname].filter(Boolean).join(" ").trim();
-}
-
-function getInitials(firstname, lastname) {
-  const first = (firstname || "").trim().charAt(0);
-  const last = (lastname || "").trim().charAt(0);
-  return (first + last).toUpperCase() || "U";
-}
-
-function getAvatarFallback(userData) {
-  const initials = getInitials(userData.firstname, userData.lastname);
-  if (initials !== "U") return initials;
-  const emailPrefix = (userData.email || "").split("@")[0].trim();
-  return (emailPrefix.charAt(0) || "U").toUpperCase();
-}
-
-function renderAvatar(target, userData) {
-  if (!target) return;
-  const photo = userData.profilePhotoPreviewUrl || userData.profilePhotoUrl || userData.profilePhotoDataUrl || "";
-  target.style.backgroundImage = photo ? "url('" + photo + "')" : "none";
-  target.textContent = photo ? "" : getAvatarFallback(userData);
-  target.dataset.hasPhoto = photo ? "true" : "false";
-}
-
-function syncProfileUI(userData) {
-  if (!userData) return;
-  const isProfessor = (userData.role === "professor" || userData.role === "teacher");
-  const fullName = getDisplayName(userData) || (isProfessor ? "Professor User" : "Student User");
-  const role = userData.role || "student";
-  setText("sidebarProfileName", fullName);
-  setText("sidebarProfileSub", isProfessor ? "Professor workspace" : "Student workspace");
-  setText("profilePreviewName", fullName);
-  setText("profilePreviewSub", role);
-  setText("profileRole", role);
-  const sidebarAvatar = document.getElementById("sidebarAvatar");
-  const profileAvatar = document.getElementById("profileAvatar");
-  renderAvatar(sidebarAvatar, userData);
-  renderAvatar(profileAvatar, userData);
-  const firstNameField = document.getElementById("profileFirstName");
-  const lastNameField = document.getElementById("profileLastName");
-  const emailField = document.getElementById("profileEmail");
-  const photoInput = document.getElementById("profilePhotoInput");
-  if (firstNameField) firstNameField.value = userData.firstname || "";
-  if (lastNameField) lastNameField.value = userData.lastname || "";
-  if (emailField) emailField.value = userData.email || "";
-  if (photoInput) photoInput.value = "";
-}
-
-function openProfileModal() {
-  const overlay = document.getElementById("profileOverlay");
-  if (!overlay) return;
-  overlay.classList.add("show");
-  if (currentDashboardUser) syncProfileUI(currentDashboardUser);
-}
-
-function closeProfileModal() {
-  const overlay = document.getElementById("profileOverlay");
-  if (!overlay) return;
-  overlay.classList.remove("show");
-}
-
-function saveProfileChanges() {
-  if (!currentDashboardUser || !currentDashboardUser.uid) return;
-  const firstname = document.getElementById("profileFirstName")?.value.trim() || "";
-  const lastname = document.getElementById("profileLastName")?.value.trim() || "";
-  if (!firstname || !lastname) {
-    alert("Please enter both first and last name.");
-    return;
-  }
-  currentDashboardUser.firstname = firstname;
-  currentDashboardUser.lastname = lastname;
-  writeDashboardProfileCache(currentDashboardUser);
-  syncProfileUI(currentDashboardUser);
-  setText("welcomeName", "Welcome back, " + firstname);
-  closeProfileModal();
-}
-
-function clearProfilePhoto() {
-  // Profile photo management is deprecated without Firebase
-  console.warn("Profile photo management unavailable (Firebase not loaded)");
-}
-
-function handleProfilePhotoUpload(file) {
-  alert("Profile photo upload is currently unavailable.");
-}
-
-function fileToCompressedDataUrl(file, maxSize, quality) {
-  return Promise.reject(new Error("File compression unavailable"));
-}
-
-function uploadPendingProfilePhoto() {
-  return Promise.resolve();
-}
-
 function isProfessorRole(r) {
   const role = String(r || "").trim().toLowerCase();
   return role === "professor" || role === "teacher";
@@ -709,6 +571,13 @@ async function initDashboard() {
   const isDashboardPage = path.indexOf("student-dashboard.html") !== -1 || path.indexOf("professor-dashboard.html") !== -1;
   if (!isDashboardPage) {
     return;
+  }
+
+  // shared-profile.js is injected dynamically and may still be loading.
+  // Wait briefly for its helpers so profile data renders on the dashboard.
+  for (let i = 0; i < 100; i++) {
+    if (typeof readDashboardProfileCache === "function" && typeof syncProfileUI === "function") break;
+    await new Promise((resolve) => setTimeout(resolve, 20));
   }
 
   try {

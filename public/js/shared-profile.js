@@ -3,9 +3,12 @@
 // closeProfileModal(), saveProfileChanges(), clearProfilePhoto(), handleProfilePhotoUpload(),
 // syncProfileUI(), and uploadPendingProfilePhoto().
 
-var currentDashboardUser = null;
-var pendingProfilePhotoFile = null;
-var pendingProfilePhotoPreviewUrl = "";
+// Guarded initialization: this file can execute at any point during page
+// load (dynamically injected), so never clobber state another script
+// (e.g. dashboard.js initDashboard) has already populated.
+var currentDashboardUser = window.currentDashboardUser || null;
+var pendingProfilePhotoFile = window.pendingProfilePhotoFile || null;
+var pendingProfilePhotoPreviewUrl = window.pendingProfilePhotoPreviewUrl || "";
 
 function getDashboardProfileCacheKey(uid) {
   return "dashboardProfileCache_" + uid;
@@ -173,12 +176,14 @@ function saveProfileChanges() {
   if (!firstname || !lastname) { alert("Please enter both first and last name."); return; }
   uploadPendingProfilePhoto()
     .then(function() {
-      const updateData = { firstname: firstname, lastname: lastname, updatedAt: new Date() };
+      const client = window.supabase;
+      if (!client || !client.from) throw new Error("Supabase client unavailable.");
+      const updateData = { firstname: firstname, lastname: lastname };
       if (currentDashboardUser.profilePhotoDataUrl) updateData.profilePhotoDataUrl = currentDashboardUser.profilePhotoDataUrl;
-      else updateData.profilePhotoDataUrl = firebase.firestore.FieldValue.delete();
-      updateData.profilePhotoUrl = firebase.firestore.FieldValue.delete();
-      updateData.profilePhotoPath = firebase.firestore.FieldValue.delete();
-      return firebase.firestore().collection("users").doc(currentDashboardUser.uid).update(updateData);
+      return client.from("user_profiles").update(updateData).eq("id", currentDashboardUser.uid)
+        .then(function(res) {
+          if (res && res.error) throw res.error;
+        });
     })
     .then(function() {
       currentDashboardUser.firstname = firstname;
@@ -196,17 +201,24 @@ function saveProfileChanges() {
 }
 
 function clearProfilePhoto() {
-  if (!currentDashboardUser) return;
+  if (!currentDashboardUser || !currentDashboardUser.uid) return;
   pendingProfilePhotoFile = null;
   clearPendingProfilePhotoPreview();
   currentDashboardUser.profilePhotoPreviewUrl = "";
-  firebase.firestore().collection("users").doc(currentDashboardUser.uid).update({
-    profilePhotoDataUrl: firebase.firestore.FieldValue.delete(),
-    profilePhotoUrl: firebase.firestore.FieldValue.delete(),
-    profilePhotoPath: firebase.firestore.FieldValue.delete(),
-    updatedAt: new Date()
-  })
-    .then(function() {
+  const client = window.supabase;
+  if (!client || !client.from) {
+    alert("Could not remove the profile photo. Please try again.");
+    return;
+  }
+  client.from("user_profiles")
+    .update({
+      profilePhotoDataUrl: null,
+      profilePhotoUrl: null,
+      profilePhotoPath: null
+    })
+    .eq("id", currentDashboardUser.uid)
+    .then(function(res) {
+      if (res && res.error) return Promise.reject(res.error);
       currentDashboardUser.profilePhotoDataUrl = "";
       currentDashboardUser.profilePhotoUrl = "";
       currentDashboardUser.profilePhotoPath = "";
@@ -238,3 +250,40 @@ document.addEventListener('DOMContentLoaded', function() {
 window.uploadPendingProfilePhotoShared = uploadPendingProfilePhoto;
 window.writeDashboardProfileCache = writeDashboardProfileCache;
 window.readDashboardProfileCache = readDashboardProfileCache;
+
+// Populate currentDashboardUser on every page (not just the dashboards) so
+// the shared profile modal shows the same real user data anywhere it opens.
+// Dashboards are skipped: initDashboard() in dashboard.js loads the full
+// profile from user_profiles and would race this bootstrap.
+(function bootstrapSharedProfileUser() {
+  function start() {
+    const path = (window.location.pathname || "").toLowerCase();
+    const isDashboardPage = path.indexOf("student-dashboard.html") !== -1 || path.indexOf("professor-dashboard.html") !== -1;
+    if (isDashboardPage) return;
+
+    const client = window.supabase;
+    if (!client || typeof client.auth.getSession !== "function") return;
+
+    client.auth.getSession()
+      .then(function(result) {
+        const session = result && result.data && result.data.session;
+        const uid = session && session.user && session.user.id;
+        if (!uid || currentDashboardUser) return;
+        const cached = readDashboardProfileCache(uid);
+        if (cached && cached.uid) {
+          cached.profilePhotoPreviewUrl = "";
+          currentDashboardUser = cached;
+          syncProfileUI(currentDashboardUser);
+        }
+      })
+      .catch(function(error) {
+        console.warn("Shared profile bootstrap skipped:", error);
+      });
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", start);
+  } else {
+    start();
+  }
+})();
