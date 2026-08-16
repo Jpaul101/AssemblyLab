@@ -64,21 +64,21 @@ header {
 }
 
 .btn.primary {
-  background: linear-gradient(135deg, #4f46e5, #6d28d9);
+  background: linear-gradient(135deg, #1e3a8a, #2563eb);
   color: #ffffff;
-  box-shadow: 0 10px 28px rgba(79,70,229,0.28);
+  box-shadow: 0 10px 28px rgba(30,58,138,0.28);
   border: 1px solid rgba(0,0,0,0.06);
   font-weight: 700;
   letter-spacing: 0.2px;
 }
 
 /* make sure navbar buttons stand out against header */
-.nav-links .btn { box-shadow: 0 6px 18px rgba(79,70,229,0.14); }
+.nav-links .btn { box-shadow: 0 6px 18px rgba(30,58,138,0.14); }
 
 /* dark-mode adjustments for header/nav */
 body.dark-mode header { background: var(--surface); border-bottom-color: var(--border); }
 body.dark-mode .nav-links a { color: var(--muted); }
-body.dark-mode .btn.primary { background: linear-gradient(135deg, #7c3aed, #5b21b6); color: #fff; }
+body.dark-mode .btn.primary { background: linear-gradient(135deg, #1e3a8a, #2563eb); color: #fff; }
 
 .btn.secondary {
   background: #f1f5f9;
@@ -117,7 +117,7 @@ body.dark-mode .btn.primary { background: linear-gradient(135deg, #7c3aed, #5b21
 }
 
 .hero h1 span {
-  background: linear-gradient(135deg, #6366f1, #3b82f6);
+  background: linear-gradient(135deg, #1e3a8a, #2563eb);
   background-clip: text;
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
@@ -253,10 +253,10 @@ body.dark-mode .btn.primary { background: linear-gradient(135deg, #7c3aed, #5b21
   margin: 100px 80px;
   padding: 70px;
   border-radius: 24px;
-  background: linear-gradient(135deg, #4f46e5, #6366f1);
+  background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 50%, #2563eb 100%);
   text-align: center;
   color: white;
-  box-shadow: 0 30px 60px rgba(79,70,229,0.3);
+  box-shadow: 0 30px 60px rgba(30,58,138,0.3);
 }
 
 .cta h2 {
