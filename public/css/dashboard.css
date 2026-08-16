@@ -138,12 +138,14 @@ button {
   gap: 18px;
 }
 
+/* Shared hero panel: dark blue gradient design (same as teacherQuiz home) */
 .hero-panel {
-  border: 1px solid var(--border);
-  border-radius: 22px;
-  padding: 28px;
-  background: linear-gradient(145deg, color-mix(in srgb, var(--surface) 90%, transparent), var(--surface));
-  box-shadow: var(--lift);
+  border: none;
+  border-radius: 20px;
+  padding: 24px 28px;
+  background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 50%, #2563eb 100%);
+  box-shadow: 0 10px 25px rgba(37, 99, 235, 0.2);
+  color: #ffffff;
 }
 
 .eyebrow {
@@ -155,10 +157,36 @@ button {
   font-weight: 800;
 }
 
+.hero-panel .eyebrow {
+  color: #93c5fd;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+}
+
 .hero-panel h1 {
-  margin: 10px 0;
-  font-size: clamp(28px, 3vw, 42px);
-  line-height: 1.15;
+  margin: 0;
+  font-size: clamp(20px, 3.5vw, 28px);
+  font-weight: 800;
+  color: #ffffff;
+  line-height: 1.2;
+}
+
+.hero-panel .hero-copy {
+  color: #cbd5e1;
+  font-size: 13px;
+  max-width: 650px;
+  line-height: 1.4;
+}
+
+.hero-panel .hero-actions {
+  margin-top: 10px;
+}
+
+/* Light glass style so secondary actions stay legible on the dark hero */
+.hero-panel .action-btn.secondary {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.25);
 }
 
 .hero-copy {
@@ -315,12 +343,6 @@ button {
 .timeline span {
   font-size: 12px;
   color: var(--muted);
-}
-
-.student-theme .hero-panel {
-  background:
-    radial-gradient(circle at 100% 0%, rgba(59, 130, 246, 0.14), transparent 44%),
-    linear-gradient(145deg, color-mix(in srgb, var(--surface) 90%, transparent), var(--surface));
 }
 
 .student-theme .student-app {
@@ -1261,12 +1283,6 @@ button {
 
 .student-theme .student-panel .timeline p {
   font-size: 13px;
-}
-
-.professor-theme .hero-panel {
-  background:
-    radial-gradient(circle at 100% 0%, rgba(249, 115, 22, 0.16), transparent 44%),
-    linear-gradient(145deg, color-mix(in srgb, var(--surface) 90%, transparent), var(--surface));
 }
 
 .reveal {

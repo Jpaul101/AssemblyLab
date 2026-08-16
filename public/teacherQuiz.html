@@ -38,53 +38,23 @@
 
     /* =========================================================
        1. RESPONSIVE HERO PANEL
+       Visual design lives in css/dashboard.css (.hero-panel); this page
+       only adds layout spacing and the hero's Create Quiz button styling.
        ========================================================= */
-    body.professor-theme .hero-panel,
     .hero-panel {
-      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 50%, #2563eb 100%);
-      border-radius: 20px;
-      padding: 24px 28px;
-      color: #ffffff;
-      margin-bottom: 20px;
-      box-shadow: 0 10px 25px rgba(37, 99, 235, 0.2);
       display: flex;
       flex-direction: column;
       align-items: flex-start;
       gap: 8px;
+      margin-bottom: 20px;
       width: 100%;
       box-sizing: border-box;
-    }
-
-    .hero-panel .eyebrow {
-      font-size: 11px;
-      font-weight: 800;
-      text-transform: uppercase;
-      letter-spacing: 0.1em;
-      color: #93c5fd;
-      margin: 0;
-    }
-
-    .hero-panel h1 {
-      margin: 0;
-      font-size: clamp(20px, 3.5vw, 28px);
-      font-weight: 800;
-      color: #ffffff;
-      line-height: 1.2;
-    }
-
-    .hero-panel .hero-copy {
-      font-size: 13px;
-      color: #cbd5e1;
-      margin: 0;
-      max-width: 650px;
-      line-height: 1.4;
     }
 
     .hero-panel .hero-actions {
       display: flex;
       align-items: center;
       gap: 12px;
-      margin-top: 10px;
       width: 100%;
     }
 
