@@ -10,10 +10,18 @@
   var SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZyanpxbHFodmFwaHpiYnR3bHN3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMDk1NDksImV4cCI6MjA5NzY4NTU0OX0.B_XlitzoiOm1gQYGHVK2d0CC68UvjtN-RjvVLS1CAsI';
 
   // Base URL of the optional Express backend (backend/server.js).
+  // Local dev on Live Server (e.g. 127.0.0.1:5500) routes API calls to the
+  // Express backend on port 3000; production (Vercel) and Express-served
+  // pages stay same-origin.
+  var apiBase = '';
+  if ((location.hostname === '127.0.0.1' || location.hostname === 'localhost') && location.port !== '3000') {
+    apiBase = 'http://localhost:3000';
+  }
+
   window.SUPABASE_CONFIG = {
     url: SUPABASE_URL,
     anonKey: SUPABASE_ANON_KEY,
-    apiBase: ''
+    apiBase: apiBase
   };
 
   function createSupabaseClient() {

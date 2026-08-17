@@ -1,15 +1,20 @@
 const express = require("express");
 const cors = require("cors");
+const path = require("path");
 const { createClient } = require("@supabase/supabase-js");
 const dotenv = require("dotenv");
+dotenv.config({ path: path.join(__dirname, "..", ".env") });
 
-dotenv.config({ path: require("path").join(__dirname, "..", ".env") });
+const { sendStudentCredentials } = require("../api/_email");
 
 const app = express();
 
 // Middleware must be defined before routes
 app.use(cors());
 app.use(express.json());
+
+// Serve static frontend files from /public
+app.use(express.static(path.join(__dirname, "..", "public")));
 
 // Optional: log requests for debugging
 app.use((req, res, next) => {
@@ -218,7 +223,8 @@ app.post("/api/import-students", requireAdmin, async (req, res) => {
     year_level,
     birthday,
     student_id,
-    tempPassword
+    tempPassword,
+    sendEmail: shouldSendEmail
   } = req.body;
 
   // Validate required fields
@@ -234,13 +240,11 @@ app.post("/api/import-students", requireAdmin, async (req, res) => {
     // Handles: YYYY-DD-MM, YYYY-MM-DD, MM-DD-YYYY, DD/MM/YYYY, MM/DD/YYYY
     const normalizedBirthday = normalizeDate(birthday);
 
-    // Create Supabase Auth user (without auto-confirm to trigger email)
+    // Create Supabase Auth user (auto-confirm so student can sign in immediately)
     const { data: authData, error: authError } = await supabase.auth.admin.createUser({
       email: normalizedEmail,
       password: password,
-      email_confirm: false,
-      // Send password reset email for first login
-      confirm_email: false
+      email_confirm: true
     });
 
     if (authError) {
@@ -279,12 +283,32 @@ app.post("/api/import-students", requireAdmin, async (req, res) => {
       throw profileError;
     }
 
+    // Send credential email if requested
+    let emailResult = null;
+    if (shouldSendEmail) {
+      emailResult = await sendStudentCredentials({
+        to: normalizedEmail,
+        firstname: firstname || "",
+        email: normalizedEmail,
+        tempPassword: password
+      });
+      if (emailResult.success) {
+        console.log(`[email] Credentials sent to ${normalizedEmail} (id: ${emailResult.id})`);
+      } else {
+        console.warn(`[email] FAILED for ${normalizedEmail}: ${emailResult.error}`);
+      }
+    } else {
+      console.log(`[email] Skipped for ${normalizedEmail} (send email unchecked)`);
+    }
+
     // Return success with temp password (admin can distribute manually)
     res.json({
       success: true,
       email: normalizedEmail,
       userId: userId,
-      tempPassword: password
+      tempPassword: password,
+      emailSent: emailResult ? emailResult.success : false,
+      emailWarning: emailResult && !emailResult.success ? emailResult.error : null
     });
   } catch (err) {
     console.error("Import error:", err);

@@ -698,7 +698,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       try {
         let successCount = 0;
         let errorCount = 0;
+        let emailSentCount = 0;
         const errors = [];
+        const emailFailures = [];
 
         for (let i = 0; i < parsedStudents.length; i++) {
           const student = parsedStudents[i];
@@ -708,8 +710,13 @@ document.addEventListener('DOMContentLoaded', async () => {
           if (progressCount) progressCount.textContent = '✓ ' + successCount + ' · ✗ ' + errorCount;
 
           try {
-            await importStudent(supabase, student, sendEmail);
+            const result = await importStudent(supabase, student, sendEmail);
             successCount++;
+            if (result && result.emailSent) {
+              emailSentCount++;
+            } else if (result && result.emailWarning) {
+              emailFailures.push((student.email || 'Unknown') + ': ' + result.emailWarning);
+            }
           } catch (err) {
             errorCount++;
             errors.push((student.email || 'Unknown') + ': ' + (err.message || err));
@@ -720,16 +727,37 @@ document.addEventListener('DOMContentLoaded', async () => {
         progressText.textContent = 'Complete!';
         if (progressCount) progressCount.textContent = '✓ ' + successCount + ' · ✗ ' + errorCount;
 
+        const emailDetails = [];
+        if (sendEmail && successCount > 0) {
+          if (emailSentCount > 0) {
+            emailDetails.push('✓ ' + emailSentCount + ' credential email' + (emailSentCount === 1 ? '' : 's') + ' sent');
+          }
+          if (emailFailures.length > 0) {
+            emailDetails.push('⚠ ' + emailFailures.length + ' credential email' + (emailFailures.length === 1 ? '' : 's') + ' failed:');
+            emailFailures.slice(0, 5).forEach(f => emailDetails.push(escapeHtml(f)));
+            if (emailFailures.length > 5) emailDetails.push('...and ' + (emailFailures.length - 5) + ' more');
+            emailDetails.push('Check the backend server console for details.');
+          }
+          if (emailSentCount > 0) {
+            emailDetails.push('Tip: students should check their spam folder if the email is not in the inbox.');
+          }
+        }
+
         importResults.classList.remove('hidden');
         if (errorCount === 0) {
-          importResults.classList.add('success');
-          importResults.innerHTML = '<div class="results-summary">✓ Successfully imported ' + successCount + ' students!</div>';
-          showToast(successCount + ' students imported successfully.', 'success');
+          importResults.classList.add(emailFailures.length > 0 ? 'error' : 'success');
+          importResults.innerHTML = '<div class="results-summary">✓ Successfully imported ' + successCount + ' students!</div>' +
+            (emailDetails.length ? '<small>' + emailDetails.join('<br>') + '</small>' : '');
+          if (emailFailures.length > 0) {
+            showToast(successCount + ' imported, but ' + emailFailures.length + ' email(s) failed. See details below.', 'error');
+          } else {
+            showToast(successCount + ' students imported successfully.', 'success');
+          }
         } else {
           importResults.classList.add('error');
           importResults.innerHTML = `
             <div class="results-summary">Imported ${successCount} students. ${errorCount} failed.</div>
-            <small>${errors.slice(0, 5).map(e => escapeHtml(e)).join('<br>')}${errors.length > 5 ? '<br>...and ' + (errors.length - 5) + ' more' : ''}</small>
+            <small>${errors.slice(0, 5).map(e => escapeHtml(e)).join('<br>')}${errors.length > 5 ? '<br>...and ' + (errors.length - 5) + ' more' : ''}${emailDetails.length ? '<br>' + emailDetails.join('<br>') : ''}</small>
           `;
           showToast(successCount + ' imported, ' + errorCount + ' failed. See details below.', 'error');
         }
