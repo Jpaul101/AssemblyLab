@@ -89,8 +89,8 @@ const isProfessor = role === "professor" || role === "teacher";
     return [
       '<aside class="student-sidebar reveal">',
       '  <div class="student-brand">',
-      '    <span style="display:inline-block;width:40px;height:40px;vertical-align:middle;margin-right:10px;overflow:hidden;">',
-      '      <img src="assets/images/assemblylab-logo.png" alt="AssemblyLab Logo" style="width:100%;height:100%;object-fit:contain;display:block;">',
+      '    <span class="sidebar-logo-container">',
+      '      <img src="assets/images/assemblylab-logo.png" alt="AssemblyLab Logo">',
       '    </span>',
       '    <div>',
       '      <div class="student-brand-title">Assembly Lab</div>',
@@ -243,20 +243,21 @@ const isProfessor = role === "professor" || role === "teacher";
     const fresh = buildSidebarMarkup();
     mount.innerHTML = fresh;
     try { localStorage.setItem(cacheKey, fresh); } catch (e) {}
-    // Force logo size when sidebar is collapsed
+    // Keep the wide logo readable in both collapsed and expanded sidebars.
     const sidebar = mount.querySelector('.student-sidebar');
-    const logoContainer = mount.querySelector('.sidebar-logo-container, span[style*="width:40px"]');
+    const logoContainer = mount.querySelector('.sidebar-logo-container');
     const logoImg = logoContainer ? logoContainer.querySelector('img') : null;
     function enforceLogoSize() {
       if (!logoContainer || !logoImg) return;
-      logoContainer.style.width = '40px';
+      logoContainer.style.width = '56px';
       logoContainer.style.height = '40px';
-      logoContainer.style.minWidth = '40px';
+      logoContainer.style.minWidth = '56px';
       logoContainer.style.minHeight = '40px';
-      logoContainer.style.maxWidth = '40px';
+      logoContainer.style.maxWidth = '56px';
       logoContainer.style.maxHeight = '40px';
-      logoImg.style.width = '40px';
-      logoImg.style.height = '40px';
+      logoImg.style.width = '100%';
+      logoImg.style.height = 'auto';
+      logoImg.style.maxHeight = '40px';
       logoImg.style.objectFit = 'contain';
       logoImg.style.display = 'block';
     }

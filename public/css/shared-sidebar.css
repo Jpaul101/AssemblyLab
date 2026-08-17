@@ -33,11 +33,11 @@
   min-height: 50px !important;
 }
 .student-theme .emulator-app.sidebar-collapsed .student-brand .sidebar-logo-container {
-  width: 40px !important;
+  width: 56px !important;
   height: 40px !important;
-  min-width: 40px !important;
+  min-width: 56px !important;
   min-height: 40px !important;
-  max-width: 40px !important;
+  max-width: 56px !important;
   max-height: 40px !important;
 }
 .student-theme .emulator-app {
@@ -101,6 +101,22 @@
   .student-theme .professor-app.sidebar-expanded {
     grid-template-columns: 280px minmax(0, 1fr) !important;
   }
+
+  /* The collapsed rail has 56px of inner width (76px minus sidebar padding).
+     Remove expanded-state brand spacing so the 56px logo fits without overflow. */
+  .student-theme .student-app.sidebar-collapsed .student-brand,
+  .student-theme .professor-app.sidebar-collapsed .student-brand,
+  .student-theme .emulator-app.sidebar-collapsed .student-brand {
+    justify-content: center !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+  }
+
+  .student-theme .student-app.sidebar-collapsed .sidebar-logo-container,
+  .student-theme .professor-app.sidebar-collapsed .sidebar-logo-container,
+  .student-theme .emulator-app.sidebar-collapsed .sidebar-logo-container {
+    margin-right: 0 !important;
+  }
 }
 
 .student-theme .student-app .student-sidebar,
@@ -159,11 +175,11 @@
 
 
 .student-theme .emulator-app .student-brand .sidebar-logo-container {
-  width: 40px;
+  width: 56px;
   height: 40px;
-  min-width: 40px;
+  min-width: 56px;
   min-height: 40px;
-  max-width: 40px;
+  max-width: 56px;
   max-height: 40px;
   display: inline-block;
   overflow: hidden;
@@ -177,7 +193,8 @@
 
 .student-theme .emulator-app .student-brand .sidebar-logo-container img {
   width: 100%;
-  height: 100%;
+  height: auto;
+  max-height: 100%;
   object-fit: contain;
   display: block;
 }
@@ -267,6 +284,7 @@
   top: 0 !important;
   height: 100vh !important;
   overflow-y: auto !important;
+  overflow-x: hidden !important;
   -webkit-overflow-scrolling: touch !important;
 }
 
@@ -303,6 +321,25 @@
   padding: 8px 10px 12px !important;
 }
 
+.student-theme .student-sidebar .sidebar-logo-container {
+  display: inline-flex;
+  align-items: center;
+  width: 56px;
+  min-width: 56px;
+  max-width: 56px;
+  height: 40px;
+  margin-right: 10px;
+  overflow: hidden;
+}
+
+.student-theme .student-sidebar .sidebar-logo-container img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 40px;
+  object-fit: contain;
+}
+
 /* Make professor sidebar fully match emulator collapsed/expanded behavior (desktop only) */
 @media (min-width: 769px) {
   .student-theme .professor-app,
@@ -325,6 +362,7 @@
   top: 0 !important;
   height: 100vh !important;
   overflow-y: auto !important;
+  overflow-x: hidden !important;
   gap: 0 !important;
 }
 
