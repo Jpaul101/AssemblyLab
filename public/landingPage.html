@@ -3,183 +3,371 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Assembly Lab</title>
+  <title>AssemblyLab — Learn 8086 Assembly in the browser</title>
+  <meta name="description" content="AssemblyLab is a browser-based 8086 assembly workspace: step through code one instruction at a time, watch registers and flags change, take quizzes, and track your progress.">
+  <meta name="theme-color" content="#060d1b">
+  <link rel="icon" href="favicon.ico" sizes="any">
+
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="AssemblyLab — Learn 8086 Assembly in the browser">
+  <meta property="og:description" content="Step through 8086 instructions, watch registers and flags update in real time, and practise with quizzes. Nothing to install.">
+  <meta property="og:image" content="assets/images/assemblylab-logo.png">
+  <meta name="twitter:card" content="summary">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/landingpage.css">
-  <link rel="stylesheet" href="css/animations.css">
-  <style>
-    :root {
-      --bg-main: #f8fafc;
-      --surface: #ffffff;
-      --ink: #0f172a;
-      --muted: #64748b;
-      --accent: #1e3a8a;
-      --border: #e6edf3;
-    }
-    body.dark-mode {
-      --bg-main: #0b1220;
-      --surface: #0b1220;
-      --ink: #e6eef8;
-      --muted: #94a3b8;
-      --accent: #2563eb;
-      --border: #122032;
-    }
-    body { background: var(--bg-main); color: var(--ink); }
-    header, footer, .hero-text, .feature, .mission, .cta { color: var(--ink); }
-    a { color: var(--accent); }
-    .btn { background: var(--accent); color: white; }
-  </style>
   <script>
-    (function(){
-      try {
-        const saved = localStorage.getItem('dashboardTheme');
-        const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-        if (saved === 'dark') {
-          document.documentElement.classList.add('dark-mode');
-        } else if (saved === 'light') {
-          document.documentElement.classList.remove('dark-mode');
-        } else {
-          if (prefersDark) document.documentElement.classList.add('dark-mode'); else document.documentElement.classList.remove('dark-mode');
-        }
-      } catch(e){}
-    })();
+    /* Gate the reveal styles on JS so a script failure never leaves
+       content hidden. Must run before first paint. */
+    document.documentElement.classList.add('js-anim');
   </script>
 </head>
 <body>
-  <!-- Navigation -->
-  <header>
-    <nav class="navbar">
-      <div class="logo" style="width:140px;height:48px;display:inline-flex;align-items:center;overflow:hidden;vertical-align:middle;">
-        <img src="assets/images/assemblylab-logo.png" alt="AssemblyLab Logo" style="width:140px;height:auto;max-height:48px;object-fit:contain;display:block;">
-      </div>
-      <ul class="nav-links">
+  <script>
+    /* Theme is read here (first thing inside body) to avoid a light flash.
+       Same storage key and target element as js/dashboard.js. */
+    try {
+      if (localStorage.getItem('dashboardTheme') === 'dark') {
+        document.body.classList.add('dark-mode');
+      }
+    } catch (e) {}
+  </script>
+
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <!-- ================= HEADER ================= -->
+  <header class="site-header" id="siteHeader">
+    <a class="brand" href="landingPage.html">
+      <img src="assets/images/assemblylab-logo.png" width="30" height="30" alt="" decoding="async">
+      <span>AssemblyLab</span>
+    </a>
+
+    <nav class="nav-desktop" aria-label="Main">
+      <ul>
         <li><a href="#features">Features</a></li>
         <li><a href="emulator.html">Emulator</a></li>
         <li><a href="#" onclick="goToQuiz(event)">Quizzes</a></li>
         <li><a href="#about">About</a></li>
-        <li><a href="login.html">Login</a></li>
-        <li><a href="register.html" class="btn primary">Get Started</a></li>
       </ul>
     </nav>
+
+    <div class="nav-actions">
+      <a class="text-link" href="login.html">Log in</a>
+      <a class="btn primary sm" href="emulator.html">Try the emulator</a>
+    </div>
+
+    <button class="nav-burger" id="navToggle" type="button"
+            aria-controls="mobileMenu" aria-expanded="false" aria-label="Open menu">
+      <svg id="navToggleIcon" width="20" height="20" viewBox="0 0 24 24" fill="none"
+           stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <path d="M3 6h18M3 12h18M3 18h18"></path>
+      </svg>
+    </button>
   </header>
 
-  <!-- Hero Section -->
-<section class="hero">
+  <div class="nav-backdrop" id="navBackdrop"></div>
 
-  <div class="hero-text reveal">
-    <span class="badge">New: 8086 Instruction Visualizer</span>
-    <h1>
-      Master 8086 <br>
-      <span>Assembly</span> with Ease
-    </h1>
-
-    <p>
-      Dive deep into low-level programming with our interactive simulator,
-      guided lessons, and real-time debugging tools.
-    </p>
-
-    <div class="hero-buttons">
-      <a href="home.html" class="btn primary">Start Learning Now</a>
-      <!-- <a href="simulator.html" class="btn secondary">View Demo</a> -->
+  <div class="mobile-menu" id="mobileMenu" aria-label="Mobile navigation">
+    <a class="m-link" href="#features">Features</a>
+    <a class="m-link" href="emulator.html">Emulator</a>
+    <a class="m-link" href="#" onclick="goToQuiz(event)">Quizzes</a>
+    <a class="m-link" href="#about">About</a>
+    <div class="m-divider"></div>
+    <div class="m-cta">
+      <a class="btn primary" href="login.html">Log in</a>
+      <a class="btn secondary" href="emulator.html">Try the emulator</a>
     </div>
-
-    <p class="subtext">Joined by 5,000+ computer science students</p>
+    <p class="m-note">Accounts are provisioned by your administrator. The emulator is free to use without one.</p>
   </div>
 
-  <!-- KEEP YOUR EXISTING CODE SNIPPET -->
-  <div class="code-snippet reveal delay-1">
-    <pre>
-01 MOV AX, 4C00h
-02 INT 21h
-03 ; Initialization
-04 MOV DX, AX
-05 START:
-06 ADD CX, BX
-07 JZ FINISH
-08 LOOP START
-AX: 04C00F
-BX: 00C0FF
-    </pre>
-  </div>
+  <main id="main">
+    <!-- ================= HERO ================= -->
+    <section class="hero">
+      <div class="hero-inner shell">
+        <div>
+          <span class="badge" data-reveal><i class="dot" aria-hidden="true"></i> Step-through 8086 visualizer</span>
+          <h1 data-reveal data-reveal-delay="60">
+            Master 8086 <span class="grad">Assembly</span><br>
+            one instruction <span class="nb">at a time</span>
+          </h1>
+          <p class="lede" data-reveal data-reveal-delay="120">
+            Write code, run it a step at a time, and watch every register, flag and memory
+            write change as it happens. Built for microprocessor coursework — it runs in your
+            browser, so there is nothing to install.
+          </p>
 
-</section>
+          <div class="hero-actions" data-reveal data-reveal-delay="180">
+            <a class="btn primary" href="emulator.html">
+              Try the emulator <span class="arrow" aria-hidden="true">&rarr;</span>
+            </a>
+            <a class="btn on-dark" href="login.html">Log in to your class</a>
+          </div>
 
-  <!-- Features -->
-  <section id="features" class="features">
-    <h2 class="reveal">Everything you need to master Assembly</h2>
-    <div class="feature-grid">
-      <div class="feature reveal delay-1">
-        <h3>Interactive Simulator</h3>
-        <p>Run and debug your 8086 code directly in the browser. Step through instructions and watch register states update in real-time.</p>
+          <div class="hero-meta" data-reveal data-reveal-delay="240">
+            <span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>
+              No account needed to try it
+            </span>
+            <span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>
+              emu8086-compatible syntax
+            </span>
+            <span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>
+              Works on phones
+            </span>
+          </div>
+        </div>
+
+        <!-- Animated replay of the "Basic Arithmetic" sample program.
+             Mirrors the real CPU State panel in emulator.html. -->
+        <div class="demo" id="heroDemo" data-reveal data-reveal-delay="140" aria-hidden="true">
+          <div class="demo-bar">
+            <i></i><i></i><i></i>
+            <span class="demo-title">basic-arithmetic.asm &middot; emu8086 syntax</span>
+          </div>
+
+          <div class="demo-body">
+            <div class="demo-code" id="demoCode">
+              <div class="line" data-step="0"><span class="n">1</span><span><span class="op">MOV</span> AX, 0Ah</span></div>
+              <div class="line" data-step="1"><span class="n">2</span><span><span class="op">MOV</span> BX, 05h</span></div>
+              <div class="line" data-step="2"><span class="n">3</span><span><span class="op">ADD</span> AX, BX</span></div>
+              <div class="line" data-step="3"><span class="n">4</span><span><span class="op">MOV</span> CX, AX</span></div>
+              <div class="line" data-step="4"><span class="n">5</span><span><span class="op">SUB</span> CX, 03h</span></div>
+              <div class="line" data-step="5"><span class="n">6</span><span><span class="op">CMP</span> AX, BX</span></div>
+              <div class="line" data-step="6"><span class="n">7</span><span><span class="op">HLT</span></span></div>
+            </div>
+
+            <div class="demo-state">
+              <p class="grp">General purpose</p>
+              <div class="reg" id="reg-AX"><span class="rn">AX</span><span class="rv">0000h</span><span class="rs">AH=00 AL=00</span></div>
+              <div class="reg" id="reg-BX"><span class="rn">BX</span><span class="rv">0000h</span><span class="rs">BH=00 BL=00</span></div>
+              <div class="reg" id="reg-CX"><span class="rn">CX</span><span class="rv">0000h</span><span class="rs">CH=00 CL=00</span></div>
+              <div class="reg" id="reg-DX"><span class="rn">DX</span><span class="rv">0000h</span><span class="rs">DH=00 DL=00</span></div>
+
+              <p class="grp grp-flags">Flags</p>
+              <div class="flags">
+                <div class="flag" id="flag-ZF"><div class="fn">ZF</div><div class="fv">0</div></div>
+                <div class="flag" id="flag-CF"><div class="fn">CF</div><div class="fv">0</div></div>
+                <div class="flag" id="flag-SF"><div class="fn">SF</div><div class="fv">0</div></div>
+                <div class="flag" id="flag-OF"><div class="fn">OF</div><div class="fv">0</div></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="demo-foot">
+            <span class="ip" id="demoIp">IP: 0100h</span>
+            <span class="status" id="demoStatus">stepping&hellip;</span>
+          </div>
+        </div>
       </div>
-      <div class="feature reveal delay-2">
-        <h3>Engaging Quizzes</h3>
-        <p>Test your knowledge with bite-sized challenges designed to reinforce computer architecture concepts and memory addressing.</p>
+    </section>
+
+    <!-- ================= FEATURES ================= -->
+    <section id="features" class="features">
+      <div class="shell">
+        <div class="section-head">
+          <p class="eyebrow" data-reveal>What's inside</p>
+          <h2 data-reveal data-reveal-delay="60">Everything you need to master assembly</h2>
+          <p data-reveal data-reveal-delay="120">
+            One workspace for the whole course: an emulator you can single-step, lessons to
+            follow, quizzes to practise with, and the progress data your instructor needs.
+          </p>
+        </div>
+
+        <div class="feature-grid" data-reveal-group>
+          <article class="feature" data-reveal>
+            <div class="ico" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"></rect><path d="M9 9h6v6H9zM2 9h2M2 15h2M20 9h2M20 15h2M9 2v2M15 2v2M9 20v2M15 20v2"></path></svg>
+            </div>
+            <h3>Step-through emulator</h3>
+            <p>
+              Run or single-step 8086 code and watch AX&ndash;DX, the index and pointer
+              registers, all six flags and every memory write update as you go.
+            </p>
+            <span class="tag">Free to use</span>
+          </article>
+
+          <article class="feature" data-reveal>
+            <div class="ico" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5V6a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 1.5z"></path><path d="M8 8h7M8 12h7"></path></svg>
+            </div>
+            <h3>Guided lessons</h3>
+            <p>
+              Work through slides, worked examples and code exercises assigned by your
+              instructor, with checks along the way so you know it clicked.
+            </p>
+            <span class="tag">Sign in required</span>
+          </article>
+
+          <article class="feature" data-reveal>
+            <div class="ico" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3 8-8"></path><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"></path></svg>
+            </div>
+            <h3>Quizzes and results</h3>
+            <p>
+              Timed, auto-marked quizzes on addressing modes, instructions and architecture.
+              Review every past attempt to see exactly where marks went.
+            </p>
+            <span class="tag">Sign in required</span>
+          </article>
+
+          <article class="feature" data-reveal>
+            <div class="ico" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path></svg>
+            </div>
+            <h3>Teaching &amp; progress tools</h3>
+            <p>
+              Instructors author lessons and quizzes, publish them to a class, and track
+              per-student progress and answers from one dashboard.
+            </p>
+            <span class="tag">For teachers</span>
+          </article>
+        </div>
       </div>
-      <div class="feature reveal delay-3">
-        <h3>Performance Tracking</h3>
-        <p>Monitor your progress with detailed analytics. Identify weak spots and track your journey from novice to assembly expert.</p>
+    </section>
+
+    <!-- ================= HOW IT WORKS ================= -->
+    <section class="how">
+      <div class="shell">
+        <div class="section-head">
+          <p class="eyebrow" data-reveal>Getting started</p>
+          <h2 data-reveal data-reveal-delay="60">How access works</h2>
+          <p data-reveal data-reveal-delay="120">
+            AssemblyLab is an institutional tool, so there is no public sign-up form &mdash;
+            but you can use the emulator right now without any account.
+          </p>
+        </div>
+
+        <div class="steps" data-reveal-group>
+          <article class="step" data-reveal>
+            <h3>Your administrator adds you</h3>
+            <p>Class rosters are imported by an administrator, who creates the student and teacher accounts.</p>
+          </article>
+          <article class="step" data-reveal>
+            <h3>You get your credentials</h3>
+            <p>The system emails your sign-in details. Haven't received them? Ask your instructor to resend.</p>
+          </article>
+          <article class="step" data-reveal>
+            <h3>Sign in and start</h3>
+            <p>Log in to reach your dashboard: assigned lessons, open quizzes and your results history.</p>
+          </article>
+        </div>
       </div>
-    </div>
-  </section>
+    </section>
 
-  <!-- Mission -->
-  <section class="mission">
-    <div class="mission-content reveal">
-    <h2>Demystifying how computers work</h2>
-    <p>Assembly Lab was created by engineers for students and hobbyists who want to understand the heartbeat of modern technology.</p>
-    <ul>
-      <li>Curriculum designed by industry experts</li>
-      <li>Open source community and support</li>
-      <li>Focus on practical, hands-on debugging</li>
-    </ul>
-    </div>
-  </section>
+    <!-- ================= ABOUT ================= -->
+    <section id="about" class="about">
+      <div>
+        <p class="eyebrow" data-reveal>About</p>
+        <h2 class="about-title" data-reveal data-reveal-delay="60">
+          Demystifying how computers actually work
+        </h2>
+        <p class="about-lede" data-reveal data-reveal-delay="120">
+          Assembly is where the abstraction stops. AssemblyLab was built as a teaching
+          workspace for 8086 microprocessor courses, so the machine stops being a black box:
+          you see the exact bytes, registers and flags your instructions touch.
+        </p>
 
-  <!-- Call to Action -->
-  <section class="cta">    <div class="cta-content reveal">    <h2>Ready to speak the computer’s native language?</h2>
-    <p>Join thousands of students and start your journey into the world of low-level programming today. No setup required.</p>
-    <div class="cta-buttons">
-      <a href="register.html" class="btn primary">Create Free Account</a>
-      <a href="home.html" class="btn secondary">Browse Lessons</a>
-    </div>
-    </div>
-  </section>
+        <ul class="checks" data-reveal-group>
+          <li data-reveal>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>
+            <span>Register, flag and memory state shown for every single instruction</span>
+          </li>
+          <li data-reveal>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>
+            <span>Assembler errors explained in plain language, line by line</span>
+          </li>
+          <li data-reveal>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>
+            <span>Sample programs to load, break and rebuild &mdash; from arithmetic to stack and loops</span>
+          </li>
+          <li data-reveal>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>
+            <span>Nothing to install or configure &mdash; it runs in the browser, on any device</span>
+          </li>
+        </ul>
+      </div>
 
-  <!-- Footer -->
+      <aside class="about-card" data-reveal data-reveal-delay="120">
+        <p class="grp">Emulator at a glance</p>
+        <div class="spec">
+          <div><span class="k">Architecture</span><span class="v">Intel 8086, 16-bit</span></div>
+          <div><span class="k">Syntax</span><span class="v">emu8086-compatible</span></div>
+          <div><span class="k">Registers</span><span class="v">AX BX CX DX SI DI SP BP</span></div>
+          <div><span class="k">Flags</span><span class="v">ZF CF SF OF PF DF</span></div>
+          <div><span class="k">Execution</span><span class="v">Run &middot; Step &middot; Reset</span></div>
+          <div><span class="k">Extras</span><span class="v">Step log &middot; Explain &middot; Examples</span></div>
+        </div>
+        <a class="btn secondary sm about-card-btn" href="emulator.html">
+          Open the emulator <span class="arrow" aria-hidden="true">&rarr;</span>
+        </a>
+      </aside>
+    </section>
+
+    <!-- ================= CTA ================= -->
+    <div class="cta-wrap">
+      <section class="cta" data-reveal>
+        <h2>Ready to speak the computer's native language?</h2>
+        <p>
+          Open the emulator and run your first program in the next thirty seconds &mdash;
+          no sign-up, no setup, no download.
+        </p>
+        <div class="cta-buttons">
+          <a class="btn secondary" href="emulator.html">
+            Try the emulator <span class="arrow" aria-hidden="true">&rarr;</span>
+          </a>
+          <a class="btn on-dark" href="login.html">Log in to your class</a>
+        </div>
+        <p class="note">Need an account? <a href="register.html">See how access works</a> &mdash; accounts are provisioned by your administrator.</p>
+      </section>
+    </div>
+  </main>
+
+  <!-- ================= FOOTER ================= -->
   <footer>
-    <div class="footer-grid">
-      <div>
-        <h4>Platform</h4>
-        <ul>
-          <li>Simulator</li>
-          <li>Instructions</li>
-          <li>Quizzes</li>
-          <li>Cheat Sheet</li>
-        </ul>
+    <div class="shell">
+      <div class="footer-grid">
+        <div>
+          <a class="footer-brand" href="landingPage.html">
+            <img src="assets/images/assemblylab-logo.png" width="28" height="28" alt="" decoding="async">
+            <span>AssemblyLab</span>
+          </a>
+          <p>A browser-based 8086 assembly workspace for microprocessor coursework.</p>
+        </div>
+
+        <div>
+          <h4>Platform</h4>
+          <ul>
+            <li><a href="emulator.html">Emulator</a></li>
+            <li><a href="home.html">Lessons</a></li>
+            <li><a href="#" onclick="goToQuiz(event)">Quizzes</a></li>
+            <li><a href="#features">Features</a></li>
+          </ul>
+        </div>
+
+        <div>
+          <h4>Access</h4>
+          <ul>
+            <li><a href="login.html">Log in</a></li>
+            <li><a href="register.html">How to get access</a></li>
+            <li><a href="#about">About</a></li>
+          </ul>
+        </div>
       </div>
-      <div>
-        <h4>Company</h4>
-        <ul>
-          <li>About Us</li>
-          <li>Contact</li>
-          <li>Careers</li>
-          <li>Blog</li>
-        </ul>
-      </div>
-      <div>
-        <h4>Legal</h4>
-        <ul>
-          <li>Privacy Policy</li>
-          <li>Terms of Service</li>
-          <li>Cookie Policy</li>
-        </ul>
+
+      <div class="footer-base">
+        <span>&copy; 2026 AssemblyLab. All rights reserved.</span>
+        <span>Accounts are provisioned by your institution.</span>
       </div>
     </div>
-    <p>© 2026 Assembly Lab, All rights reserved.</p>
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.29.0/dist/umd/supabase.min.js"></script>
   <script src="supabase-config.js"></script>
+  <script src="js/landing.js" defer></script>
   <script>
     async function goToQuiz(event) {
       event.preventDefault();
