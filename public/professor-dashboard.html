@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Teacher Dashboard | AssemblyLab</title>
   <link rel="stylesheet" href="css/dashboard.css">
+  <link rel="stylesheet" href="css/shared-sidebar.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
   <style>
     .dash-skeleton-stack { display: grid; gap: 8px; margin-top: 8px; }
@@ -46,61 +47,51 @@
    <div class="student-app emulator-app dashboard-dynamic professor-app">
     <div id="sharedSidebarMount" data-active-page="dashboard" style="display: contents;"></div>
 
-     <main class="student-main">
-     <section class="hero-panel reveal">
-       <p class="eyebrow">Assessment Workflow Hub</p>
-       <h1 id="welcomeName">Welcome back, Professor</h1>
-      <p id="welcomeLine" class="hero-copy">
-        Create and publish quizzes, track submissions, complete manual reviews, and use results to guide your next lesson.
-      </p>
-      <div class="hero-actions">
-        <a href="teacherQuiz-create.html" class="action-btn primary">Create Quiz</a>
-        <a href="teacherQuiz.html" class="action-btn secondary">View Assessments</a>
-      </div>
-    </section>
+     <main class="dashboard-main dashboard-v2 professor-dashboard-main">
+       <section class="dashboard-heading hero-panel reveal delay-1">
+         <div>
+           <p class="eyebrow">Professor workspace</p>
+           <h1 id="welcomeName">Welcome back, Professor</h1>
+           <p id="welcomeLine" class="dashboard-subtitle">See what needs your attention, then move your classes forward.</p>
+         </div>
+         <div class="dashboard-heading-actions">
+           <a href="teacherLesson-create.html" class="dashboard-btn dashboard-btn-secondary"><i class="fa-solid fa-plus"></i> Create lesson</a>
+           <a href="teacherQuiz-create.html" class="dashboard-btn dashboard-btn-primary"><i class="fa-solid fa-plus"></i> Create quiz</a>
+         </div>
+       </section>
 
-    <section class="stats-grid reveal delay-1">
-      <article class="stat-card">
-        <p>Active Students</p>
-        <h2 id="stat1">--</h2>
-        <span>Loading class activity...</span>
-      </article>
-      <article class="stat-card">
-        <p>Class Average</p>
-        <h2 id="stat2">--</h2>
-        <span>Loading graded submissions...</span>
-      </article>
-      <article class="stat-card">
-        <p>Pending Manual Reviews</p>
-        <h2 id="stat3">--</h2>
-        <span>Loading pending queue...</span>
-      </article>
-    </section>
+       <section class="dashboard-metric-grid professor-metric-grid reveal delay-2" aria-label="Teaching snapshot">
+         <article class="dashboard-metric"><div class="metric-icon metric-icon-blue"><i class="fa-solid fa-file-pen"></i></div><div><p>Published assessments</p><h2 id="stat1">--</h2><span id="professorStat1Hint">Loading content...</span></div></article>
+         <article class="dashboard-metric"><div class="metric-icon metric-icon-green"><i class="fa-solid fa-users"></i></div><div><p>Submissions received</p><h2 id="stat2">--</h2><span id="professorStat2Hint">Loading submissions...</span></div></article>
+         <article class="dashboard-metric"><div class="metric-icon metric-icon-amber"><i class="fa-solid fa-flag"></i></div><div><p>Needs review</p><h2 id="stat3">--</h2><span id="professorStat3Hint">Loading review queue...</span></div></article>
+       </section>
 
-    <section class="content-grid reveal delay-2">
-      <article class="panel-card">
-        <div class="panel-head">
-          <h3>Workflow Priorities</h3>
-          <a href="teacherQuiz.html">Open</a>
-        </div>
-        <div class="dash-skeleton-stack" aria-live="polite">
-          <div class="dash-skeleton-card"><div class="dash-skeleton-line w-55"></div><div class="dash-skeleton-line w-80"></div><div class="dash-skeleton-line w-40"></div></div>
-          <div class="dash-skeleton-card"><div class="dash-skeleton-line w-55"></div><div class="dash-skeleton-line w-80"></div><div class="dash-skeleton-line w-40"></div></div>
-        </div>
-      </article>
+       <section class="dashboard-content-grid professor-dashboard-content reveal delay-2">
+         <article class="dashboard-panel dashboard-panel-featured">
+           <div class="dashboard-panel-head"><div><p class="panel-kicker">Needs your attention</p><h2>Workflow priorities</h2></div><a href="teacherQuiz.html" class="panel-link">Open assessments</a></div>
+           <div id="professorPriorities" class="dashboard-list"><div class="dashboard-empty-state"><i class="fa-solid fa-circle-notch fa-spin"></i><span>Loading your priority queue...</span></div></div>
+         </article>
 
-      <article class="panel-card">
-        <div class="panel-head">
-          <h3>Assessment Feed</h3>
-          <span class="tag">Updated</span>
-        </div>
-        <div class="dash-skeleton-stack" aria-live="polite">
-          <div class="dash-skeleton-card"><div class="dash-skeleton-line w-55"></div><div class="dash-skeleton-line w-80"></div><div class="dash-skeleton-line w-40"></div></div>
-          <div class="dash-skeleton-card"><div class="dash-skeleton-line w-55"></div><div class="dash-skeleton-line w-80"></div><div class="dash-skeleton-line w-40"></div></div>
-        </div>
-      </article>
-    </section>
-    </main>
+         <article class="dashboard-panel">
+           <div class="dashboard-panel-head"><div><p class="panel-kicker">Content overview</p><h2>Recent assessments</h2></div><a href="teacherQuiz.html" class="panel-link">Manage</a></div>
+           <div id="professorRecentAssessments" class="dashboard-list"><div class="dashboard-empty-state"><i class="fa-regular fa-folder-open"></i><span>Loading your assessments...</span></div></div>
+         </article>
+
+         <article class="dashboard-panel">
+           <div class="dashboard-panel-head"><div><p class="panel-kicker">Teaching activity</p><h2>Recent submissions</h2></div></div>
+           <div id="professorRecentActivity" class="dashboard-list"><div class="dashboard-empty-state"><i class="fa-regular fa-clock"></i><span>Loading recent submissions...</span></div></div>
+         </article>
+
+         <article class="dashboard-panel">
+           <div class="dashboard-panel-head"><div><p class="panel-kicker">Plan your next move</p><h2>Quick actions</h2></div></div>
+           <ul class="dashboard-action-list">
+             <li><i class="fa-solid fa-list-check"></i><a href="teacherQuiz.html"><strong>Review submissions</strong><span>Check pending manual grading and latest scores.</span></a></li>
+             <li><i class="fa-solid fa-book-open"></i><a href="teacherLesson.html"><strong>Open lesson hub</strong><span>Publish or update classroom lesson material.</span></a></li>
+             <li><i class="fa-solid fa-microchip"></i><a href="emulator.html"><strong>Open emulator</strong><span>Prepare an 8086 example for your next lesson.</span></a></li>
+           </ul>
+         </article>
+       </section>
+     </main>
   </div>
 
   <!-- Supabase Client -->

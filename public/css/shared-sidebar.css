@@ -527,11 +527,22 @@
 }
 
 .student-theme .emulator-app .student-main,
-.student-theme .emulator-app .emulator-main {
+.student-theme .emulator-app .emulator-main,
+.student-theme .emulator-app > .dashboard-main {
   min-width: 0;
   min-height: 0;
   height: 100vh;
   overflow-y: auto;
+  overflow-x: hidden;
+}
+
+/* Dashboard pages use the fixed emulator shell so the sidebar stays in place.
+   The content column must own vertical scrolling or its lower panels are clipped
+   by the shell's viewport-sized overflow boundary. */
+.student-theme .emulator-app > .dashboard-main {
+  width: 100%;
+  max-width: none;
+  overscroll-behavior-y: contain;
 }
 
 /* ============================================================
@@ -570,7 +581,8 @@
   }
 
   .student-theme .emulator-app .student-main,
-  .student-theme .emulator-app .emulator-main {
+  .student-theme .emulator-app .emulator-main,
+  .student-theme .emulator-app > .dashboard-main {
     height: auto !important;
     overflow: visible !important;
   }

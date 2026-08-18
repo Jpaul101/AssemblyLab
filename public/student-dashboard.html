@@ -27,88 +27,62 @@
   <div class="student-app emulator-app sidebar-collapsed">
     <div id="sharedSidebarMount" data-active-page="dashboard" style="display: contents;"></div>
 
-    <main class="student-main">
-      <section class="student-hero card reveal delay-1">
-        <p class="eyebrow">Learning Command Center</p>
-        <h1 id="welcomeName">Welcome back, Student</h1>
-        <p id="welcomeLine" class="hero-copy">
-          Continue your 8086 journey with guided drills, emulator practice, and quiz checkpoints.
-        </p>
-        <div class="hero-actions">
-          <a href="emulator.html" class="action-btn primary">Practice in Emulator</a>
-          <a href="studentQuiz.html" class="action-btn secondary">Start Quiz</a>
-        </div>
-      </section>
+    <main class="student-main dashboard-main dashboard-v2 student-dashboard-main">
+        <section class="dashboard-heading hero-panel reveal delay-1">
+          <div>
+            <p class="eyebrow">Student workspace</p>
+            <h1 id="welcomeName">Welcome back, Student</h1>
+            <p id="welcomeLine" class="dashboard-subtitle">Pick up where you left off and keep building your 8086 skills.</p>
+          </div>
+          <div class="dashboard-heading-actions">
+            <a href="studentLesson.html" class="dashboard-btn dashboard-btn-secondary"><i class="fa-solid fa-book-open-reader"></i> Browse lessons</a>
+            <a href="studentQuiz.html" class="dashboard-btn dashboard-btn-primary"><i class="fa-solid fa-arrow-right"></i> Continue learning</a>
+          </div>
+        </section>
 
-      <section class="student-stats reveal delay-2">
-        <article class="student-stat card">
-          <div class="student-stat-top">
-            <p>Practice Sessions</p>
-            <span class="pill pill--green">Weekly</span>
-          </div>
-          <h2 id="stat1">--</h2>
-          <span class="student-stat-hint">Loading your activity...</span>
-        </article>
-        <article class="student-stat card">
-          <div class="student-stat-top">
-            <p>Quiz Accuracy</p>
-            <span class="pill">Target 90%</span>
-          </div>
-          <h2 id="stat2">--</h2>
-          <span class="student-stat-hint">Loading graded results...</span>
-        </article>
-        <article class="student-stat card">
-          <div class="student-stat-top">
-            <p>Topic Focus</p>
-            <span class="pill pill--red">Priority</span>
-          </div>
-          <h2 id="stat3">--</h2>
-          <span class="student-stat-hint">Analyzing your weak areas...</span>
-        </article>
-      </section>
+        <section class="dashboard-metric-grid reveal delay-2" aria-label="Learning snapshot">
+          <article class="dashboard-metric">
+            <div class="metric-icon metric-icon-blue"><i class="fa-solid fa-book-open"></i></div>
+            <div><p>Lessons completed</p><h2 id="stat1">--</h2><span id="studentStat1Hint">Loading progress...</span></div>
+          </article>
+          <article class="dashboard-metric">
+            <div class="metric-icon metric-icon-green"><i class="fa-solid fa-chart-line"></i></div>
+            <div><p>Quiz average</p><h2 id="stat2">--</h2><span id="studentStat2Hint">Loading results...</span></div>
+          </article>
+          <article class="dashboard-metric">
+            <div class="metric-icon metric-icon-amber"><i class="fa-solid fa-list-check"></i></div>
+            <div><p>Quiz attempts</p><h2 id="stat3">--</h2><span id="studentStat3Hint">Loading activity...</span></div>
+          </article>
+        </section>
 
-      <section class="student-grid reveal delay-2">
-        <article class="student-panel card">
-          <div class="panel-head">
-            <h3>Next Steps</h3>
-            <a href="emulator.html">Open</a>
-          </div>
-          <ul class="task-list">
-            <li>
-              <strong>Loading recommendations...</strong>
-              <span>Your next steps will appear after metrics are ready.</span>
-            </li>
-          </ul>
-        </article>
+        <section class="dashboard-content-grid student-dashboard-content reveal delay-2">
+          <article class="dashboard-panel dashboard-panel-featured">
+            <div class="dashboard-panel-head"><div><p class="panel-kicker">Pick up where you left off</p><h2>Continue learning</h2></div><i class="fa-solid fa-forward-step panel-head-icon"></i></div>
+            <div id="studentContinueCard" class="continue-card dashboard-empty-state"><i class="fa-solid fa-compass"></i><div><strong>Loading your next lesson...</strong><span>Your recent lesson progress will appear here.</span></div></div>
+          </article>
 
-        <article class="student-panel card">
-          <div class="panel-head">
-            <h3>Recent Activity</h3>
-            <span class="tag">Today</span>
-          </div>
-          <div class="timeline">
-            <div>
-              <p>Loading recent activity...</p>
-              <span>Please wait</span>
-            </div>
-          </div>
-        </article>
+          <article class="dashboard-panel">
+            <div class="dashboard-panel-head"><div><p class="panel-kicker">Latest work</p><h2>Recent quiz results</h2></div><a href="studentQuiz.html" class="panel-link">View all</a></div>
+            <div id="studentRecentResults" class="dashboard-list"><div class="dashboard-empty-state"><i class="fa-regular fa-clipboard"></i><span>Loading your results...</span></div></div>
+          </article>
 
-        <!-- Teacher Role Request Panel -->
-        <article class="student-panel card">
-          <div class="panel-head">
-            <h3>Request Teacher Role</h3>
-            <i class="fas fa-chalkboard-user"></i>
-          </div>
-          <p class="panel-desc" style="color: var(--muted); font-size: 0.88rem; line-height: 1.5; margin: 10px 0 16px;">
-            Want to manage classes, create quizzes, and review student progress? Submit a request to become a teacher.
-          </p>
-          <button id="submitTeacherRequestBtn" class="solid-btn" style="width: 100%;" type="button">
-            Submit Role Request
-          </button>
-          <div id="requestStatusMessage" class="request-status-msg hidden"></div>
-        </article>
-      </section>
+          <article class="dashboard-panel">
+            <div class="dashboard-panel-head"><div><p class="panel-kicker">Your plan</p><h2>Next steps</h2></div></div>
+            <ul id="studentNextSteps" class="dashboard-action-list"><li><i class="fa-solid fa-circle-notch fa-spin"></i><span>Preparing recommendations...</span></li></ul>
+          </article>
+
+          <article class="dashboard-panel">
+            <div class="dashboard-panel-head"><div><p class="panel-kicker">Account activity</p><h2>Recent activity</h2></div></div>
+            <div id="studentRecentActivity" class="dashboard-list"><div class="dashboard-empty-state"><i class="fa-regular fa-clock"></i><span>Loading recent activity...</span></div></div>
+          </article>
+
+          <article class="dashboard-panel dashboard-panel-muted student-role-panel">
+            <div class="dashboard-panel-head"><div><p class="panel-kicker">Optional</p><h2>Become a teacher</h2></div><i class="fas fa-chalkboard-user panel-head-icon"></i></div>
+            <p>Manage classes, create assessments, and review student progress.</p>
+            <button id="submitTeacherRequestBtn" class="dashboard-btn dashboard-btn-secondary" type="button"><i class="fa-solid fa-paper-plane"></i> Submit role request</button>
+            <div id="requestStatusMessage" class="request-status-msg hidden"></div>
+          </article>
+        </section>
     </main>
   </div>
 
