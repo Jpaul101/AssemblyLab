@@ -51,6 +51,8 @@ body{
 .brand img{width:54px;height:auto;max-height:32px;object-fit:contain;}
 .login-card h2{font-size:24px;letter-spacing:0;}
 .sub{margin:7px 0 21px;color:#64748b;font-size:13px;}
+.reset-success{display:none;margin:-7px 0 16px;padding:10px 12px;border:1px solid #bbf7d0;border-radius:10px;background:#f0fdf4;color:#166534;font-size:12px;line-height:1.45;}
+.reset-success.show{display:block;}
 .input-group{position:relative;margin-bottom:14px;}
 .field-label{display:block;margin-bottom:6px;color:#334155;font-size:12px;font-weight:600;}
 .input-group input{
@@ -155,6 +157,7 @@ body{
 
       <h2 id="loginTitle">Welcome back</h2>
       <p class="sub">Sign in to your academic dashboard.</p>
+      <p id="resetSuccess" class="reset-success" role="status">Your password was updated. You can now sign in with your new password.</p>
 
       <div class="input-group">
         <label class="field-label" for="loginEmail">Email address</label>
@@ -172,7 +175,7 @@ body{
         </button>
       </div>
 
-      <div class="extra"><a href="#">Forgot password?</a></div>
+      <div class="extra"><a href="forgot-password.html">Forgot password?</a></div>
       <button id="loginBtn" onclick="loginUser()" class="login-btn">Sign In</button>
 
       <p class="access-note">Accounts are provisioned by your administrator. Contact them if you need access.</p>

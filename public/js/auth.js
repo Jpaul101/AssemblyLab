@@ -347,6 +347,11 @@ async function logoutUser() {
 /* CHECK AUTH STATE ON PAGE LOAD */
 /* ========================= */
 document.addEventListener("DOMContentLoaded", async () => {
+    const resetSuccess = document.getElementById("resetSuccess");
+    if (resetSuccess && new URLSearchParams(window.location.search).get("reset") === "success") {
+        resetSuccess.classList.add("show");
+    }
+
     // Only clear userRole on login/register pages (not on dashboard pages)
     // This allows the dashboard to use the cached role for display purposes
     if (window.location.pathname.includes("login.html") || window.location.pathname.includes("register.html")) {
