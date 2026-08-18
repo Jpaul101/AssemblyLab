@@ -1,4 +1,4 @@
-(function () {
+    (function () {
   const elements = {
     createQuizBtn: document.getElementById("createQuizBtn"),
     createSampleQuizBtn: document.getElementById("createSampleQuizBtn"),

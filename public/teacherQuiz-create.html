@@ -518,6 +518,53 @@
       display: none !important;
     }
 
+    /* Keep item authoring focused and prevent navigation away from an unsaved item. */
+    .student-theme .student-app.item-editor-focus {
+      display: grid !important;
+      grid-template-columns: minmax(0, 1fr) !important;
+      grid-template-rows: 1fr !important;
+      width: 100vw !important;
+      max-width: 100vw !important;
+      min-width: 100vw !important;
+      margin: 0 !important;
+    }
+
+    .student-theme .student-app.item-editor-focus #sharedSidebarMount,
+    .student-theme .student-app.item-editor-focus .student-sidebar,
+    body.item-editor-focus #mobileNavToggle,
+    body.item-editor-focus #mobileNavBackdrop,
+    .student-theme .student-app.item-editor-focus .hero-panel,
+    .student-theme .student-app.item-editor-focus .top-action-bar {
+      display: none !important;
+    }
+
+    .student-theme .student-app.item-editor-focus .student-main {
+      grid-column: 1 / -1 !important;
+      grid-row: 1 !important;
+      display: block !important;
+      width: 100% !important;
+      max-width: 100% !important;
+      min-width: 0 !important;
+      margin: 0 auto !important;
+      padding: 32px 48px 48px !important;
+      box-sizing: border-box !important;
+    }
+
+    .student-theme .student-app.item-editor-focus #editorView,
+    .student-theme .student-app.item-editor-focus .editor-card {
+      width: 100% !important;
+      max-width: none !important;
+      margin-left: auto !important;
+      margin-right: auto !important;
+      box-sizing: border-box !important;
+    }
+
+    @media (max-width: 768px) {
+      .student-theme .student-app.item-editor-focus .student-main {
+        padding: 16px 16px 32px !important;
+      }
+    }
+
     /* ── Mobile: stack the action bar, tighten paddings, keep everything in-view ── */
     @media (max-width: 768px) {
       .student-main {
@@ -803,6 +850,12 @@
       const selectionView = document.getElementById('selectionView');
       const editorView = document.getElementById('editorView');
       const editorTypeTitle = document.getElementById('editorTypeTitle');
+      const appWrapper = document.querySelector('.student-app');
+
+      function setItemEditorFocus(isFocused) {
+        if (appWrapper) appWrapper.classList.toggle('item-editor-focus', isFocused);
+        document.body.classList.toggle('item-editor-focus', isFocused);
+      }
 
       const mcEditor = document.getElementById('mcEditorContainer');
       const tfEditor = document.getElementById('tfEditorContainer');
@@ -840,6 +893,7 @@
       }
 
       function openEditor(type) {
+        setItemEditorFocus(true);
         selectionView.classList.add('hidden');
         editorView.classList.remove('hidden');
 
@@ -901,6 +955,7 @@
 
       document.getElementById('cancelEditorBtn').addEventListener('click', () => {
         editingIndex = null;
+        setItemEditorFocus(false);
         editorView.classList.add('hidden');
         selectionView.classList.remove('hidden');
       });
@@ -960,6 +1015,7 @@
         editingIndex = null;
         renderQuestionsList();
 
+        setItemEditorFocus(false);
         editorView.classList.add('hidden');
         selectionView.classList.remove('hidden');
       });

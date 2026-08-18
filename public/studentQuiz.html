@@ -12,6 +12,11 @@
     <style>
         * { font-family: 'Inter', sans-serif; }
 
+        /* Wait for the first async quiz render before starting shared reveals. */
+        .quiz-page:not(.quiz-page-ready) .reveal {
+            animation: none;
+        }
+
         .student-main { padding: 16px 20px; max-width: 1200px; margin: 0 auto; }
 
         /* ── Hero Panel ── */
@@ -544,7 +549,7 @@
         }
     </style>
 </head>
-<body class="dashboard student-theme" data-role="student">
+<body class="dashboard student-theme quiz-page" data-role="student">
     <!-- Logout confirmation modal -->
     <div id="confirmModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
         <div class="modal-box">
@@ -675,38 +680,52 @@
             const emptyDesc = document.getElementById('emptyStateDesc');
             const clearBtn = document.getElementById('clearSearchBtn');
 
-            async function loadQuizzes() {
-                if (!window.supabase) return;
-                const { data, error } = await window.supabase
-                    .from('quizzes')
-                    .select('id, title, description, type, difficulty, "durationMinutes", questions, share_code, dueAt, publishDueAt')
-                    .eq('status', 'published')
-                    .order('createdAt', { ascending: false })
-                    .limit(60);
-                if (error) {
-                    console.warn('Unable to load published quizzes:', error);
-                    return;
-                }
-                const now = Date.now();
-                quizData = (data || []).filter(function (row) {
-                    const dueRaw = row.dueAt || row.publishDueAt || null;
-                    const dueMs = dueRaw ? new Date(dueRaw).getTime() : null;
-                    return dueMs == null || Number.isNaN(dueMs) || dueMs > now;
-                }).map(function (row) {
-                    const diff = String(row.difficulty || 'medium').toLowerCase();
-                    const questions = Array.isArray(row.questions) ? row.questions.length : 0;
-                    return {
-                        id: row.id,
-                        title: row.title || 'Untitled Quiz',
-                        description: row.description || (row.type ? row.type + ' quiz' : ''),
-                        questions: questions,
-                        difficulty: diff,
-                        timeMinutes: Number(row.durationMinutes) || 60,
-                        color: difficultyColors[diff] || '#2563eb',
-                        shareCode: row.share_code || ''
-                    };
+            function revealQuizPage() {
+                // Start the page reveal after async quiz content has settled so the
+                // grid does not animate once as an empty block and then resize.
+                requestAnimationFrame(function () {
+                    requestAnimationFrame(function () {
+                        document.body.classList.add('quiz-page-ready');
+                    });
                 });
-                renderQuizzes();
+            }
+
+            async function loadQuizzes() {
+                try {
+                    if (!window.supabase) return;
+                    const { data, error } = await window.supabase
+                        .from('quizzes')
+                        .select('id, title, description, type, difficulty, "durationMinutes", questions, share_code, dueAt, publishDueAt')
+                        .eq('status', 'published')
+                        .order('createdAt', { ascending: false })
+                        .limit(60);
+                    if (error) {
+                        console.warn('Unable to load published quizzes:', error);
+                        return;
+                    }
+                    const now = Date.now();
+                    quizData = (data || []).filter(function (row) {
+                        const dueRaw = row.dueAt || row.publishDueAt || null;
+                        const dueMs = dueRaw ? new Date(dueRaw).getTime() : null;
+                        return dueMs == null || Number.isNaN(dueMs) || dueMs > now;
+                    }).map(function (row) {
+                        const diff = String(row.difficulty || 'medium').toLowerCase();
+                        const questions = Array.isArray(row.questions) ? row.questions.length : 0;
+                        return {
+                            id: row.id,
+                            title: row.title || 'Untitled Quiz',
+                            description: row.description || (row.type ? row.type + ' quiz' : ''),
+                            questions: questions,
+                            difficulty: diff,
+                            timeMinutes: Number(row.durationMinutes) || 60,
+                            color: difficultyColors[diff] || '#2563eb',
+                            shareCode: row.share_code || ''
+                        };
+                    });
+                    renderQuizzes();
+                } finally {
+                    revealQuizPage();
+                }
             }
 
             function renderQuizzes() {

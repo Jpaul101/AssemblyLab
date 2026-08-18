@@ -28,6 +28,9 @@
     }
 
     /* Main container padding inside sidebar grid */
+    .quiz-home-page .reveal.delay-3 { animation-delay: 0.36s; }
+    .quiz-home-page .reveal.delay-4 { animation-delay: 0.48s; }
+
     .student-main {
       padding: 24px 32px 60px;
       overflow-y: auto;
@@ -463,13 +466,13 @@
   </style>
 </head>
 
-<body class="dashboard student-theme professor-theme" data-role="professor">
+<body class="dashboard student-theme professor-theme quiz-home-page" data-role="professor">
   <div class="student-app emulator-app dashboard-dynamic sidebar-collapsed professor-app">
     <div id="sharedSidebarMount" data-active-page="quiz" style="display: contents;"></div>
 
     <main class="student-main">
       <!-- Responsive Blue Hero Panel -->
-      <section class="hero-panel">
+      <section class="hero-panel reveal">
         <p class="eyebrow">Assessments Hub</p>
         <h1>Quiz Home</h1>
         <p class="hero-copy">Monitor drafts, ongoing quizzes, and deadline-completed assessments before opening the builder.</p>
@@ -482,7 +485,7 @@
       </section>
 
       <!-- Search & Status Filter Bar -->
-      <section class="quick-toolbar" aria-label="Quick filters">
+      <section class="quick-toolbar reveal delay-1" aria-label="Quick filters">
         <label class="field" for="teacherQuizSearch">
           <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
           <input id="teacherQuizSearch" type="search" placeholder="Search quizzes, join codes, and students..." />
@@ -500,7 +503,7 @@
       </section>
 
       <!-- 5 Stat Counter Cards -->
-      <section class="quiz-home-stats">
+      <section class="quiz-home-stats reveal delay-1">
         <article class="quiz-home-stat">
           <div class="quiz-home-stat-top">
             <p>Total Quizzes</p>
@@ -543,7 +546,7 @@
       </section>
 
       <!-- Pending Reviews Section (Full Span) -->
-      <section class="quiz-home-grid">
+      <section class="quiz-home-grid reveal delay-2">
         <article class="quiz-home-panel full-span">
           <div class="panel-head">
             <h3><i class="fa-solid fa-clipboard-question" style="color:var(--blue-primary);"></i> Pending Manual Reviews</h3>
@@ -556,7 +559,7 @@
       </section>
 
       <!-- Draft & Ongoing Quizzes Grid -->
-      <section class="quiz-home-grid">
+      <section class="quiz-home-grid reveal delay-3">
         <article class="quiz-home-panel">
           <div class="panel-head">
             <h3><i class="fa-solid fa-file-lines" style="color:var(--status-draft);"></i> Draft Quizzes</h3>
@@ -579,7 +582,7 @@
       </section>
 
       <!-- Deadline Reached & All Quizzes Grid -->
-      <section class="quiz-home-grid">
+      <section class="quiz-home-grid reveal delay-4">
         <article class="quiz-home-panel">
           <div class="panel-head">
             <h3><i class="fa-solid fa-calendar-xmark" style="color:var(--status-closed);"></i> Deadline Reached</h3>
