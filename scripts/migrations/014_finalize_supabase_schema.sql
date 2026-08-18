@@ -32,6 +32,11 @@ $$;
 -- RLS policies further below reference these columns (e.g. lessons.status
 -- does not exist in the minimal 006 table and would fail policy creation).
 -- ---------------------------------------------------------------------
+alter table public.user_profiles
+  add column if not exists "profilePhotoDataUrl" text,
+  add column if not exists "profilePhotoUrl" text,
+  add column if not exists "profilePhotoPath" text;
+
 alter table public.quizzes
   add column if not exists description text,
   add column if not exists type text default 'General',

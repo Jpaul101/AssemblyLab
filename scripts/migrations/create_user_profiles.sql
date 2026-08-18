@@ -9,6 +9,9 @@ ALTER TABLE user_profiles ADD COLUMN IF NOT EXISTS approved boolean DEFAULT true
 ALTER TABLE user_profiles ADD COLUMN IF NOT EXISTS rejected boolean DEFAULT false;
 ALTER TABLE user_profiles ADD COLUMN IF NOT EXISTS approved_at timestamptz;
 ALTER TABLE user_profiles ADD COLUMN IF NOT EXISTS rejected_at timestamptz;
+ALTER TABLE user_profiles ADD COLUMN IF NOT EXISTS "profilePhotoDataUrl" text;
+ALTER TABLE user_profiles ADD COLUMN IF NOT EXISTS "profilePhotoUrl" text;
+ALTER TABLE user_profiles ADD COLUMN IF NOT EXISTS "profilePhotoPath" text;
 
 -- optional trigger to update `updated_at`
 CREATE OR REPLACE FUNCTION trigger_set_timestamp()

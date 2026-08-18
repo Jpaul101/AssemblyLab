@@ -9,6 +9,9 @@ ALTER TABLE user_profiles ADD COLUMN IF NOT EXISTS approved boolean DEFAULT true
 ALTER TABLE user_profiles ADD COLUMN IF NOT EXISTS rejected boolean DEFAULT false;
 ALTER TABLE user_profiles ADD COLUMN IF NOT EXISTS approved_at timestamptz;
 ALTER TABLE user_profiles ADD COLUMN IF NOT EXISTS rejected_at timestamptz;
+ALTER TABLE user_profiles ADD COLUMN IF NOT EXISTS "profilePhotoDataUrl" text;
+ALTER TABLE user_profiles ADD COLUMN IF NOT EXISTS "profilePhotoUrl" text;
+ALTER TABLE user_profiles ADD COLUMN IF NOT EXISTS "profilePhotoPath" text;
 
 -- Set default role to 'student' for users without a role
 UPDATE user_profiles SET role = 'student' WHERE role IS NULL;

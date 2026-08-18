@@ -73,6 +73,24 @@
     return result.data.session || null;
   }
 
+  function delay(milliseconds) {
+    return new Promise(function (resolve) {
+      window.setTimeout(resolve, milliseconds);
+    });
+  }
+
+  async function waitForSessionToClear(client) {
+    // Supabase may briefly return the previous in-memory session while its
+    // SIGNED_OUT notification and storage update are settling.
+    for (var attempt = 0; attempt < 4; attempt++) {
+      var result = await client.auth.getSession();
+      if (result.error) throw result.error;
+      if (!result.data.session) return true;
+      await delay(75 * (attempt + 1));
+    }
+    return false;
+  }
+
   async function signOut(options) {
     var settings = options || {};
     var client = createSupabaseClient();
@@ -83,11 +101,21 @@
     authState.suppressSignOutRedirect = Boolean(settings.redirectTo);
     try {
       var result = await client.auth.signOut();
-      if (result.error) throw result.error;
+      if (result.error) {
+        // A network failure can prevent global token revocation. Still end
+        // this browser's session so the user is not trapped in the app.
+        console.warn('Global Supabase sign out failed; clearing the local session instead:', result.error);
+        var localResult = await client.auth.signOut({ scope: 'local' });
+        if (localResult.error) throw result.error;
+      }
 
-      var remainingSession = await getSession();
-      if (remainingSession) {
-        throw new Error('Supabase did not clear the local session.');
+      var sessionCleared = await waitForSessionToClear(client);
+      if (!sessionCleared) {
+        var fallbackResult = await client.auth.signOut({ scope: 'local' });
+        if (fallbackResult.error) throw fallbackResult.error;
+
+        sessionCleared = await waitForSessionToClear(client);
+        if (!sessionCleared) throw new Error('Supabase did not clear the local session.');
       }
 
       clearAuthCaches();

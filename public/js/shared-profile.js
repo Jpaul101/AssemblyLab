@@ -156,7 +156,7 @@ function fileToCompressedDataUrl(file, maxSize, quality) {
 }
 
 function uploadPendingProfilePhoto() {
-  if (!pendingProfilePhotoFile || !currentDashboardUser) return Promise.resolve();
+  if (!pendingProfilePhotoFile || !currentDashboardUser) return Promise.resolve(false);
   return fileToCompressedDataUrl(pendingProfilePhotoFile, 320, 0.78)
     .then(function(dataUrl) {
       if (!dataUrl || dataUrl.length > 900000) throw new Error("Image is still too large after compression.");
@@ -166,6 +166,7 @@ function uploadPendingProfilePhoto() {
       currentDashboardUser.profilePhotoPreviewUrl = "";
       pendingProfilePhotoFile = null;
       clearPendingProfilePhotoPreview();
+      return true;
     });
 }
 
@@ -175,11 +176,17 @@ function saveProfileChanges() {
   const lastname = document.getElementById("profileLastName")?.value.trim() || "";
   if (!firstname || !lastname) { alert("Please enter both first and last name."); return; }
   uploadPendingProfilePhoto()
-    .then(function() {
+    .then(function(photoChanged) {
       const client = window.supabase;
       if (!client || !client.from) throw new Error("Supabase client unavailable.");
       const updateData = { firstname: firstname, lastname: lastname };
-      if (currentDashboardUser.profilePhotoDataUrl) updateData.profilePhotoDataUrl = currentDashboardUser.profilePhotoDataUrl;
+      if (photoChanged || currentDashboardUser.profilePhotoDataUrl) {
+        updateData.profilePhotoDataUrl = currentDashboardUser.profilePhotoDataUrl;
+      }
+      if (photoChanged) {
+        updateData.profilePhotoUrl = null;
+        updateData.profilePhotoPath = null;
+      }
       return client.from("user_profiles").update(updateData).eq("id", currentDashboardUser.uid)
         .then(function(res) {
           if (res && res.error) throw res.error;
@@ -234,6 +241,7 @@ function clearProfilePhoto() {
 function handleProfilePhotoUpload(file) {
   if (!file || !currentDashboardUser) return;
   if (!file.type || !file.type.startsWith("image/")) { alert("Please choose an image file."); return; }
+  if (file.size > 10 * 1024 * 1024) { alert("Please choose an image smaller than 10 MB."); return; }
   pendingProfilePhotoFile = file;
   clearPendingProfilePhotoPreview();
   pendingProfilePhotoPreviewUrl = URL.createObjectURL(file);
@@ -241,10 +249,16 @@ function handleProfilePhotoUpload(file) {
   syncProfileUI(currentDashboardUser);
 }
 
-document.addEventListener('DOMContentLoaded', function() {
+function bindProfilePhotoInput() {
   const photoInput = document.getElementById('profilePhotoInput');
   if (photoInput) photoInput.onchange = function() { const f = photoInput.files && photoInput.files[0]; handleProfilePhotoUpload(f); };
-});
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', bindProfilePhotoInput);
+} else {
+  bindProfilePhotoInput();
+}
 
 // Expose compatibility globals for other scripts that referenced the functions
 window.uploadPendingProfilePhotoShared = uploadPendingProfilePhoto;
