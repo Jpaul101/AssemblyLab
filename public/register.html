@@ -1,90 +1,120 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Get Access - AssemblyLab</title>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/animations.css">
-
-<style>
-* { margin:0; padding:0; box-sizing:border-box; font-family:'Inter',sans-serif; }
-body {
-  background: radial-gradient(circle at 8% 12%, rgba(37, 99, 235, 0.16), transparent 36%),
-              radial-gradient(circle at 88% 18%, rgba(249, 115, 22, 0.13), transparent 34%),
-              linear-gradient(145deg, #eef2ff, #eff6ff 42%, #ffffff);
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
-}
-.content{display:flex;justify-content:center;align-items:center;flex:1;padding:24px;}
-.container{position:relative;display:flex;width:1000px;border-radius:24px;overflow:hidden;box-shadow:0 24px 60px rgba(30,64,175,0.16);background:white;animation:card-in 0.6s ease forwards;}
-.back-btn{position:absolute;top:18px;left:18px;z-index:2;display:inline-flex;align-items:center;gap:8px;padding:10px 15px;border-radius:999px;background:linear-gradient(135deg, rgba(255,255,255,0.92), rgba(239,246,255,0.92));border:1px solid rgba(37,99,235,0.14);color:#0f172a;text-decoration:none;font-size:13px;font-weight:600;box-shadow:0 12px 28px rgba(15,23,42,0.08);backdrop-filter:blur(10px);transition:transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease, color 0.2s ease;}
-.back-btn:hover{transform:translateY(-1px);border-color:#93c5fd;color:#2563eb;box-shadow:0 16px 32px rgba(37,99,235,0.12);}
-
-.left{flex:1;background:linear-gradient(135deg,#6366f1,#4f46e5);color:white;padding:60px;display:flex;flex-direction:column;justify-content:center;}
-.left h1{font-size:38px;margin:20px 0;}
-.left p{opacity:0.9;line-height:1.6;}
-.circle-group{display:flex;margin-top:30px;gap:10px;}
-.circle{width:14px;height:14px;border-radius:50%;background:#bfdbfe;}
-.circle:nth-child(2){background:#93c5fd;}
-.circle:nth-child(3){background:#60a5fa;}
-
-.info-card{flex:1;padding:60px;display:flex;flex-direction:column;justify-content:center;animation:slide-left 0.6s ease 0.1s forwards;opacity:0;}
-.info-card h2{font-size:28px;margin-bottom:8px;}
-.sub{color:#64748b;margin-bottom:24px;}
-
-.steps{list-style:none;display:flex;flex-direction:column;gap:14px;margin-bottom:28px;}
-.steps li{display:flex;gap:12px;align-items:flex-start;font-size:14px;color:#334155;line-height:1.55;}
-.step-num{flex-shrink:0;width:28px;height:28px;border-radius:50%;background:#eef2ff;color:#4f46e5;font-weight:700;font-size:13px;display:grid;place-items:center;}
-
-.note{background:#fffbeb;border:1px solid #fde68a;border-radius:12px;padding:12px 14px;font-size:13px;color:#92400e;line-height:1.5;margin-bottom:24px;}
-
-.login-link-btn{display:inline-block;width:fit-content;padding:13px 28px;border:none;border-radius:999px;background:linear-gradient(135deg,#6366f1,#4f46e5);color:white;font-weight:600;cursor:pointer;text-decoration:none;transition:opacity 0.2s ease;}
-.login-link-btn:hover{opacity:0.92;}
-
-@media (max-width: 860px) {
-  .container{flex-direction:column;width:100%;}
-  .left{padding:36px 28px;}
-  .left h1{font-size:26px;}
-  .info-card{padding:36px 28px;}
-}
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Get Access - AssemblyLab</title>
+  <meta name="description" content="Learn how your institution provisions access to AssemblyLab and where to get help with your account.">
+  <meta name="theme-color" content="#060d1b">
+  <link rel="icon" href="favicon.ico" sizes="any">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/landingpage.css">
+  <link rel="stylesheet" href="css/register.css">
 </head>
 
 <body>
-<div class="content">
-  <div class="container">
-    <a class="back-btn" href="landingPage.html" aria-label="Back">&lt;</a>
+  <script>
+    try {
+      if (localStorage.getItem('dashboardTheme') === 'dark') {
+        document.body.classList.add('dark-mode');
+      }
+    } catch (e) {}
+  </script>
 
-    <div class="left">
-      <div>🚀</div>
-      <h1>Get access to AssemblyLab.</h1>
-      <p>The unified workspace where students collaborate and teachers lead with cutting-edge digital tools.</p>
-      <div class="circle-group">
-        <div class="circle"></div><div class="circle"></div><div class="circle"></div>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header access-header">
+    <a class="brand" href="landingPage.html">
+      <img src="assets/images/assemblylab-logo.png" width="30" height="30" alt="" decoding="async">
+      <span>AssemblyLab</span>
+    </a>
+    <nav class="access-nav" aria-label="Access page navigation">
+      <a class="home-link" href="landingPage.html">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg>
+        <span>Back to home</span>
+      </a>
+      <a class="btn primary sm" href="login.html">Log in</a>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="access-hero">
+      <div class="access-hero-inner shell">
+        <div class="access-hero-copy">
+          <span class="access-badge"><i aria-hidden="true"></i> Institution-provisioned access</span>
+          <h1>Get access to <span>AssemblyLab</span></h1>
+          <p class="access-lede">AssemblyLab accounts are created through your school or institution. Once your administrator adds you to the class roster, your sign-in details are sent directly to your email.</p>
+          <div class="access-actions">
+            <a class="btn primary" href="login.html">Log in to your class <span class="arrow" aria-hidden="true">&rarr;</span></a>
+            <a class="btn on-dark" href="emulator.html">Try the emulator</a>
+          </div>
+          <div class="access-meta" aria-label="Access details">
+            <span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>No public registration form</span>
+            <span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>Emulator access needs no account</span>
+          </div>
+        </div>
+
+        <aside class="provision-panel" aria-label="Account provisioning summary">
+          <div class="provision-bar"><i></i><i></i><i></i><span>account-access.txt</span></div>
+          <div class="provision-body">
+            <p class="panel-label">Provisioning sequence</p>
+            <ol class="provision-list">
+              <li><span class="provision-number">01</span><span><strong>Roster imported</strong><small>Your administrator adds the class list.</small></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></li>
+              <li><span class="provision-number">02</span><span><strong>Account created</strong><small>Your student or teacher role is assigned.</small></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></li>
+              <li><span class="provision-number">03</span><span><strong>Credentials delivered</strong><small>Sign-in details arrive in your inbox.</small></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></li>
+            </ol>
+          </div>
+          <div class="provision-foot"><span>ACCESS POLICY</span><strong><i aria-hidden="true"></i> Administrator managed</strong></div>
+        </aside>
       </div>
+    </section>
+
+    <section class="access-process" aria-labelledby="processTitle">
+      <div class="shell">
+        <div class="section-head">
+          <p class="eyebrow">How access works</p>
+          <h2 id="processTitle">From the class roster to your dashboard</h2>
+          <p>You do not need to submit an application. Your institution handles the account setup for you.</p>
+        </div>
+        <div class="access-steps">
+          <article class="access-step">
+            <div class="step-icon" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M19 8v6M22 11h-6"></path></svg></div>
+            <span class="step-index">Step 01</span><h3>Your administrator adds you</h3><p>The registrar's class roster is imported and your student or teacher access is assigned.</p>
+          </article>
+          <article class="access-step">
+            <div class="step-icon" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"></rect><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path></svg></div>
+            <span class="step-index">Step 02</span><h3>Check your school email</h3><p>The system sends your email address and temporary credentials after your account is created.</p>
+          </article>
+          <article class="access-step">
+            <div class="step-icon" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path><path d="M12 15v3"></path></svg></div>
+            <span class="step-index">Step 03</span><h3>Sign in and start learning</h3><p>Use those credentials to open your dashboard, assigned lessons, quizzes, and results.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="access-help" aria-labelledby="helpTitle">
+      <div class="access-help-inner shell">
+        <div class="help-icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M9.1 9a3 3 0 1 1 5.83 1c0 2-3 2-3 4"></path><path d="M12 18h.01"></path></svg></div>
+        <div><p class="eyebrow">Credential support</p><h2 id="helpTitle">Already on the roster but no email?</h2><p>Contact your instructor or administrator. They can confirm your account and resend your sign-in details.</p></div>
+        <a class="btn secondary" href="login.html">Go to sign in <span class="arrow" aria-hidden="true">&rarr;</span></a>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="shell">
+      <div class="footer-grid">
+        <div><a class="footer-brand" href="landingPage.html"><img src="assets/images/assemblylab-logo.png" width="28" height="28" alt="" decoding="async"><span>AssemblyLab</span></a><p>A browser-based 8086 assembly workspace for microprocessor coursework.</p></div>
+        <div><h4>Platform</h4><ul><li><a href="emulator.html">Emulator</a></li><li><a href="home.html">Lessons</a></li><li><a href="landingPage.html#features">Features</a></li></ul></div>
+        <div><h4>Access</h4><ul><li><a href="login.html">Log in</a></li><li><a href="register.html" aria-current="page">How to get access</a></li><li><a href="landingPage.html#about">About</a></li></ul></div>
+      </div>
+      <div class="footer-base"><span>&copy; 2026 AssemblyLab. All rights reserved.</span><span>Accounts are provisioned by your institution.</span></div>
     </div>
+  </footer>
 
-    <div class="info-card">
-      <h2>Accounts are provisioned</h2>
-      <p class="sub">AssemblyLab does not offer self-registration</p>
-
-      <ul class="steps">
-        <li><span class="step-num">1</span><span>Your administrator imports the class roster from the registrar.</span></li>
-        <li><span class="step-num">2</span><span>The system creates your account and emails you your credentials.</span></li>
-        <li><span class="step-num">3</span><span>Sign in with the email and password you received.</span></li>
-      </ul>
-
-      <p class="note">Already in the roster but haven't received your credentials? Contact your instructor or administrator — they can resend your account details.</p>
-
-      <a class="login-link-btn" href="login.html">Go to Sign In</a>
-    </div>
-
-  </div>
-</div>
-
-<script src="js/page-transitions.js"></script>
-
+  <script src="js/page-transitions.js"></script>
 </body>
 </html>

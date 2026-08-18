@@ -1,0 +1,15 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "assemblylab-static",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "-e",
+        "const e=require('express');const a=e();a.use(e.static('public'));a.listen(process.env.PORT||4173,()=>console.log('static preview on '+(process.env.PORT||4173)));"
+      ],
+      "port": 4173,
+      "autoPort": true
+    }
+  ]
+}
