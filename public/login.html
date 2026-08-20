@@ -106,24 +106,6 @@ body{
 .login-btn:focus-visible,.back-btn:focus-visible,.toggle-eye:focus-visible{outline:3px solid #bfdbfe;outline-offset:2px;}
 .access-note{margin-top:15px;color:#94a3b8;text-align:center;font-size:11px;line-height:1.5;}
 
-.role-modal{position:fixed;inset:0;background:rgba(15,23,42,0.64);display:flex;justify-content:center;align-items:center;padding:20px;opacity:0;pointer-events:none;transition:opacity 0.3s ease;z-index:1000;}
-.role-modal.show{opacity:1;pointer-events:all;}
-.role-modal-content{position:relative;width:min(360px,100%);padding:36px 30px;border-radius:16px;background:#fff;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,0.15);transform:translateY(-20px);transition:transform 0.3s ease;}
-.role-modal.show .role-modal-content{transform:translateY(0);}
-.role-modal-content h3{margin-bottom:8px;}
-.role-modal-content p{color:#64748b;font-size:14px;line-height:1.5;}
-.close-modal{position:absolute;top:12px;right:16px;color:#64748b;font-size:24px;cursor:pointer;transition:color 0.2s ease;}
-.close-modal:hover{color:#111827;}
-.role-buttons{display:flex;gap:12px;margin-top:18px;}
-.role-btn{flex:1;padding:12px;border:0;border-radius:10px;color:#fff;font-weight:600;cursor:pointer;transition:opacity 0.2s ease;}
-.role-btn.student{background:#1e3a8a;}
-.role-btn.professor{background:#ea580c;}
-.role-btn:hover{opacity:0.9;}
-.loading-spinner{width:24px;height:24px;margin:15px auto 0;border:4px solid #f3f3f3;border-top-color:#2563eb;border-radius:50%;animation:spin 1s linear infinite;}
-.loading-spinner.hidden{display:none;}
-.error-msg{margin-top:6px;color:#dc2626;font-size:13px;}
-@keyframes spin{to{transform:rotate(360deg);}}
-
 @media (max-width:520px){
   .content{padding:12px;}
   .container{border-radius:16px;}
@@ -134,7 +116,6 @@ body{
   .input-group{margin-bottom:12px;}
   .extra{margin-bottom:13px;}
   .access-note{margin-top:13px;}
-  .role-buttons{flex-direction:column;}
 }
 
 @media (max-width:360px){
@@ -182,32 +163,6 @@ body{
     </div>
   </section>
 </main>
-
-<div id="roleModal" class="role-modal">
-  <div class="role-modal-content">
-    <span id="closeRoleModal" class="close-modal">&times;</span>
-    <h3>Select Your Role</h3>
-    <p>This is your first login. Please select your role:</p>
-    <div id="roleError" class="error-msg"></div>
-    <div class="role-buttons">
-      <button id="studentRoleBtn" class="role-btn student">Student</button>
-      <button id="professorRoleBtn" class="role-btn professor">Teacher</button>
-    </div>
-    <div id="roleLoading" class="loading-spinner hidden"></div>
-  </div>
-</div>
-
-<div id="dualRoleModal" class="role-modal">
-  <div class="role-modal-content">
-    <span id="closeDualRoleModal" class="close-modal">&times;</span>
-    <h3>Choose Your Dashboard</h3>
-    <p>You have both Student and Teacher access. Which dashboard would you like to use?</p>
-    <div class="role-buttons">
-      <button id="dualRoleStudentBtn" class="role-btn student">Student Dashboard</button>
-      <button id="dualRoleTeacherBtn" class="role-btn professor">Teacher Dashboard</button>
-    </div>
-  </div>
-</div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.29.0/dist/umd/supabase.min.js"></script>
 <script src="supabase-config.js"></script>

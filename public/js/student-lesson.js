@@ -1456,9 +1456,16 @@
     }
 
     const userData = profile;
-    const role = String(userData.role || "student").toLowerCase();
-    if (role !== "student") {
-      window.location.href = (role === "professor" || role === "teacher") ? "professor-dashboard.html" : "landingPage.html";
+    var role = String(userData.role || "student").trim().toLowerCase();
+    var activeWorkspace = String(localStorage.getItem("assemblyLabActiveWorkspace") || "student").trim().toLowerCase();
+    var isApprovedTeacher = (role === "professor" || role === "teacher") && userData.approved !== false;
+    // Keep student features available while an administrator reviews the request.
+    if (activeWorkspace === "professor" && isApprovedTeacher) {
+      window.location.href = "professor-dashboard.html";
+      return;
+    }
+    if (role !== "student" && role !== "teacher_pending" && !isApprovedTeacher) {
+      window.location.href = "landingPage.html";
       return;
     }
 

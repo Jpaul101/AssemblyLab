@@ -8,10 +8,7 @@
     <link rel="stylesheet" href="css/dashboard.css">
     <link rel="stylesheet" href="css/shared-sidebar.css">
     <link rel="stylesheet" href="css/loading.css">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-    <style>
-        * { font-family: 'Inter', sans-serif; }
-
+    <style media="not all">
         /* Wait for the first async quiz render before starting shared reveals. */
         .quiz-page:not(.quiz-page-ready) .reveal {
             animation: none;
@@ -548,6 +545,7 @@
             color: var(--muted) !important;
         }
     </style>
+    <link rel="stylesheet" href="css/student-quiz-dashboard.css">
 </head>
 <body class="dashboard student-theme quiz-page" data-role="student">
     <!-- Logout confirmation modal -->
@@ -565,75 +563,85 @@
     <div class="student-app emulator-app sidebar-collapsed">
         <div id="sharedSidebarMount" data-active-page="quiz" style="display: contents;"></div>
 
-        <main class="student-main">
-            <!-- ── Hero Panel ── -->
-            <section class="hero-panel reveal">
-                <div class="hero-inner">
-                    <div class="hero-badge">
-                        <span class="badge-primary">ASSESSMENT HUB</span>
-                        <span class="badge-count" id="quizCountBadge">3 Available</span>
-                    </div>
+        <main class="student-main dashboard-main dashboard-v2 quiz-dashboard-main">
+            <section class="dashboard-heading hero-panel reveal delay-1">
+                <div>
+                    <p class="eyebrow">Student workspace</p>
                     <h1>Quiz Center</h1>
-                    <p class="hero-copy">Test your understanding of 8086 assembly with curated quizzes designed to reinforce key concepts and track your progress.</p>
-                    <div class="stats-mini">
-                        <div class="stat-mini-item"><div class="stat-mini-value">3</div><div class="stat-mini-label">Quizzes Taken</div></div>
-                        <div class="stat-mini-item"><div class="stat-mini-value">82%</div><div class="stat-mini-label">Avg. Score</div></div>
-                        <div class="stat-mini-item"><div class="stat-mini-value">95%</div><div class="stat-mini-label">Best Score</div></div>
-                        <div class="stat-mini-item"><div class="stat-mini-value">37</div><div class="stat-mini-label">Questions</div></div>
-                    </div>
+                    <p class="dashboard-subtitle">Take published assessments, join private quizzes, and review your recent results.</p>
+                </div>
+                <div class="dashboard-heading-actions">
+                    <span class="quiz-availability-pill"><i class="fa-solid fa-clipboard-check" aria-hidden="true"></i><span id="quizCountBadge">Loading...</span></span>
                 </div>
             </section>
 
-            <!-- ── Join Quiz Section ── -->
-            <section class="join-section reveal delay-1">
-                <div class="join-info">
-                    <h3><i class="fa-solid fa-key" style="color:var(--accent);margin-right:6px;"></i> Join a Quiz</h3>
-                    <p>Use the code shared by your teacher to start a graded quiz.</p>
+            <section class="dashboard-metric-grid quiz-metric-grid reveal delay-2" aria-label="Quiz overview">
+                <article class="dashboard-metric">
+                    <div class="metric-icon metric-icon-blue"><i class="fa-solid fa-clipboard-list" aria-hidden="true"></i></div>
+                    <div><p>Available quizzes</p><h2 id="availableQuizStat">0</h2><span>Published and ready to take</span></div>
+                </article>
+                <article class="dashboard-metric">
+                    <div class="metric-icon metric-icon-green"><i class="fa-solid fa-key" aria-hidden="true"></i></div>
+                    <div><p>Private access</p><h2>Code</h2><span>Join an assigned assessment</span></div>
+                </article>
+                <article class="dashboard-metric">
+                    <div class="metric-icon metric-icon-amber"><i class="fa-solid fa-chart-line" aria-hidden="true"></i></div>
+                    <div><p>Learning record</p><h2>Saved</h2><span>Review recent quiz results</span></div>
+                </article>
+            </section>
+
+            <section class="dashboard-panel quiz-join-panel reveal delay-2">
+                <div class="dashboard-panel-head">
+                    <div><p class="panel-kicker">Private assessment</p><h2>Join with a code</h2></div>
+                    <i class="fa-solid fa-key panel-head-icon" aria-hidden="true"></i>
                 </div>
                 <div class="join-controls">
                     <div class="input-wrap">
-                        <i class="fa-solid fa-key input-icon"></i>
-                        <input id="quizCodeInput" type="text" placeholder="ENTER JOIN CODE" maxlength="12" />
+                        <i class="fa-solid fa-key input-icon" aria-hidden="true"></i>
+                        <input id="quizCodeInput" type="text" placeholder="Enter join code" maxlength="12" aria-label="Quiz join code" />
                     </div>
                     <button id="heroJoinBtn" class="join-btn inactive" type="button">
-                        <i class="fa-solid fa-arrow-right-to-bracket"></i> Join
+                        <i class="fa-solid fa-arrow-right-to-bracket" aria-hidden="true"></i> Join quiz
                     </button>
                 </div>
-                <p class="hero-join-hint" style="width:100%;">Tip: paste an invite code and press Enter to join instantly.</p>
+                <p class="hero-join-hint">Paste the code from your teacher, then press Enter.</p>
             </section>
 
-            <!-- ── Quiz List Toolbar ── -->
-            <div class="toolbar reveal delay-1">
-                <div class="search-wrap">
-                    <i class="fa-solid fa-magnifying-glass search-icon"></i>
-                    <input id="quizSearchInput" type="text" placeholder="Search quizzes...">
+            <section class="quiz-library-section reveal delay-2" aria-labelledby="availableQuizzesTitle">
+                <div class="quiz-list-meta dashboard-panel-head">
+                    <div><p class="panel-kicker">Assessments</p><h2 id="availableQuizzesTitle">Available quizzes</h2></div>
+                    <p id="quizListCount" aria-live="polite">Loading quizzes...</p>
                 </div>
-                <select id="difficultyFilter">
-                    <option value="all">All Difficulties</option>
-                    <option value="Easy">Easy</option>
-                    <option value="Medium">Medium</option>
-                    <option value="Hard">Hard</option>
-                </select>
-                <button id="refreshQuizzesBtn" class="ghost-btn"><i class="fa-solid fa-rotate"></i> Refresh</button>
-            </div>
+                <div class="toolbar">
+                    <div class="search-wrap">
+                        <i class="fa-solid fa-magnifying-glass search-icon" aria-hidden="true"></i>
+                        <input id="quizSearchInput" type="search" placeholder="Search quizzes" aria-label="Search quizzes">
+                    </div>
+                    <label class="sr-only" for="difficultyFilter">Filter by difficulty</label>
+                    <select id="difficultyFilter" aria-label="Filter by difficulty">
+                        <option value="all">All difficulties</option>
+                        <option value="Easy">Easy</option>
+                        <option value="Medium">Medium</option>
+                        <option value="Hard">Hard</option>
+                    </select>
+                    <button id="refreshQuizzesBtn" class="ghost-btn" type="button" title="Reload available quizzes" aria-label="Reload available quizzes"><i class="fa-solid fa-rotate" aria-hidden="true"></i><span>Refresh</span></button>
+                </div>
 
-            <!-- ── Quiz Grid ── -->
-            <div id="quizGridContainer" class="quiz-grid reveal delay-1">
-                <!-- Quiz cards rendered by JS -->
-            </div>
+                <div id="quizGridContainer" class="quiz-grid">
+                    <!-- Quiz cards rendered by JS -->
+                </div>
 
-            <!-- ── Empty State ── -->
-            <div id="emptyState" class="empty-state hidden reveal delay-1">
-                <div class="empty-icon">📭</div>
-                <h3 id="emptyStateTitle">No Quizzes Available</h3>
-                <p id="emptyStateDesc">Your professors haven't assigned any quizzes yet. Check back later or ask your instructor to create one.</p>
-                <button id="clearSearchBtn" class="clear-btn hidden">Clear Search</button>
-            </div>
+                <div id="emptyState" class="empty-state hidden">
+                    <div class="empty-icon"><i class="fa-regular fa-folder-open" aria-hidden="true"></i></div>
+                    <h3 id="emptyStateTitle">No Quizzes Available</h3>
+                    <p id="emptyStateDesc">Your professors haven't assigned any quizzes yet. Check back later or ask your instructor to create one.</p>
+                    <button id="clearSearchBtn" class="clear-btn hidden" type="button">Clear filters</button>
+                </div>
+            </section>
 
-            <!-- ── Past Quiz Results ── -->
-            <section class="past-results-section reveal delay-2">
-                <div class="section-header">
-                    <h3><i class="fa-solid fa-clock-rotate-left" style="color:var(--muted);margin-right:6px;"></i> Past Quiz Results</h3>
+            <section class="dashboard-panel past-results-section reveal delay-2">
+                <div class="dashboard-panel-head section-header">
+                    <div><p class="panel-kicker">Latest work</p><h2>Past quiz results</h2></div>
                     <span id="pastResultsCount">0 records</span>
                 </div>
                 <div id="pastResultsList" class="results-list" aria-live="polite">
@@ -664,7 +672,7 @@
             let quizData = [];
 
             const difficultyColors = { easy: '#22c55e', medium: '#eab308', hard: '#ef4444' };
-            const difficultyMap = { easy: '🟢 Easy', medium: '🟡 Medium', hard: '🔴 Hard' };
+            const difficultyMap = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
 
             function esc(value) {
                 return String(value == null ? '' : value)
@@ -679,6 +687,9 @@
             const emptyTitle = document.getElementById('emptyStateTitle');
             const emptyDesc = document.getElementById('emptyStateDesc');
             const clearBtn = document.getElementById('clearSearchBtn');
+            const quizListCount = document.getElementById('quizListCount');
+            const quizCountBadge = document.getElementById('quizCountBadge');
+            const availableQuizStat = document.getElementById('availableQuizStat');
 
             function revealQuizPage() {
                 // Start the page reveal after async quiz content has settled so the
@@ -692,7 +703,11 @@
 
             async function loadQuizzes() {
                 try {
-                    if (!window.supabase) return;
+                    if (!window.supabase) {
+                        if (quizCountBadge) quizCountBadge.textContent = 'Unavailable';
+                        renderQuizzes();
+                        return;
+                    }
                     const { data, error } = await window.supabase
                         .from('quizzes')
                         .select('id, title, description, type, difficulty, "durationMinutes", questions, share_code, dueAt, publishDueAt')
@@ -722,6 +737,8 @@
                             shareCode: row.share_code || ''
                         };
                     });
+                    if (quizCountBadge) quizCountBadge.textContent = quizData.length + ' Available';
+                    if (availableQuizStat) availableQuizStat.textContent = String(quizData.length);
                     renderQuizzes();
                 } finally {
                     revealQuizPage();
@@ -733,10 +750,14 @@
                 const diff = diffFilter.value ? String(diffFilter.value).toLowerCase() : 'all';
 
                 const filtered = quizData.filter(q => {
-                    const matchSearch = q.title.toLowerCase().includes(search);
+                    const matchSearch = q.title.toLowerCase().includes(search) || q.description.toLowerCase().includes(search);
                     const matchDiff = diff === 'all' || q.difficulty === diff;
                     return matchSearch && matchDiff;
                 });
+
+                if (quizListCount) {
+                    quizListCount.textContent = filtered.length + ' of ' + quizData.length + ' quiz' + (quizData.length === 1 ? '' : 'zes');
+                }
 
                 if (filtered.length === 0) {
                     container.innerHTML = '';
@@ -755,17 +776,15 @@
 
                 emptyState.classList.add('hidden');
                 container.innerHTML = filtered.map(q => {
-                    const badge = difficultyMap[q.difficulty] || '🟡 Medium';
+                    const badge = difficultyMap[q.difficulty] || 'Medium';
                     const startHref = q.shareCode
                         ? 'quiz-take.html?code=' + encodeURIComponent(q.shareCode)
                         : '#';
                     return `
-                    <div class="quiz-card" data-id="${esc(q.id)}"
-                         onmouseenter="this.style.borderColor='${q.color}50';this.style.boxShadow='var(--lift)'"
-                         onmouseleave="this.style.borderColor='var(--border)';this.style.boxShadow='none'">
+                    <article class="quiz-card" data-id="${esc(q.id)}">
                         <div class="accent-bar" style="background:linear-gradient(90deg, ${q.color}, transparent);opacity:0.6;"></div>
                         <div class="card-header">
-                            <div class="card-icon" style="background:${q.color}20;">📝</div>
+                            <div class="card-icon" style="background:${q.color}20;"><i class="fa-solid fa-clipboard-list" aria-hidden="true"></i></div>
                             <span class="difficulty-badge ${esc(q.difficulty)}">${badge}</span>
                         </div>
                         <h3>${esc(q.title)}</h3>
@@ -774,11 +793,18 @@
                             <span><i class="fa-regular fa-circle-question"></i> ${q.questions} questions</span>
                             <span><i class="fa-regular fa-clock"></i> ${q.timeMinutes} min</span>
                         </div>
-                        <button class="start-btn" style="--quiz-color:${q.color};" ${q.shareCode ? `onclick="window.location.href='${startHref}'"` : 'disabled title="No join code yet"'}>
-                            Start Quiz <i class="fa-solid fa-arrow-right" style="font-size:12px;"></i>
+                        <button class="start-btn" style="--quiz-color:${q.color};" data-start-href="${esc(startHref)}" ${q.shareCode ? '' : 'disabled title="No join code yet"'}>
+                            ${q.shareCode ? 'Start quiz' : 'Unavailable'} <i class="fa-solid fa-arrow-right" style="font-size:12px;" aria-hidden="true"></i>
                         </button>
-                    </div>
+                    </article>
                 `}).join('');
+
+                container.querySelectorAll('.start-btn[data-start-href]').forEach(function (button) {
+                    button.addEventListener('click', function () {
+                        const href = button.getAttribute('data-start-href');
+                        if (href && href !== '#') window.location.href = href;
+                    });
+                });
             }
 
             searchInput.addEventListener('input', renderQuizzes);

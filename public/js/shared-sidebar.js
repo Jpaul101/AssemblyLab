@@ -19,18 +19,57 @@
     _sp.defer = true;
     document.head.appendChild(_sp);
   }
-  function getCurrentRole() {
-    // First check the body's data-role attribute (most reliable for current page)
-    const bodyRole = (document.body && document.body.getAttribute("data-role")) || "";
-    if (bodyRole) {
-      return bodyRole.toLowerCase();
-    }
 
-    // Then check localStorage as fallback
-    const storedRole = (localStorage.getItem("userRole") || "").toLowerCase();
-    if (storedRole) {
-      return storedRole;
-    }
+  function normalizeRole(value) {
+    return String(value || '').trim().toLowerCase();
+  }
+
+  function isApprovedTeacherRole(value) {
+    var role = normalizeRole(value);
+    return role === 'professor' || role === 'teacher';
+  }
+
+  function getDatabaseRole() {
+    return normalizeRole(localStorage.getItem('userRole') || sessionStorage.getItem('cachedRole') || 'student');
+  }
+
+  function getActiveWorkspace(databaseRole) {
+    var dbRole = normalizeRole(databaseRole || getDatabaseRole());
+    if (!isApprovedTeacherRole(dbRole)) return 'student';
+    return localStorage.getItem('assemblyLabActiveWorkspace') === 'student' ? 'student' : 'professor';
+  }
+
+  function switchWorkspace(workspace) {
+    var dbRole = getDatabaseRole();
+    if (!isApprovedTeacherRole(dbRole)) return;
+    var next = workspace === 'student' ? 'student' : 'professor';
+    localStorage.setItem('assemblyLabActiveWorkspace', next);
+    window.location.href = next === 'student' ? 'student-dashboard.html' : 'professor-dashboard.html';
+  }
+
+  window.AssemblyLabWorkspace = {
+    getDatabaseRole: getDatabaseRole,
+    getActive: getActiveWorkspace,
+    isApprovedTeacher: isApprovedTeacherRole,
+    canAccessStudent: function (role) {
+      var value = normalizeRole(role);
+      return value === 'student' || value === 'teacher_pending'
+        || (isApprovedTeacherRole(value) && getActiveWorkspace(value) === 'student');
+    },
+    canAccessTeacher: function (role) {
+      return isApprovedTeacherRole(role) && getActiveWorkspace(role) === 'professor';
+    },
+    switchTo: switchWorkspace
+  };
+  window.switchAssemblyLabWorkspace = switchWorkspace;
+
+  function getCurrentRole() {
+    const storedRole = getDatabaseRole();
+    if (isApprovedTeacherRole(storedRole)) return getActiveWorkspace(storedRole);
+
+    const bodyRole = (document.body && document.body.getAttribute("data-role")) || "";
+    if (bodyRole) return bodyRole.toLowerCase();
+    if (storedRole) return storedRole;
 
     // Finally check cached profile
     const cachedRole = sessionStorage.getItem("cachedRole");
@@ -70,6 +109,8 @@
     const activePage = getActivePage();
     const role = getCurrentRole();
 const isProfessor = role === "professor" || role === "teacher";
+    const databaseRole = getDatabaseRole();
+    const canSwitchWorkspace = isApprovedTeacherRole(databaseRole);
     const brandSub = isProfessor ? "Professor workspace" : "Student workspace";
 
     const links = isProfessor
@@ -123,6 +164,9 @@ const isProfessor = role === "professor" || role === "teacher";
       '        <i class="fa-regular fa-user"></i>',
       '        <span>Edit profile</span>',
       '      </button>',
+      canSwitchWorkspace
+        ? '      <button type="button" class="profile-menu-item" onclick="switchAssemblyLabWorkspace(\'' + (isProfessor ? 'student' : 'professor') + '\')"><i class="fa-solid fa-repeat"></i><span>Switch to ' + (isProfessor ? 'student' : 'teacher') + ' workspace</span></button>'
+        : '',
       '      <button type="button" id="themeMenuTrigger" class="profile-menu-item profile-menu-parent" onclick="toggleThemeOptions(event)">',
       '        <i class="fa-regular fa-moon"></i>',
       '        <span>Theme</span>',

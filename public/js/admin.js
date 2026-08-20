@@ -295,9 +295,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         let failCount = 0;
 
         for (const uid of selectedUids) {
+          const decidedAt = new Date().toISOString();
           const updateData = action === 'approve'
-            ? { role: 'professor', approved: true, approved_at: new Date().toISOString(), rejected: false }
-            : { role: 'student', rejected: true, rejected_at: new Date().toISOString(), approved: false };
+            ? { role: 'professor', approved: true, approved_at: decidedAt, rejected: false, rejected_at: null }
+            : { role: 'student', rejected: true, rejected_at: decidedAt, approved: false, approved_at: null };
 
           const { error } = await supabase
             .from('user_profiles')
@@ -319,6 +320,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         } else {
           showToast(actionLabel + 'ed ' + successCount + ', ' + failCount + ' failed.', 'error');
         }
+        await loadTeachers();
+        await loadStudentCount();
       }
     );
   }
@@ -331,7 +334,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       .filter(u => u.approved === true || u.rejected === true)
       .map(u => {
         const isApproved = u.approved === true;
-        const actionDate = isApproved ? u.approvedAt : u.rejectedAt;
+        const actionDate = isApproved ? u.approved_at : u.rejected_at;
         return {
           uid: u.id || u.uid,
           firstname: u.firstname || '',
@@ -394,7 +397,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           <div class="queue-info">
             <p class="queue-name">${escapeHtml(u.firstname || '')} ${escapeHtml(u.lastname || '')}</p>
             <p class="queue-email">${escapeHtml(u.email || '')}</p>
-            <p class="queue-meta"><span class="status-chip pending">Pending</span> Submitted ${formatDate(u.createdAt)}</p>
+            <p class="queue-meta"><span class="status-chip pending">Pending</span> Submitted ${formatDate(u.role_requested_at || u.created_at)}</p>
           </div>
         </div>
         <div class="queue-actions">
@@ -457,7 +460,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         role: 'professor',
         approved: true,
         approved_at: new Date().toISOString(),
-        rejected: false
+        rejected: false,
+        rejected_at: null
       })
       .eq('id', uid);
 
@@ -465,6 +469,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       showToast('Failed to approve: ' + error.message, 'error');
     } else {
       showToast('Teacher approved successfully.', 'success');
+      await loadTeachers();
+      await loadStudentCount();
     }
   }
 
@@ -476,7 +482,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         role: 'student',
         rejected: true,
         rejected_at: new Date().toISOString(),
-        approved: false
+        approved: false,
+        approved_at: null
       })
       .eq('id', uid);
 
@@ -484,6 +491,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       showToast('Failed to reject: ' + error.message, 'error');
     } else {
       showToast('Teacher rejected.', 'success');
+      await loadTeachers();
+      await loadStudentCount();
     }
   }
 
@@ -848,7 +857,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       event: '*',
       schema: 'public',
       table: 'user_profiles',
-      filter: 'role=in.(professor,teacher_pending)'
     }, (payload) => {
       loadTeachers();
     })
@@ -856,11 +864,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // === Load teachers ===
   async function loadTeachers() {
-    // Get both approved teachers AND pending teacher requests
+    // Include rejected requests after their role is returned to student.
     const { data: teachers, error } = await supabase
       .from('user_profiles')
       .select('*')
-      .in('role', ['professor', 'teacher_pending']);
+      .or('role.in.(professor,teacher,teacher_pending),rejected.eq.true');
 
     if (error) {
       console.error('Error loading teachers:', error);

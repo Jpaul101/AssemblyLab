@@ -114,53 +114,6 @@ async function getUserProfile(userId) {
 }
 
 /* ========================= */
-/* DUAL ROLE SELECTION MODAL */
-/* ========================= */
-/**
- * Shows a modal for users whose database role is "professor"/"teacher",
- * allowing them to choose whether to sign in as Student or Teacher.
- */
-function showDualRoleModal(dbRole, approved) {
-    const modal = document.getElementById("dualRoleModal");
-    if (!modal) {
-        // Fallback: if modal doesn't exist, just use the role directly
-        redirectUser(dbRole, approved);
-        return;
-    }
-
-    // Show the modal
-    modal.classList.add("show");
-
-    // Wire up Student button
-    const studentBtn = document.getElementById("dualRoleStudentBtn");
-    if (studentBtn) {
-        studentBtn.onclick = function () {
-            localStorage.setItem("selectedLoginRole", "student");
-            modal.classList.remove("show");
-            redirectUser("student", true);
-        };
-    }
-
-    // Wire up Teacher button
-    const teacherBtn = document.getElementById("dualRoleTeacherBtn");
-    if (teacherBtn) {
-        teacherBtn.onclick = function () {
-            localStorage.setItem("selectedLoginRole", "teacher");
-            modal.classList.remove("show");
-            redirectUser(dbRole, approved);
-        };
-    }
-
-    // Close modal button
-    const closeBtn = document.getElementById("closeDualRoleModal");
-    if (closeBtn) {
-        closeBtn.onclick = function () {
-            modal.classList.remove("show");
-        };
-    }
-}
-
-/* ========================= */
 /* REGISTER FUNCTION */
 /* ========================= */
 function registerUser() {
@@ -221,15 +174,9 @@ function loginUser() {
             
             console.log("Login: profile role:", role);
 
-            // If the user has a teacher/professor role (approved teacher),
-            // show a modal letting them choose Student or Teacher dashboard
+            // Route directly according to the database role. Approved teachers
+            // can switch workspaces later from the shared profile menu.
             const normalizedRole = String(role || "").trim().toLowerCase();
-            if (normalizedRole === "professor" || normalizedRole === "teacher") {
-                console.log("Login: user has teacher role, showing role selection modal");
-                showDualRoleModal(role, approved);
-                return;
-            }
-
             // If the user has a pending teacher request, treat them as student for login
             // (their role stays "teacher_pending" while admin reviews, but they can still use student features)
             if (normalizedRole === "teacher_pending") {
@@ -273,44 +220,29 @@ function signInWithGoogle() {
 /* REDIRECT BASED ON ROLE */
 /* ========================= */
 function redirectUser(role, approved) {
-    // Check if user selected a specific login role (for dual-role users)
-    const selectedLoginRole = localStorage.getItem("selectedLoginRole");
-    
-    // Clear the temporary selection so it doesn't persist across sessions
-    localStorage.removeItem("selectedLoginRole");
-
-    // Determine the effective role to use for localStorage and redirect
-    const effectiveRole = (selectedLoginRole === "student") ? "student" : (String(role || "").trim().toLowerCase());
     const normalizedRole = String(role || "").trim().toLowerCase();
-
-    // Store the effective role in localStorage so dashboards can reference it
-    localStorage.setItem("userRole", effectiveRole);
-
-    console.log("redirectUser: navigating to", effectiveRole, "dashboard (db role:", normalizedRole, ")");
-
-    // If user explicitly chose "student" from the dual role modal, honor that
-    if (selectedLoginRole === "student") {
-        console.log("redirectUser: redirecting to student-dashboard.html (user chose student role)");
-        window.location.href = "student-dashboard.html";
-        return;
-    }
+    localStorage.removeItem("selectedLoginRole");
+    localStorage.setItem("userRole", normalizedRole || "student");
 
     if (normalizedRole === "student" || normalizedRole === "teacher_pending") {
-        console.log("redirectUser: redirecting to student-dashboard.html");
+        localStorage.setItem("assemblyLabActiveWorkspace", "student");
         window.location.href = "student-dashboard.html";
         return;
     }
 
     if (normalizedRole === "professor" || normalizedRole === "teacher") {
         if (approved === false) {
+            localStorage.setItem("assemblyLabActiveWorkspace", "student");
             window.location.href = "teacher-pending.html";
             return;
         }
+        localStorage.setItem("assemblyLabActiveWorkspace", "professor");
         window.location.href = "professor-dashboard.html";
         return;
     }
 
     if (normalizedRole === "admin") {
+        localStorage.removeItem("assemblyLabActiveWorkspace");
         window.location.href = "admin-dashboard.html";
         return;
     }
@@ -379,14 +311,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 // Get role and approved status from profile
                 const role = profile.role || "student";
                 const approved = profile.approved !== false;
-
-                // If the user has a teacher/professor role, show the dual-role modal
                 const normalizedRole = String(role || "").trim().toLowerCase();
-                if (normalizedRole === "professor" || normalizedRole === "teacher") {
-                    console.log("Session check: user has teacher role, showing role selection modal");
-                    showDualRoleModal(role, approved);
-                    return;
-                }
 
                 // If user has pending teacher request, redirect as student
                 if (normalizedRole === "teacher_pending") {

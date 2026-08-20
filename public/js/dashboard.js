@@ -725,12 +725,14 @@ async function initDashboard() {
       profilePhotoPreviewUrl: ""
     };
 
-    // Show appropriate fallback based on role (use page role for initial display)
-    const welcomeFallback = (verifiedRole === "professor" || verifiedRole === "teacher") ? "Professor" : "Student";
+    // Dashboard content follows the selected workspace, while the cached
+    // profile continues to preserve the user's database role.
+    const isProfessorWorkspace = pageRole === "professor" || pageRole === "teacher";
+    const welcomeFallback = isProfessorWorkspace ? "Professor" : "Student";
     setText("welcomeName", "Welcome back, " + (currentDashboardUser.firstname || welcomeFallback));
     syncProfileUI(currentDashboardUser);
 
-    if (verifiedRole === "professor" || verifiedRole === "teacher") {
+    if (isProfessorWorkspace) {
       setText("welcomeLine", "Create and publish quizzes, track submissions, complete manual reviews, and use results to guide your next lesson.");
     }
 
@@ -766,12 +768,27 @@ async function initDashboard() {
 
     writeDashboardProfileCache(currentDashboardUser);
     localStorage.setItem("userRole", role);
+    const activeWorkspace = String(localStorage.getItem("assemblyLabActiveWorkspace") || "").trim().toLowerCase();
 
-    // Role matches the expected page type (professor/teacher can access professor-dashboard, student can access student-dashboard)
-    // teacher_pending is treated as student for dashboard access purposes
-    const effectiveRole = (role === "teacher_pending") ? "student" : role;
-    if (expectedRole && effectiveRole !== expectedRole && !((expectedRole === "professor" || expectedRole === "teacher") && isProfessorRole(role))) {
-      window.location.href = roleRoute(effectiveRole);
+    // Resolve the dashboard target once from the database role and the
+    // selected workspace. Do not let the database role override a deliberate
+    // student-workspace selection for an approved teacher.
+    const isApprovedTeacher = isProfessorRole(role) && profileData.approved !== false;
+    const effectiveWorkspace = isApprovedTeacher
+      ? (activeWorkspace === "student" ? "student" : "professor")
+      : "student";
+    const targetDashboard = effectiveWorkspace === "professor"
+      ? "professor-dashboard.html"
+      : "student-dashboard.html";
+    const currentDashboard = expectedRole === "professor"
+      ? "professor-dashboard.html"
+      : "student-dashboard.html";
+
+    if (currentDashboard !== targetDashboard) {
+      if (isApprovedTeacher) {
+        localStorage.setItem("assemblyLabActiveWorkspace", effectiveWorkspace);
+      }
+      window.location.href = targetDashboard;
       return;
     }
 
@@ -786,7 +803,7 @@ async function initDashboard() {
       };
     }
 
-    if (role === "professor" || role === "teacher") {
+    if (isProfessorWorkspace) {
       loadProfessorStats(user.id, supabaseClient).catch(function (error) {
         console.error("Dashboard: unable to load professor data", error);
         renderProfessorDashboard({ quizzes: [], attempts: [] });

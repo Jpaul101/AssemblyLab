@@ -425,8 +425,16 @@
     }
 
     const role = String(userData.role || "student").toLowerCase();
-if (role !== "student") {
-      window.location.href = (role === "professor" || role === "teacher") ? "professor-dashboard.html" : "landingPage.html";
+    // Pending requests and approved teachers using the student workspace can
+    // continue to use the student lesson hub.
+    var activeWorkspace = String(localStorage.getItem("assemblyLabActiveWorkspace") || "student").trim().toLowerCase();
+    var isApprovedTeacher = (role === "professor" || role === "teacher") && userData.approved !== false;
+    if (activeWorkspace === "professor" && isApprovedTeacher) {
+      window.location.href = "professor-dashboard.html";
+      return;
+    }
+    if (role !== "student" && role !== "teacher_pending" && !isApprovedTeacher) {
+      window.location.href = "landingPage.html";
       return;
     }
 

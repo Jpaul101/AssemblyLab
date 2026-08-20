@@ -2123,9 +2123,21 @@
     }
 
     const userData = profile;
-    const role = String(userData.role || "student").toLowerCase();
-    if (role !== "student") {
-      window.location.href = (role === "professor" || role === "teacher") ? "professor-dashboard.html" : "landingPage.html";
+    const role = String(userData.role || "student").trim().toLowerCase();
+    const activeWorkspace = String(
+      localStorage.getItem("assemblyLabActiveWorkspace") || "student"
+    ).trim().toLowerCase();
+    const isApprovedTeacher = (role === "professor" || role === "teacher") && userData.approved !== false;
+
+    // Pending requests and approved teachers using the student workspace may
+    // take quizzes. Only an explicitly selected teacher workspace is blocked.
+    if (activeWorkspace === "professor" && isApprovedTeacher) {
+      window.location.href = "professor-dashboard.html";
+      return;
+    }
+
+    if (role !== "student" && role !== "teacher_pending" && !isApprovedTeacher) {
+      window.location.href = "landingPage.html";
       return;
     }
 
