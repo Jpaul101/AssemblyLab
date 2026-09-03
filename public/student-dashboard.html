@@ -34,53 +34,42 @@
             <h1 id="welcomeName">Welcome back, Student</h1>
             <p id="welcomeLine" class="dashboard-subtitle">Pick up where you left off and keep building your 8086 skills.</p>
           </div>
-          <div class="dashboard-heading-actions">
-            <a href="studentLesson.html" class="dashboard-btn dashboard-btn-secondary"><i class="fa-solid fa-book-open-reader"></i> Browse lessons</a>
-            <a href="studentQuiz.html" class="dashboard-btn dashboard-btn-primary"><i class="fa-solid fa-arrow-right"></i> Continue learning</a>
-          </div>
+          <span class="hero-pill"><i class="fa-solid fa-hourglass-half"></i> <span id="heroPill">Loading…</span></span>
         </section>
 
         <section class="dashboard-metric-grid reveal delay-2" aria-label="Learning snapshot">
-          <article class="dashboard-metric">
+          <a class="dashboard-metric" href="studentLesson.html" aria-label="Lessons completed — open lesson hub">
             <div class="metric-icon metric-icon-blue"><i class="fa-solid fa-book-open"></i></div>
-            <div><p>Lessons completed</p><h2 id="stat1">--</h2><span id="studentStat1Hint">Loading progress...</span></div>
-          </article>
-          <article class="dashboard-metric">
+            <div><p>Lessons completed</p><p class="metric-value" id="stat1"><span class="skel skel-num" aria-hidden="true"></span></p><span id="studentStat1Hint">Loading progress...</span></div>
+          </a>
+          <a class="dashboard-metric" href="pastResults.html" aria-label="Quiz average — open past results">
             <div class="metric-icon metric-icon-green"><i class="fa-solid fa-chart-line"></i></div>
-            <div><p>Quiz average</p><h2 id="stat2">--</h2><span id="studentStat2Hint">Loading results...</span></div>
-          </article>
-          <article class="dashboard-metric">
-            <div class="metric-icon metric-icon-amber"><i class="fa-solid fa-list-check"></i></div>
-            <div><p>Quiz attempts</p><h2 id="stat3">--</h2><span id="studentStat3Hint">Loading activity...</span></div>
-          </article>
+            <div><p>Quiz average</p><p class="metric-value" id="stat2"><span class="skel skel-num" aria-hidden="true"></span></p><span id="studentStat2Hint">Loading results...</span></div>
+          </a>
+          <a class="dashboard-metric" href="studentLesson.html" id="stat3Card" aria-label="Lessons in progress — resume learning">
+            <div class="metric-icon metric-icon-amber"><i class="fa-solid fa-circle-play"></i></div>
+            <div><p>Lessons in progress</p><p class="metric-value" id="stat3"><span class="skel skel-num" aria-hidden="true"></span></p><span id="studentStat3Hint">Loading activity...</span></div>
+          </a>
         </section>
 
         <section class="dashboard-content-grid student-dashboard-content reveal delay-2">
           <article class="dashboard-panel dashboard-panel-featured">
             <div class="dashboard-panel-head"><div><p class="panel-kicker">Pick up where you left off</p><h2>Continue learning</h2></div><i class="fa-solid fa-forward-step panel-head-icon"></i></div>
-            <div id="studentContinueCard" class="continue-card dashboard-empty-state"><i class="fa-solid fa-compass"></i><div><strong>Loading your next lesson...</strong><span>Your recent lesson progress will appear here.</span></div></div>
+            <div id="studentContinueCard" class="continue-card"><div class="skel-row"><span class="skel skel-ic" aria-hidden="true"></span><span class="skel skel-ln" aria-hidden="true"></span></div><span class="sr-only">Loading your next lesson...</span></div>
           </article>
 
           <article class="dashboard-panel">
-            <div class="dashboard-panel-head"><div><p class="panel-kicker">Latest work</p><h2>Recent quiz results</h2></div><a href="studentQuiz.html" class="panel-link">View all</a></div>
-            <div id="studentRecentResults" class="dashboard-list"><div class="dashboard-empty-state"><i class="fa-regular fa-clipboard"></i><span>Loading your results...</span></div></div>
+            <div class="dashboard-panel-head"><div><p class="panel-kicker">Latest work</p><h2>Activity feed</h2></div><a href="pastResults.html" class="panel-link">View all</a></div>
+            <div id="studentLatestWork" class="dashboard-list" aria-live="polite">
+              <div class="skel-row"><span class="skel skel-ic" aria-hidden="true"></span><span class="skel skel-ln" aria-hidden="true"></span></div>
+              <div class="skel-row"><span class="skel skel-ic" aria-hidden="true"></span><span class="skel skel-ln" aria-hidden="true"></span></div>
+              <div class="skel-row"><span class="skel skel-ic" aria-hidden="true"></span><span class="skel skel-ln" aria-hidden="true"></span></div>
+            </div>
           </article>
 
           <article class="dashboard-panel">
             <div class="dashboard-panel-head"><div><p class="panel-kicker">Your plan</p><h2>Next steps</h2></div></div>
-            <ul id="studentNextSteps" class="dashboard-action-list"><li><i class="fa-solid fa-circle-notch fa-spin"></i><span>Preparing recommendations...</span></li></ul>
-          </article>
-
-          <article class="dashboard-panel">
-            <div class="dashboard-panel-head"><div><p class="panel-kicker">Account activity</p><h2>Recent activity</h2></div></div>
-            <div id="studentRecentActivity" class="dashboard-list"><div class="dashboard-empty-state"><i class="fa-regular fa-clock"></i><span>Loading recent activity...</span></div></div>
-          </article>
-
-          <article class="dashboard-panel dashboard-panel-muted student-role-panel">
-            <div class="dashboard-panel-head"><div><p class="panel-kicker">Optional</p><h2>Become a teacher</h2></div><i class="fas fa-chalkboard-user panel-head-icon"></i></div>
-            <p>Manage classes, create assessments, and review student progress.</p>
-            <button id="submitTeacherRequestBtn" class="dashboard-btn dashboard-btn-secondary" type="button"><i class="fa-solid fa-paper-plane"></i> Submit role request</button>
-            <div id="requestStatusMessage" class="request-status-msg hidden"></div>
+            <ul id="studentNextSteps" class="dashboard-action-list"><li><span class="skel skel-ln" aria-hidden="true"></span></li><li><span class="skel skel-ln" aria-hidden="true"></span></li></ul>
           </article>
         </section>
     </main>

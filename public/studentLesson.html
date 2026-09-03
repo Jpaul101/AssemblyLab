@@ -11,82 +11,55 @@
   <style>
     * { font-family: 'Inter', sans-serif; }
 
-    .student-main { padding: 16px 20px; max-width: 1200px; margin: 0 auto; }
+    .student-main { padding: 16px 20px; width: 100%; margin: 0; }
 
     .hero-panel {
-      background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #312e81 100%);
-      border: 1px solid var(--border);
-      border-radius: 20px;
-      padding: 2.5rem;
-      margin-bottom: 1.5rem;
-      position: relative;
-      overflow: hidden;
-      color: #f1f5f9;
-    }
-    .hero-panel::before {
-      content: '';
-      position: absolute;
-      top: -50%;
-      right: -5%;
-      width: 350px;
-      height: 350px;
-      border-radius: 50%;
-      background: radial-gradient(circle, rgba(99,102,241,0.12), transparent 70%);
-      pointer-events: none;
-    }
-    .hero-panel::after {
-      content: '';
-      position: absolute;
-      bottom: -20%;
-      left: -10%;
-      width: 200px;
-      height: 200px;
-      border-radius: 50%;
-      background: radial-gradient(circle, rgba(59,130,246,0.1), transparent 70%);
-      pointer-events: none;
-    }
-    .hero-dots {
-      position: absolute;
-      top: 20px;
-      right: 60px;
       display: flex;
-      gap: 6px;
-      opacity: 0.3;
-      pointer-events: none;
-    }
-    .hero-dots span { display: block; border-radius: 50%; background: #6366f1; }
-    .hero-inner { position: relative; z-index: 1; }
-
-    .hero-badge {
-      display: inline-flex;
       align-items: center;
-      gap: 0.5rem;
-      margin-bottom: 0.75rem;
+      justify-content: space-between;
+      gap: 20px;
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 50%, #2563eb 100%);
+      border: none;
+      border-radius: 14px;
+      padding: 24px 28px;
+      margin-bottom: 1.5rem;
+      color: #fff;
+      box-shadow: 0 10px 25px rgba(37, 99, 235, 0.2);
     }
-    .hero-badge .badge-primary {
-      background: linear-gradient(135deg, #6366f1, #8b5cf6);
-      border-radius: 8px;
-      padding: 6px 10px;
-      font-size: 0.7rem;
-      font-weight: 700; color: white; letter-spacing: 0.5px;
-    }
-    .hero-badge .badge-tag {
-      background: rgba(99,102,241,0.15);
-      border-radius: 999px; padding: 4px 10px;
-      font-size: 0.7rem; font-weight: 600; color: #818cf8;
+    .hero-inner { min-width: 0; }
+    .hero-panel .eyebrow {
+      margin: 0;
+      color: #93c5fd;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
     }
     .hero-panel h1 {
-      font-size: 1.75rem; font-weight: 800; margin: 0 0 0.5rem;
-      background: linear-gradient(135deg, #f1f5f9, #a5b4fc);
-      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+      margin: 6px 0 8px;
+      font-size: clamp(20px, 3.5vw, 28px);
+      font-weight: 800;
+      line-height: 1.2;
+      letter-spacing: 0;
+      color: #fff;
     }
-    .hero-copy { color: #94a3b8; font-size: 0.9rem; margin: 0; max-width: 520px; }
-
-    .stats-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
-    .stat-chip {
-      display: inline-flex; align-items: center; gap: 6px;
-      font-size: 0.75rem; font-weight: 700; border-radius: 999px;
-      padding: 6px 12px; background: rgba(59,130,246,0.1); color: #60a5fa;
+    .hero-copy { color: #cbd5e1; font-size: 13px; line-height: 1.4; margin: 0; max-width: 650px; }
+    .hero-pill {
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 12px;
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+    @media (max-width: 640px) {
+      .hero-panel { flex-direction: column; align-items: flex-start; }
     }
 
     .join-section {
@@ -129,7 +102,7 @@
 
     .pinned-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 1.25rem 1.5rem; margin-bottom: 1.5rem; display: none; gap: 1rem; align-items: center; justify-content: space-between; flex-wrap: wrap; }
     .pinned-card.is-visible { display: flex; }
-    .pinned-card .pinned-label { font-size: 0.75rem; color: #818cf8; font-weight: 600; margin-bottom: 4px; }
+    .pinned-card .pinned-label { font-size: 0.75rem; color: #93c5fd; font-weight: 600; margin-bottom: 4px; }
     .pinned-card .pinned-title { margin: 0; font-size: 1.05rem; font-weight: 700; color: var(--ink); }
     .pinned-card .pinned-meta { margin: 2px 0 0; font-size: 0.8rem; color: var(--muted); }
     .pinned-card .resume-btn { padding: 12px 20px; border: none; border-radius: 10px; background: linear-gradient(135deg, var(--accent), var(--accent-deep)); color: white; font-weight: 700; font-size: 0.85rem; cursor: pointer; transition: all 0.2s ease; white-space: nowrap; }
@@ -147,21 +120,20 @@
     .library-toolbar input::placeholder { color: var(--muted); }
     .library-toolbar select { padding: 10px 14px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); font-size: 0.85rem; cursor: pointer; outline: none; }
     .library-list { display: grid; gap: 10px; }
-    .library-card { display: flex; align-items: center; gap: 1rem; padding: 1rem; border-radius: 12px; background: color-mix(in srgb, var(--surface) 96%, var(--ink)); border: 1px solid var(--border); cursor: pointer; transition: all 0.2s ease; }
-    .library-card:hover { border-color: color-mix(in srgb, var(--accent) 50%, transparent); background: color-mix(in srgb, var(--surface) 92%, var(--accent)); transform: translateX(4px); }
-    .library-card .card-icon { width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.3rem; flex-shrink: 0; }
-    .library-card .card-body { flex: 1; min-width: 0; }
-    .library-card .card-title { font-size: 0.95rem; font-weight: 600; color: var(--ink); margin-bottom: 6px; }
-    .library-card .card-meta { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
-    .progress-track { flex: 1 1 120px; height: 6px; border-radius: 999px; background: color-mix(in srgb, var(--border) 60%, transparent); overflow: hidden; }
-    .progress-fill { height: 100%; border-radius: 999px; transition: width 0.5s ease; }
-    .progress-fill.completed { background: linear-gradient(90deg, #22c55e, #16a34a); }
-    .progress-fill.in-progress { background: linear-gradient(90deg, var(--accent), #6366f1); }
-    .progress-pct { font-size: 0.75rem; font-weight: 700; white-space: nowrap; }
-    .status-pill { padding: 2px 8px; border-radius: 999px; font-size: 0.65rem; font-weight: 700; white-space: nowrap; }
-    .status-pill.completed { background: rgba(34,197,94,0.12); color: #22c55e; }
-    .status-pill.in-progress { background: rgba(234,179,8,0.12); color: #eab308; }
-    .library-card .card-arrow { color: var(--muted); font-size: 0.85rem; flex-shrink: 0; }
+    /* Vertical card matching the real hub renderer (library-top/title/
+       badges/track/meta). One card system — no horizontal mock variant. */
+    .library-card { display: grid; gap: 10px; padding: 1rem 1.1rem; border-radius: 12px; background: color-mix(in srgb, var(--surface) 96%, var(--ink)); border: 1px solid var(--border); transition: border-color 0.2s ease, background-color 0.2s ease, transform 0.2s ease; }
+    .library-card:hover { border-color: color-mix(in srgb, var(--accent) 50%, transparent); background: color-mix(in srgb, var(--surface) 92%, var(--accent)); transform: translateY(-2px); }
+    .library-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .library-title { margin: 0; font-size: 0.95rem; font-weight: 700; color: var(--ink); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .library-top .ghost-btn { flex-shrink: 0; }
+    .library-badges { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .library-badge { padding: 2px 10px; border-radius: 999px; font-size: 0.68rem; font-weight: 700; white-space: nowrap; background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); }
+    .library-badge.complete { background: rgba(34,197,94,0.12); color: #22c55e; }
+    .library-badge.progress { background: rgba(234,179,8,0.12); color: #b36b00; }
+    .library-progress-track { height: 6px; border-radius: 999px; background: color-mix(in srgb, var(--border) 60%, transparent); overflow: hidden; }
+    .library-progress-fill { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--accent), #60a5fa); transition: width 0.5s ease; }
+    .library-meta { margin: 0; font-size: 0.75rem; color: var(--muted); }
 
     .empty-state { padding: 2.5rem 2rem; text-align: center; }
     .empty-state .empty-icon { width: 72px; height: 72px; border-radius: 50%; background: color-mix(in srgb, var(--accent) 10%, transparent); display: flex; align-items: center; justify-content: center; font-size: 1.75rem; margin: 0 auto 1rem; }
@@ -192,16 +164,13 @@
 
     <main class="student-main">
       <section class="hero-panel reveal">
-        <div class="hero-dots">
-          <span style="width:8px;height:8px;"></span>
-          <span style="width:12px;height:12px;"></span>
-          <span style="width:6px;height:6px;"></span>
-        </div>
         <div class="hero-inner">
-          <div class="hero-badge">
-            <span class="badge-primary">LEARNING HUB</span>
-            
+          <p class="eyebrow">Learning hub</p>
+          <h1>Your lessons, all in one place</h1>
+          <p class="hero-copy">Join lessons with a class code and pick up where you left off.</p>
         </div>
+        <span class="hero-pill"><i class="fa-solid fa-hourglass-half"></i> <span id="heroPill">Loading…</span></span>
+      </section>
       </section>
 
       <section class="join-section reveal delay-1">
@@ -212,9 +181,9 @@
         <div class="join-controls">
           <div class="input-wrap">
             <i class="fa-solid fa-key input-icon"></i>
-            <input id="lessonCodeInput" type="text" placeholder="ENTER CODE (E.G. AB12CD)" maxlength="6">
+            <input id="lessonCodeInput" type="text" placeholder="ENTER CODE (E.G. AB12CD)" maxlength="6" aria-label="Lesson code" autocomplete="off" spellcheck="false">
           </div>
-          <button id="joinLessonBtn" class="join-btn inactive" type="button">
+          <button id="joinLessonBtn" class="join-btn inactive" type="button" disabled>
             <i class="fa-solid fa-arrow-right-to-bracket"></i> Join Lesson
           </button>
         </div>
@@ -224,30 +193,30 @@
       <section id="pinnedContinueCard" class="pinned-card reveal delay-1">
         <div>
           <div class="pinned-label"><i class="fa-solid fa-rotate-left" style="margin-right:4px;"></i> Continue where you left off</div>
-          <h3 id="pinnedContinueTitle" class="pinned-title">Introduction to 8086 Registers</h3>
-          <p id="pinnedContinueMeta" class="pinned-meta">75% complete · Last activity 2 days ago</p>
+          <h3 id="pinnedContinueTitle" class="pinned-title">—</h3>
+          <p id="pinnedContinueMeta" class="pinned-meta"></p>
         </div>
         <button id="pinnedContinueBtn" class="resume-btn" type="button">
           <i class="fa-solid fa-play" style="margin-right:6px;"></i> Resume Lesson
         </button>
       </section>
 
-      <section class="highlights-grid reveal delay-1">
+      <section class="highlights-grid reveal delay-1" aria-label="Learning highlights">
         <div class="highlight-card">
-          <div class="hl-header"><span class="hl-label">Lessons Completed</span><span class="hl-icon">✅</span></div>
-          <div class="hl-value" style="color:#22c55e;">2</div>
+          <div class="hl-header"><span class="hl-label">Lessons Joined</span><span class="hl-icon" style="color:var(--accent);"><i class="fa-solid fa-book-open"></i></span></div>
+          <div class="hl-value" id="hlJoined" style="color:var(--accent);">—</div>
         </div>
         <div class="highlight-card">
-          <div class="hl-header"><span class="hl-label">Current Streak</span><span class="hl-icon">🔥</span></div>
-          <div class="hl-value" style="color:#f97316;">5 days</div>
+          <div class="hl-header"><span class="hl-label">Completed</span><span class="hl-icon" style="color:#22c55e;"><i class="fa-solid fa-circle-check"></i></span></div>
+          <div class="hl-value" id="hlCompleted" style="color:#22c55e;">—</div>
         </div>
         <div class="highlight-card">
-          <div class="hl-header"><span class="hl-label">Total XP Earned</span><span class="hl-icon">⚡</span></div>
-          <div class="hl-value" style="color:#eab308;">340</div>
+          <div class="hl-header"><span class="hl-label">In Progress</span><span class="hl-icon" style="color:#eab308;"><i class="fa-solid fa-hourglass-half"></i></span></div>
+          <div class="hl-value" id="hlInProgress" style="color:#eab308;">—</div>
         </div>
         <div class="highlight-card">
-          <div class="hl-header"><span class="hl-label">Mastery Level</span><span class="hl-icon">🏅</span></div>
-          <div class="hl-value" style="color:var(--accent);">Novice</div>
+          <div class="hl-header"><span class="hl-label">Total XP Earned</span><span class="hl-icon" style="color:#8b5cf6;"><i class="fa-solid fa-bolt"></i></span></div>
+          <div class="hl-value" id="hlXp" style="color:#8b5cf6;">—</div>
         </div>
       </section>
 
@@ -260,16 +229,20 @@
           <button id="refreshLibraryBtn" class="ghost-btn" type="button"><i class="fa-solid fa-rotate"></i> Refresh</button>
         </div>
         <div class="library-toolbar">
-          <input id="librarySearchInput" type="search" placeholder="Search lesson title...">
-          <select id="libraryFilterSelect">
+          <input id="librarySearchInput" type="search" placeholder="Search lesson title..." aria-label="Search lessons by title">
+          <select id="libraryFilterSelect" aria-label="Filter lessons by status">
             <option value="all">All lessons</option>
             <option value="in-progress">In progress</option>
             <option value="completed">Completed</option>
           </select>
         </div>
-        <div id="assessmentLibraryList" class="library-list"></div>
+        <div id="assessmentLibraryList" class="library-list" aria-live="polite">
+          <div class="skel-row"><span class="skel skel-ic" aria-hidden="true"></span><span class="skel skel-ln" aria-hidden="true"></span></div>
+          <div class="skel-row"><span class="skel skel-ic" aria-hidden="true"></span><span class="skel skel-ln" aria-hidden="true"></span></div>
+          <div class="skel-row"><span class="skel skel-ic" aria-hidden="true"></span><span class="skel skel-ln" aria-hidden="true"></span></div>
+        </div>
         <div id="assessmentLibraryEmpty" class="empty-state hidden">
-          <div class="empty-icon">📖</div>
+          <div class="empty-icon"><i class="fa-solid fa-book-open"></i></div>
           <h4>No Lesson Attempts Yet</h4>
           <p>Join a lesson using a code from your teacher above to begin your learning journey.</p>
         </div>
@@ -283,74 +256,5 @@
   <script src="js/dashboard.js"></script>
   <script src="js/scroll-anim.js"></script>
   <script src="js/student-lesson-hub-supabase.js"></script>
-  <script>
-    (function() {
-      const lessonData = [
-        { id: 1, title: 'Introduction to 8086 Registers', progress: 75, status: 'In Progress', color: '#3b82f6', icon: '📘' },
-        { id: 2, title: 'Memory Segmentation', progress: 100, status: 'Completed', color: '#22c55e', icon: '📗' },
-        { id: 3, title: 'Data Transfer Instructions', progress: 30, status: 'In Progress', color: '#eab308', icon: '📙' },
-      ];
-
-      const list = document.getElementById('assessmentLibraryList');
-      const empty = document.getElementById('assessmentLibraryEmpty');
-      const searchInput = document.getElementById('librarySearchInput');
-      const filterSelect = document.getElementById('libraryFilterSelect');
-
-      function render() {
-        const search = (searchInput.value || '').toLowerCase();
-        const filter = filterSelect.value;
-        const filtered = lessonData.filter(l => {
-          const matchSearch = l.title.toLowerCase().includes(search);
-          const matchFilter = filter === 'all' 
-            || (filter === 'in-progress' && l.status === 'In Progress')
-            || (filter === 'completed' && l.status === 'Completed');
-          return matchSearch && matchFilter;
-        });
-        if (filtered.length === 0) { list.innerHTML = ''; empty.classList.remove('hidden'); return; }
-        empty.classList.add('hidden');
-        list.innerHTML = filtered.map(l => {
-          const isCompleted = l.status === 'Completed';
-          return `
-            <div class="library-card" data-id="${l.id}" onclick="window.location.href='lesson-take.html?id=${l.id}'">
-              <div class="card-icon" style="background:${l.color}15;">${l.icon}</div>
-              <div class="card-body">
-                <div class="card-title">${l.title}</div>
-                <div class="card-meta">
-                  <div class="progress-track">
-                    <div class="progress-fill ${isCompleted ? 'completed' : 'in-progress'}" style="width:${l.progress}%;"></div>
-                  </div>
-                  <span class="progress-pct" style="color:${isCompleted ? '#22c55e' : l.color};">${l.progress}%</span>
-                  <span class="status-pill ${isCompleted ? 'completed' : 'in-progress'}">${l.status}</span>
-                </div>
-              </div>
-              <span class="card-arrow"><i class="fa-solid fa-chevron-right"></i></span>
-            </div>
-          `;
-        }).join('');
-      }
-
-      searchInput.addEventListener('input', render);
-      filterSelect.addEventListener('change', render);
-      document.getElementById('refreshLibraryBtn').addEventListener('click', render);
-
-      const codeInput = document.getElementById('lessonCodeInput');
-      const joinBtn = document.getElementById('joinLessonBtn');
-      function updateJoinBtn() {
-        const code = (codeInput.value || '').replace(/[^A-Z0-9]/gi, '').toUpperCase().slice(0, 6);
-        codeInput.value = code;
-        if (code.length === 6) { joinBtn.className = 'join-btn active'; joinBtn.disabled = false; }
-        else { joinBtn.className = 'join-btn inactive'; joinBtn.disabled = true; }
-      }
-      codeInput.addEventListener('input', updateJoinBtn);
-      codeInput.addEventListener('keydown', function(e) { if (e.key === 'Enter' && !joinBtn.disabled) joinBtn.click(); });
-      joinBtn.addEventListener('click', function() { const code = codeInput.value; if (code.length === 6) window.location.href = `lesson-take.html?code=${code}`; });
-
-      document.getElementById('pinnedContinueCard').classList.add('is-visible');
-      document.getElementById('pinnedContinueBtn').addEventListener('click', function() { window.location.href = 'lesson-take.html?id=1'; });
-
-      render();
-      window.__lessonData = lessonData;
-    })();
-  </script>
 </body>
 </html>

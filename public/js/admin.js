@@ -17,6 +17,26 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   const supabase = window.supabase;
 
+  // === Theme toggle (uses shared dashboard.css dark-mode palette) ===
+  const themeToggle = document.getElementById('themeToggle');
+  function applyAdminTheme(theme) {
+    const dark = theme === 'dark';
+    document.body.classList.toggle('dark-mode', dark);
+    if (themeToggle) {
+      themeToggle.innerHTML = dark ? '<i class="fas fa-sun"></i>' : '<i class="fas fa-moon"></i>';
+      themeToggle.setAttribute('aria-label', dark ? 'Switch to light mode' : 'Switch to dark mode');
+      themeToggle.title = dark ? 'Switch to light mode' : 'Switch to dark mode';
+    }
+  }
+  let savedTheme = 'light';
+  try { savedTheme = localStorage.getItem('dashboardTheme') || 'light'; } catch (e) { /* storage unavailable */ }
+  applyAdminTheme(savedTheme);
+  themeToggle?.addEventListener('click', () => {
+    const next = document.body.classList.contains('dark-mode') ? 'light' : 'dark';
+    try { localStorage.setItem('dashboardTheme', next); } catch (e) { /* ignore */ }
+    applyAdminTheme(next);
+  });
+
   if (window.AssemblyLabAuth) {
     window.AssemblyLabAuth.watchForSignOut('login.html');
   }
@@ -27,6 +47,22 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (sessionError || !session) {
     window.location.href = 'login.html';
     return;
+  }
+
+  const GOVERNANCE_API = ((window.SUPABASE_CONFIG && window.SUPABASE_CONFIG.apiBase) || '') + '/api/admin-governance';
+
+  async function governanceRequest(body = null, query = '') {
+    const response = await fetch(GOVERNANCE_API + query, {
+      method: body ? 'POST' : 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + session.access_token
+      },
+      ...(body ? { body: JSON.stringify(body) } : {})
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.error || 'Governance request failed');
+    return payload;
   }
 
   // Get user profile and verify admin role
@@ -64,6 +100,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   const recentDecisionsBtn = document.getElementById('recentDecisionsBtn');
   const recentDecisionsDropdown = document.getElementById('recentDecisionsDropdown');
 
+  // Dashboard-3 panel: Recent Requests table
+  const recentRequestsBody = document.getElementById('recentRequestsBody');
+
   // Bulk action refs
   const bulkBar = document.getElementById('bulkBar');
   const selectAllCheck = document.getElementById('selectAllCheck');
@@ -93,8 +132,116 @@ document.addEventListener('DOMContentLoaded', async () => {
     const first = (userProfile.firstname || 'A')[0].toUpperCase();
     if (adminAvatar) adminAvatar.textContent = first;
     if (adminName) adminName.textContent = (userProfile.firstname || 'Admin') + ' ' + (userProfile.lastname || '');
+    const welcomeName = document.getElementById('welcomeName');
+    if (welcomeName) welcomeName.textContent = userProfile.firstname || 'Admin';
   }
   setAdminProfile(profile);
+
+  // === Admin sidebar (collapse rail on desktop, off-canvas drawer on mobile) ===
+  // Mirrors the student/teacher sidebar behaviour (js/dashboard.js) but is scoped to
+  // the admin shell. Desktop collapse persists to localStorage; on <=860px the same
+  // toggle opens/closes the off-canvas drawer + backdrop (admin-dashboard.css).
+  const adminShell = document.querySelector('.admin-shell');
+  const adminSidebarToggle = document.getElementById('sidebarToggle');
+  const adminSidebarToggleIcon = adminSidebarToggle && adminSidebarToggle.querySelector('i');
+  const ADMIN_SIDEBAR_KEY = 'adminSidebarCollapsed';
+  const adminMobileQuery = window.matchMedia('(max-width: 860px)');
+
+  function setAdminSidebarState(collapsed) {
+    if (!adminShell) return;
+    adminShell.classList.toggle('sidebar-collapsed', collapsed);
+    adminShell.classList.toggle('sidebar-expanded', !collapsed);
+    if (adminSidebarToggle && adminSidebarToggleIcon) {
+      adminSidebarToggle.setAttribute('aria-pressed', collapsed ? 'false' : 'true');
+      adminSidebarToggle.setAttribute('aria-label', collapsed ? 'Expand sidebar' : 'Collapse sidebar');
+      adminSidebarToggle.setAttribute('title', collapsed ? 'Expand sidebar' : 'Collapse sidebar');
+      adminSidebarToggleIcon.className = collapsed ? 'fas fa-angles-right' : 'fas fa-angles-left';
+    }
+    try { localStorage.setItem(ADMIN_SIDEBAR_KEY, collapsed ? 'true' : 'false'); } catch (e) { /* ignore */ }
+  }
+
+  function setAdminDrawerState(open) {
+    if (!adminShell) return;
+    // Drawer mode: the desktop collapsed/expanded rail is irrelevant on phones;
+    // drop its classes so the drawer always shows the full labels (brand + tabs).
+    if (adminMobileQuery.matches) {
+      adminShell.classList.remove('sidebar-collapsed', 'sidebar-expanded');
+    }
+    adminShell.classList.toggle('sidebar-open', open);
+    document.body.classList.toggle('admin-nav-open', open);
+    if (adminSidebarToggle && adminSidebarToggleIcon) {
+      adminSidebarToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+      adminSidebarToggle.setAttribute('aria-label', open ? 'Close navigation menu' : 'Open navigation menu');
+      adminSidebarToggle.setAttribute('title', open ? 'Close navigation menu' : 'Open navigation menu');
+      adminSidebarToggleIcon.className = open ? 'fas fa-xmark' : 'fas fa-bars';
+    }
+  }
+
+  // Mobile drawer backdrop (rendered once; shown only <=860px via CSS).
+  (function initAdminNavBackdrop() {
+    if (document.getElementById('adminNavBackdrop')) return;
+    const backdrop = document.createElement('div');
+    backdrop.id = 'adminNavBackdrop';
+    backdrop.className = 'admin-nav-backdrop';
+    backdrop.setAttribute('aria-hidden', 'true');
+    backdrop.addEventListener('click', function () { setAdminDrawerState(false); });
+    document.body.appendChild(backdrop);
+  })();
+
+  function initAdminSidebar() {
+    if (!adminShell || !adminSidebarToggle) return;
+
+    // Desktop: restore the persisted collapsed/expanded preference.
+    // Mobile: the rail is irrelevant — keep the drawer closed and show labels via .sidebar-open.
+    if (adminMobileQuery.matches) {
+      setAdminDrawerState(false);
+    } else {
+      let saved = null;
+      try { saved = localStorage.getItem(ADMIN_SIDEBAR_KEY); } catch (e) { /* ignore */ }
+      setAdminSidebarState(saved === 'true');
+    }
+
+    // One toggle button, two behaviours depending on viewport.
+    adminSidebarToggle.addEventListener('click', function (event) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (adminMobileQuery.matches) {
+        setAdminDrawerState(!adminShell.classList.contains('sidebar-open'));
+      } else {
+        setAdminSidebarState(!adminShell.classList.contains('sidebar-collapsed'));
+      }
+    });
+
+    // Tapping a section closes the drawer so the target is visible.
+    document.querySelectorAll('.main-tab').forEach(function (tab) {
+      tab.addEventListener('click', function () { setAdminDrawerState(false); });
+    });
+
+    // Escape closes the drawer.
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' || event.key === 'Esc') setAdminDrawerState(false);
+    });
+
+    // Crossing the 860px boundary drops the drawer state cleanly and re-applies
+    // the persisted desktop preference.
+    const onAdminViewportChange = function (event) {
+      if (event.matches) {
+        setAdminDrawerState(false);
+      } else {
+        setAdminDrawerState(false);
+        let saved = null;
+        try { saved = localStorage.getItem(ADMIN_SIDEBAR_KEY); } catch (err) { /* ignore */ }
+        setAdminSidebarState(saved === 'true');
+      }
+    };
+    if (typeof adminMobileQuery.addEventListener === 'function') {
+      adminMobileQuery.addEventListener('change', onAdminViewportChange);
+    } else if (typeof adminMobileQuery.addListener === 'function') {
+      adminMobileQuery.addListener(onAdminViewportChange);
+    }
+  }
+
+  initAdminSidebar();
 
   // === State ===
   let pendingUsersCache = [];
@@ -102,43 +249,121 @@ document.addEventListener('DOMContentLoaded', async () => {
   let selectedUids = new Set();
   let currentPage = 1;
   const PAGE_SIZE = 10;
+  const TEACHER_REFRESH_INTERVAL_MS = 15000;
+  let teacherLoadPromise = null;
+  let teacherReloadQueued = false;
+  let teacherRealtimeConnected = false;
+  let lastTeacherLoadAt = 0;
+  // Which queue tab is active: 'pending' | 'approved' | 'rejected'
+  let currentTab = 'pending';
 
   // === Toast System ===
-  function showToast(message, type, duration = 4000) {
+  // Supports an optional trailing action button, e.g. Undo:
+  //   showToast('Teacher rejected.', 'success', 6000, { label: 'Undo', onClick: fn })
+  function showToast(message, type, duration = 4000, action = null) {
     const container = document.getElementById('toastContainer');
     if (!container) return;
 
     const icons = { success: '✓', error: '✗', info: 'ℹ' };
     const toast = document.createElement('div');
     toast.className = 'toast toast-' + (type || 'info');
-    toast.innerHTML = '<span class="toast-icon">' + (icons[type] || icons.info) + '</span>' + escapeHtml(message);
-    container.appendChild(toast);
+    toast.innerHTML = '<span class="toast-icon">' + (icons[type] || icons.info) + '</span><span class="toast-msg">' + escapeHtml(message) + '</span>';
 
-    setTimeout(() => {
+    let exitTimer = null;
+    function exitToast() {
+      if (exitTimer) clearTimeout(exitTimer);
       toast.classList.add('toast-exit');
       setTimeout(() => toast.remove(), 300);
-    }, duration);
+    }
+
+    if (action && action.label) {
+      const actionBtn = document.createElement('button');
+      actionBtn.type = 'button';
+      actionBtn.className = 'toast-action';
+      actionBtn.textContent = action.label;
+      actionBtn.addEventListener('click', () => {
+        exitToast();
+        if (typeof action.onClick === 'function') action.onClick();
+      });
+      toast.appendChild(actionBtn);
+    }
+
+    container.appendChild(toast);
+    exitTimer = setTimeout(exitToast, duration);
   }
 
   // === Modal System ===
-  function showModal(title, body, confirmText, confirmClass, onConfirm) {
+  // options.showReason reveals an optional "reason" textarea; its value is
+  // passed as the first argument to onConfirm.
+  let lastFocusedElement = null;
+
+  function showModal(title, body, confirmText, confirmClass, onConfirm, options = {}) {
     if (!confirmModal) return;
+    lastFocusedElement = document.activeElement;
+
     modalTitle.textContent = title;
     modalBody.textContent = body;
+    modalBody.style.display = body ? '' : 'none';
     modalConfirmBtn.textContent = confirmText || 'Confirm';
     modalConfirmBtn.className = 'btn ' + (confirmClass || 'btn-approve');
+
+    const reasonWrap = document.getElementById('modalReasonWrap');
+    const reasonInput = document.getElementById('modalReasonInput');
+    if (reasonWrap && reasonInput) {
+      reasonWrap.classList.toggle('hidden', !options.showReason);
+      reasonInput.value = '';
+    }
+
     confirmModal.classList.remove('hidden');
+
+    const getFocusables = () => Array.from(confirmModal.querySelectorAll('button, [href], input, textarea, select'))
+      .filter(el => !el.closest('.hidden') && el.offsetParent !== null);
+
+    setTimeout(() => {
+      if (options.showReason && reasonInput && !reasonWrap.classList.contains('hidden')) {
+        reasonInput.focus();
+      } else {
+        modalCancelBtn.focus();
+      }
+    }, 30);
 
     function cleanup() {
       confirmModal.classList.add('hidden');
       modalConfirmBtn.onclick = null;
       modalCancelBtn.onclick = null;
+      confirmModal.onkeydown = null;
+      if (lastFocusedElement && typeof lastFocusedElement.focus === 'function') {
+        lastFocusedElement.focus();
+      }
+      lastFocusedElement = null;
     }
 
     modalCancelBtn.onclick = cleanup;
     modalConfirmBtn.onclick = () => {
+      const reason = (options.showReason && reasonInput) ? reasonInput.value.trim() : '';
       cleanup();
-      onConfirm();
+      onConfirm(reason);
+    };
+
+    // Focus trap + Escape to close
+    confirmModal.onkeydown = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        cleanup();
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      const focusables = getFocusables();
+      if (!focusables.length) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
     };
   }
 
@@ -175,6 +400,22 @@ document.addEventListener('DOMContentLoaded', async () => {
     return new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' }).format(date);
   }
 
+  // === Format relative time ("2h ago") ===
+  function formatDateRelative(value) {
+    if (!value) return 'Unknown date';
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return 'Unknown date';
+    const diffMs = Date.now() - date.getTime();
+    const mins = Math.floor(diffMs / 60000);
+    if (mins < 1) return 'just now';
+    if (mins < 60) return mins + 'm ago';
+    const hours = Math.floor(mins / 60);
+    if (hours < 24) return hours + 'h ago';
+    const days = Math.floor(hours / 24);
+    if (days < 7) return days + 'd ago';
+    return new Intl.DateTimeFormat('en-US', { dateStyle: 'medium' }).format(date);
+  }
+
   // === Update last synced ===
   function updateLastSynced() {
     if (!lastSyncedEl) return;
@@ -198,9 +439,11 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (sortMode === 'name') {
         return (a.firstname + ' ' + a.lastname).localeCompare(b.firstname + ' ' + b.lastname);
       }
-      const aTime = a.createdAt ? new Date(a.createdAt).getTime() : 0;
-      const bTime = b.createdAt ? new Date(b.createdAt).getTime() : 0;
-      return sortMode === 'oldest' ? aTime - bTime : bTime - aTime;
+      const aTime = a.role_requested_at || a.created_at;
+      const bTime = b.role_requested_at || b.created_at;
+      const aTimestamp = aTime ? new Date(aTime).getTime() : 0;
+      const bTimestamp = bTime ? new Date(bTime).getTime() : 0;
+      return sortMode === 'oldest' ? aTimestamp - bTimestamp : bTimestamp - aTimestamp;
     });
 
     return filtered;
@@ -236,6 +479,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   // === Bulk actions ===
   function updateBulkBar() {
     if (!bulkBar) return;
+    if (currentTab !== 'pending') {
+      bulkBar.classList.add('hidden');
+      if (selectAllCheck) selectAllCheck.checked = false;
+      return;
+    }
     const hasPending = pendingUsersCache.length > 0;
     bulkBar.classList.toggle('hidden', !hasPending);
     if (!hasPending) return;
@@ -270,6 +518,24 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (cb) cb.checked = selectedUids.has(uid);
   }
 
+  async function submitTeacherDecision(userIds, action, reason = '') {
+    const ids = Array.isArray(userIds) ? userIds : [userIds];
+    const API_URL = ((window.SUPABASE_CONFIG && window.SUPABASE_CONFIG.apiBase) || '') + '/api/decide-teacher';
+    const response = await fetch(API_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + session.access_token
+      },
+      body: JSON.stringify({ userIds: ids, action, reason })
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(result.error || 'Teacher decision failed (HTTP ' + response.status + ')');
+    }
+    return result;
+  }
+
   async function bulkAction(action) {
     if (selectedUids.size === 0) return;
 
@@ -289,27 +555,17 @@ document.addEventListener('DOMContentLoaded', async () => {
       'This will ' + action.toLowerCase() + ': ' + nameList,
       actionLabel + ' All',
       action === 'approve' ? 'btn-approve' : 'btn-reject',
-      async () => {
+      async (reason) => {
         showToast(actionLabel + 'ing ' + count + ' teacher' + (count > 1 ? 's' : '') + '...', 'info');
         let successCount = 0;
-        let failCount = 0;
-
-        for (const uid of selectedUids) {
-          const decidedAt = new Date().toISOString();
-          const updateData = action === 'approve'
-            ? { role: 'professor', approved: true, approved_at: decidedAt, rejected: false, rejected_at: null }
-            : { role: 'student', rejected: true, rejected_at: decidedAt, approved: false, approved_at: null };
-
-          const { error } = await supabase
-            .from('user_profiles')
-            .update(updateData)
-            .eq('id', uid);
-
-          if (error) {
-            failCount++;
-          } else {
-            successCount++;
-          }
+        let failCount = count;
+        try {
+          const result = await submitTeacherDecision([...selectedUids], action, reason);
+          successCount = result.succeeded?.length || 0;
+          failCount = result.failed?.length || 0;
+        } catch (error) {
+          showToast(actionLabel + ' failed: ' + error.message, 'error');
+          return;
         }
 
         selectedUids.clear();
@@ -322,7 +578,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
         await loadTeachers();
         await loadStudentCount();
-      }
+      },
+      action === 'reject' ? { showReason: true } : {}
     );
   }
 
@@ -364,7 +621,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       el.innerHTML = `
         <div class="recent-main">
           <p class="recent-name">${escapeHtml(item.firstname)} ${escapeHtml(item.lastname)}</p>
-          <p class="recent-sub">${escapeHtml(item.email)} · ${formatDate(item.actionDate)}</p>
+          <p class="recent-sub">${escapeHtml(item.email)} · ${formatDateRelative(item.actionDate)}</p>
         </div>
         <span class="decision-chip ${item.decision}">${item.decision}</span>
       `;
@@ -372,66 +629,125 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
 
-  // === Render pending teachers (paginated) ===
-  function renderPending(allPending) {
-    setPendingCount(allPending.length);
+  // === Render Recent Requests table (dashboard-3 "Recent tickets" analog) ===
+  function renderRecentRequests(users) {
+    if (!recentRequestsBody) return;
 
-    if (!allPending.length) {
-      pendingListEl.innerHTML = '<div class="queue-item queue-empty">No pending teacher requests right now.</div>';
+    const requests = users
+      .map(u => ({
+        name: ((u.firstname || '') + ' ' + (u.lastname || '')).trim() || 'Unnamed',
+        email: u.email || '',
+        status: u.approved === true ? 'approved' : (u.rejected === true ? 'rejected' : 'pending'),
+        submittedAt: u.role_requested_at || u.created_at || null
+      }))
+      .sort((a, b) => {
+        const aTime = a.submittedAt ? new Date(a.submittedAt).getTime() : 0;
+        const bTime = b.submittedAt ? new Date(b.submittedAt).getTime() : 0;
+        return bTime - aTime;
+      })
+      .slice(0, 8);
+
+    if (!requests.length) {
+      recentRequestsBody.innerHTML = '<tr><td colspan="4" class="table-empty"><i class="fas fa-inbox" aria-hidden="true"></i>No teacher requests yet.</td></tr>';
+      return;
+    }
+
+    recentRequestsBody.innerHTML = requests.map(r => {
+      const chipClass = r.status === 'pending' ? 'status-chip pending' : 'decision-chip ' + r.status;
+      return `
+        <tr>
+          <td class="request-name">${escapeHtml(r.name)}</td>
+          <td class="request-email">${escapeHtml(r.email)}</td>
+          <td class="cell-num">${escapeHtml(formatDateRelative(r.submittedAt))}</td>
+          <td class="cell-num"><span class="${chipClass}">${r.status}</span></td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  // === Render queue items for the active tab ===
+  function renderQueue(allItems) {
+    if (!allItems.length) {
+      const emptyMsg = currentTab === 'pending'
+        ? 'No pending teacher requests right now.'
+        : currentTab === 'approved'
+          ? 'No approved teachers yet.'
+          : 'No rejected requests.';
+      pendingListEl.innerHTML = '<div class="queue-item queue-empty">' + emptyMsg + '</div>';
       if (paginationBar) paginationBar.classList.add('hidden');
       return;
     }
 
-    const { pageItems, totalPages, total, start, end } = getPaginatedItems(allPending);
+    const { pageItems, totalPages, total } = getPaginatedItems(allItems);
 
     pendingListEl.innerHTML = '';
     pageItems.forEach((u, idx) => {
       const uid = u.id || u.uid;
+      const displayName = ((u.firstname || '') + ' ' + (u.lastname || '')).trim() || 'Unnamed';
+      const safeName = escapeHtml(displayName);
       const el = document.createElement('div');
       el.className = 'queue-item';
       el.style.animationDelay = (idx * 50) + 'ms';
       el.dataset.uid = uid;
-      el.innerHTML = `
+
+      if (currentTab === 'pending') {
+        el.innerHTML = `
         <div class="queue-left">
-          <input type="checkbox" class="queue-checkbox" data-uid="${uid}" ${selectedUids.has(uid) ? 'checked' : ''}>
+          <input type="checkbox" class="queue-checkbox" data-uid="${uid}" aria-label="Select ${safeName}" ${selectedUids.has(uid) ? 'checked' : ''}>
           <div class="queue-info">
-            <p class="queue-name">${escapeHtml(u.firstname || '')} ${escapeHtml(u.lastname || '')}</p>
+            <p class="queue-name">${safeName}</p>
             <p class="queue-email">${escapeHtml(u.email || '')}</p>
-            <p class="queue-meta"><span class="status-chip pending">Pending</span> Submitted ${formatDate(u.role_requested_at || u.created_at)}</p>
+            <p class="queue-meta"><span class="status-chip pending">Pending</span> Submitted ${formatDateRelative(u.role_requested_at || u.created_at)}</p>
           </div>
         </div>
         <div class="queue-actions">
-          <button class="btn btn-approve btn-sm" data-uid="${uid}">Approve</button>
-          <button class="btn btn-reject btn-sm" data-uid="${uid}">Reject</button>
+          <button class="btn btn-approve btn-sm" data-uid="${uid}"><i class="fas fa-check"></i> Approve</button>
+          <button class="btn btn-reject btn-sm" data-uid="${uid}"><i class="fas fa-times"></i> Reject</button>
         </div>
       `;
+      } else {
+        const isApproved = currentTab === 'approved';
+        const decidedAt = isApproved ? u.approved_at : u.rejected_at;
+        const note = u.decision_note ? escapeHtml(u.decision_note) : '';
+        el.innerHTML = `
+        <div class="queue-left">
+          <div class="queue-avatar" aria-hidden="true">${escapeHtml(displayName[0].toUpperCase())}</div>
+          <div class="queue-info">
+            <p class="queue-name">${safeName}</p>
+            <p class="queue-email">${escapeHtml(u.email || '')}</p>
+            <p class="queue-meta"><span class="status-chip ${isApproved ? 'approved' : 'rejected'}">${isApproved ? 'Approved' : 'Rejected'}</span> ${isApproved ? 'Approved' : 'Rejected'} ${formatDateRelative(decidedAt)}</p>
+            ${note ? '<p class="decision-note"><i class="fas fa-comment-dots"></i> ' + note + '</p>' : ''}
+          </div>
+        </div>
+        ${!isApproved ? `
+        <div class="queue-actions">
+          <button class="btn btn-approve btn-sm" data-approve-uid="${uid}" aria-label="Approve ${safeName}"><i class="fas fa-rotate-left"></i> Approve instead</button>
+        </div>` : ''}
+      `;
+      }
       pendingListEl.appendChild(el);
 
       // Wire checkbox
       const cb = el.querySelector('.queue-checkbox');
-      cb.onchange = () => toggleSelectOne(uid);
+      if (cb) cb.onchange = () => toggleSelectOne(uid);
     });
 
-    // Wire action buttons
-    pendingListEl.querySelectorAll('.btn-approve').forEach(b => {
-      b.onclick = () => {
-        const uid = b.dataset.uid;
-        const user = allPending.find(u => (u.id || u.uid) === uid);
-        const name = (user ? (user.firstname || '') + ' ' + (user.lastname || '') : 'this teacher').trim() || 'this teacher';
-        showModal('Approve Teacher?', 'Approve ' + name + ' as a teacher? They will gain immediate access.', 'Approve', 'btn-approve', () => {
-          approveTeacher(uid);
-        });
-      };
+    // Wire action buttons (single approve = instant action + undo toast; reject asks for an optional reason)
+    pendingListEl.querySelectorAll('[data-uid].btn-approve').forEach(b => {
+      b.onclick = () => approveTeacher(b.dataset.uid);
     });
     pendingListEl.querySelectorAll('.btn-reject').forEach(b => {
       b.onclick = () => {
         const uid = b.dataset.uid;
-        const user = allPending.find(u => (u.id || u.uid) === uid);
-        const name = (user ? (user.firstname || '') + ' ' + (user.lastname || '') : 'this teacher').trim() || 'this teacher';
-        showModal('Reject Teacher?', 'Reject ' + name + '\'s request to become a teacher?', 'Reject', 'btn-reject', () => {
-          rejectTeacher(uid);
-        });
+        const user = allItems.find(u => (u.id || u.uid) === uid);
+        const name = ((user ? (user.firstname || '') + ' ' + (user.lastname || '') : '').trim()) || 'this teacher';
+        showModal('Reject Teacher?', 'Reject ' + name + "'s request to become a teacher?", 'Reject', 'btn-reject', (reason) => {
+          rejectTeacher(uid, reason);
+        }, { showReason: true });
       };
+    });
+    pendingListEl.querySelectorAll('[data-approve-uid]').forEach(b => {
+      b.onclick = () => approveTeacher(b.dataset.approveUid);
     });
 
     updatePagination(totalPages, total);
@@ -452,58 +768,165 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (totalCountEl) totalCountEl.textContent = String(summary.total);
   }
 
-  // === Approve single teacher ===
+  // === Approve single teacher (instant action with Undo toast) ===
   async function approveTeacher(uid) {
-    const { error } = await supabase
-      .from('user_profiles')
-      .update({
-        role: 'professor',
-        approved: true,
-        approved_at: new Date().toISOString(),
-        rejected: false,
-        rejected_at: null
-      })
-      .eq('id', uid);
+    const prev = allTeachersCache.find(t => (t.id || t.uid) === uid);
+    const previousState = prev ? {
+      role: prev.role,
+      approved: !!prev.approved,
+      rejected: !!prev.rejected,
+      approved_at: prev.approved_at,
+      rejected_at: prev.rejected_at,
+      decision_note: prev.decision_note || null
+    } : null;
+    const wasPending = !!(previousState && previousState.role === 'teacher_pending' && !previousState.approved && !previousState.rejected);
 
-    if (error) {
+    try {
+      await submitTeacherDecision(uid, 'approve');
+    } catch (error) {
       showToast('Failed to approve: ' + error.message, 'error');
-    } else {
-      showToast('Teacher approved successfully.', 'success');
-      await loadTeachers();
-      await loadStudentCount();
+      return;
     }
+
+    await loadTeachers();
+    await loadStudentCount();
+
+    showToast('Teacher approved.', 'success', 6000, {
+      label: 'Undo',
+      onClick: async () => {
+        try {
+          const restoreAction = wasPending ? 'reopen' : 'reject';
+          await submitTeacherDecision(uid, restoreAction, previousState?.decision_note || '');
+          showToast('Approval reverted.', 'info');
+          await loadTeachers();
+          await loadStudentCount();
+        } catch (error) {
+          showToast('Undo failed: ' + error.message, 'error');
+        }
+      }
+    });
   }
 
-  // === Reject single teacher ===
-  async function rejectTeacher(uid) {
-    const { error } = await supabase
-      .from('user_profiles')
-      .update({
-        role: 'student',
-        rejected: true,
-        rejected_at: new Date().toISOString(),
-        approved: false,
-        approved_at: null
-      })
-      .eq('id', uid);
+  // === Reject single teacher (instant action with Undo toast + optional reason) ===
+  async function rejectTeacher(uid, reason) {
+    const prev = allTeachersCache.find(t => (t.id || t.uid) === uid);
+    const previousState = prev ? {
+      role: prev.role,
+      approved: !!prev.approved,
+      rejected: !!prev.rejected,
+      approved_at: prev.approved_at,
+      rejected_at: prev.rejected_at,
+      decision_note: prev.decision_note || null
+    } : null;
 
-    if (error) {
+    try {
+      await submitTeacherDecision(uid, 'reject', reason);
+    } catch (error) {
       showToast('Failed to reject: ' + error.message, 'error');
-    } else {
-      showToast('Teacher rejected.', 'success');
-      await loadTeachers();
-      await loadStudentCount();
+      return;
     }
+
+    await loadTeachers();
+    await loadStudentCount();
+
+    showToast(reason ? 'Teacher rejected · "' + reason + '"' : 'Teacher rejected.', 'success', 6000, {
+      label: 'Undo',
+      onClick: async () => {
+        try {
+          await submitTeacherDecision(uid, 'reopen');
+          showToast('Rejection reverted.', 'info');
+          await loadTeachers();
+          await loadStudentCount();
+        } catch (error) {
+          showToast('Undo failed: ' + error.message, 'error');
+        }
+      }
+    });
   }
 
   // === Refresh queue view ===
+  function getUsersByTab(tab) {
+    if (tab === 'approved') return allTeachersCache.filter(t => t.approved === true && ['professor', 'teacher'].includes(t.role));
+    if (tab === 'rejected') return allTeachersCache.filter(t => t.rejected === true);
+    return pendingUsersCache.slice();
+  }
+
   function refreshQueueView() {
-    const filtered = getFilteredPendingUsers(pendingUsersCache);
-    renderPending(filtered);
+    const filtered = getFilteredPendingUsers(getUsersByTab(currentTab));
+    renderQueue(filtered);
     updateBulkBar();
   }
 
+  // === Switch queue tab programmatically ===
+  function activateTab(tab, scrollToQueue = false) {
+    if (!['pending', 'approved', 'rejected'].includes(tab)) return;
+    currentTab = tab;
+    document.querySelectorAll('.queue-tab').forEach(t => {
+      const active = t.dataset.tab === tab;
+      t.classList.toggle('active', active);
+      t.setAttribute('aria-selected', String(active));
+      t.setAttribute('tabindex', active ? '0' : '-1');
+    });
+    currentPage = 1;
+    selectedUids.clear();
+    refreshQueueView();
+    if (scrollToQueue) {
+      const queuePanel = document.querySelector('.queue-panel');
+      if (queuePanel) queuePanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
+  function updateTabCounts(summary, pendingCount) {
+    const counts = {
+      tabPendingCount: pendingCount,
+      tabApprovedCount: summary.approved,
+      tabRejectedCount: summary.rejected
+    };
+    Object.keys(counts).forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = String(counts[id]);
+    });
+  }
+
   // === Student Import Functions ===
+
+  const HEADER_ALIASES = {
+    first_name: 'firstname',
+    last_name: 'lastname',
+    studentid: 'student_id',
+    student_number: 'student_id',
+    yearlevel: 'year_level',
+    birth_date: 'birthday',
+    date_of_birth: 'birthday'
+  };
+
+  function normalizeImportHeader(header) {
+    const normalized = String(header || '')
+      .replace(/^\uFEFF/, '')
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^_+|_+$/g, '');
+    return HEADER_ALIASES[normalized] || normalized;
+  }
+
+  function rowsFromWorksheet(sheet) {
+    const matrix = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '', raw: false });
+    if (!matrix.length) return [];
+
+    const headers = matrix[0].map(normalizeImportHeader);
+    if (!headers.some(Boolean)) return [];
+
+    return matrix.slice(1)
+      .filter(values => values.some(value => String(value || '').trim()))
+      .map(values => {
+        const row = {};
+        headers.forEach((header, index) => {
+          if (header) row[header] = String(values[index] ?? '').trim();
+        });
+        return row;
+      });
+  }
 
   // Parse Excel/CSV file
   async function parseFile(file) {
@@ -512,38 +935,18 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       reader.onload = (e) => {
         try {
-          const data = e.target.result;
-          let rows = [];
-
-          if (file.name.endsWith('.csv')) {
-            const text = data;
-            const lines = text.split(/\r?\n/);
-            const headers = lines[0].split(',').map(h => h.trim().toLowerCase());
-
-            for (let i = 1; i < lines.length; i++) {
-              if (!lines[i].trim()) continue;
-              const values = lines[i].split(',').map(v => v.trim());
-              const row = {};
-              headers.forEach((h, idx) => {
-                row[h] = values[idx] || '';
-              });
-              rows.push(row);
-            }
-          } else {
-            if (typeof XLSX === 'undefined') {
-              reject(new Error('Excel support not available. Please use CSV format or contact administrator.'));
-              return;
-            }
-
-            const arrayBuffer = data;
-            const binaryString = arrayBufferToBinaryString(arrayBuffer);
-            const workbook = XLSX.read(binaryString, { type: 'binary' });
-            const sheet = workbook.Sheets[workbook.SheetNames[0]];
-            const jsonData = XLSX.utils.sheet_to_json(sheet);
-            rows.push(...jsonData);
+          if (typeof XLSX === 'undefined') {
+            reject(new Error('Spreadsheet support is unavailable. Refresh the page and try again.'));
+            return;
           }
 
-          resolve(rows);
+          const data = e.target.result;
+          const extension = file.name.split('.').pop().toLowerCase();
+          const workbook = extension === 'csv'
+            ? XLSX.read(data, { type: 'string' })
+            : XLSX.read(data, { type: 'array', cellDates: false });
+          const sheet = workbook.Sheets[workbook.SheetNames[0]];
+          resolve(sheet ? rowsFromWorksheet(sheet) : []);
         } catch (err) {
           reject(err);
         }
@@ -551,21 +954,12 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       reader.onerror = () => reject(new Error('Failed to read file'));
 
-      if (file.name.endsWith('.csv')) {
+      if (file.name.toLowerCase().endsWith('.csv')) {
         reader.readAsText(file);
       } else {
         reader.readAsArrayBuffer(file);
       }
     });
-  }
-
-  function arrayBufferToBinaryString(buffer) {
-    const byteArray = new Uint8Array(buffer);
-    let binaryString = '';
-    for (let i = 0; i < byteArray.byteLength; i++) {
-      binaryString += String.fromCharCode(byteArray[i]);
-    }
-    return binaryString;
   }
 
   // === Drag & Drop + File Handling ===
@@ -587,6 +981,74 @@ document.addEventListener('DOMContentLoaded', async () => {
   const importResults = document.getElementById('importResults');
 
   let parsedStudents = [];
+  let parsedValidation = [];
+
+  // === Import row validation (client-side, before any network calls) ===
+  function validateParsedStudents(students) {
+    const seenEmails = new Set();
+    const seenStudentIds = new Set();
+    return students.map(student => {
+      const errors = [];
+      const email = String(student.email || '').trim().toLowerCase();
+      if (!email) {
+        errors.push('Missing email');
+      } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        errors.push('Invalid email format');
+      } else if (seenEmails.has(email)) {
+        errors.push('Duplicate email in file');
+      }
+      if (!String(student.firstname || '').trim()) errors.push('Missing firstname');
+      if (!String(student.lastname || '').trim()) errors.push('Missing lastname');
+      if (!String(student.program || '').trim()) errors.push('Missing program');
+      if (!String(student.section || '').trim()) errors.push('Missing section');
+
+      const yearLevel = Number(student.year_level);
+      if (!String(student.year_level || '').trim()) {
+        errors.push('Missing year level');
+      } else if (!Number.isInteger(yearLevel) || yearLevel < 1 || yearLevel > 6) {
+        errors.push('Year level must be between 1 and 6');
+      }
+
+      const birthday = String(student.birthday || '').trim();
+      if (!birthday) {
+        errors.push('Missing birthday');
+      } else if (!isValidImportDate(birthday)) {
+        errors.push('Invalid birthday');
+      }
+
+      const sid = String(student.student_id || '').trim();
+      if (!sid) {
+        errors.push('Missing student ID');
+      } else {
+        if (seenStudentIds.has(sid)) errors.push('Duplicate student ID in file');
+        else seenStudentIds.add(sid);
+      }
+
+      if (email && !seenEmails.has(email)) seenEmails.add(email);
+      return { student, errors };
+    });
+  }
+
+  function isValidImportDate(value) {
+    const match = String(value || '').trim().match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$|^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
+    if (!match) return false;
+    let year;
+    let month;
+    let day;
+    if (match[1]) {
+      year = Number(match[1]);
+      const first = Number(match[2]);
+      const second = Number(match[3]);
+      [month, day] = first > 12 && second <= 12 ? [second, first] : [first, second];
+    } else {
+      year = Number(match[6]);
+      const first = Number(match[4]);
+      const second = Number(match[5]);
+      [month, day] = first > 12 && second <= 12 ? [second, first] : [first, second];
+    }
+    const date = new Date(Date.UTC(year, month - 1, day));
+    return date.getUTCFullYear() === year && date.getUTCMonth() + 1 === month && date.getUTCDate() === day;
+  }
 
   // Drag events
   if (dropZone) {
@@ -624,6 +1086,18 @@ document.addEventListener('DOMContentLoaded', async () => {
   function handleFileSelect(file) {
     if (!file) return;
 
+    const extension = file.name.split('.').pop().toLowerCase();
+    if (!['csv', 'xlsx', 'xls'].includes(extension)) {
+      showToast('Choose a CSV or Excel file.', 'error');
+      resetFileInput();
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      showToast('The import file must be 10 MB or smaller.', 'error');
+      resetFileInput();
+      return;
+    }
+
     // Show selected file info
     if (fileNameEl) fileNameEl.textContent = file.name;
     if (fileSelectedInfo) fileSelectedInfo.classList.remove('hidden');
@@ -645,35 +1119,82 @@ document.addEventListener('DOMContentLoaded', async () => {
         return;
       }
 
+      // Validate every row before import so problems surface early
+      parsedValidation = validateParsedStudents(parsedStudents);
+      // Server preflight adds database-aware duplicate checks before any Auth
+      // account is created. Client validation remains useful for instant file
+      // feedback if the governance endpoint is temporarily unavailable.
+      try {
+        const preflight = await governanceRequest({ action: 'preflight-import', students: parsedStudents });
+        parsedValidation = (preflight.rows || []).map(row => ({
+          student: row.normalized || row.student,
+          errors: row.errors || []
+        }));
+      } catch (preflightError) {
+        showToast('Database conflict check unavailable: ' + preflightError.message, 'error');
+      }
+      const invalidCount = parsedValidation.filter(v => v.errors.length).length;
+      const validCount = parsedValidation.length - invalidCount;
+
       // Show preview
-      if (previewCount) previewCount.textContent = parsedStudents.length;
-      renderPreviewTable(parsedStudents.slice(0, 8));
+      if (previewCount) {
+        previewCount.textContent = invalidCount > 0
+          ? parsedStudents.length + ' records found · ' + invalidCount + ' with issues'
+          : parsedStudents.length + ' records found';
+      }
+      renderPreviewTable(parsedValidation);
       if (importPreview) importPreview.classList.remove('hidden');
-      showToast('Parsed ' + parsedStudents.length + ' records. Review and confirm to import.', 'info');
+
+      if (confirmImportBtn) {
+        if (validCount === 0) {
+          confirmImportBtn.disabled = true;
+          confirmImportBtn.innerHTML = '<i class="fas fa-triangle-exclamation"></i> Fix issues to enable import';
+        } else if (invalidCount > 0) {
+          confirmImportBtn.disabled = false;
+          confirmImportBtn.innerHTML = '<i class="fas fa-upload"></i> Import ' + validCount + ' Valid Student' + (validCount > 1 ? 's' : '');
+        } else {
+          confirmImportBtn.disabled = false;
+          confirmImportBtn.innerHTML = '<i class="fas fa-upload"></i> Import All Students';
+        }
+      }
+
+      if (invalidCount > 0) {
+        showToast('Parsed ' + parsedStudents.length + ' records — ' + invalidCount + ' row' + (invalidCount > 1 ? 's have' : ' has') + ' issues.', 'error');
+      } else {
+        showToast('Parsed ' + parsedStudents.length + ' records. Review and confirm to import.', 'info');
+      }
     } catch (err) {
       showToast('Failed to parse file: ' + err.message, 'error');
       resetFileInput();
     }
   }
 
-  function renderPreviewTable(rows) {
-    if (!previewTable) return;
-    if (!rows.length) return;
+  function renderPreviewTable(validationResults) {
+    if (!previewTable || !validationResults.length) return;
 
+    const rows = validationResults.map(v => v.student);
     const headers = Object.keys(rows[0]);
+    const hasErrors = validationResults.some(v => v.errors.length);
     const thead = previewTable.querySelector('thead');
     const tbody = previewTable.querySelector('tbody');
+    const MAX_ROWS = 12;
 
-    thead.innerHTML = '<tr>' + headers.map(h => '<th>' + escapeHtml(h) + '</th>').join('') + '</tr>';
-    tbody.innerHTML = rows.map(row =>
-      '<tr>' + headers.map(h => '<td>' + escapeHtml(String(row[h] || '')) + '</td>').join('') + '</tr>'
+    thead.innerHTML = '<tr>' + headers.map(h => '<th>' + escapeHtml(h) + '</th>').join('') + (hasErrors ? '<th>Issues</th>' : '') + '</tr>';
+    tbody.innerHTML = validationResults.slice(0, MAX_ROWS).map(v =>
+      '<tr class="' + (v.errors.length ? 'preview-row-invalid' : '') + '">' +
+      headers.map(h => '<td>' + escapeHtml(String(v.student[h] || '')) + '</td>').join('') +
+      (hasErrors ? '<td class="preview-errors">' + escapeHtml(v.errors.join('; ')) + '</td>' : '') +
+      '</tr>'
     ).join('');
+
+    if (validationResults.length > MAX_ROWS) {
+      tbody.innerHTML += '<tr><td colspan="' + (headers.length + (hasErrors ? 1 : 0)) + '" class="preview-more">…and ' + (validationResults.length - MAX_ROWS) + ' more rows</td></tr>';
+    }
   }
 
   function resetFileInput() {
     if (fileInput) {
       fileInput.value = '';
-      fileInput.files = new DataTransfer().files;
     }
     if (fileSelectedInfo) fileSelectedInfo.classList.add('hidden');
     if (dropZone) dropZone.classList.remove('hidden');
@@ -681,6 +1202,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (importBtn) importBtn.disabled = false;
     if (fileNameEl) fileNameEl.textContent = 'No file selected';
     parsedStudents = [];
+    parsedValidation = [];
   }
 
   if (clearFileBtn) {
@@ -694,8 +1216,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   // === Confirm Import ===
   if (confirmImportBtn) {
     confirmImportBtn.addEventListener('click', async () => {
-      if (!parsedStudents.length) return;
+      // Import only rows that passed validation
+      const rowsToImport = parsedValidation.filter(v => !v.errors.length).map(v => v.student);
+      if (!rowsToImport.length) return;
 
+      const totalRows = rowsToImport.length;
       confirmImportBtn.disabled = true;
       importPreview.classList.add('hidden');
       importProgress.classList.remove('hidden');
@@ -711,11 +1236,11 @@ document.addEventListener('DOMContentLoaded', async () => {
         const errors = [];
         const emailFailures = [];
 
-        for (let i = 0; i < parsedStudents.length; i++) {
-          const student = parsedStudents[i];
-          const progress = Math.round((i / parsedStudents.length) * 100);
+        for (let i = 0; i < totalRows; i++) {
+          const student = rowsToImport[i];
+          const progress = Math.round(((i + 1) / totalRows) * 100);
           progressFill.style.width = progress + '%';
-          progressText.textContent = 'Processing ' + (i + 1) + ' of ' + parsedStudents.length + '...';
+          progressText.textContent = 'Processing ' + (i + 1) + ' of ' + totalRows + '...';
           if (progressCount) progressCount.textContent = '✓ ' + successCount + ' · ✗ ' + errorCount;
 
           try {
@@ -728,7 +1253,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             }
           } catch (err) {
             errorCount++;
-            errors.push((student.email || 'Unknown') + ': ' + (err.message || err));
+            errors.push('Row ' + (i + 1) + ' · ' + (student.email || 'Unknown') + ': ' + (err.message || err));
           }
         }
 
@@ -768,6 +1293,24 @@ document.addEventListener('DOMContentLoaded', async () => {
             <div class="results-summary">Imported ${successCount} students. ${errorCount} failed.</div>
             <small>${errors.slice(0, 5).map(e => escapeHtml(e)).join('<br>')}${errors.length > 5 ? '<br>...and ' + (errors.length - 5) + ' more' : ''}${emailDetails.length ? '<br>' + emailDetails.join('<br>') : ''}</small>
           `;
+          // Downloadable CSV report of every failed row
+          const reportBtn = document.createElement('button');
+          reportBtn.type = 'button';
+          reportBtn.className = 'ghost-btn error-report-btn';
+          reportBtn.innerHTML = '<i class="fas fa-file-arrow-down"></i> Download error report';
+          reportBtn.addEventListener('click', () => {
+            const csvLines = ['row,email,error'].concat(errors.map(e => '"' + String(e).replace(/"/g, '""') + '"'));
+            const blob = new Blob([csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'student-import-error-report.csv';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+          });
+          importResults.appendChild(reportBtn);
           showToast(successCount + ' imported, ' + errorCount + ' failed. See details below.', 'error');
         }
 
@@ -790,8 +1333,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     const email = (student.email || '').toLowerCase().trim();
     if (!email) throw new Error('Missing email');
 
-    const tempPassword = Math.random().toString(36).substring(2, 10);
-
     const API_URL = ((window.SUPABASE_CONFIG && window.SUPABASE_CONFIG.apiBase) || "") + "/api/import-students";
     const response = await fetch(API_URL, {
       method: 'POST',
@@ -808,7 +1349,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         year_level: student.year_level ? parseInt(student.year_level) : null,
         birthday: student.birthday || '',
         student_id: student.student_id || student.studentid || '',
-        tempPassword: tempPassword,
         sendEmail: sendEmail
       })
     });
@@ -860,43 +1400,91 @@ document.addEventListener('DOMContentLoaded', async () => {
     }, (payload) => {
       loadTeachers();
     })
-    .subscribe();
+    .subscribe((status) => {
+      teacherRealtimeConnected = status === 'SUBSCRIBED';
+      if (teacherRealtimeConnected) {
+        loadTeachers();
+      } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+        console.warn('Teacher queue realtime unavailable; automatic polling remains active:', status);
+      }
+    });
 
   // === Load teachers ===
   async function loadTeachers() {
-    // Include rejected requests after their role is returned to student.
-    const { data: teachers, error } = await supabase
-      .from('user_profiles')
-      .select('*')
-      .or('role.in.(professor,teacher,teacher_pending),rejected.eq.true');
-
-    if (error) {
-      console.error('Error loading teachers:', error);
-      return;
+    if (teacherLoadPromise) {
+      teacherReloadQueued = true;
+      return teacherLoadPromise;
     }
 
-    allTeachersCache = teachers || [];
+    teacherLoadPromise = (async () => {
+      // Include rejected requests after their role is returned to student.
+      const { data: teachers, error } = await supabase
+        .from('user_profiles')
+        .select('*')
+        .or('role.in.(professor,teacher,teacher_pending),rejected.eq.true');
 
-    const summary = {
-      total: allTeachersCache.length,
-      approved: allTeachersCache.filter(t => t.approved).length,
-      rejected: allTeachersCache.filter(t => t.rejected).length
-    };
-    setSummaryCounts(summary);
+      if (error) {
+        console.error('Error loading teachers:', error);
+        return;
+      }
 
-    // Pending = teacher_pending role AND not approved/rejected
-    pendingUsersCache = allTeachersCache.filter(t => t.role === 'teacher_pending' && !t.approved && !t.rejected);
-    // Reset page when data changes
-    currentPage = 1;
-    refreshQueueView();
-    renderRecentActions(allTeachersCache);
-    updateLastSynced();
-    hideAllSkeletons();
+      allTeachersCache = teachers || [];
+
+      pendingUsersCache = allTeachersCache.filter(t => t.role === 'teacher_pending' && !t.approved && !t.rejected);
+      const summary = {
+        total: allTeachersCache.filter(t => t.approved === true && ['professor', 'teacher'].includes(t.role)).length,
+        approved: allTeachersCache.filter(t => t.approved === true && ['professor', 'teacher'].includes(t.role)).length,
+        rejected: allTeachersCache.filter(t => t.rejected === true).length
+      };
+      setSummaryCounts(summary);
+      setPendingCount(pendingUsersCache.length);
+      updateTabCounts(summary, pendingUsersCache.length);
+
+      // Reset page when data changes
+      currentPage = 1;
+      refreshQueueView();
+      renderRecentActions(allTeachersCache);
+      renderRecentRequests(allTeachersCache);
+      updateLastSynced();
+      hideAllSkeletons();
+      lastTeacherLoadAt = Date.now();
+    })();
+
+    try {
+      await teacherLoadPromise;
+    } finally {
+      teacherLoadPromise = null;
+      if (teacherReloadQueued) {
+        teacherReloadQueued = false;
+        loadTeachers();
+      }
+    }
+  }
+
+  function refreshTeachersIfStale(maxAgeMs) {
+    if (document.visibilityState === 'hidden') return;
+    if (Date.now() - lastTeacherLoadAt < maxAgeMs) return;
+    loadTeachers();
   }
 
   // === Init ===
   await loadTeachers();
   await loadStudentCount();
+
+  // Realtime is the primary path. Focus/visibility and polling ensure the
+  // queue still updates when the table publication or websocket is unavailable.
+  window.addEventListener('focus', () => refreshTeachersIfStale(2000));
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') refreshTeachersIfStale(2000);
+  });
+  const teacherRefreshTimer = window.setInterval(() => {
+    const maxAge = teacherRealtimeConnected ? 30000 : TEACHER_REFRESH_INTERVAL_MS;
+    refreshTeachersIfStale(maxAge);
+  }, TEACHER_REFRESH_INTERVAL_MS);
+  window.addEventListener('pagehide', () => {
+    window.clearInterval(teacherRefreshTimer);
+    supabase.removeChannel(teachersSubscription);
+  }, { once: true });
 
   // Setup search/sort listeners
   searchInputEl?.addEventListener('input', () => {
@@ -916,7 +1504,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
   nextPageBtn?.addEventListener('click', () => {
-    const totalPages = Math.max(1, Math.ceil(getFilteredPendingUsers(pendingUsersCache).length / PAGE_SIZE));
+    const totalPages = Math.max(1, Math.ceil(getFilteredPendingUsers(getUsersByTab(currentTab)).length / PAGE_SIZE));
     if (currentPage < totalPages) {
       currentPage++;
       refreshQueueView();
@@ -943,6 +1531,566 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
     }
   });
+
+  // === Sample CSV template download ===
+  document.getElementById('downloadTemplateBtn')?.addEventListener('click', () => {
+    const headers = ['email', 'firstname', 'lastname', 'program', 'section', 'year_level', 'birthday', 'student_id'];
+    const sampleRows = [
+      ['juan.delacruz@example.com', 'Juan', 'Dela Cruz', 'BSIT', '3-1', '3', '2004-05-14', '2021-00123'],
+      ['maria.santos@example.com', 'Maria', 'Santos', 'BSCS', '2-2', '2', '2005-08-22', '2022-00456'],
+      ['pedro.reyes@example.com', 'Pedro', 'Reyes', 'BSIT', '1-1', '1', '2006-01-30', '2023-00789']
+    ];
+    const csv = [headers.join(','), ...sampleRows.map(r => r.join(','))].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'student-import-template.csv';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    showToast('Sample template downloaded.', 'success');
+  });
+
+  // === Main dashboard tabs (Overview / Teachers / Users / Activity Log) ===
+  const MAIN_TABS = ['overview', 'teachers', 'users', 'activity'];
+
+  function switchMainTab(name) {
+    if (!MAIN_TABS.includes(name)) return;
+    document.querySelectorAll('.main-tab').forEach(btn => {
+      const active = btn.dataset.mainTab === name;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-selected', String(active));
+      btn.setAttribute('tabindex', active ? '0' : '-1');
+    });
+    document.querySelectorAll('.main-tab-section').forEach(section => {
+      const isTarget = section.id === 'mainTab' + name.charAt(0).toUpperCase() + name.slice(1);
+      section.classList.toggle('hidden', !isTarget);
+    });
+    // Slim-header breadcrumb mirrors the active tab (icon + title).
+    const activeBtn = document.querySelector('.main-tab.active');
+    const crumbIcon = document.getElementById('breadcrumbIcon');
+    const crumbText = document.getElementById('breadcrumbCurrent');
+    if (activeBtn) {
+      const icon = activeBtn.querySelector('i');
+      if (crumbIcon && icon) crumbIcon.className = icon.className;
+      if (crumbText) crumbText.textContent = activeBtn.querySelector('span')?.textContent?.trim() || name;
+    }
+    // Charts re-fetch lazily when the Overview tab is revisited.
+    if (name === 'overview' && window.AdminAnalytics?.refresh) {
+      window.AdminAnalytics.refresh();
+    }
+  }
+
+  document.querySelectorAll('.main-tab').forEach(btn => {
+    btn.addEventListener('click', () => switchMainTab(btn.dataset.mainTab));
+    btn.setAttribute('tabindex', btn.classList.contains('active') ? '0' : '-1');
+  });
+
+  // WAI-ARIA tabs pattern: arrow keys / Home / End move focus and activate.
+  const mainTablist = document.querySelector('.main-tabs');
+  mainTablist?.addEventListener('keydown', (e) => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+    const tabs = Array.from(mainTablist.querySelectorAll('.main-tab'));
+    const idx = tabs.indexOf(document.activeElement);
+    if (idx < 0) return;
+    e.preventDefault();
+    let next = idx;
+    if (e.key === 'ArrowRight') next = (idx + 1) % tabs.length;
+    else if (e.key === 'ArrowLeft') next = (idx - 1 + tabs.length) % tabs.length;
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = tabs.length - 1;
+    tabs[next].focus();
+    tabs[next].click();
+  });
+
+  // === Queue status tabs ===
+  document.querySelectorAll('.queue-tab').forEach(tabBtn => {
+    tabBtn.addEventListener('click', () => activateTab(tabBtn.dataset.tab));
+    tabBtn.setAttribute('tabindex', tabBtn.classList.contains('active') ? '0' : '-1');
+  });
+
+  const queueTablist = document.querySelector('.queue-tabs');
+  queueTablist?.addEventListener('keydown', (e) => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+    const tabs = Array.from(queueTablist.querySelectorAll('.queue-tab'));
+    const idx = tabs.indexOf(document.activeElement);
+    if (idx < 0) return;
+    e.preventDefault();
+    let next = idx;
+    if (e.key === 'ArrowRight') next = (idx + 1) % tabs.length;
+    else if (e.key === 'ArrowLeft') next = (idx - 1 + tabs.length) % tabs.length;
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = tabs.length - 1;
+    tabs[next].focus();
+    tabs[next].click();
+  });
+
+  // === Clickable stat cards jump to their tab ===
+  document.querySelectorAll('[data-jump-tab]').forEach(card => {
+    card.classList.add('stat-clickable');
+    card.setAttribute('role', 'button');
+    card.setAttribute('tabindex', '0');
+    const go = () => {
+      switchMainTab('teachers');
+      activateTab(card.dataset.jumpTab, true);
+    };
+    card.addEventListener('click', go);
+    card.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        go();
+      }
+    });
+  });
+
+  // "View all" on the Recent Requests card jumps to the Teachers tab queue.
+  document.getElementById('viewAllRequestsBtn')?.addEventListener('click', () => {
+    switchMainTab('teachers');
+    activateTab('pending', true);
+  });
+
+  // Header search jumps to the Teachers queue and focuses its search field.
+  document.getElementById('headerSearchBtn')?.addEventListener('click', () => {
+    const teachersTabBtn = document.querySelector('.main-tab[data-main-tab="teachers"]');
+    if (teachersTabBtn && !teachersTabBtn.classList.contains('active')) {
+      switchMainTab('teachers');
+    }
+    searchInputEl?.focus();
+  });
+
+  // Header support button points admins to the help channel.
+  document.getElementById('headerSupportBtn')?.addEventListener('click', () => {
+    showToast('Need help? Reach the AssemblyLab team from your school administrator.', 'info');
+  });
+
+  // "More analytics" collapses the secondary Overview panels by default.
+  const moreAnalyticsToggle = document.getElementById('moreAnalyticsToggle');
+  const moreAnalyticsPanel = document.getElementById('moreAnalyticsPanel');
+  moreAnalyticsToggle?.addEventListener('click', () => {
+    const expanded = moreAnalyticsToggle.getAttribute('aria-expanded') === 'true';
+    moreAnalyticsToggle.setAttribute('aria-expanded', String(!expanded));
+    moreAnalyticsToggle.querySelector('.more-analytics-chevron')?.classList.toggle('rotated', !expanded);
+    moreAnalyticsPanel?.classList.toggle('hidden', expanded);
+    // Charts rendered while the panel was collapsed need a resize pass.
+    if (!expanded) window.dispatchEvent(new Event('resize'));
+  });
+
+  // === Keyboard shortcut: "/" focuses the queue search ===
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== '/') return;
+    const tag = (document.activeElement && document.activeElement.tagName) || '';
+    if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) return;
+    // The queue search lives on the Teachers tab — switch to it first so "/"
+    // keeps working no matter which dashboard tab is currently visible.
+    const teachersTabBtn = document.querySelector('.main-tab[data-main-tab="teachers"]');
+    if (teachersTabBtn && !teachersTabBtn.classList.contains('active')) {
+      switchMainTab('teachers');
+    }
+    e.preventDefault();
+    searchInputEl?.focus();
+  });
+
+  // === Users Panel ===
+  const usersSearchInput = document.getElementById('usersSearchInput');
+  const usersRoleFilter = document.getElementById('usersRoleFilter');
+  const usersStatusFilter = document.getElementById('usersStatusFilter');
+  const usersListEl = document.getElementById('usersList');
+  const usersPaginationBar = document.getElementById('usersPaginationBar');
+  const usersPrevPageBtn = document.getElementById('usersPrevPageBtn');
+  const usersNextPageBtn = document.getElementById('usersNextPageBtn');
+  const usersPageInfoEl = document.getElementById('usersPageInfo');
+  const usersTotalTag = document.getElementById('usersTotalTag');
+  const studentBulkBar = document.getElementById('studentBulkBar');
+  const selectAllStudentsCheck = document.getElementById('selectAllStudentsCheck');
+  const selectedStudentsCount = document.getElementById('selectedStudentsCount');
+  const studentBulkField = document.getElementById('studentBulkField');
+  const studentBulkValue = document.getElementById('studentBulkValue');
+  const applyStudentBulkBtn = document.getElementById('applyStudentBulkBtn');
+
+  let allUsersCache = [];
+  let selectedStudentIds = new Set();
+  let usersCurrentPage = 1;
+  const USERS_PAGE_SIZE = 10;
+
+  async function loadUsers() {
+    if (!usersListEl) return;
+    const { data: users, error } = await supabase
+      .from('user_profiles')
+      .select('*')
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      console.error('Error loading users:', error);
+      usersListEl.innerHTML = '<div class="queue-item queue-empty">Failed to load users.</div>';
+      return;
+    }
+
+    allUsersCache = users || [];
+    if (usersTotalTag) usersTotalTag.textContent = allUsersCache.length + ' accounts';
+    renderUsers();
+  }
+
+  function getFilteredUsers() {
+    const keyword = String(usersSearchInput && usersSearchInput.value ? usersSearchInput.value : '').trim().toLowerCase();
+    const roleFilter = String(usersRoleFilter && usersRoleFilter.value ? usersRoleFilter.value : 'all');
+    return allUsersCache.filter(u => {
+      const role = String(u.role || 'student').toLowerCase();
+      const status = String(u.account_status || 'active').toLowerCase();
+      if (roleFilter === 'educator' && !['teacher', 'professor'].includes(role)) return false;
+      if (roleFilter !== 'all' && roleFilter !== 'educator' && role !== roleFilter) return false;
+      if (usersStatusFilter?.value && usersStatusFilter.value !== 'all' && status !== usersStatusFilter.value) return false;
+      if (!keyword) return true;
+      const fullName = ((u.firstname || '') + ' ' + (u.lastname || '')).toLowerCase();
+      return fullName.includes(keyword)
+        || String(u.email || '').toLowerCase().includes(keyword)
+        || String(u.student_id || '').toLowerCase().includes(keyword);
+    });
+  }
+
+  const userDetailsModal = document.getElementById('userDetailsModal');
+  const userDetailsContent = document.getElementById('userDetailsContent');
+  const userDetailsCloseBtn = document.getElementById('userDetailsCloseBtn');
+  let userDetailsLastFocus = null;
+
+  function formatAccountDate(value) {
+    if (!value) return 'Not provided';
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return String(value);
+    return date.toLocaleString([], {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit'
+    });
+  }
+
+  function getApprovalLabel(user) {
+    const role = String(user.role || 'student').toLowerCase();
+    if (user.rejected === true) return 'Rejected';
+    if (role === 'teacher_pending') return 'Pending review';
+    if (['teacher', 'professor'].includes(role)) return user.approved === false ? 'Not approved' : 'Approved';
+    return 'Not required';
+  }
+
+  function detailRow(label, value) {
+    const displayValue = value === null || value === undefined || String(value).trim() === ''
+      ? 'Not provided'
+      : String(value);
+    return '<div class="user-detail-row"><dt>' + escapeHtml(label) + '</dt><dd>' + escapeHtml(displayValue) + '</dd></div>';
+  }
+
+  function closeUserDetails() {
+    if (!userDetailsModal) return;
+    userDetailsModal.classList.add('hidden');
+    userDetailsModal.onkeydown = null;
+    if (userDetailsLastFocus && typeof userDetailsLastFocus.focus === 'function') {
+      userDetailsLastFocus.focus();
+    }
+    userDetailsLastFocus = null;
+  }
+
+  function openUserDetails(userId) {
+    if (!userDetailsModal || !userDetailsContent) return;
+    const user = allUsersCache.find(item => String(item.id) === String(userId));
+    if (!user) {
+      showToast('This account is no longer available in the directory.', 'error');
+      return;
+    }
+
+    userDetailsLastFocus = document.activeElement;
+    const roleName = String(user.role || 'student').toLowerCase();
+    const roleLabel = roleName.replace(/_/g, ' ');
+    const displayName = ((user.firstname || '') + ' ' + (user.lastname || '')).trim() || 'Unnamed user';
+    const initials = displayName.split(/\s+/).slice(0, 2).map(part => part[0] || '').join('').toUpperCase();
+
+    userDetailsContent.innerHTML = `
+      <div class="user-details-summary">
+        <div class="queue-avatar user-details-avatar" aria-hidden="true">${escapeHtml(initials || 'U')}</div>
+        <div class="user-details-identity">
+          <p class="queue-name">${escapeHtml(displayName)}</p>
+          <p class="queue-email">${escapeHtml(user.email || 'No email address')}</p>
+          <span class="status-chip role-${escapeHtml(roleName)}">${escapeHtml(roleLabel)}</span>
+        </div>
+      </div>
+      <dl class="user-details-grid">
+        ${detailRow('Account ID', user.id)}
+        ${detailRow('Student ID', user.student_id)}
+        ${detailRow('Program', user.program)}
+        ${detailRow('Section', user.section)}
+        ${detailRow('Year level', user.year_level)}
+        ${detailRow('Birthday', user.birthday)}
+        ${detailRow('Account status', user.account_status === 'suspended' ? 'Suspended — ' + (user.suspension_reason || 'No reason provided') : 'Active')}
+        ${detailRow('Teacher approval', getApprovalLabel(user))}
+        ${detailRow('Joined', formatAccountDate(user.created_at))}
+        ${detailRow('Last updated', formatAccountDate(user.updated_at))}
+      </dl>
+      <div class="user-details-actions">
+        ${roleName === 'student' ? '<button class="btn btn-approve" type="button" data-edit-student="' + escapeHtml(String(user.id)) + '"><i class="fas fa-pen"></i> Edit student</button>' : ''}
+        <button class="btn ${user.account_status === 'suspended' ? 'btn-approve' : 'btn-reject'}" type="button" data-toggle-status="${escapeHtml(String(user.id))}" data-next-status="${user.account_status === 'suspended' ? 'active' : 'suspended'}">
+          <i class="fas fa-${user.account_status === 'suspended' ? 'unlock' : 'ban'}"></i> ${user.account_status === 'suspended' ? 'Reactivate' : 'Suspend'}
+        </button>
+        ${roleName === 'student' ? '<button class="btn btn-ghost" type="button" data-toggle-admin="' + escapeHtml(String(user.id)) + '" data-make-admin="true"><i class="fas fa-user-shield"></i> Make admin</button>' : ''}
+        ${roleName === 'admin' && String(user.id) !== String(session.user.id) ? '<button class="btn btn-ghost" type="button" data-toggle-admin="' + escapeHtml(String(user.id)) + '" data-make-admin="false"><i class="fas fa-user-minus"></i> Remove admin</button>' : ''}
+      </div>
+    `;
+
+    userDetailsModal.classList.remove('hidden');
+    setTimeout(() => userDetailsCloseBtn?.focus(), 30);
+    userDetailsModal.onkeydown = (event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeUserDetails();
+        return;
+      }
+      if (event.key === 'Tab') {
+        event.preventDefault();
+        userDetailsCloseBtn?.focus();
+      }
+    };
+    userDetailsContent.querySelector('[data-edit-student]')?.addEventListener('click', () => {
+      closeUserDetails();
+      openStudentEditor(user);
+    });
+    userDetailsContent.querySelector('[data-toggle-status]')?.addEventListener('click', (event) => {
+      const button = event.currentTarget;
+      closeUserDetails();
+      confirmAccountStatus(button.dataset.toggleStatus, button.dataset.nextStatus);
+    });
+    userDetailsContent.querySelector('[data-toggle-admin]')?.addEventListener('click', (event) => {
+      const button = event.currentTarget;
+      closeUserDetails();
+      confirmAdminRole(button.dataset.toggleAdmin, button.dataset.makeAdmin === 'true');
+    });
+  }
+
+  userDetailsCloseBtn?.addEventListener('click', closeUserDetails);
+  userDetailsModal?.addEventListener('click', (event) => {
+    if (event.target === userDetailsModal) closeUserDetails();
+  });
+
+  function renderUsers() {
+    if (!usersListEl) return;
+    const filtered = getFilteredUsers();
+
+    if (!filtered.length) {
+      usersListEl.innerHTML = '<div class="queue-item queue-empty">No users match your filters.</div>';
+      usersPaginationBar?.classList.add('hidden');
+      return;
+    }
+
+    const totalPages = Math.max(1, Math.ceil(filtered.length / USERS_PAGE_SIZE));
+    if (usersCurrentPage > totalPages) usersCurrentPage = totalPages;
+    const startIdx = (usersCurrentPage - 1) * USERS_PAGE_SIZE;
+    const pageItems = filtered.slice(startIdx, startIdx + USERS_PAGE_SIZE);
+
+    usersListEl.innerHTML = '';
+    pageItems.forEach((u, idx) => {
+      const roleName = String(u.role || 'student').toLowerCase();
+      const displayName = ((u.firstname || '') + ' ' + (u.lastname || '')).trim() || 'Unnamed user';
+      const el = document.createElement('div');
+      el.className = 'queue-item user-item';
+      el.style.animationDelay = (idx * 40) + 'ms';
+      el.innerHTML = `
+        <div class="queue-left">
+          ${roleName === 'student' ? '<input type="checkbox" class="student-checkbox queue-checkbox" data-student-id="' + escapeHtml(String(u.id)) + '" aria-label="Select ' + escapeHtml(displayName) + '" ' + (selectedStudentIds.has(String(u.id)) ? 'checked' : '') + '>' : ''}
+          <div class="queue-avatar" aria-hidden="true">${escapeHtml(displayName[0].toUpperCase())}</div>
+          <div class="queue-info">
+            <p class="queue-name">${escapeHtml(displayName)}</p>
+            <p class="queue-email">${escapeHtml(u.email || '')}</p>
+            <p class="queue-meta"><span class="status-chip role-${escapeHtml(roleName)}">${escapeHtml(roleName.replace('_', ' '))}</span>${String(u.account_status || 'active').toLowerCase() === 'suspended' ? '<span class="status-chip suspended">Suspended</span>' : ''}${u.student_id ? ' · ID ' + escapeHtml(String(u.student_id)) : ''}${u.created_at ? ' · Joined ' + formatDateRelative(u.created_at) : ''}</p>
+          </div>
+        </div>
+        <div class="queue-actions">
+          <button class="icon-btn user-view-btn" type="button" data-view-user="${escapeHtml(String(u.id || ''))}"
+            aria-label="View account details" title="View account details">
+            <i class="fas fa-eye" aria-hidden="true"></i>
+          </button>
+        </div>
+      `;
+      usersListEl.appendChild(el);
+    });
+
+    usersListEl.querySelectorAll('[data-view-user]').forEach(btn => {
+      btn.addEventListener('click', () => openUserDetails(btn.dataset.viewUser));
+    });
+    usersListEl.querySelectorAll('[data-student-id]').forEach(cb => {
+      cb.addEventListener('change', () => {
+        const id = String(cb.dataset.studentId);
+        if (cb.checked) selectedStudentIds.add(id); else selectedStudentIds.delete(id);
+        updateStudentBulkBar();
+      });
+    });
+    updateStudentBulkBar(pageItems);
+
+    if (totalPages <= 1) {
+      usersPaginationBar?.classList.add('hidden');
+    } else {
+      usersPaginationBar?.classList.remove('hidden');
+      if (usersPageInfoEl) usersPageInfoEl.textContent = 'Page ' + usersCurrentPage + ' of ' + totalPages + ' (' + filtered.length + ')';
+      if (usersPrevPageBtn) usersPrevPageBtn.disabled = usersCurrentPage <= 1;
+      if (usersNextPageBtn) usersNextPageBtn.disabled = usersCurrentPage >= totalPages;
+    }
+  }
+
+  usersSearchInput?.addEventListener('input', () => {
+    usersCurrentPage = 1;
+    renderUsers();
+  });
+  usersRoleFilter?.addEventListener('change', () => {
+    usersCurrentPage = 1;
+    renderUsers();
+  });
+  usersStatusFilter?.addEventListener('change', () => {
+    usersCurrentPage = 1;
+    renderUsers();
+  });
+  usersPrevPageBtn?.addEventListener('click', () => {
+    if (usersCurrentPage > 1) {
+      usersCurrentPage--;
+      renderUsers();
+    }
+  });
+  usersNextPageBtn?.addEventListener('click', () => {
+    const totalPages = Math.max(1, Math.ceil(getFilteredUsers().length / USERS_PAGE_SIZE));
+    if (usersCurrentPage < totalPages) {
+      usersCurrentPage++;
+      renderUsers();
+    }
+  });
+
+  loadUsers();
+
+  // === Protected account governance ===
+  const studentEditModal = document.getElementById('studentEditModal');
+  const studentEditForm = document.getElementById('studentEditForm');
+  const studentEditCloseBtn = document.getElementById('studentEditCloseBtn');
+  const studentEditCancelBtn = document.getElementById('studentEditCancelBtn');
+  let studentEditLastFocus = null;
+
+  function updateStudentBulkBar(pageItems = getFilteredUsers().slice((usersCurrentPage - 1) * USERS_PAGE_SIZE, usersCurrentPage * USERS_PAGE_SIZE)) {
+    const studentPage = pageItems.filter(user => String(user.role || '').toLowerCase() === 'student');
+    studentBulkBar?.classList.toggle('hidden', !studentPage.length);
+    if (selectedStudentsCount) selectedStudentsCount.textContent = selectedStudentIds.size + ' students selected';
+    if (applyStudentBulkBtn) applyStudentBulkBtn.disabled = selectedStudentIds.size === 0 || !studentBulkValue?.value.trim();
+    if (selectAllStudentsCheck) selectAllStudentsCheck.checked = studentPage.length > 0 && studentPage.every(user => selectedStudentIds.has(String(user.id)));
+  }
+
+  function closeStudentEditor() {
+    studentEditModal?.classList.add('hidden');
+    if (studentEditLastFocus?.focus) studentEditLastFocus.focus();
+    studentEditLastFocus = null;
+  }
+
+  function openStudentEditor(user) {
+    if (!studentEditModal || !studentEditForm) return;
+    studentEditLastFocus = document.activeElement;
+    document.getElementById('studentEditId').value = user.id;
+    document.getElementById('studentEditFirstname').value = user.firstname || '';
+    document.getElementById('studentEditLastname').value = user.lastname || '';
+    document.getElementById('studentEditStudentId').value = user.student_id || '';
+    document.getElementById('studentEditProgram').value = user.program || '';
+    document.getElementById('studentEditSection').value = user.section || '';
+    document.getElementById('studentEditYear').value = user.year_level || '';
+    document.getElementById('studentEditBirthday').value = String(user.birthday || '').slice(0, 10);
+    document.getElementById('studentEditIdentity').textContent = (user.email || '') + ' · email and role are protected';
+    studentEditModal.classList.remove('hidden');
+    setTimeout(() => document.getElementById('studentEditFirstname')?.focus(), 30);
+  }
+
+  async function updateStudentProfile(event) {
+    event.preventDefault();
+    const saveBtn = document.getElementById('studentEditSaveBtn');
+    saveBtn.disabled = true;
+    try {
+      const payload = {
+        action: 'update-student', userId: document.getElementById('studentEditId').value,
+        updates: {
+          firstname: document.getElementById('studentEditFirstname').value,
+          lastname: document.getElementById('studentEditLastname').value,
+          student_id: document.getElementById('studentEditStudentId').value,
+          program: document.getElementById('studentEditProgram').value,
+          section: document.getElementById('studentEditSection').value,
+          year_level: document.getElementById('studentEditYear').value,
+          birthday: document.getElementById('studentEditBirthday').value
+        }
+      };
+      await governanceRequest(payload);
+      closeStudentEditor();
+      showToast('Student profile updated and audited.', 'success');
+      await Promise.all([loadUsers(), loadStudentCount(), loadAuditTrail()]);
+    } catch (error) {
+      showToast('Student update failed: ' + error.message, 'error');
+    } finally { saveBtn.disabled = false; }
+  }
+
+  function confirmAccountStatus(userId, nextStatus) {
+    const user = allUsersCache.find(item => String(item.id) === String(userId));
+    const name = user ? (((user.firstname || '') + ' ' + (user.lastname || '')).trim() || user.email) : 'this account';
+    showModal(nextStatus === 'suspended' ? 'Suspend account?' : 'Reactivate account?',
+      (nextStatus === 'suspended' ? 'Block sign-in and app access for ' : 'Restore access for ') + name + '.',
+      nextStatus === 'suspended' ? 'Suspend' : 'Reactivate', nextStatus === 'suspended' ? 'btn-reject' : 'btn-approve',
+      async reason => {
+        try {
+          await governanceRequest({ action: 'set-account-status', userId, status: nextStatus, reason });
+          showToast('Account ' + nextStatus + 'd.', 'success');
+          await Promise.all([loadUsers(), loadAuditTrail()]);
+        } catch (error) { showToast('Account status update failed: ' + error.message, 'error'); }
+      }, { showReason: nextStatus === 'suspended' });
+  }
+
+  function confirmAdminRole(userId, makeAdmin) {
+    const user = allUsersCache.find(item => String(item.id) === String(userId));
+    const name = user ? (((user.firstname || '') + ' ' + (user.lastname || '')).trim() || user.email) : 'this account';
+    showModal(makeAdmin ? 'Grant administrator role?' : 'Remove administrator role?',
+      (makeAdmin ? 'Grant elevated governance access to ' : 'Remove elevated governance access from ') + name + '.',
+      makeAdmin ? 'Grant role' : 'Remove role', makeAdmin ? 'btn-approve' : 'btn-reject',
+      async reason => {
+        try {
+          await governanceRequest({ action: 'set-admin-role', userId, makeAdmin, reason });
+          showToast('Administrator role updated.', 'success');
+          await Promise.all([loadUsers(), loadAuditTrail()]);
+        } catch (error) { showToast('Role update failed: ' + error.message, 'error'); }
+      }, { showReason: true });
+  }
+
+  studentEditForm?.addEventListener('submit', updateStudentProfile);
+  studentEditCloseBtn?.addEventListener('click', closeStudentEditor);
+  studentEditCancelBtn?.addEventListener('click', closeStudentEditor);
+  studentEditModal?.addEventListener('click', event => { if (event.target === studentEditModal) closeStudentEditor(); });
+  studentBulkValue?.addEventListener('input', () => updateStudentBulkBar());
+  selectAllStudentsCheck?.addEventListener('change', () => {
+    const pageItems = getFilteredUsers().slice((usersCurrentPage - 1) * USERS_PAGE_SIZE, usersCurrentPage * USERS_PAGE_SIZE).filter(user => String(user.role || '').toLowerCase() === 'student');
+    pageItems.forEach(user => selectAllStudentsCheck.checked ? selectedStudentIds.add(String(user.id)) : selectedStudentIds.delete(String(user.id)));
+    renderUsers();
+  });
+  applyStudentBulkBtn?.addEventListener('click', async () => {
+    const field = studentBulkField.value;
+    const value = studentBulkValue.value.trim();
+    if (!selectedStudentIds.size || !value) return;
+    try {
+      await governanceRequest({ action: 'bulk-update-students', userIds: [...selectedStudentIds], updates: { [field]: value } });
+      selectedStudentIds.clear();
+      studentBulkValue.value = '';
+      showToast('Updated selected students and recorded the change.', 'success');
+      await Promise.all([loadUsers(), loadStudentCount(), loadAuditTrail()]);
+    } catch (error) { showToast('Bulk update failed: ' + error.message, 'error'); }
+  });
+
+  // === Activity log (audit trail) ===
+  const auditTrailList = document.getElementById('auditTrailList');
+
+  async function loadAuditTrail() {
+    if (!auditTrailList) return;
+    try {
+      const result = await governanceRequest(null, '?resource=audit&limit=100');
+      auditTrailList.innerHTML = result.events?.length ? result.events.map(event => `<div class="audit-item"><div class="audit-icon"><i class="fas fa-shield-halved"></i></div><div class="audit-main"><strong>${escapeHtml(event.action.replace(/[._]/g, ' '))}</strong><span>${escapeHtml(event.target_label || event.target_id || 'System')}</span><small>${escapeHtml(event.actor_name || event.actor_email || 'Administrator')} · ${escapeHtml(formatDate(event.created_at))}${event.reason ? ' · ' + escapeHtml(event.reason) : ''}</small></div></div>`).join('') : '<div class="queue-item queue-empty">No administrative events recorded yet.</div>';
+    } catch (error) { auditTrailList.innerHTML = '<div class="queue-item queue-empty">Failed to load activity log.</div>'; console.error(error); }
+  }
+  document.getElementById('refreshAuditBtn')?.addEventListener('click', loadAuditTrail);
+  loadAuditTrail();
 
   // Sign out with confirmation modal
   signOutBtn?.addEventListener('click', () => {

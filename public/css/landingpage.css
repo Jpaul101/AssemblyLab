@@ -29,6 +29,9 @@
 
   --nav-h: 56px;
   --shell-x: clamp(20px, 5vw, 80px);
+  /* Single source of truth for content width. Bumped at XL breakpoints
+     below so wide monitors get a wider island instead of wider gutters. */
+  --shell-max: 1280px;
   --r-card: 18px;
   --r-pill: 999px;
   --ring: 3px solid #bfdbfe;
@@ -38,18 +41,33 @@
 }
 
 body.dark-mode {
-  --bg: #0b1220;
-  --surface: #111a2c;
-  --surface-2: #0f1a2e;
-  --ink: #e6eef8;
-  --ink-2: #cbd5e1;
-  --muted: #94a3b8;
-  --border: #1e293b;
+  --bg: #1a1c1f;
+  --surface: #232629;
+  --surface-2: #26282d;
+  --ink: #e6e8ea;
+  --ink-2: #cbd3da;
+  --muted: #9aa1a8;
+  --border: #36393e;
 
   --brand: #3b82f6;
   --brand-deep: #1e3a8a;
-  --brand-soft: #111d38;
+  --brand-soft: #1e2227;
   --brand-ink: #93c5fd;
+}
+
+/* Smooth theme cross-fade (like the admin dashboard, whose components all
+   carry transitions): while JS has body.is-theming set, color-bearing
+   properties animate instead of snapping. The class is removed after ~400ms
+   so hover/transform transitions are unaffected. */
+@media (prefers-reduced-motion: no-preference) {
+  body.is-theming,
+  body.is-theming *,
+  body.is-theming *::before,
+  body.is-theming *::after {
+    transition: background-color 0.35s ease, color 0.35s ease,
+                border-color 0.35s ease, fill 0.35s ease,
+                stroke 0.35s ease !important;
+  }
 }
 
 /* ================= BASE ================= */
@@ -77,7 +95,7 @@ section[id] { scroll-margin-top: calc(var(--nav-h) + 16px); }
 
 .shell {
   width: 100%;
-  max-width: 1200px;
+  max-width: var(--shell-max);
   margin: 0 auto;
 }
 
@@ -175,7 +193,12 @@ section[id] { scroll-margin-top: calc(var(--nav-h) + 16px); }
   align-items: center;
   gap: 20px;
   height: var(--nav-h);
-  padding: 0 var(--shell-x);
+  /* Keep the background full-bleed but align the *content* with the
+     centered shell: on wide monitors the brand/links then line up with
+     the hero text instead of sitting ~200px further out, which was a big
+     part of the "zoomed out" feeling. */
+  padding-left: max(var(--shell-x), calc((100% - var(--shell-max)) / 2 + var(--shell-x)));
+  padding-right: max(var(--shell-x), calc((100% - var(--shell-max)) / 2 + var(--shell-x)));
   border-bottom: 1px solid transparent;
   background: color-mix(in srgb, var(--surface) 82%, transparent);
   backdrop-filter: saturate(180%) blur(12px);
@@ -183,7 +206,7 @@ section[id] { scroll-margin-top: calc(var(--nav-h) + 16px); }
 }
 @supports not (background: color-mix(in srgb, red 50%, transparent)) {
   .site-header { background: rgba(255, 255, 255, 0.9); }
-  body.dark-mode .site-header { background: rgba(17, 26, 44, 0.9); }
+  body.dark-mode .site-header { background: rgba(26, 28, 31, 0.9); }
 }
 .site-header.is-scrolled {
   border-bottom-color: var(--border);
@@ -201,7 +224,21 @@ section[id] { scroll-margin-top: calc(var(--nav-h) + 16px); }
   text-decoration: none;
   letter-spacing: -0.01em;
 }
-.brand img { width: 30px; height: 30px; object-fit: contain; }
+/* Chip geometry is reserved in both modes (transparent in light) so the
+   brand never shifts when the theme flips — only the background fades in.
+   content-box keeps the 30px mark its full size. */
+.brand img {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+  padding: 4px;
+  border-radius: 9px;
+  background: transparent;
+  box-sizing: content-box;
+}
+/* The logo mark is dark navy, so on the dark header it needs the same
+   light chip the footer logo already has. */
+body.dark-mode .brand img { background: rgba(255, 255, 255, 0.92); }
 .brand:focus-visible { outline: var(--ring); outline-offset: 4px; border-radius: 8px; }
 
 .nav-desktop ul {
@@ -237,6 +274,30 @@ section[id] { scroll-margin-top: calc(var(--nav-h) + 16px); }
   text-decoration: none;
 }
 .nav-actions .text-link:hover { color: var(--brand-ink); }
+
+/* Theme toggle: same `dashboardTheme` key + body.dark-mode contract as the
+   dashboards, so the choice carries across landing <-> app. Icon swap is
+   pure CSS; js/landing.js only flips the class + aria-pressed. */
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink-2);
+  cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease,
+              color 0.18s ease, transform 0.18s var(--ease);
+}
+.theme-toggle:hover { border-color: var(--brand); color: var(--brand-ink); transform: translateY(-1px); }
+.theme-toggle:focus-visible { outline: var(--ring); outline-offset: 2px; }
+.theme-toggle .icon { display: block; }
+.theme-toggle .sun { display: none; }
+body.dark-mode .theme-toggle .sun { display: block; }
+body.dark-mode .theme-toggle .moon { display: none; }
 
 .nav-burger { display: none; }
 
@@ -286,6 +347,17 @@ body.landing-nav-open .mobile-menu { transform: translateX(0); }
 .mobile-menu a.m-link:hover { background: var(--surface-2); }
 .mobile-menu a.m-link:focus-visible { outline: var(--ring); outline-offset: 2px; }
 .mobile-menu .m-divider { margin: 10px 2px; border-top: 1px solid var(--border); }
+.mobile-menu .m-theme {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  padding: 0 14px;
+  border-radius: 12px;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+}
 .mobile-menu .m-cta { display: grid; gap: 10px; }
 .mobile-menu .m-cta .btn { width: 100%; min-height: 48px; }
 .mobile-menu .m-note {
@@ -337,6 +409,7 @@ body.landing-nav-open .mobile-menu { transform: translateX(0); }
   grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
   align-items: center;
   gap: clamp(32px, 5vw, 64px);
+  width: 100%;
 }
 
 .hero .badge {
@@ -361,7 +434,10 @@ body.landing-nav-open .mobile-menu { transform: translateX(0); }
 }
 
 .hero h1 {
-  font-size: clamp(30px, 6vw, 58px);
+  /* Fluid instead of capped: keeps growing with the viewport so a 1080p+
+     monitor gets proportionally the same headline as a laptop, instead of
+     the same 58px floating in a wider void. */
+  font-size: clamp(30px, 1.4rem + 3.2vw, 76px);
   font-weight: 800;
   line-height: 1.06;
   text-wrap: balance;
@@ -378,7 +454,7 @@ body.landing-nav-open .mobile-menu { transform: translateX(0); }
   max-width: 52ch;
   margin-top: 18px;
   color: #a8b7cc;
-  font-size: clamp(15px, 1.5vw, 17px);
+  font-size: clamp(15px, 0.85rem + 0.45vw, 18px);
   line-height: 1.68;
 }
 
@@ -402,6 +478,9 @@ body.landing-nav-open .mobile-menu { transform: translateX(0); }
 
 /* ================= HERO DEMO (mirrors emulator CPU State) ================= */
 .demo {
+  width: 100%;
+  max-width: 640px;
+  justify-self: end;
   border: 1px solid var(--code-border);
   border-radius: 16px;
   background: #0a1120;
@@ -613,6 +692,13 @@ body.landing-nav-open .mobile-menu { transform: translateX(0); }
 
 /* ================= ABOUT ================= */
 .about {
+  width: 100%;
+  /* .about carries its own side padding (no inner .shell like the other
+     sections), so cap the whole block at shell + gutters. Otherwise it
+     stretches edge-to-edge on wide monitors while the hero stays at
+     1200px — which makes the hero look "zoomed out" by comparison. */
+  max-width: calc(var(--shell-max) + var(--shell-x) * 2);
+  margin: 0 auto;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr);
   align-items: start;
@@ -807,6 +893,8 @@ html.js-anim [data-reveal].is-in {
   .hero-inner { grid-template-columns: 1fr; gap: 40px; }
   .about { grid-template-columns: 1fr; }
   .hero .lede { max-width: 60ch; }
+  /* Stacked hero: the demo is full-width again, not a right-aligned card. */
+  .demo { justify-self: stretch; max-width: none; }
 }
 
 @media (max-width: 768px) {
@@ -850,4 +938,41 @@ html.js-anim [data-reveal].is-in {
   .flags { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .footer-grid { grid-template-columns: 1fr; gap: 28px; }
   .footer-base { flex-direction: column; }
+}
+
+/* ================= LARGE SCREENS ================= */
+/* On desktop-height viewports let the hero fill the first screen and
+   vertically center its content. Otherwise a tall 1080p monitor shows a
+   short hero strip with the next section peeking in (see screenshot),
+   while a short laptop screen looks "full" — that height difference also
+   reads as zoomed-out vs zoomed-in. */
+@media (min-width: 1025px) and (min-height: 700px) {
+  .hero {
+    display: flex;
+    align-items: center;
+    min-height: calc(100vh - var(--nav-h));
+    min-height: calc(100svh - var(--nav-h));
+  }
+}
+
+/* Widen the island instead of widening the gutters. Without this, every
+   clamp() above hits its max around ~1100px and a 1080p/1440p monitor just
+   adds empty space around the same box — it reads as "zoomed out". (Note:
+   if your laptop uses 125-150% Windows display scaling and the big monitor
+   uses 100%, the same CSS px are physically smaller there no matter what —
+   check Settings > System > Display > Scale.) */
+@media (min-width: 1440px) {
+  :root { --shell-max: 1400px; }
+  .hero-inner { gap: clamp(40px, 4vw, 88px); }
+  .hero .lede { max-width: 54ch; }
+  .demo { max-width: 680px; }
+}
+
+@media (min-width: 1920px) {
+  :root { --shell-max: 1520px; }
+  .hero {
+    padding-top: clamp(80px, 8vh, 120px);
+    padding-bottom: clamp(88px, 9vh, 130px);
+  }
+  .demo { max-width: 720px; }
 }

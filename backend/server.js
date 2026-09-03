@@ -6,6 +6,11 @@ const dotenv = require("dotenv");
 dotenv.config({ path: path.join(__dirname, "..", ".env") });
 
 const { sendStudentCredentials } = require("../api/_email");
+const { decideTeachers } = require("../api/_teacher-decisions");
+const { makeTemporaryPassword, validateStudentInput } = require("../api/_import-validation");
+const adminGovernanceHandler = require("../api/admin-governance");
+const adminAnalyticsHandler = require("../api/admin-analytics");
+const { writeAudit } = require("../api/_admin-governance");
 
 const app = express();
 
@@ -52,7 +57,7 @@ async function requireAdmin(req, res, next) {
     // 2. Confirm the caller actually has the admin role in user_profiles
     const { data: profile, error: profileError } = await supabase
       .from("user_profiles")
-      .select("role")
+      .select("*")
       .eq("id", user.id)
       .single();
 
@@ -62,8 +67,12 @@ async function requireAdmin(req, res, next) {
     if (profile.role !== "admin") {
       return res.status(403).json({ error: "Admin access required" });
     }
+    if (profile.account_status === "suspended") {
+      return res.status(403).json({ error: "This administrator account is suspended" });
+    }
 
     req.adminUser = user;
+    req.adminProfile = profile;
     next();
   } catch (err) {
     console.error("requireAdmin error:", err);
@@ -109,104 +118,30 @@ app.post("/run", (req, res) => {
 
 // Handle CORS preflight for API routes
 app.options("/api/import-students", cors());
+app.options("/api/decide-teacher", cors());
+app.options("/api/admin-governance", cors());
+app.options("/api/admin-analytics", cors());
 
-// Helper function to normalize dates from various formats to YYYY-MM-DD
-function normalizeDate(dateStr) {
-  if (!dateStr || typeof dateStr !== 'string') return null;
+app.all("/api/admin-governance", adminGovernanceHandler);
+app.all("/api/admin-analytics", adminAnalyticsHandler);
 
-  const trimmed = dateStr.trim();
-  if (!trimmed) return null;
-
-  // Pattern: YYYY-DD-MM or YYYY-MM-DD (4 digits first)
-  // This catches cases like 2005-15-08 or 2004-05-20
-  const isoWithYearFirst = trimmed.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
-  if (isoWithYearFirst) {
-    const [, year, a, b] = isoWithYearFirst.map(x => x.trim());
-    const first = parseInt(a, 10);
-    const second = parseInt(b, 10);
-
-    // If first > 12, it must be day, so format is YYYY-DD-MM
-    // If second > 12, it must be day, so format is YYYY-MM-DD
-    let month, day;
-    if (first > 12 && second <= 12) {
-      // YYYY-DD-MM format (invalid month in middle)
-      day = first;
-      month = second;
-    } else {
-      // YYYY-MM-DD format
-      month = first;
-      day = second;
-    }
-
-    const isoDate = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-    const date = new Date(isoDate);
-    if (!isNaN(date.getTime()) &&
-      date.getFullYear() == year &&
-      date.getMonth() + 1 == month &&
-      date.getDate() == day) {
-      return isoDate;
-    }
-    // Even if validation fails, return the reformatted date (let DB handle it)
-    return isoDate;
+app.post("/api/decide-teacher", requireAdmin, async (req, res) => {
+  try {
+    const auth = { user: req.adminUser, profile: req.adminProfile, supabase };
+    const auditActions = { approve: "teacher.approved", reject: "teacher.rejected", reopen: "teacher.reopened" };
+    const result = await decideTeachers(supabase, req.body || {}, {
+      onDecision: ({ userId, action, reason, profile }) => writeAudit(auth, {
+        action: auditActions[action], targetType: "user", targetId: userId,
+        targetLabel: `${profile.firstname || ""} ${profile.lastname || ""}`.trim() || userId,
+        reason, details: { previous_role: profile.role }
+      })
+    });
+    return res.status(result.status).json(result.data);
+  } catch (error) {
+    console.error("Teacher decision error:", error);
+    return res.status(500).json({ error: error.message || "Teacher decision failed" });
   }
-
-  // Pattern: MM-DD-YYYY or DD-MM-YYYY (hyphen-separated, 1-2 digits first)
-  const hyphenMatch = trimmed.match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
-  if (hyphenMatch) {
-    const [, a, b, year] = hyphenMatch.map(x => x.trim());
-    const month = parseInt(a, 10);
-    const day = parseInt(b, 10);
-
-    // Assume MM-DD-YYYY format (US format)
-    const isoDate = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-    const date = new Date(isoDate);
-    if (!isNaN(date.getTime()) && month >= 1 && month <= 12 && day >= 1 && day <= 31) {
-      return isoDate;
-    }
-  }
-
-  // Pattern: DD/MM/YYYY or MM/DD/YYYY (slash-separated)
-  const slashParts = trimmed.split('/');
-  if (slashParts.length === 3) {
-    const [a, b, c] = slashParts.map(x => x.trim());
-    const first = parseInt(a, 10);
-    const second = parseInt(b, 10);
-    const third = parseInt(c, 10);
-
-    let month, day, year;
-
-    // Determine format based on values
-    if (third > 31) {
-      // YYYY/MM/DD
-      year = third;
-      month = first;
-      day = second;
-    } else if (first > 12) {
-      // DD/MM/YYYY
-      day = first;
-      month = second;
-      year = third;
-    } else if (third >= 1900) {
-      // MM/DD/YYYY (US format with slashes)
-      month = first;
-      day = second;
-      year = third;
-    } else {
-      // DD/MM/YYYY
-      day = first;
-      month = second;
-      year = third;
-    }
-
-    const isoDate = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-    const date = new Date(isoDate);
-    if (!isNaN(date.getTime())) {
-      return isoDate;
-    }
-  }
-
-  return null;
-}
+});
 
 // POST endpoint for admin to import students
 app.post("/api/import-students", requireAdmin, async (req, res) => {
@@ -223,22 +158,29 @@ app.post("/api/import-students", requireAdmin, async (req, res) => {
     year_level,
     birthday,
     student_id,
-    tempPassword,
     sendEmail: shouldSendEmail
   } = req.body;
 
-  // Validate required fields
-  if (!email) {
-    return res.status(400).json({ error: "Email is required" });
+  const validation = validateStudentInput({ email, firstname, lastname, program, section, year_level, birthday, student_id });
+  if (!validation.ok) {
+    return res.status(400).json({ error: validation.errors.join("; "), fields: validation.errors });
   }
 
   try {
-    const normalizedEmail = email.toLowerCase().trim();
-    const password = tempPassword || Math.random().toString(36).substring(2, 10);
+    const { values } = validation;
+    const normalizedEmail = values.email;
+    const password = makeTemporaryPassword();
 
-    // Normalize birthday from various formats into YYYY-MM-DD
-    // Handles: YYYY-DD-MM, YYYY-MM-DD, MM-DD-YYYY, DD/MM/YYYY, MM/DD/YYYY
-    const normalizedBirthday = normalizeDate(birthday);
+    const { data: conflicts, error: conflictError } = await supabase
+      .from("user_profiles")
+      .select("email,student_id")
+      .or(`email.ilike.${normalizedEmail},student_id.ilike.${values.student_id}`);
+    if (conflictError) throw conflictError;
+    const emailConflict = (conflicts || []).some(item => String(item.email || "").trim().toLowerCase() === normalizedEmail);
+    const idConflict = (conflicts || []).some(item => String(item.student_id || "").trim().toLowerCase() === values.student_id.toLowerCase());
+    if (emailConflict || idConflict) {
+      return res.status(409).json({ error: emailConflict ? "Email already exists" : "Student ID already exists" });
+    }
 
     // Create Supabase Auth user (auto-confirm so student can sign in immediately)
     const { data: authData, error: authError } = await supabase.auth.admin.createUser({
@@ -261,15 +203,16 @@ app.post("/api/import-students", requireAdmin, async (req, res) => {
     const profile = {
       id: userId,
       email: normalizedEmail,
-      firstname: firstname || "",
-      lastname: lastname || "",
-      program: program || null,
-      section: section || null,
-      year_level: year_level || null,
-      birthday: normalizedBirthday,
-      student_id: student_id || null,
+      firstname: values.firstname,
+      lastname: values.lastname,
+      program: values.program,
+      section: values.section,
+      year_level: values.year_level,
+      birthday: values.birthday,
+      student_id: values.student_id,
       role: "student",
       approved: true,
+      account_status: "active",
       created_at: new Date().toISOString()
     };
 
@@ -283,12 +226,26 @@ app.post("/api/import-students", requireAdmin, async (req, res) => {
       throw profileError;
     }
 
+    try {
+      await writeAudit({ user: req.adminUser, profile: req.adminProfile, supabase }, {
+        action: "account.student_imported",
+        targetType: "user",
+        targetId: userId,
+        targetLabel: `${values.firstname} ${values.lastname}`.trim(),
+        details: { email: normalizedEmail, student_id: values.student_id }
+      });
+    } catch (auditError) {
+      await supabase.from("user_profiles").delete().eq("id", userId);
+      await supabase.auth.admin.deleteUser(userId);
+      throw auditError;
+    }
+
     // Send credential email if requested
     let emailResult = null;
     if (shouldSendEmail) {
       emailResult = await sendStudentCredentials({
         to: normalizedEmail,
-        firstname: firstname || "",
+        firstname: values.firstname,
         email: normalizedEmail,
         tempPassword: password
       });

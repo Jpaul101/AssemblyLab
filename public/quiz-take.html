@@ -21,12 +21,12 @@
     }
 
     body.dark-mode {
-      --bg-main: #0b1220;
-      --surface: #0b1220;
-      --ink: #e6eef8;
-      --muted: #94a3b8;
-      --accent: #7c3aed;
-      --border: #122032;
+      --bg-main: #1a1c1f;
+      --surface: #232629;
+      --ink: #e6e8ea;
+      --muted: #9aa1a8;
+      --accent: #60a5fa;
+      --border: #36393e;
     }
 
     /* smooth theme transitions */
@@ -43,24 +43,24 @@
 
     /* Containers and cards */
     section[id^="take"] .bg-white,
-    main .bg-white { background: var(--surface, #fff); color: var(--ink, #0f172a); border: 1px solid var(--border, #e6edf3); }
+    main .bg-white { background: var(--surface, #fff); color: var(--ink, #e6e8ea); border: 1px solid var(--border, #e6edf3); }
     .max-w-3xl, .max-w-4xl { max-width: 960px; }
     .text-2xl { font-size: 18px; }
 
     /* Timer and progress compact and theme-aware */
-    #takeCountdown { font-size: 16px; color: var(--ink, #0f172a); }
+    #takeCountdown { font-size: 16px; color: var(--ink, #e6e8ea); }
     #progressText, .text-xs { font-size: var(--qt-font-small); color: var(--muted, #64748b); }
     #progressBar { background: var(--accent, #4f46e5) !important; }
 
     /* Loading / Ready screen text should use theme ink/muted so dark mode is readable */
-    #takeLoadingScreen .bg-white, #takeReadyScreen .bg-white { background: var(--surface, #111827); color: var(--ink, #0f172a); }
-    #takeLoadingScreen h1, #takeReadyScreen h2, #takeReadyTitle { color: var(--ink, #0f172a); }
+    #takeLoadingScreen .bg-white, #takeReadyScreen .bg-white { background: var(--surface, #232629); color: var(--ink, #e6e8ea); }
+    #takeLoadingScreen h1, #takeReadyScreen h2, #takeReadyTitle { color: var(--ink, #e6e8ea); }
     #takeLoadingScreen p, #takeReadyScreen p, #takeReadyMeta { color: var(--muted, #64748b); }
 
     /* Ensure countdown and progress remain visible in dark-mode */
     body.dark-mode #takeLoadingScreen .bg-white,
     body.dark-mode #takeReadyScreen .bg-white,
-    body.dark-mode main .bg-white { background: var(--surface, #0b1220); color: var(--ink, #e6eef8); }
+    body.dark-mode main .bg-white { background: var(--surface, #232629); color: var(--ink, #e6e8ea); }
     body.dark-mode #takeLoadingScreen p, body.dark-mode #takeReadyScreen p, body.dark-mode #takeReadyMeta { color: color-mix(in srgb, var(--muted, #94a3b8) 80%, transparent); }
 
     /* Question header and badge sizing */
@@ -210,6 +210,15 @@
           } catch (e) { /* ignore */ }
         }
 
+        function pulseThemeTransition() {
+          try {
+            var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            if (reduceMotion) return;
+            document.body.classList.add('is-theming');
+            setTimeout(function(){ document.body.classList.remove('is-theming'); }, 400);
+          } catch (e) { /* ignore */ }
+        }
+
         function applyMode(mode) {
           var isDark = false;
           try {
@@ -253,7 +262,7 @@
           if (!mql) return;
           if (mode === 'system') {
             if (!prefListener) {
-              prefListener = function (ev) { applyMode('system'); };
+              prefListener = function (ev) { pulseThemeTransition(); applyMode('system'); };
               if (mql.addEventListener) mql.addEventListener('change', prefListener); else if (mql.addListener) mql.addListener(prefListener);
             }
           } else {
@@ -279,6 +288,7 @@
           var idx = modes.indexOf(cur);
           var next = modes[(idx + 1) % modes.length];
           setStoredMode(next);
+          pulseThemeTransition();
           applyMode(next);
           startListeningSystem(next);
           // small pulse animation
@@ -719,12 +729,12 @@
       z-index: 9999;
     }
     #toastContainer .toast {
-      background: rgba(15, 23, 42, 0.95);
+      background: rgba(35, 38, 41, 0.95);
       color: #fff;
       padding: 10px 14px;
       border-radius: 10px;
       margin-top: 8px;
-      box-shadow: 0 8px 24px rgba(2, 6, 23, 0.3);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
       transition: opacity 0.3s ease;
     }
   </style>

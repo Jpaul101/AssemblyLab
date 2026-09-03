@@ -8,9 +8,15 @@
    ============================================================== */
 
 .admin-theme {
-  --admin-accent: #7c3aed;
-  --admin-accent-deep: #6d28d9;
-  --admin-accent-soft: color-mix(in srgb, #7c3aed 12%, transparent);
+  /* Blue identity — admin accent aliases follow the shared palette so they
+     adapt to light (blue) / dark (light-blue) automatically. */
+  --admin-accent: var(--accent);
+  --admin-accent-deep: var(--accent-deep);
+  --admin-accent-soft: color-mix(in srgb, var(--accent) 12%, transparent);
+  /* Normalized radius scale */
+  --radius-lg: 20px;
+  --radius-md: 14px;
+  --radius-sm: 10px;
 }
 
 /* ==============================================================
@@ -18,42 +24,199 @@
    ============================================================== */
 
 .admin-shell {
-  width: min(1200px, 94vw);
-  margin: 0 auto;
-  padding: 20px 0 40px;
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+  min-height: 100vh;
+  /* Full-bleed like the student workspace — no max-width cap */
+  gap: 0;
+  padding: 0;
   position: relative;
   z-index: 1;
+  transition: grid-template-columns 0.22s ease;
 }
 
-.admin-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 14px 24px;
-  background: color-mix(in srgb, var(--surface) 90%, transparent);
-  backdrop-filter: blur(7px);
-  border: 1px solid var(--border);
-  border-radius: 22px;
-  box-shadow: var(--lift);
-  animation: fadeUp 0.5s ease both;
+.admin-shell.sidebar-collapsed {
+  grid-template-columns: 76px minmax(0, 1fr);
 }
 
-.header-left {
+/* --- Sidebar (app-shell nav rail) --- */
+.admin-sidebar {
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  gap: 18px;
+  height: 100vh;
+  position: sticky;
+  top: 0;
+  padding: 18px 14px;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  border-right: 1px solid var(--border);
+  border-radius: 0;
+  box-shadow: none;
+  overflow: hidden;
+  transition: all 0.22s ease;
+  min-width: 0;
 }
 
-.header-right {
+.sidebar-brand {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 10px;
+  padding: 2px 8px 14px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.sidebar-brand-text {
+  min-width: 0;
+  overflow: hidden;
+  line-height: 1.2;
+}
+
+/* Real logo in place of the old "A" letter chip. Same 38px footprint as the
+   dashboard .brand-chip, geometry reserved in both modes (transparent in
+   light) so the brand never shifts on theme switch — only the chip
+   background fades in, like everywhere else. */
+.admin-sidebar .brand-logo {
+  width: 38px;
+  height: 38px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 3px;
+  box-sizing: border-box;
+  border-radius: 10px;
+  background: transparent;
+}
+.admin-sidebar .brand-logo img {
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: 100%;
+  object-fit: contain;
+  object-position: center;
+  display: block;
+}
+body.dark-mode .admin-sidebar .brand-logo { background: rgba(255, 255, 255, 0.92); }
+
+.admin-shell.sidebar-collapsed .sidebar-brand-text,
+.admin-shell.sidebar-collapsed .main-tab span,
+.admin-shell.sidebar-collapsed .sidebar-footer .admin-profile-text,
+.admin-shell.sidebar-collapsed .sidebar-signout span {
+  display: none;
+}
+
+.admin-shell.sidebar-collapsed .sidebar-brand {
+  justify-content: center;
+  padding: 2px 0 14px;
+}
+
+.admin-shell.sidebar-collapsed .main-tab {
+  justify-content: center;
+  padding: 12px;
+}
+
+/* Collapsed rail keeps the sign-out icon accessible */
+.admin-shell.sidebar-collapsed .sidebar-footer {
+  justify-items: center;
+}
+
+.sidebar-footer {
+  display: grid;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.sidebar-signout {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+/* --- Main scrollable column --- */
+.admin-body {
+  display: grid;
+  align-content: start;
+  gap: 18px;
+  min-width: 0;
 }
 
 .admin-main {
   display: grid;
   gap: 18px;
-  margin-top: 18px;
+}
+
+/* --- Top bar --- */
+.admin-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+  backdrop-filter: blur(7px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg, 20px);
+  box-shadow: var(--lift);
+  animation: fadeUp 0.5s ease both;
+}
+
+.topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85rem;
+  color: var(--muted);
+  min-width: 0;
+}
+
+.breadcrumb .breadcrumb-root {
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.breadcrumb .breadcrumb-current {
+  font-weight: 800;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.breadcrumb i {
+  font-size: 0.6rem;
+  opacity: 0.6;
+}
+
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* --- Compact page header (replace hero) --- */
+.page-head {
+  padding: 22px 26px;
+  border-radius: var(--radius-lg, 20px);
+  background:
+    radial-gradient(circle at 90% 10%, rgba(37, 99, 235, 0.12), transparent 50%),
+    radial-gradient(circle at 10% 90%, rgba(37, 99, 235, 0.06), transparent 40%),
+    var(--surface);
+  border: 1px solid var(--border);
+}
+
+.page-head h1 {
+  margin: 4px 0 6px;
 }
 
 /* ==============================================================
@@ -74,7 +237,7 @@
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  background: linear-gradient(135deg, var(--accent), var(--accent-deep));
+  background: linear-gradient(135deg, var(--admin-accent, #2563eb), var(--admin-accent-deep, #1d4ed8));
   color: #fff;
   display: flex;
   align-items: center;
@@ -82,7 +245,7 @@
   font-weight: 700;
   font-size: 0.85rem;
   flex-shrink: 0;
-  box-shadow: 0 8px 20px rgba(37, 99, 235, 0.2);
+  box-shadow: 0 8px 20px rgba(37, 99, 235, 0.28);
 }
 
 .admin-profile-text {
@@ -123,23 +286,25 @@
 
 .stats-grid {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px;
 }
 
 .highlight-card {
-  background:
-    radial-gradient(circle at 90% 10%, rgba(124, 58, 237, 0.12), transparent 50%),
-    radial-gradient(circle at 10% 90%, rgba(37, 99, 235, 0.08), transparent 40%),
-    var(--surface);
+  background: var(--surface);
 }
 
 .stat-card-top {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
   margin-bottom: 8px;
+  min-width: 0;
+}
+
+.stat-card-top .pill {
+  margin-left: auto;
+  flex-shrink: 0;
 }
 
 .stat-card-top p {
@@ -149,6 +314,81 @@
   color: var(--muted);
   text-transform: uppercase;
   letter-spacing: 0.05em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Colored icon chip for each stat card */
+.stat-icon {
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  font-size: 0.8rem;
+  line-height: 1;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+}
+
+.stat-icon--green {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.stat-icon--red {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.stat-icon--orange {
+  background: #ffedd5;
+  color: #9a3412;
+}
+
+/* Big-blue headline number on stat cards */
+.admin-theme .stat-card h2 .skeleton-value {
+  font-size: 1.55rem;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+/* dashboard.css `stat-card span` (accent color / 13px) wins over
+   .pill / .stat-icon by specificity — reassert the intended chip styles
+   for pills and icon chips rendered inside stat cards. */
+.admin-theme .stat-card-top .pill {
+  font-size: 0.65rem;
+}
+
+.admin-theme .stat-card-top .pill--green {
+  color: #166534;
+}
+
+.admin-theme .stat-card-top .pill--red {
+  color: #991b1b;
+}
+
+.admin-theme .stat-card-top .pill--orange {
+  color: #9a3412;
+}
+
+.admin-theme .stat-card-top .stat-icon {
+  font-size: 0.8rem;
+}
+
+.admin-theme .stat-card-top .stat-icon--green {
+  color: #166534;
+}
+
+.admin-theme .stat-card-top .stat-icon--red {
+  color: #991b1b;
+}
+
+.admin-theme .stat-card-top .stat-icon--orange {
+  color: #9a3412;
 }
 
 /* Pill badges — same as student dashboard */
@@ -180,11 +420,63 @@
   color: #9a3412;
 }
 
+/* Live indicator pill for the Online Users KPI card */
+.pill--live {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #dcfce7;
+  color: #166534;
+}
+
+.live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #16a34a;
+  animation: livePulse 1.6s ease-in-out infinite;
+}
+
+@keyframes livePulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.5); }
+  50% { box-shadow: 0 0 0 5px rgba(22, 163, 74, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-dot {
+    animation: none;
+  }
+}
+
 .stat-card-hint {
   display: block;
   font-size: 0.75rem;
   color: var(--muted);
   margin-top: 6px;
+}
+
+/* Keep hint text muted (dashboard.css colors stat-card spans accent blue) */
+.admin-theme .stat-card-hint {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.admin-theme .stat-card-hint i {
+  color: var(--accent);
+}
+
+/* Keep stat cards a consistent height across the grid, whether or not they
+   show a hint line, by anchoring the hint to the bottom of the card. */
+.admin-main .stats-grid .stat-card {
+  min-height: 138px;
+  display: flex;
+  flex-direction: column;
+}
+
+.admin-main .stats-grid .stat-card-hint {
+  margin-top: auto;
+  padding-top: 8px;
 }
 
 /* ==============================================================
@@ -204,6 +496,11 @@
 
 /* Import panel spans full width */
 .import-panel {
+  grid-column: 1 / -1;
+}
+
+/* Users panel aligns with the full-width queue and import panels. */
+.users-panel {
   grid-column: 1 / -1;
 }
 
@@ -245,8 +542,11 @@
 }
 
 .queue-search:focus {
-  outline: 2px solid color-mix(in srgb, var(--accent) 24%, transparent);
   border-color: color-mix(in srgb, var(--accent) 44%, var(--border));
+}
+
+.queue-search:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 24%, transparent);
 }
 
 .queue-sort {
@@ -261,8 +561,11 @@
 }
 
 .queue-sort:focus {
-  outline: 2px solid color-mix(in srgb, var(--accent) 24%, transparent);
   border-color: color-mix(in srgb, var(--accent) 44%, var(--border));
+}
+
+.queue-sort:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 24%, transparent);
 }
 
 /* ==============================================================
@@ -309,7 +612,7 @@
 
 .btn {
   border: none;
-  border-radius: 11px;
+  border-radius: var(--radius-sm, 10px);
   padding: 9px 14px;
   font-weight: 700;
   font-size: 0.85rem;
@@ -334,8 +637,8 @@
 
 .btn-approve {
   color: #fff;
-  background: linear-gradient(135deg, var(--accent), var(--accent-deep));
-  box-shadow: 0 8px 16px rgba(37, 99, 235, 0.2);
+  background: linear-gradient(135deg, var(--admin-accent, #2563eb), var(--admin-accent-deep, #1d4ed8));
+  box-shadow: 0 8px 16px rgba(37, 99, 235, 0.22);
 }
 
 .btn-reject {
@@ -350,6 +653,22 @@
   color: var(--ink);
 }
 
+/* Keyboard focus rings — accent-tinted, shown for keyboard nav only */
+.btn:focus-visible,
+.btn-approve:focus-visible,
+.btn-reject:focus-visible,
+.btn-ghost:focus-visible,
+.ghost-btn:focus-visible,
+.icon-btn:focus-visible,
+.sidebar-signout:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--admin-accent, #2563eb) 50%, transparent);
+  outline-offset: 2px;
+}
+
+.icon-btn:focus-visible {
+  outline-offset: 1px;
+}
+
 /* ==============================================================
    QUEUE LIST
    ============================================================== */
@@ -357,6 +676,16 @@
 .queue-list {
   display: grid;
   gap: 10px;
+}
+
+/* Keep account-heavy panels compact while their pagination stays visible. */
+#pendingList,
+#usersList {
+  max-height: min(560px, 58vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding-right: 4px;
 }
 
 .queue-item {
@@ -373,6 +702,8 @@
 
 .queue-item:hover {
   border-color: color-mix(in srgb, var(--accent) 30%, var(--border));
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.06);
+  transform: translateY(-1px);
 }
 
 .queue-loading {
@@ -548,7 +879,7 @@
 .import-format-box {
   margin-bottom: 14px;
   padding: 12px;
-  border-radius: 12px;
+  border-radius: var(--radius-sm, 10px);
   background: color-mix(in srgb, var(--surface) 88%, var(--muted));
   border: 1px dashed var(--border);
 }
@@ -626,7 +957,7 @@
   gap: 10px;
   padding: 10px 14px;
   margin-bottom: 12px;
-  border-radius: 12px;
+  border-radius: var(--radius-sm, 10px);
   background: color-mix(in srgb, var(--accent) 8%, var(--surface));
   border: 1px solid color-mix(in srgb, var(--accent) 20%, var(--border));
   color: var(--accent);
@@ -769,7 +1100,7 @@
 .import-results {
   margin-top: 12px;
   padding: 12px;
-  border-radius: 12px;
+  border-radius: var(--radius-sm, 10px);
   font-size: 0.85rem;
 }
 
@@ -842,8 +1173,13 @@
 }
 
 @keyframes shimmer {
-  0% { background-position: -200% 0; }
-  100% { background-position: 200% 0; }
+  0% {
+    background-position: -200% 0;
+  }
+
+  100% {
+    background-position: 200% 0;
+  }
 }
 
 /* ==============================================================
@@ -906,6 +1242,7 @@
     opacity: 0;
     transform: translateX(40px);
   }
+
   to {
     opacity: 1;
     transform: translateX(0);
@@ -917,6 +1254,7 @@
     opacity: 1;
     transform: translateX(0);
   }
+
   to {
     opacity: 0;
     transform: translateX(40px);
@@ -972,9 +1310,87 @@
   min-width: 90px;
 }
 
+.user-details-modal {
+  max-width: 640px;
+  max-height: min(720px, 90vh);
+  overflow-y: auto;
+  background: var(--surface);
+}
+
+.user-details-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.user-details-head .modal-title {
+  margin: 0;
+}
+
+.user-details-summary {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--border);
+}
+
+.user-details-avatar {
+  width: 48px;
+  height: 48px;
+  font-size: 0.95rem;
+}
+
+.user-details-identity {
+  min-width: 0;
+}
+
+.user-details-identity .status-chip {
+  margin-top: 8px;
+}
+
+.user-details-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 24px;
+  margin: 8px 0 0;
+}
+
+.user-detail-row {
+  min-width: 0;
+  padding: 12px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+}
+
+.user-detail-row dt {
+  margin-bottom: 4px;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.user-detail-row dd {
+  margin: 0;
+  color: var(--ink);
+  font-size: 0.88rem;
+  overflow-wrap: anywhere;
+}
+
+.user-view-btn {
+  color: var(--accent);
+}
+
 @keyframes fadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
 }
 
 @keyframes modalIn {
@@ -982,6 +1398,7 @@
     opacity: 0;
     transform: scale(0.92) translateY(10px);
   }
+
   to {
     opacity: 1;
     transform: scale(1) translateY(0);
@@ -1010,6 +1427,7 @@
     opacity: 0;
     transform: translateY(10px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);
@@ -1029,16 +1447,67 @@
     grid-template-columns: 1fr;
   }
 
-  .admin-header {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 12px;
+  /* Sidebar becomes an off-canvas drawer; the toggle opens it via
+     .sidebar-open on the shell. The collapsed rail is irrelevant on phones. */
+  .admin-shell,
+  .admin-shell.sidebar-collapsed {
+    grid-template-columns: 1fr;
+    padding-top: 12px;
   }
 
-  .header-right {
-    width: 100%;
+  .admin-sidebar {
+    position: fixed;
+    left: 12px;
+    top: 12px;
+    bottom: 12px;
+    width: 256px;
+    max-width: 82vw;
+    height: auto;
+    z-index: 60;
+    transform: translateX(calc(-100% - 24px));
+    transition: transform 0.25s ease;
+    box-shadow: 0 18px 40px rgba(15, 23, 42, 0.28);
+     border-radius: 14px;
+     border: 1px solid var(--border);
+  }
+
+  .admin-shell.sidebar-open .admin-sidebar {
+    transform: none;
+  }
+
+  .admin-shell.sidebar-open .admin-sidebar .sidebar-brand-text,
+  .admin-shell.sidebar-open .admin-sidebar .main-tab span,
+  .admin-shell.sidebar-open .admin-sidebar .sidebar-footer .admin-profile-text,
+  .admin-shell.sidebar-open .admin-sidebar .sidebar-signout span {
+    display: block;
+  }
+
+  .admin-shell.sidebar-open .admin-sidebar .main-tab {
     justify-content: flex-start;
-    flex-wrap: wrap;
+    padding: 10px 14px;
+  }
+
+  .admin-shell.sidebar-open .admin-sidebar .sidebar-footer {
+    justify-items: stretch;
+  }
+
+  /* Dimmed backdrop behind the open off-canvas drawer (rendered by js/admin.js). */
+  .admin-nav-backdrop {
+    display: none;
+  }
+
+  body.admin-nav-open .admin-nav-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 59;
+    background: rgba(10, 14, 26, 0.46);
+    backdrop-filter: blur(2px);
+    -webkit-backdrop-filter: blur(2px);
+  }
+
+  .admin-topbar {
+    padding: 10px 14px;
   }
 
   .queue-toolbar {
@@ -1086,8 +1555,216 @@
   }
 }
 
+/* Governance workspace */
+.governance-modal {
+  width: min(720px, calc(100vw - 2rem));
+}
+
+.governance-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem 1rem;
+}
+
+.governance-form label {
+  display: grid;
+  gap: 0.4rem;
+  color: var(--admin-muted, #65758b);
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.governance-form input,
+.bulk-value-input {
+  min-width: 0;
+  border: 1px solid rgba(55, 65, 81, 0.18);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.82);
+  color: inherit;
+  padding: 0.72rem 0.8rem;
+  font: inherit;
+}
+
+.governance-form-actions {
+  grid-column: 1 / -1;
+}
+
+.user-details-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  margin-top: 1.1rem;
+  padding-top: 1rem;
+  border-top: 1px solid rgba(55, 65, 81, 0.13);
+}
+
+.governance-panel {
+  min-width: 0;
+}
+
+.governance-toolbar,
+.governance-bulk-bar {
+  flex-wrap: wrap;
+}
+
+.governance-bulk-bar {
+  margin-bottom: 0.85rem;
+}
+
+.governance-bulk-bar .bulk-value-input {
+  flex: 1 1 160px;
+}
+
+/* ==============================================================
+   MAIN SECTION TABS (Overview / Teachers / Users / Activity Log)
+   ============================================================== */
+
+.main-tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  flex: 1;
+  overflow-y: auto;
+  /* Spec: when one axis is auto and the other is visible, the visible axis
+     computes to auto — leaving overflow-x unset turns this into a two-way
+     scroll container, which flashes a horizontal scrollbar above the admin
+     profile during the expand animation. Pin it to hidden. */
+  overflow-x: hidden;
+}
+
+.main-tab {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm, 10px);
+  cursor: pointer;
+  transition: all 0.18s ease;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.main-tab i {
+  font-size: 1rem;
+  width: 20px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.main-tab:hover {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+.main-tab:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  outline-offset: 2px;
+}
+
+.main-tab.active {
+  background: linear-gradient(135deg, var(--admin-accent), var(--admin-accent-deep));
+  color: #fff;
+  /* dashboard-3 signature: left accent bar + soft elevation */
+  box-shadow: inset 3px 0 0 rgba(255, 255, 255, 0.8), 0 8px 16px rgba(37, 99, 235, 0.22);
+}
+
+.main-tab-section {
+  display: grid;
+  gap: 16px;
+}
+
+.main-tab-section.hidden {
+  display: none;
+}
+
+.audit-list {
+  display: grid;
+  gap: 0.7rem;
+  max-height: 580px;
+  overflow: auto;
+  padding-right: 0.25rem;
+}
+
+.audit-item {
+  display: flex;
+  gap: 0.85rem;
+  align-items: flex-start;
+  padding: 0.9rem 1rem;
+  border: 1px solid rgba(55, 65, 81, 0.12);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.audit-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  border-radius: 10px;
+  color: #fff;
+  background: linear-gradient(135deg, var(--admin-accent), var(--admin-accent-deep));
+}
+
+.audit-main {
+  display: grid;
+  gap: 0.18rem;
+  min-width: 0;
+}
+
+.audit-main strong {
+  text-transform: capitalize;
+}
+
+.audit-main span,
+.audit-main small {
+  overflow-wrap: anywhere;
+  color: var(--admin-muted, #65758b);
+}
+
+.dark-mode .governance-form input,
+.dark-mode .bulk-value-input,
+.dark-mode .audit-item {
+  border-color: rgba(255, 255, 255, 0.12);
+  background: color-mix(in srgb, var(--surface) 70%, transparent);
+}
+
+@media (max-width: 720px) {
+  .governance-form {
+    grid-template-columns: 1fr;
+  }
+
+  .governance-form-actions {
+    grid-column: auto;
+  }
+
+  .user-details-actions .btn,
+  .governance-bulk-bar>* {
+    width: 100%;
+  }
+}
+
+@media (max-width: 1180px) {
+  .kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 @media (max-width: 560px) {
-  .stats-grid {
+  .kpi-grid {
     grid-template-columns: 1fr;
   }
 
@@ -1097,6 +1774,18 @@
 
   .modal-box {
     padding: 24px 20px;
+  }
+
+  .user-details-grid {
+    grid-template-columns: 1fr;
+  }
+
+  /* On phones, let the page scroll naturally instead of nesting a tall list. */
+  #pendingList,
+  #usersList {
+    max-height: none;
+    overflow-y: visible;
+    padding-right: 0;
   }
 }
 
@@ -1124,7 +1813,6 @@
   cursor: pointer;
   transition: all 0.2s ease;
   padding: 0;
-  outline: none;
 }
 
 .icon-btn:hover {
@@ -1143,7 +1831,7 @@
   background: color-mix(in srgb, var(--surface) 95%, transparent);
   backdrop-filter: blur(16px);
   border: 1px solid var(--border);
-  border-radius: 16px;
+  border-radius: var(--radius-md, 14px);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
   z-index: 100;
   padding: 14px;
@@ -1171,8 +1859,1410 @@
     opacity: 0;
     transform: translateY(-8px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+/* ==============================================================
+   QUEUE STATUS TABS + CLICKABLE STAT CARDS
+   ============================================================== */
+
+.queue-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.queue-tab {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  padding: 8px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all 0.18s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.queue-tab:hover {
+  color: var(--ink);
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
+}
+
+.queue-tab:focus-visible,
+.stat-clickable:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  outline-offset: 2px;
+}
+
+.queue-tab.active {
+  background: linear-gradient(135deg, var(--accent), var(--accent-deep));
+  color: #fff;
+  border-color: transparent;
+  box-shadow: 0 8px 16px rgba(37, 99, 235, 0.18);
+}
+
+.tab-count {
+  font-size: 0.7rem;
+  font-weight: 800;
+  background: rgba(255, 255, 255, 0.18);
+  padding: 1px 7px;
+  border-radius: 999px;
+  min-width: 20px;
+  text-align: center;
+}
+
+.queue-tab:not(.active) .tab-count {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+}
+
+.stat-clickable {
+  cursor: pointer;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.stat-clickable:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
+  box-shadow: 0 12px 24px rgba(15, 23, 42, 0.08);
+}
+
+.stat-card-hint i {
+  font-size: 0.65rem;
+  margin-right: 4px;
+  color: var(--accent);
+}
+
+
+/* ==============================================================
+   QUEUE AVATARS / STATUS CHIPS (approved, rejected, roles)
+   ============================================================== */
+
+.queue-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent), var(--accent-deep));
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 0.85rem;
+  flex-shrink: 0;
+}
+
+.status-chip.approved {
+  color: #166534;
+  background: #dcfce7;
+  border-color: #bbf7d0;
+}
+
+.status-chip.rejected {
+  color: #991b1b;
+  background: #fee2e2;
+  border-color: #fecaca;
+}
+
+.status-chip.role-admin,
+.status-chip.role-teacher,
+.status-chip.role-professor {
+  color: #1e40af;
+  background: #dbeafe;
+  border-color: #bfdbfe;
+}
+
+.status-chip.role-teacher_pending {
+  color: #9a3412;
+  background: #ffedd5;
+  border-color: #fed7aa;
+}
+
+.status-chip.role-student {
+  color: #1e40af;
+  background: #dbeafe;
+  border-color: #bfdbfe;
+}
+
+.status-chip.suspended {
+  color: #92400e;
+  background: #fef3c7;
+  border-color: #fde68a;
+}
+
+.decision-note {
+  margin: 6px 0 0;
+  padding: 6px 10px;
+  border-left: 3px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  background: color-mix(in srgb, var(--surface) 88%, var(--muted));
+  border-radius: 0 8px 8px 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+.decision-note i {
+  margin-right: 6px;
+  color: var(--accent);
+}
+
+
+/* ==============================================================
+   MODAL REASON FIELD
+   ============================================================== */
+
+.modal-reason-wrap {
+  margin: -10px 0 20px;
+}
+
+.modal-reason-label {
+  display: block;
+  font-size: 0.82rem;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.modal-reason-label small {
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.modal-reason-input {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  min-height: 70px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font: inherit;
+  font-size: 0.88rem;
+  color: var(--ink);
+  background: #fff;
+}
+
+.modal-reason-input:focus {
+  border-color: color-mix(in srgb, var(--accent) 44%, var(--border));
+}
+
+.modal-reason-input:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 24%, transparent);
+}
+
+/* ==============================================================
+   IMPORT - template link, validation highlighting, error report
+   ============================================================== */
+
+.template-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.template-link:hover {
+  color: var(--admin-accent-deep, var(--accent-deep));
+}
+
+.preview-row-invalid td {
+  background: rgba(239, 68, 68, 0.07);
+}
+
+.preview-errors {
+  color: #b91c1c;
+  font-weight: 600;
+  white-space: normal !important;
+  min-width: 160px;
+}
+
+.preview-more {
+  text-align: center;
+  font-style: italic;
+  color: var(--muted);
+}
+
+.error-report-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 7px 12px !important;
+  border-radius: 9px !important;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+
+/* ==============================================================
+   TOAST ACTION BUTTON (Undo)
+   ============================================================== */
+
+.toast-action {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  padding: 5px 12px;
+  border-radius: 999px;
+  margin-left: auto;
+  cursor: pointer;
+  transition: background 0.18s ease;
+  flex-shrink: 0;
+}
+
+.toast-action:hover {
+  background: rgba(255, 255, 255, 0.25);
+}
+
+/* ==============================================================
+   DARK MODE - admin overrides for hardcoded light colors
+   ============================================================== */
+
+body.dashboard.dark-mode .queue-search,
+body.dashboard.dark-mode .queue-sort,
+body.dashboard.dark-mode .modal-reason-input {
+  background: color-mix(in srgb, var(--surface) 80%, transparent);
+  color: var(--ink);
+  border-color: var(--border);
+}
+
+body.dashboard.dark-mode .drop-zone.drag-over {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--surface) 88%, var(--accent));
+}
+
+body.dashboard.dark-mode .import-format-box code {
+  background: color-mix(in srgb, var(--surface) 75%, transparent);
+  color: var(--accent);
+}
+
+body.dashboard.dark-mode .pill--green {
+  background: rgba(34, 197, 94, 0.16);
+  color: #4ade80;
+}
+
+body.dashboard.dark-mode .pill--red {
+  background: rgba(239, 68, 68, 0.16);
+  color: #f87171;
+}
+
+body.dashboard.dark-mode .pill--orange {
+  background: rgba(249, 115, 22, 0.16);
+  color: #fb923c;
+}
+
+body.dashboard.dark-mode .pill--live {
+  background: rgba(34, 197, 94, 0.16);
+  color: #4ade80;
+}
+
+body.dashboard.dark-mode .status-chip.pending,
+body.dashboard.dark-mode .status-chip.role-teacher_pending {
+  background: rgba(249, 115, 22, 0.14);
+  color: #fb923c;
+  border-color: rgba(249, 115, 22, 0.3);
+}
+
+body.dashboard.dark-mode .stat-icon--green {
+  background: rgba(34, 197, 94, 0.16);
+  color: #4ade80;
+}
+
+body.dashboard.dark-mode .stat-icon--red {
+  background: rgba(239, 68, 68, 0.16);
+  color: #f87171;
+}
+
+body.dashboard.dark-mode .stat-icon--orange {
+  background: rgba(249, 115, 22, 0.16);
+  color: #fb923c;
+}
+
+body.dashboard.dark-mode .stat-icon {
+  background: rgba(96, 165, 250, 0.16);
+  color: #93c5fd;
+}
+
+body.dashboard.dark-mode .status-chip.approved,
+body.dashboard.dark-mode .status-chip.role-student {
+  background: rgba(34, 197, 94, 0.14);
+  color: #4ade80;
+  border-color: rgba(34, 197, 94, 0.28);
+}
+
+body.dashboard.dark-mode .status-chip.rejected {
+  background: rgba(239, 68, 68, 0.14);
+  color: #f87171;
+  border-color: rgba(239, 68, 68, 0.3);
+}
+
+body.dashboard.dark-mode .status-chip.suspended {
+  background: rgba(245, 158, 11, 0.16);
+  color: #fbbf24;
+  border-color: rgba(245, 158, 11, 0.3);
+}
+
+body.dashboard.dark-mode .status-chip.role-admin,
+body.dashboard.dark-mode .status-chip.role-teacher,
+body.dashboard.dark-mode .status-chip.role-professor {
+  background: rgba(59, 130, 246, 0.16);
+  color: #93c5fd;
+  border-color: rgba(59, 130, 246, 0.32);
+}
+
+body.dashboard.dark-mode .skeleton {
+  background: linear-gradient(90deg, #26282d 25%, #2e3136 50%, #26282d 75%);
+  background-size: 200% 100%;
+}
+
+body.dashboard.dark-mode .import-results.success {
+  background: rgba(34, 197, 94, 0.12);
+  color: #86efac;
+  border-color: rgba(34, 197, 94, 0.3);
+}
+
+body.dashboard.dark-mode .import-results.error {
+  background: rgba(239, 68, 68, 0.12);
+  color: #fca5a5;
+  border-color: rgba(239, 68, 68, 0.3);
+}
+
+body.dashboard.dark-mode .preview-errors {
+  color: #f87171;
+}
+
+/* ==============================================================
+   RESPONSIVE - tabs on small screens
+   ============================================================== */
+
+@media (max-width: 560px) {
+  .queue-tabs {
+    gap: 5px;
+  }
+
+  .queue-tab {
+    padding: 7px 11px;
+    font-size: 0.78rem;
+  }
+
+  .decision-note {
+    font-size: 0.76rem;
+  }
+}
+
+/* ==============================================================
+   ANALYTICS — Overview tab
+   ============================================================== */
+
+.analytics-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.analytics-title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.admin-theme .panel-card .panel-head h3 i {
+  color: var(--accent);
+}
+
+.analytics-title i {
+  color: var(--admin-accent, #2563eb);
+}
+
+.analytics-sub {
+  margin: 3px 0 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.analytics-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.range-switch {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+}
+
+.range-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 8px 14px;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.range-btn:hover {
+  color: var(--ink);
+}
+
+.range-btn.active {
+  background: linear-gradient(135deg, var(--admin-accent), var(--admin-accent-deep));
+  color: #fff;
+}
+
+.range-btn:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  outline-offset: -2px;
+}
+
+.metric-toggle {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.metric-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 6px 12px;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.metric-btn.active {
+  background: color-mix(in srgb, var(--admin-accent, #2563eb) 16%, transparent);
+  color: var(--admin-accent, #2563eb);
+}
+
+.metric-btn:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  outline-offset: -2px;
+}
+
+.analytics-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+.chart-card {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.chart-card--wide {
+  grid-column: 1 / -1;
+}
+
+.chart-card .panel-head {
+  margin-bottom: 0;
+}
+
+.chart-sub {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.chart-wrap {
+  position: relative;
+  height: 300px;
+}
+
+.chart-wrap--tall {
+  height: 380px;
+}
+
+.chart-state {
+  display: grid;
+  place-items: center;
+  gap: 8px;
+  padding: 42px 20px;
+  border: 1px dashed var(--border);
+  border-radius: 14px;
+  color: var(--muted);
+  font-size: 0.85rem;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.chart-state[data-state="loading"] {
+  border-style: solid;
+}
+
+.chart-state[data-state="error"] {
+  color: #b91c1c;
+  border-color: rgba(239, 68, 68, 0.35);
+  background: rgba(239, 68, 68, 0.05);
+}
+
+body.dashboard.dark-mode .chart-state[data-state="error"] {
+  color: #fca5a5;
+  background: rgba(239, 68, 68, 0.08);
+}
+
+.chart-spinner {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 3px solid color-mix(in srgb, var(--accent) 25%, transparent);
+  border-top-color: var(--accent);
+  animation: chartSpin 0.8s linear infinite;
+  margin-bottom: 4px;
+}
+
+@keyframes chartSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Leaderboard (top students) */
+
+.leaderboard-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.leaderboard-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+}
+
+.leaderboard-rank {
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-size: 0.78rem;
+  font-weight: 800;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--muted);
+}
+
+.leaderboard-rank.rank-1 {
+  background: linear-gradient(135deg, #f59e0b, #d97706);
+  color: #fff;
+}
+
+.leaderboard-rank.rank-2 {
+  background: linear-gradient(135deg, #94a3b8, #64748b);
+  color: #fff;
+}
+
+.leaderboard-rank.rank-3 {
+  background: linear-gradient(135deg, #d97706, #b45309);
+  color: #fff;
+}
+
+.leaderboard-main {
+  min-width: 0;
+  flex: 1;
+}
+
+.leaderboard-name {
+  margin: 0;
+  font-size: 0.88rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.leaderboard-sub {
+  margin: 2px 0 0;
+  font-size: 0.75rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.leaderboard-stats {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.leaderboard-stat {
+  font-size: 0.75rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.leaderboard-stat strong {
+  color: var(--ink);
+  font-size: 0.85rem;
+}
+
+/* Pending manual reviews */
+
+.pending-list {
+  display: grid;
+  gap: 8px;
+  max-height: 360px;
+  overflow: auto;
+  padding-right: 0.25rem;
+}
+
+.pending-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+}
+
+.pending-main {
+  min-width: 0;
+}
+
+.pending-title {
+  margin: 0;
+  font-size: 0.88rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.pending-sub {
+  margin: 2px 0 0;
+  font-size: 0.75rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.pending-time {
+  font-size: 0.72rem;
+  color: var(--muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+body.dashboard.dark-mode .leaderboard-row,
+body.dashboard.dark-mode .pending-row {
+  border-color: rgba(255, 255, 255, 0.12);
+  background: color-mix(in srgb, var(--surface) 78%, transparent);
+}
+
+/* ==============================================================
+   DASHBOARD-3 PANELS — delta badges, donut, roster, table
+   ============================================================== */
+
+.delta-badge {
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 3px 10px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.delta-badge.up {
+  color: #166534;
+  background: #dcfce7;
+}
+
+.delta-badge.down {
+  color: #991b1b;
+  background: #fee2e2;
+}
+
+.delta-badge.flat {
+  color: var(--muted);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+body.dashboard.dark-mode .delta-badge.up {
+  color: #4ade80;
+  background: rgba(34, 197, 94, 0.16);
+}
+
+body.dashboard.dark-mode .delta-badge.down {
+  color: #f87171;
+  background: rgba(239, 68, 68, 0.16);
+}
+
+body.dashboard.dark-mode .delta-badge.flat {
+  color: #94a3b8;
+}
+
+/* Donut (Attempts by Quiz) */
+.chart-wrap--donut {
+  height: 260px;
+  position: relative;
+}
+
+/* Headline total inside the donut cutout (dashboard-3 style) */
+.donut-center {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  pointer-events: none;
+  /* Compensate for the bottom legend so the figure sits in the hole */
+  padding-bottom: 34px;
+}
+
+.donut-center strong {
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: var(--ink);
+  line-height: 1.1;
+}
+
+.donut-center span {
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* Team roster (Approved Teachers) */
+.team-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.team-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+}
+
+.team-avatar {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-size: 0.8rem;
+  font-weight: 800;
+  background: linear-gradient(135deg, var(--accent), var(--accent-deep));
+  color: #fff;
+}
+
+.team-main {
+  min-width: 0;
+  flex: 1;
+}
+
+.team-name {
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.team-sub {
+  margin: 2px 0 0;
+  font-size: 0.72rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+body.dashboard.dark-mode .team-row {
+  border-color: rgba(255, 255, 255, 0.12);
+  background: color-mix(in srgb, var(--surface) 78%, transparent);
+}
+
+/* Recent Requests table */
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+}
+
+.data-table th {
+  text-align: left;
+  padding: 10px 14px;
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.data-table td {
+  padding: 10px 14px;
+  vertical-align: middle;
+  border-top: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
+}
+
+.data-table tbody tr {
+  transition: background 0.15s ease;
+}
+
+.data-table tbody tr:hover {
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+}
+
+.data-table .request-name {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.data-table .request-email {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+/* Icon-led empty state for the Recent Requests table */
+.data-table .table-empty {
+  text-align: center;
+  color: var(--muted);
+  padding: 28px 14px;
+}
+
+.table-empty i {
+  display: block;
+  font-size: 1.25rem;
+  margin-bottom: 8px;
+  opacity: 0.55;
+}
+/* ==============================================================
+   ANALYTICS — responsive
+   ============================================================== */
+
+@media (max-width: 860px) {
+  .analytics-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .analytics-toolbar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+@media (max-width: 560px) {
+  .chart-wrap {
+    height: 260px;
+  }
+
+  .chart-wrap--tall {
+    height: 320px;
+  }
+
+  .leaderboard-stats {
+    align-items: flex-start;
+  }
+
+  .pending-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+/* ==============================================================
+   ELEVATION — flat bordered cards (@efferd/dashboard-1 aesthetic)
+   ============================================================== */
+
+.admin-theme .panel-card,
+.admin-theme .stat-card {
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.admin-theme .panel-card:hover {
+  box-shadow: none;
+}
+
+.admin-theme .admin-sidebar,
+.admin-theme .admin-topbar {
+  box-shadow: none;
+}
+
+body.dashboard.admin-theme.dark-mode .panel-card,
+body.dashboard.admin-theme.dark-mode .stat-card {
+  box-shadow: none;
+}
+
+body.dashboard.admin-theme.dark-mode .admin-sidebar,
+body.dashboard.admin-theme.dark-mode .admin-topbar {
+  box-shadow: none;
+}
+/* ==============================================================
+   DARK MODE — shell, page head, and elevation refinement
+   ============================================================== */
+
+body.dashboard.dark-mode .page-head {
+  background: var(--surface);
+}
+
+body.dashboard.dark-mode .admin-sidebar,
+body.dashboard.dark-mode .admin-topbar {
+  background: color-mix(in srgb, var(--surface) 78%, transparent);
+  border-color: rgba(255, 255, 255, 0.10);
+}
+
+body.dashboard.dark-mode .admin-avatar {
+  box-shadow: 0 8px 20px rgba(96, 165, 250, 0.35);
+}
+
+body.dashboard.dark-mode .recent-decisions-dropdown {
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.50);
+}
+
+body.dashboard.dark-mode .modal-box {
+  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.55);
+}
+
+body.dashboard.dark-mode .toast {
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.50);
+}
+
+/* ==============================================================
+   REDUCED MOTION — respect the OS preference
+   ============================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-shell,
+  .admin-sidebar,
+  .btn,
+  .icon-btn,
+  .main-tab,
+  .queue-tab,
+  .range-btn,
+  .metric-btn,
+  .stat-clickable,
+  .queue-item,
+  .team-row {
+    transition: none !important;
+  }
+
+  .admin-topbar,
+  .queue-item,
+  .recent-item,
+  .team-row,
+  .reveal,
+  .delay-1,
+  .delay-2,
+  .delay-3 {
+    animation: none !important;
+  }
+
+  .btn:hover,
+  .btn:active,
+  .stat-clickable:hover,
+  .stat-clickable:active {
+    transform: none;
+  }
+
+  /* A static dot instead of a perpetual spin */
+  .chart-spinner {
+    animation: none;
+  }
+}
+
+/* ==============================================================
+   EFFERD FRAME LAYOUT — bordered frame, slim header, KPI grid,
+   invoices table, and collapsed analytics (@efferd/dashboard-1)
+   ============================================================== */
+
+/* Bordered frame around the whole main column */
+.content-frame {
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+}
+
+/* Slim sticky header (app-shell-1 h-14 analog) */
+.slim-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  flex-wrap: nowrap;
+  height: 56px;
+  padding: 0 20px;
+  background: var(--surface);
+  backdrop-filter: none;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  box-shadow: none;
+  animation: none;
+}
+
+.topbar-right {
+  flex-wrap: nowrap;
+}
+
+.decisions-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.breadcrumb i {
+  font-size: 0.95rem;
+  color: var(--muted);
+}
+
+/* Welcome header (dashboard-1) */
+.welcome-head {
+  padding: 26px 28px 22px;
+  border-bottom: 1px solid var(--border);
+}
+
+.welcome-head h1 {
+  margin: 0 0 4px;
+  font-size: 1.4rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.welcome-head p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+/* Flat main column — sections separated by full-width dividers */
+.admin-main {
+  gap: 0;
+}
+
+.main-tab-section {
+  padding: 24px 28px 30px;
+  gap: 20px;
+}
+
+/* KPI stats — one bordered container with hairline dividers */
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--border);
+  border: 1px solid var(--border);
+}
+
+.kpi-card {
+  min-width: 0;
+  padding: 18px 20px;
+  background: var(--surface);
+  border: none;
+  transition: background 0.15s ease;
+}
+
+.kpi-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.kpi-label {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kpi-value {
+  margin: 12px 0 6px;
+  font-size: 1.7rem;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.kpi-value .skeleton-value {
+  font-size: inherit;
+  color: inherit;
+  font-weight: inherit;
+}
+
+.kpi-hint {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.kpi-hint i {
+  color: var(--accent);
+  margin-right: 4px;
+}
+
+/* Highlight card: flat accent tint instead of the radial glow */
+.kpi-card.highlight-card {
+  background: color-mix(in srgb, var(--accent) 5%, var(--surface));
+}
+
+/* KPI cards sit in a hairline grid — tint on hover instead of lifting */
+.kpi-card.stat-clickable:hover {
+  transform: none;
+  box-shadow: none;
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+}
+
+/* Panel heads now hold the range switch — let them wrap */
+.panel-head {
+  flex-wrap: wrap;
+}
+
+.panel-head-actions {
+  flex-wrap: wrap;
+}
+
+/* Recent requests — invoices-style edge-to-edge bordered table */
+#recentRequestsCard {
+  padding-bottom: 0;
+}
+
+#recentRequestsCard .table-wrap {
+  margin: 14px -18px 0;
+  border: none;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+}
+
+.data-table th {
+  background: transparent;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.data-table td {
+  padding: 17px 14px;
+}
+
+.data-table tbody tr {
+  height: 56px;
+}
+
+.data-table th:first-child,
+.data-table td:first-child {
+  padding-left: 24px;
+}
+
+.data-table th:last-child,
+.data-table td:last-child {
+  padding-right: 24px;
+}
+
+.data-table th.cell-num,
+.data-table td.cell-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* More analytics — collapsed by default */
+.more-analytics {
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.more-analytics-toggle {
+  appearance: none;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 20px;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--ink);
+  transition: background 0.15s ease;
+}
+
+.more-analytics-toggle:hover {
+  background: color-mix(in srgb, var(--accent) 5%, transparent);
+}
+
+.more-analytics-toggle:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  outline-offset: -2px;
+}
+
+.more-analytics-toggle span i {
+  color: var(--accent);
+  margin-right: 8px;
+}
+
+.more-analytics-chevron {
+  color: var(--muted);
+  transition: transform 0.2s ease;
+}
+
+.more-analytics-chevron.rotated {
+  transform: rotate(180deg);
+}
+
+.more-analytics-panel {
+  padding: 16px;
+  border-top: 1px solid var(--border);
+}
+
+/* Footer sits flush inside the frame */
+.content-frame .admin-footer {
+  margin-top: 0;
+  padding: 18px 20px;
+  border-radius: 0;
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+  .more-analytics-chevron {
+    transition: none;
+  }
+}
+
+/* === Approval Funnel chart === */
+.funnel-wrap {
+  margin: 18px -18px 0;
+  border: none;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+}
+
+.funnel-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px 4px;
+}
+
+.funnel-step {
+  position: relative;
+  width: var(--funnel-width, 100%);
+  max-width: 100%;
+  margin-left: auto;
+  background: var(--funnel-color, var(--accent));
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 10px 14px;
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 8px;
+  transition: background-color 0.15s ease;
+}
+
+.funnel-step:nth-child(odd) {
+  background: color-mix(in srgb, var(--funnel-color, var(--accent)) 85%, var(--surface));
+}
+
+.funnel-label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.funnel-count {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--ink);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.funnel-pct {
+  font-size: 0.78rem;
+  color: var(--muted);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 860px) {
+  .funnel-step {
+    grid-template-columns: 1fr;
+    text-align: center;
+    padding: 12px;
+  }
+  .funnel-count, .funnel-pct {
+    text-align: center;
   }
 }

@@ -174,7 +174,9 @@
         const computed = window.getComputedStyle(modal);
         const invisible = computed.display === "none" || computed.visibility === "hidden";
         if (invisible) {
-          window.alert("Joining lesson failed\n\n" + String(reasonText || "Unable to join lesson right now."));
+          // Modal failed to display (aggressive blockers aside, this should
+          // not happen) — surface the message inline instead of alert().
+          setJoinFeedback(reasonText, "error");
         }
       } catch (error) {
         // Ignore fallback failures.
@@ -204,15 +206,15 @@
 
     if (!items.length) {
       elements.assessmentLibraryList.innerHTML = "";
-      elements.assessmentLibraryEmpty.style.display = "block";
       const hasAny = state.libraryItems.length > 0;
       elements.assessmentLibraryEmpty.textContent = hasAny
         ? "No lessons match your current filters."
         : "No lesson attempts yet. Join a lesson using a code to begin.";
+      elements.assessmentLibraryEmpty.classList.remove("hidden");
       return;
     }
 
-    elements.assessmentLibraryEmpty.style.display = "none";
+    elements.assessmentLibraryEmpty.classList.add("hidden");
     elements.assessmentLibraryList.innerHTML = items.map(function (item) {
       const progress = Math.max(0, Math.min(100, Number(item.progressPercent || 0) || 0));
       return ""
@@ -257,6 +259,25 @@
     renderLibrary(getFilteredItems());
   }
 
+  function setStatText(id, text) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = text;
+  }
+
+  /* Hero pill + highlight cards from real progress rows (XP is summed from
+     each row's progress_data.gamification payload). */
+  function renderStats() {
+    const items = state.libraryItems;
+    const completed = items.filter(function (item) { return item.completed; }).length;
+    const inProgress = items.length - completed;
+    const xp = items.reduce(function (sum, item) { return sum + (Number(item.xp || 0) || 0); }, 0);
+    setStatText("heroPill", !items.length ? "Join your first lesson" : (inProgress ? inProgress + " in progress" : "All caught up"));
+    setStatText("hlJoined", String(items.length));
+    setStatText("hlCompleted", String(completed));
+    setStatText("hlInProgress", String(inProgress));
+    setStatText("hlXp", String(xp));
+  }
+
   function renderPinnedContinueCard() {
     if (!elements.pinnedContinueCard || !elements.pinnedContinueBtn) return;
 
@@ -297,11 +318,13 @@
       }
 
       state.libraryItems = (progressData || []).map(function (item) {
+        var game = (item.progress_data && item.progress_data.gamification) || {};
         return {
           lessonId: String(item.lesson_id || ""),
           lessonTitle: String(item.lesson_title || "Untitled Lesson"),
           progressPercent: Number(item.progress_percent || 0) || 0,
           completed: Boolean(item.completed),
+          xp: Number(game.xp || 0) || 0,
           lastAccessed: item.last_accessed_at || null,
           lastAccessedLabel: formatLastAccessed(item.last_accessed_at)
         };
@@ -309,6 +332,7 @@
         return Boolean(item.lessonId);
       });
 
+      renderStats();
       renderFilteredLibrary();
       renderPinnedContinueCard();
     } catch (error) {
@@ -369,10 +393,22 @@
     }
 
     if (elements.lessonCodeInput) {
+      // Sanitize to 6 uppercase alphanumerics and gate the join button, so
+      // incomplete codes can never be submitted.
+      const syncJoinButton = function () {
+        const code = String(elements.lessonCodeInput.value || "").replace(/[^A-Z0-9]/gi, "").toUpperCase().slice(0, 6);
+        if (elements.lessonCodeInput.value !== code) elements.lessonCodeInput.value = code;
+        const ready = code.length === 6 && !state.checkingCode;
+        elements.joinLessonBtn.classList.toggle("active", ready);
+        elements.joinLessonBtn.classList.toggle("inactive", !ready);
+        elements.joinLessonBtn.disabled = !ready;
+      };
+      elements.lessonCodeInput.addEventListener("input", syncJoinButton);
+      syncJoinButton();
       elements.lessonCodeInput.addEventListener("keydown", function (event) {
         if (event.key === "Enter") {
           event.preventDefault();
-          routeToTakePageByCode();
+          if (String(elements.lessonCodeInput.value || "").length === 6) routeToTakePageByCode();
         }
       });
     }

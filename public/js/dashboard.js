@@ -22,7 +22,8 @@ function setDashboardSidebarState(collapsed) {
   const app =
     document.querySelector(".student-app.dashboard-dynamic") ||
     document.querySelector(".student-app.emulator-app") ||
-    document.querySelector(".emulator-app");
+    document.querySelector(".emulator-app") ||
+    document.querySelector(".student-app");
   const toggleButton =
     document.getElementById("dashboardSidebarToggle") ||
     document.getElementById("sidebar-toggle");
@@ -52,7 +53,8 @@ function toggleDashboardSidebar() {
   const app =
     document.querySelector(".student-app.dashboard-dynamic") ||
     document.querySelector(".student-app.emulator-app") ||
-    document.querySelector(".emulator-app");
+    document.querySelector(".emulator-app") ||
+    document.querySelector(".student-app");
   if (!app) {
     return;
   }
@@ -70,7 +72,8 @@ function initDashboardSidebar() {
   const app =
     document.querySelector(".student-app.dashboard-dynamic") ||
     document.querySelector(".student-app.emulator-app") ||
-    document.querySelector(".emulator-app");
+    document.querySelector(".emulator-app") ||
+    document.querySelector(".student-app");
   if (!app) {
     return;
   }
@@ -152,7 +155,7 @@ function toggleProfileMenu(event) {
       let top = trigRect.top;
       try {
         const sidebarEl = document.querySelector('.student-sidebar');
-        if (sidebarEl && (document.querySelector('.student-app.dashboard-dynamic') || document.querySelector('.student-app.emulator-app') || document.querySelector('.emulator-app')).classList.contains('sidebar-collapsed')) {
+        if (sidebarEl && (document.querySelector('.student-app.dashboard-dynamic') || document.querySelector('.student-app.emulator-app') || document.querySelector('.emulator-app') || document.querySelector('.student-app')).classList.contains('sidebar-collapsed')) {
           const sb = sidebarEl.getBoundingClientRect();
           left = Math.max(margin, sb.right + margin);
         }
@@ -247,7 +250,7 @@ function toggleThemeOptions(event) {
     let left = triggerRect.right + margin;
     let top = triggerRect.top;
     try {
-      const appEl = document.querySelector('.student-app.dashboard-dynamic') || document.querySelector('.student-app.emulator-app') || document.querySelector('.emulator-app');
+      const appEl = document.querySelector('.student-app.dashboard-dynamic') || document.querySelector('.student-app.emulator-app') || document.querySelector('.emulator-app') || document.querySelector('.student-app');
       const sidebarEl = document.querySelector('.student-sidebar');
       if (appEl && appEl.classList.contains('sidebar-collapsed') && sidebarEl) {
         const sb = sidebarEl.getBoundingClientRect();
@@ -389,6 +392,25 @@ function setTheme(theme) {
   refreshOverlayColors();
 }
 
+/* Briefly enable the CSS cross-fade (body.is-theming, see dashboard.css) so
+   a user-initiated switch animates instead of snapping. Never used on page
+   load — the initial setTheme(savedTheme) in initDashboard stays instant. */
+let themingTimer = null;
+function pulseThemeTransition() {
+  let reduceMotion = false;
+  try {
+    reduceMotion = window.matchMedia &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  } catch (e) { /* ignore */ }
+  if (reduceMotion) return;
+  document.body.classList.add("is-theming");
+  if (themingTimer) window.clearTimeout(themingTimer);
+  themingTimer = window.setTimeout(function () {
+    document.body.classList.remove("is-theming");
+    themingTimer = null;
+  }, 400);
+}
+
 function refreshOverlayColors() {
   try {
     const bodyStyle = getComputedStyle(document.body);
@@ -416,6 +438,7 @@ function updateThemeMenuState() {
 }
 
 function setThemeFromMenu(theme) {
+  pulseThemeTransition();
   setTheme(theme);
 }
 
@@ -436,6 +459,7 @@ function roleRoute(role) {
 
 function toggleTheme() {
   const nextTheme = document.body.classList.contains("dark-mode") ? "light" : "dark";
+  pulseThemeTransition();
   setTheme(nextTheme);
 }
 
@@ -550,6 +574,14 @@ function dashboardPercent(attempt) {
   return total > 0 ? Math.max(0, Math.min(100, Math.round((earned / total) * 100))) : null;
 }
 
+/* Three-tier score color so low scores never read as neutral. */
+function dashboardScoreClass(percent) {
+  if (percent === null || percent === undefined) return "";
+  if (percent >= 70) return "value-positive";
+  if (percent >= 40) return "value-warning";
+  return "value-danger";
+}
+
 function dashboardRows(rows) {
   const seen = new Set();
   return (Array.isArray(rows) ? rows : []).filter(function (row) {
@@ -569,14 +601,31 @@ function renderStudentDashboard(data) {
 
   setText("stat1", String(completedLessons));
   setText("stat2", average === null ? "--" : average + "%");
-  setText("stat3", String(attempts.length));
+  const inProgressLessons = progress.filter(function (item) { return !item.completed; });
+  setText("stat3", String(inProgressLessons.length));
   setText("studentStat1Hint", completedLessons ? completedLessons + " lesson" + (completedLessons === 1 ? "" : "s") + " completed" : "Start your first lesson");
-  setText("studentStat2Hint", average === null ? "Awaiting your first graded quiz" : graded.length + " graded attempt" + (graded.length === 1 ? "" : "s"));
-  setText("studentStat3Hint", attempts.length ? "Keep your learning streak going" : "No quiz attempts yet");
+  setText("studentStat2Hint", average === null ? "Awaiting your first graded quiz" : graded.length + " graded attempt" + (graded.length === 1 ? "" : "s") + (attempts.length !== graded.length ? " · " + attempts.length + " total" : ""));
+  setText("studentStat3Hint", inProgressLessons.length ? inProgressLessons.length + " to finish" : (progress.length ? "All lessons complete" : "Join a lesson to begin"));
 
   const nextLesson = progress.slice().sort(function (a, b) {
     return getSubmittedMs(b.last_accessed_at || b.updated_at) - getSubmittedMs(a.last_accessed_at || a.updated_at);
   }).find(function (item) { return !item.completed; }) || progress[0];
+
+  // The in-progress card deep-links straight back into the lesson.
+  const stat3Card = document.getElementById("stat3Card");
+  if (stat3Card) {
+    stat3Card.href = (nextLesson && !nextLesson.completed && nextLesson.lesson_id)
+      ? "lesson-take.html?lessonId=" + encodeURIComponent(nextLesson.lesson_id)
+      : "studentLesson.html";
+  }
+
+  // Banner pill mirrors the quiz/lesson hubs: status only, no actions.
+  const heroPill = document.getElementById("heroPill");
+  if (heroPill) {
+    heroPill.textContent = !progress.length
+      ? "Join your first lesson"
+      : (inProgressLessons.length ? inProgressLessons.length + " in progress" : "All caught up");
+  }
 
   if (nextLesson) {
     const progressPercent = Math.max(0, Math.min(100, Number(nextLesson.progress_percent) || 0));
@@ -586,15 +635,26 @@ function renderStudentDashboard(data) {
   }
 
   const recentAttempts = attempts.slice().sort(function (a, b) { return getSubmittedMs(b.submittedAt || b.finished_at || b.created_at) - getSubmittedMs(a.submittedAt || a.finished_at || a.created_at); }).slice(0, 4);
-  setDashboardHtml("studentRecentResults", recentAttempts.length ? recentAttempts.map(function (attempt) {
-    const percent = dashboardPercent(attempt);
-    return "<div class='dashboard-list-row'><div class='list-row-icon list-row-icon-blue'><i class='fa-solid fa-list-check'></i></div><div class='list-row-copy'><strong>" + escDashHtml(attempt.quizTitle || attempt.quiz_title || "Quiz attempt") + "</strong><span>" + dashboardTimestamp(attempt.submittedAt || attempt.finished_at || attempt.created_at) + "</span></div><b class='list-row-value " + (percent !== null && percent >= 70 ? "value-positive" : "") + "'>" + (percent === null ? "Pending" : percent + "%") + "</b></div>";
-  }).join("") : "<div class='dashboard-empty-state'><i class='fa-regular fa-clipboard'></i><span>Your completed quizzes will appear here.</span></div>");
 
-  const activity = [];
-  recentAttempts.slice(0, 2).forEach(function (attempt) { activity.push({ icon: "fa-list-check", message: "Completed " + (attempt.quizTitle || "a quiz"), time: dashboardTimestamp(attempt.submittedAt || attempt.finished_at || attempt.created_at) }); });
-  progress.slice().sort(function (a, b) { return getSubmittedMs(b.last_accessed_at) - getSubmittedMs(a.last_accessed_at); }).slice(0, 2).forEach(function (item) { activity.push({ icon: item.completed ? "fa-circle-check" : "fa-book-open", message: (item.completed ? "Completed " : "Opened ") + (item.lesson_title || "a lesson"), time: dashboardTimestamp(item.last_accessed_at) }); });
-  setDashboardHtml("studentRecentActivity", activity.length ? activity.slice(0, 4).map(function (item) { return "<div class='dashboard-list-row'><div class='list-row-icon list-row-icon-neutral'><i class='fa-solid " + item.icon + "'></i></div><div class='list-row-copy'><strong>" + escDashHtml(item.message) + "</strong><span>" + escDashHtml(item.time) + "</span></div></div>"; }).join("") : "<div class='dashboard-empty-state'><i class='fa-regular fa-clock'></i><span>Start a lesson or quiz to see activity here.</span></div>");
+  // One merged activity feed (quiz scores + lesson events, newest first) so
+  // the dashboard never lists the same event in two panels.
+  const feed = [];
+  recentAttempts.forEach(function (attempt) {
+    const percent = dashboardPercent(attempt);
+    feed.push({
+      time: getSubmittedMs(attempt.submittedAt || attempt.finished_at || attempt.created_at),
+      html: "<div class='dashboard-list-row'><div class='list-row-icon list-row-icon-blue'><i class='fa-solid fa-list-check'></i></div><div class='list-row-copy'><strong>" + escDashHtml(attempt.quizTitle || attempt.quiz_title || "Quiz attempt") + "</strong><span>" + dashboardTimestamp(attempt.submittedAt || attempt.finished_at || attempt.created_at) + "</span></div><b class='list-row-value " + dashboardScoreClass(percent) + "'>" + (percent === null ? "Pending" : percent + "%") + "</b></div>"
+    });
+  });
+  progress.slice().sort(function (a, b) { return getSubmittedMs(b.last_accessed_at) - getSubmittedMs(a.last_accessed_at); }).slice(0, 3).forEach(function (item) {
+    const done = Boolean(item.completed);
+    feed.push({
+      time: getSubmittedMs(item.last_accessed_at),
+      html: "<div class='dashboard-list-row'><div class='list-row-icon " + (done ? "list-row-icon-green" : "list-row-icon-amber") + "'><i class='fa-solid " + (done ? "fa-circle-check" : "fa-book-open") + "'></i></div><div class='list-row-copy'><strong>" + escDashHtml((done ? "Completed " : "Opened ") + (item.lesson_title || "a lesson")) + "</strong><span>" + dashboardTimestamp(item.last_accessed_at) + "</span></div></div>"
+    });
+  });
+  feed.sort(function (a, b) { return (b.time || 0) - (a.time || 0); });
+  setDashboardHtml("studentLatestWork", feed.length ? feed.slice(0, 6).map(function (entry) { return entry.html; }).join("") : "<div class='dashboard-empty-state'><i class='fa-regular fa-clock'></i><span>Start a lesson or quiz to see activity here.</span></div>");
 
   const nextSteps = [];
   if (!attempts.length) nextSteps.push({ icon: "fa-list-check", title: "Take your first quiz", detail: "Use a quiz code from your teacher to begin.", href: "studentQuiz.html" });
@@ -719,6 +779,11 @@ async function initDashboard() {
       lastname: cachedProfile.lastname || "",
       email: cachedProfile.email || user.email || "",
       role: verifiedRole,
+      student_id: cachedProfile.student_id || "",
+      program: cachedProfile.program || "",
+      section: cachedProfile.section || "",
+      year_level: cachedProfile.year_level ?? "",
+      birthday: cachedProfile.birthday || "",
       profilePhotoDataUrl: cachedProfile.profilePhotoDataUrl || "",
       profilePhotoUrl: cachedProfile.profilePhotoUrl || "",
       profilePhotoPath: cachedProfile.profilePhotoPath || "",
@@ -760,6 +825,11 @@ async function initDashboard() {
       lastname: profileData.lastname || "",
       email: profileData.email || user.email || "",
       role: role,
+      student_id: profileData.student_id || "",
+      program: profileData.program || "",
+      section: profileData.section || "",
+      year_level: profileData.year_level ?? "",
+      birthday: profileData.birthday || "",
       profilePhotoDataUrl: profileData.profilePhotoDataUrl || "",
       profilePhotoUrl: profileData.profilePhotoUrl || "",
       profilePhotoPath: profileData.profilePhotoPath || "",
@@ -815,61 +885,9 @@ async function initDashboard() {
       });
     }
 
-    // Teacher request button listener
-    const submitBtn = document.getElementById("submitTeacherRequestBtn");
-    const statusMsg = document.getElementById("requestStatusMessage");
-
-    if (submitBtn) {
-      submitBtn.addEventListener("click", async () => {
-        submitBtn.disabled = true;
-        submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Submitting...';
-
-        if (statusMsg) {
-          statusMsg.className = "request-status-msg info";
-          statusMsg.innerText = "Submitting your request...";
-          statusMsg.classList.remove("hidden");
-        }
-
-        try {
-          const apiBase = (window.SUPABASE_CONFIG && window.SUPABASE_CONFIG.apiBase) || "";
-          const response = await fetch(apiBase + "/api/request-teacher-role", {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              "Authorization": "Bearer " + session.access_token
-            }
-          });
-
-          const result = await response.json();
-
-          if (!response.ok) {
-            throw new Error(result.error || "Failed to submit request");
-          }
-
-          if (statusMsg) {
-            statusMsg.className = "request-status-msg success";
-            statusMsg.innerText = "Request submitted successfully! Redirecting...";
-          }
-
-          // Force local cache update before redirect
-          currentDashboardUser.role = "teacher_pending";
-          writeDashboardProfileCache(currentDashboardUser);
-          localStorage.setItem("userRole", "teacher_pending");
-
-          setTimeout(() => {
-            window.location.href = "teacher-pending.html";
-          }, 1500);
-
-        } catch (err) {
-          if (statusMsg) {
-            statusMsg.className = "request-status-msg error";
-            statusMsg.innerText = err.message || "An error occurred";
-          }
-          submitBtn.disabled = false;
-          submitBtn.innerText = "Submit Role Request";
-        }
-      });
-    }
+    // Teacher role requests now live inside the profile modal
+    // (submitTeacherRoleRequest in shared-profile.js), so there is no
+    // dashboard-panel binding here anymore.
 
     const savedTheme = localStorage.getItem("dashboardTheme") || "light";
     setTheme(savedTheme);

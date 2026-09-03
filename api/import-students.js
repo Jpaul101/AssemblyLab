@@ -2,8 +2,10 @@
 // Admin endpoint to create/import a new student account
 // Ported from backend/server.js POST /api/import-students endpoint
 
-const { handleOptions, sendJson, normalizeDate, requireAdmin } = require("./_supabase");
+const { handleOptions, sendJson, requireAdmin } = require("./_supabase");
 const { sendStudentCredentials } = require("./_email");
+const { makeTemporaryPassword, validateStudentInput } = require("./_import-validation");
+const { writeAudit } = require("./_admin-governance");
 
 module.exports = async (req, res) => {
   // Handle CORS preflight
@@ -30,19 +32,27 @@ module.exports = async (req, res) => {
     year_level,
     birthday,
     student_id,
-    tempPassword,
     sendEmail: shouldSendEmail
   } = req.body || {};
 
-  // Validate required fields
-  if (!email) {
-    return sendJson(res, 400, { error: "Email is required" });
-  }
+  const validation = validateStudentInput({ email, firstname, lastname, program, section, year_level, birthday, student_id });
+  if (!validation.ok) return sendJson(res, 400, { error: validation.errors.join("; "), fields: validation.errors });
 
   try {
-    const normalizedEmail = email.toLowerCase().trim();
-    const password = tempPassword || Math.random().toString(36).substring(2, 10);
-    const normalizedBirthday = normalizeDate(birthday);
+    const { values } = validation;
+    const normalizedEmail = values.email;
+    const password = makeTemporaryPassword();
+
+    const { data: conflicts, error: conflictError } = await supabase
+      .from("user_profiles")
+      .select("email,student_id")
+      .or(`email.ilike.${normalizedEmail},student_id.ilike.${values.student_id}`);
+    if (conflictError) throw conflictError;
+    const emailConflict = (conflicts || []).some(item => String(item.email || "").trim().toLowerCase() === normalizedEmail);
+    const idConflict = (conflicts || []).some(item => String(item.student_id || "").trim().toLowerCase() === values.student_id.toLowerCase());
+    if (emailConflict || idConflict) {
+      return sendJson(res, 409, { error: emailConflict ? "Email already exists" : "Student ID already exists" });
+    }
 
     // Create Supabase Auth user (auto-confirm so student can sign in immediately)
     const { data: authData, error: authError } = await supabase.auth.admin.createUser({
@@ -64,15 +74,16 @@ module.exports = async (req, res) => {
     const profile = {
       id: userId,
       email: normalizedEmail,
-      firstname: firstname || "",
-      lastname: lastname || "",
-      program: program || null,
-      section: section || null,
-      year_level: year_level || null,
-      birthday: normalizedBirthday,
-      student_id: student_id || null,
+      firstname: values.firstname,
+      lastname: values.lastname,
+      program: values.program,
+      section: values.section,
+      year_level: values.year_level,
+      birthday: values.birthday,
+      student_id: values.student_id,
       role: "student",
       approved: true,
+      account_status: "active",
       created_at: new Date().toISOString()
     };
 
@@ -86,12 +97,26 @@ module.exports = async (req, res) => {
       throw profileError;
     }
 
+    try {
+      await writeAudit(auth, {
+        action: "account.student_imported",
+        targetType: "user",
+        targetId: userId,
+        targetLabel: `${values.firstname} ${values.lastname}`.trim(),
+        details: { email: normalizedEmail, student_id: values.student_id }
+      });
+    } catch (auditError) {
+      await supabase.from("user_profiles").delete().eq("id", userId);
+      await supabase.auth.admin.deleteUser(userId);
+      throw auditError;
+    }
+
     // Send credential email if requested
     let emailResult = null;
     if (shouldSendEmail) {
       emailResult = await sendStudentCredentials({
         to: normalizedEmail,
-        firstname: firstname || "",
+        firstname: values.firstname,
         email: normalizedEmail,
         tempPassword: password
       });

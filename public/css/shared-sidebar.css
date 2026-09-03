@@ -278,7 +278,6 @@
 /* Make the sidebar itself scrollable when content exceeds viewport and
    keep the side-actions/profile pinned to the bottom using auto margin. */
 .student-theme .student-app .student-sidebar,
-.student-theme .dashboard-dynamic .student-sidebar,
 .professor-app .student-sidebar {
   position: sticky !important;
   top: 0 !important;
@@ -338,6 +337,61 @@
   height: auto;
   max-height: 40px;
   object-fit: contain;
+}
+
+/* Logo chip geometry, reserved in BOTH modes so nothing shifts on theme
+   switch — only the background fades in dark mode. Strong selectors beat
+   the (0,3,0)/(0,4,0) container rules above, notably the emulator-app
+   `display:inline-block` which left the mark top-aligned and clipped.
+   Aspect-correct max-sizing (instead of width:100% + height cap) keeps the
+   square mark centered and undistorted in the chip. */
+body.student-theme .emulator-app .student-brand .sidebar-logo-container,
+body.student-theme .student-sidebar .sidebar-logo-container {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  /* Fixed square in every state (expanded too) so the chip never renders
+     as a stretched bar — matches the 40px .student-brand-chip pattern.
+     (Collapsed keeps its own !important override below.) */
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  min-height: 40px;
+  max-width: 40px;
+  max-height: 40px;
+  padding: 3px;
+  box-sizing: border-box;
+  background: transparent;
+  border-radius: 10px;
+}
+body.student-theme .emulator-app .student-brand .sidebar-logo-container img,
+body.student-theme .student-sidebar .sidebar-logo-container img {
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: 100%;
+  object-fit: contain;
+  object-position: center;
+}
+/* Dark mode: only the chip background appears (same treatment as the
+   landing footer logo). Light mode is untouched. */
+body.student-theme.dark-mode .emulator-app .student-brand .sidebar-logo-container,
+body.student-theme.dark-mode .student-sidebar .sidebar-logo-container {
+  background: rgba(255, 255, 255, 0.92);
+}
+
+/* Collapsed rail: the 56px-wide chip dwarfs the nav icons, so shrink the
+   logo to the same 40px footprint as the other chips, centered in the rail.
+   Mirrors the (0,5,0) collapsed sizing above, hence the !important. */
+body.student-theme .student-app.sidebar-collapsed .student-brand .sidebar-logo-container,
+body.student-theme .professor-app.sidebar-collapsed .student-brand .sidebar-logo-container,
+body.student-theme .emulator-app.sidebar-collapsed .student-brand .sidebar-logo-container {
+  width: 40px !important;
+  height: 40px !important;
+  min-width: 40px !important;
+  min-height: 40px !important;
+  max-width: 40px !important;
+  max-height: 40px !important;
 }
 
 /* Make professor sidebar fully match emulator collapsed/expanded behavior (desktop only) */
@@ -818,6 +872,57 @@
   justify-content: flex-end;
 }
 
+/* Section headings inside the profile modal (academic info, teaching). */
+.profile-modal .profile-section-title {
+  margin: 20px 0 6px !important;
+  font-size: 12px !important;
+  letter-spacing: 0.14em !important;
+  text-transform: uppercase !important;
+  color: var(--accent) !important;
+  font-weight: 800 !important;
+}
+/* Read-only provisioned values — same footprint as the inputs. */
+.profile-modal .profile-value {
+  border: 1px solid var(--border) !important;
+  border-radius: 12px !important;
+  padding: 11px 12px !important;
+  font-size: 14px !important;
+  color: var(--ink) !important;
+  background: color-mix(in srgb, var(--surface) 96%, var(--accent)) !important;
+  min-height: 20px !important;
+  overflow-wrap: anywhere !important;
+}
+.profile-modal .profile-value:empty::before { content: "—"; color: var(--muted); }
+#profileTeacherSection { margin-top: 4px; }
+#profileTeacherSection .solid-btn { width: auto; }
+#teacherRequestForm .request-status-msg { margin-top: 12px; }
+/* Role-request status, mirrored from dashboard.css so the modal looks right
+   even on pages without it. */
+.profile-modal .request-status-msg {
+  margin-top: 12px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  padding: 10px 14px;
+  border-radius: 8px;
+  text-align: center;
+  box-sizing: border-box;
+}
+.profile-modal .request-status-msg.info {
+  background-color: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 24%, transparent);
+}
+.profile-modal .request-status-msg.success {
+  background-color: #dcfce7;
+  color: #166534;
+  border: 1px solid #bbf7d0;
+}
+.profile-modal .request-status-msg.error {
+  background-color: #fee2e2;
+  color: #991b1b;
+  border: 1px solid #fecaca;
+}
+
 /* Stronger, high-specificity rules to override page-level frameworks (Tailwind)
    and ensure the shared modal looks identical across all pages. */
 body > .profile-overlay,
@@ -944,9 +1049,6 @@ body > .profile-overlay .profile-modal,
 }
 
 /* Strong overrides for dashboard/quiz/professor pages so flyout is identical */
-.student-theme .student-app.dashboard-dynamic .profile-theme-flyout.show,
-.student-theme .student-app.dashboard-dynamic.sidebar-collapsed .profile-theme-flyout.show,
-.student-theme .student-app.dashboard-dynamic.sidebar-expanded .profile-theme-flyout.show,
 .student-theme .professor-app .profile-theme-flyout.show,
 .student-theme .student-app.emulator-app .profile-theme-flyout.show,
 .student-theme .student-sidebar .profile-theme-flyout.show {
@@ -968,8 +1070,6 @@ body > .profile-overlay .profile-modal,
    the theme flyout is identical across dashboard, quiz, and emulator pages. */
 body.dashboard .profile-theme-flyout,
 body.dashboard .profile-theme-flyout.show,
-.student-theme .dashboard-dynamic .profile-theme-flyout,
-.student-theme .dashboard-dynamic .profile-theme-flyout.show,
 .professor-app .profile-theme-flyout,
 .professor-app .profile-theme-flyout.show,
 .teacher-quiz .profile-theme-flyout,
@@ -1000,4 +1100,123 @@ body.dashboard .profile-theme-flyout.show,
 .profile-theme-flyout.show .profile-menu-item {
   padding: 8px 12px !important;
   font-size: 13px !important;
+}
+
+/* Smooth theme cross-fade (same pattern as landing page + dashboard.css):
+   JS adds body.is-theming for ~400ms around a user-initiated switch so the
+   injected sidebar / profile menu animate instead of snapping. */
+@media (prefers-reduced-motion: no-preference) {
+  body.is-theming,
+  body.is-theming *,
+  body.is-theming *::before,
+  body.is-theming *::after {
+    transition: background-color 0.35s ease, color 0.35s ease,
+                border-color 0.35s ease, fill 0.35s ease,
+                stroke 0.35s ease !important;
+  }
+}
+
+/* ============ SIDEBAR CONSISTENCY LOCK (mirrors admin dashboard) ============
+   One identical geometry for every role and page in each state, so the
+   teacher and student sidebars behave the same expanding, collapsing, and
+   at rest. (Previously these rules were split across dashboard.css, page
+   <style> tags and role-specific selectors that disagreed: nav icons
+   left-aligned in a collapsed rail, the profile row centered in one state
+   and stretched in the other, and instant snaps instead of animation.) */
+
+/* Admin-like smooth expand/collapse: animate the shell columns and the rail
+   itself instead of snapping. Motion-safe only. */
+@media (prefers-reduced-motion: no-preference) {
+  body.student-theme .student-app,
+  body.student-theme .professor-app,
+  body.student-theme .emulator-app {
+    transition: grid-template-columns 0.22s ease !important;
+  }
+  body.student-theme .student-sidebar {
+    transition: width 0.22s ease, padding 0.22s ease !important;
+  }
+}
+
+/* Profile block base: identical flex row everywhere. */
+body.student-theme .student-sidebar .student-profile-btn.card {
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+/* ============ ZERO-MOVEMENT EXPAND/COLLAPSE (desktop) ============
+   Every icon/avatar/logo keeps ONE fixed x-position in both states: the
+   rows below never change alignment or padding, so only the rail width
+   animates. Labels stay mounted and fade + clip (never display:none,
+   which unmounts rows and makes everything jump). This replaces the old
+   center<->left swaps that made each icon travel on every toggle. */
+@media (min-width: 769px) {
+  body.student-theme .student-sidebar { overflow-x: hidden !important; }
+
+  /* Constant left geometry for brand, nav and profile rows. The brand
+     selectors carry the collapsed state so they beat the old centering
+     rule below (0,4,0) — centered ~200px content in a 56px clipped rail
+     pushed the logo out of view entirely. */
+  body.student-theme .sidebar-collapsed .student-sidebar .student-brand,
+  body.student-theme .sidebar-expanded .student-sidebar .student-brand {
+    justify-content: flex-start !important;
+    padding: 6px 6px 16px !important;
+  }
+  body.student-theme .student-sidebar .student-nav a {
+    justify-content: flex-start !important;
+    padding: 10px !important;
+  }
+  body.student-theme .student-sidebar .student-profile-btn.card {
+    justify-content: flex-start !important;
+    padding: 8px 10px !important;
+  }
+  /* Auto margins would recenter the avatar inside the row — pin it left. */
+  body.student-theme .student-sidebar .student-profile-avatar {
+    margin: 0 !important;
+    flex: none !important;
+  }
+
+  /* Labels fade in place and clip during the width animation. */
+  body.student-theme .student-sidebar .student-brand-title,
+  body.student-theme .student-sidebar .student-brand-sub,
+  body.student-theme .student-sidebar .student-nav a span,
+  body.student-theme .student-sidebar .student-profile-meta,
+  body.student-theme .student-sidebar .profile-caret {
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    min-width: 0 !important;
+  }
+  /* Collapsed: keep mounted but invisible (beats the display:none rules
+     that unmounted these and reflowed the whole rail). */
+  body.student-theme .sidebar-collapsed .student-sidebar .student-brand-title,
+  body.student-theme .sidebar-collapsed .student-sidebar .student-brand-sub,
+  body.student-theme .sidebar-collapsed .student-sidebar .student-nav a span,
+  body.student-theme .sidebar-collapsed .student-sidebar .student-profile-meta,
+  body.student-theme .sidebar-collapsed .student-sidebar .profile-caret {
+    display: revert !important;
+    visibility: hidden !important;
+    opacity: 0 !important;
+  }
+  body.student-theme .sidebar-expanded .student-sidebar .student-brand-title,
+  body.student-theme .sidebar-expanded .student-sidebar .student-brand-sub,
+  body.student-theme .sidebar-expanded .student-sidebar .student-nav a span,
+  body.student-theme .sidebar-expanded .student-sidebar .student-profile-meta,
+  body.student-theme .sidebar-expanded .student-sidebar .profile-caret {
+    visibility: visible !important;
+    opacity: 1 !important;
+  }
+}
+
+/* Labels cross-fade with the rail instead of popping. Motion-safe only. */
+@media (prefers-reduced-motion: no-preference) {
+  body.student-theme .student-sidebar .student-brand-title,
+  body.student-theme .student-sidebar .student-brand-sub,
+  body.student-theme .student-sidebar .student-nav a span,
+  body.student-theme .student-sidebar .student-profile-meta,
+  body.student-theme .student-sidebar .profile-caret {
+    transition: opacity 0.18s ease, visibility 0.18s ease !important;
+  }
 }

@@ -246,6 +246,30 @@ const isProfessor = role === "professor" || role === "teacher";
       '        </label>',
       '      </div>',
       '',
+      '      <p class="profile-section-title">Academic information</p>',
+      '      <p class="profile-note">Provisioned by your administrator — contact them to correct these records.</p>',
+      '      <div class="profile-form-grid">',
+      '        <div class="profile-field"><span>Student ID</span><div class="profile-value" id="profileStudentId">—</div></div>',
+      '        <div class="profile-field"><span>Program</span><div class="profile-value" id="profileProgram">—</div></div>',
+      '        <div class="profile-field"><span>Section</span><div class="profile-value" id="profileSection">—</div></div>',
+      '        <div class="profile-field"><span>Year level</span><div class="profile-value" id="profileYearLevel">—</div></div>',
+      '        <div class="profile-field full"><span>Birthday</span><div class="profile-value" id="profileBirthday">—</div></div>',
+      '      </div>',
+      '',
+      '      <div id="profileTeacherSection">',
+      '        <p class="profile-section-title">Teaching</p>',
+      '        <div id="teacherRequestForm">',
+      '          <p class="profile-note">Manage classes, create assessments, and review student progress as a teacher.</p>',
+      '          <button class="solid-btn" type="button" id="submitTeacherRequestBtn" onclick="submitTeacherRoleRequest()">',
+      '            <i class="fa-solid fa-paper-plane"></i> Submit role request',
+      '          </button>',
+      '          <p id="requestStatusMessage" class="request-status-msg" style="display:none" role="status"></p>',
+      '        </div>',
+      '        <div id="teacherRequestPending" style="display:none">',
+      '          <p class="profile-note">Your teacher request is pending review. You will gain access once an administrator approves it.</p>',
+      '        </div>',
+      '      </div>',
+      '',
       '      <div class="profile-actions">',
       '        <button class="solid-btn" onclick="saveProfileChanges()"><i class="fa-solid fa-floppy-disk"></i> Save changes</button>',
       '      </div>',
@@ -287,22 +311,33 @@ const isProfessor = role === "professor" || role === "teacher";
     const fresh = buildSidebarMarkup();
     mount.innerHTML = fresh;
     try { localStorage.setItem(cacheKey, fresh); } catch (e) {}
-    // Keep the wide logo readable in both collapsed and expanded sidebars.
+    // Fixed 40px square chip in every state (collapsed AND expanded) so the
+    // logo never renders as a stretched bar. Geometry lives here because
+    // inline styles are re-applied on collapse/expand; the chip background
+    // itself stays in CSS so it can stay theme-dependent (shared-sidebar.css).
     const sidebar = mount.querySelector('.student-sidebar');
     const logoContainer = mount.querySelector('.sidebar-logo-container');
     const logoImg = logoContainer ? logoContainer.querySelector('img') : null;
     function enforceLogoSize() {
       if (!logoContainer || !logoImg) return;
-      logoContainer.style.width = '56px';
+      logoContainer.style.width = '40px';
       logoContainer.style.height = '40px';
-      logoContainer.style.minWidth = '56px';
+      logoContainer.style.minWidth = '40px';
       logoContainer.style.minHeight = '40px';
-      logoContainer.style.maxWidth = '56px';
+      logoContainer.style.maxWidth = '40px';
       logoContainer.style.maxHeight = '40px';
-      logoImg.style.width = '100%';
+      logoContainer.style.display = 'inline-flex';
+      logoContainer.style.alignItems = 'center';
+      logoContainer.style.justifyContent = 'center';
+      logoContainer.style.padding = '3px';
+      logoContainer.style.boxSizing = 'border-box';
+      logoContainer.style.borderRadius = '10px';
+      logoImg.style.width = 'auto';
+      logoImg.style.maxWidth = '100%';
       logoImg.style.height = 'auto';
-      logoImg.style.maxHeight = '40px';
+      logoImg.style.maxHeight = '100%';
       logoImg.style.objectFit = 'contain';
+      logoImg.style.objectPosition = 'center';
       logoImg.style.display = 'block';
     }
     enforceLogoSize();

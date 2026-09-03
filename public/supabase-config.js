@@ -150,6 +150,75 @@
     watchForSignOut: watchForSignOut
   };
 
+  // ─── Online-user presence ──────────────────────────────────────────
+  // Every authenticated page joins a shared presence channel so the admin
+  // dashboard can show who is currently online. The presence key is the
+  // user id (multiple tabs of one user count once), and the tracked
+  // payload is intentionally minimal (user_id + online_at only) because
+  // anyone with the public anon key can join this channel and read the
+  // presence state. Names/roles are resolved by the admin page instead.
+  var presence = { channel: null, listeners: [], started: false };
+
+  function notifyPresenceListeners(state) {
+    presence.listeners.forEach(function (cb) {
+      try { cb(state); } catch (error) { /* listener errors must not break sync */ }
+    });
+  }
+
+  function startPresence(attempt) {
+    if (presence.started) return;
+
+    var client = createSupabaseClient();
+    if (!client) {
+      // The CDN client may still be initializing; retry briefly before
+      // giving up so presence tracking survives a slow script load.
+      if ((attempt || 0) < 5) {
+        window.setTimeout(function () { startPresence((attempt || 0) + 1); }, 500);
+      }
+      return;
+    }
+    presence.started = true;
+
+    getSession().then(function (session) {
+      if (!session) return; // signed-out pages simply don't track
+
+      var channel = client.channel('online-users', {
+        config: { presence: { key: session.user.id } }
+      });
+      presence.channel = channel;
+
+      channel.on('presence', { event: 'sync' }, function () {
+        notifyPresenceListeners(channel.presenceState());
+      });
+
+      channel.subscribe(function (status) {
+        if (status === 'SUBSCRIBED') {
+          channel.track({ user_id: session.user.id, online_at: new Date().toISOString() });
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          notifyPresenceListeners(null);
+        }
+      });
+    }).catch(function () {
+      // Auth unavailable — presence tracking is skipped silently.
+    });
+  }
+
+  window.AssemblyLabPresence = {
+    start: function () { startPresence(0); },
+    onChange: function (callback) {
+      if (typeof callback === 'function') presence.listeners.push(callback);
+    },
+    state: function () {
+      return presence.channel ? presence.channel.presenceState() : null;
+    }
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function () { startPresence(0); });
+  } else {
+    startPresence(0);
+  }
+
   if (!createSupabaseClient()) {
     // Retry once the document is ready in case of slow CDN resolution.
     document.addEventListener('DOMContentLoaded', createSupabaseClient);

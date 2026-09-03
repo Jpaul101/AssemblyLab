@@ -25,18 +25,18 @@
   }
 
   body.dark-mode {
-    --bg-main: #0b1220;
-    --bg-surface: #111b2f;
-    --panel-border: #23324a;
-    --text-dark: #e2e8f0;
-    --text-muted: #93a4bc;
+    --bg-main: #1a1c1f;
+    --bg-surface: #232629;
+    --panel-border: #36393e;
+    --text-dark: #e5e6e8;
+    --text-muted: #9aa1a8;
     --syntax-inst: #60a5fa;
     --syntax-hex: #fbbf24;
     --syntax-comment: #6b7280;
     background:
       radial-gradient(circle at 10% 10%, rgba(37, 99, 235, 0.22), transparent 34%),
       radial-gradient(circle at 90% 6%, rgba(245, 158, 11, 0.2), transparent 30%),
-      linear-gradient(150deg, #0b1220, #0f1a2c 42%, #0b1220 100%);
+      #1a1c1f;
     color: var(--text-dark);
   }
 
@@ -414,21 +414,22 @@
     animation-delay: 0.36s;
   }
 
-  body.dark-mode {
-    --bg-main: #0b1220;
-    --bg-surface: #111b2f;
-    --panel-border: #23324a;
-    --text-dark: #e2e8f0;
-    --text-muted: #93a4bc;
-    --brand-purple: #60a5fa;
-    --syntax-inst: #60a5fa;
-    --syntax-hex: #f59e0b;
-    --syntax-comment: #94a3b8;
-    background:
-      radial-gradient(circle at 10% 10%, rgba(37, 99, 235, 0.22), transparent 34%),
-      radial-gradient(circle at 90% 6%, rgba(245, 158, 11, 0.2), transparent 30%),
-      linear-gradient(150deg, #0b1220, #0f1a2c 42%, #0b1220 100%);
-  }
+body.dark-mode {
+  --bg-main: #1a1c1f;
+  --bg-surface: #232629;
+  --panel-border: #36393e;
+  --text-dark: #e5e6e8;
+  --text-muted: #9aa1a8;
+  --brand-purple: #60a5fa;
+  --syntax-inst: #60a5fa;
+  --syntax-hex: #f59e0b;
+  --syntax-comment: #94a3b8;
+  background:
+    #1a1c1f,
+    radial-gradient(circle at 10% 10%, rgba(37, 99, 235, 0.22), transparent 34%),
+    radial-gradient(circle at 90% 6%, rgba(245, 158, 11, 0.2), transparent 30%),
+    #1a1c1f;
+}
 
   /* Main Layout */
   .layout {
@@ -627,7 +628,7 @@
   }
 
   body.dark-mode .CodeMirror {
-    background: rgb(20, 28, 40) !important;
+    background: rgb(35, 38, 41) !important;
     color: var(--text-dark) !important;
   }
 
@@ -637,11 +638,11 @@
   }
 
   body.dark-mode .CodeMirror-scroll::-webkit-scrollbar-track {
-    background: rgb(15, 22, 33);
+    background: rgb(28, 30, 34);
   }
 
   body.dark-mode .CodeMirror-scroll::-webkit-scrollbar-thumb {
-    background: #2e3547;
+    background: #3d4045;
     border-radius: 10px;
     border: 3px solid transparent;
     background-clip: padding-box;
@@ -650,7 +651,7 @@
   body.dark-mode .CodeMirror-scroll::-webkit-scrollbar-corner,
   body.dark-mode .CodeMirror-scrollbar-filler,
   body.dark-mode .CodeMirror-gutter-filler {
-    background: rgb(15, 22, 33);
+    background: rgb(28, 30, 34);
   }
 
   /* Match CPU state scrollbar to CodeMirror scrollbar styling */
@@ -660,11 +661,11 @@
   }
 
   body.dark-mode .panel-body::-webkit-scrollbar-track {
-    background: rgb(15, 22, 33);
+    background: rgb(28, 30, 34);
   }
 
   body.dark-mode .panel-body::-webkit-scrollbar-thumb {
-    background: #2e3547;
+    background: #3d4045;
     border-radius: 10px;
     border: 3px solid transparent;
     background-clip: padding-box;
@@ -688,7 +689,7 @@
   }
 
   body.dark-mode .CodeMirror-gutters {
-    background: rgb(15, 22, 33);
+    background: rgb(28, 30, 34);
     border-right-color: var(--panel-border);
   }
 
@@ -730,7 +731,7 @@
   body.dark-mode .log-wrap::-webkit-scrollbar-track,
   body.dark-mode .terminal::-webkit-scrollbar-track,
   body.dark-mode .error-list::-webkit-scrollbar-track {
-    background: rgb(15, 22, 33);
+    background: rgb(28, 30, 34);
   }
 
   body.dark-mode .panel-body::-webkit-scrollbar-thumb,
@@ -738,7 +739,7 @@
   body.dark-mode .log-wrap::-webkit-scrollbar-thumb,
   body.dark-mode .terminal::-webkit-scrollbar-thumb,
   body.dark-mode .error-list::-webkit-scrollbar-thumb {
-    background: #2e3547;
+    background: #3d4045;
     border-radius: 10px;
     border: 3px solid transparent;
     background-clip: padding-box;
@@ -750,7 +751,7 @@
   body.dark-mode .terminal,
   body.dark-mode .error-list {
     scrollbar-width: thin;
-    scrollbar-color: #2e3547 rgb(15, 22, 33);
+    scrollbar-color: #3d4045 rgb(28, 30, 34);
   }
 
   /* Current instruction line during execution */
@@ -963,8 +964,7 @@
     transition: background-color 220ms ease, color 220ms ease, border-color 220ms ease;
   }
 
-  .terminal {
-    background: #0b1220;
+  .terminal { background: #1a1c1f;
     color: #34d399;
     white-space: pre-wrap;
   }
@@ -1247,8 +1247,8 @@
     }
 
     body.dark-mode .example-btn {
-      background: rgba(17, 24, 39, 0.62);
-      border-color: #2e3547;
+      background: rgba(35, 38, 41, 0.62);
+      border-color: #3d4045;
     }
 
     body.dark-mode .example-btn:hover {

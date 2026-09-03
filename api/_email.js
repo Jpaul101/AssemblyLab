@@ -24,6 +24,15 @@ function getTransporter() {
   return transporter;
 }
 
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 /**
  * Send a student their account credentials (email + temporary password).
  * Returns { success: true } or { success: false, error: "..." }.
@@ -34,7 +43,9 @@ async function sendStudentCredentials({ to, firstname, email, tempPassword }) {
     return { success: false, error: "Email service not configured. Set SMTP_USER and SMTP_PASS (Gmail App Password) in environment." };
   }
 
-  const name = firstname ? ` ${firstname}` : "";
+  const safeEmail = escapeHtml(email || to);
+  const safePassword = escapeHtml(tempPassword);
+  const name = firstname ? ` ${escapeHtml(firstname)}` : "";
 
   try {
     const info = await transport.sendMail({
@@ -53,13 +64,13 @@ async function sendStudentCredentials({ to, firstname, email, tempPassword }) {
 
           <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 20px; margin: 20px 0;">
             <p style="margin: 0 0 10px; font-size: 13px; color: #64748b; text-transform: uppercase; letter-spacing: 0.05em;">Email</p>
-            <p style="margin: 0 0 18px; font-size: 16px; font-weight: 600; word-break: break-all;">${email}</p>
+            <p style="margin: 0 0 18px; font-size: 16px; font-weight: 600; word-break: break-all;">${safeEmail}</p>
             <p style="margin: 0 0 10px; font-size: 13px; color: #64748b; text-transform: uppercase; letter-spacing: 0.05em;">Temporary Password</p>
-            <p style="margin: 0; font-size: 18px; font-weight: 700; letter-spacing: 0.08em; font-family: monospace; background: #fff; border: 1px solid #cbd5e1; border-radius: 6px; padding: 10px 14px; display: inline-block;">${tempPassword}</p>
+            <p style="margin: 0; font-size: 18px; font-weight: 700; letter-spacing: 0.08em; font-family: monospace; background: #fff; border: 1px solid #cbd5e1; border-radius: 6px; padding: 10px 14px; display: inline-block;">${safePassword}</p>
           </div>
 
           <p style="font-size: 14px; color: #475569; line-height: 1.6;">
-            You will be prompted to change your password after your first login.
+            For account security, change this temporary password after signing in.
           </p>
 
           <p style="font-size: 12px; color: #94a3b8; text-align: center; margin-top: 32px;">

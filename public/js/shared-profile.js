@@ -33,6 +33,11 @@ function writeDashboardProfileCache(userData) {
     lastname: userData.lastname || "",
     email: userData.email || "",
     role: userData.role || "student",
+    student_id: userData.student_id || "",
+    program: userData.program || "",
+    section: userData.section || "",
+    year_level: userData.year_level ?? "",
+    birthday: userData.birthday || "",
     profilePhotoDataUrl: userData.profilePhotoDataUrl || "",
     profilePhotoUrl: userData.profilePhotoUrl || "",
     profilePhotoPath: userData.profilePhotoPath || ""
@@ -110,6 +115,39 @@ function syncProfileUI(userData) {
   if (lastNameField) lastNameField.value = userData.lastname || "";
   if (emailField) emailField.value = userData.email || "";
   if (photoInput) photoInput.value = "";
+
+  // Academic records provisioned by the administrator (read-only here).
+  setAcademicValue("profileStudentId", userData.student_id);
+  setAcademicValue("profileProgram", userData.program);
+  setAcademicValue("profileSection", userData.section);
+  setAcademicValue(
+    "profileYearLevel",
+    userData.year_level === "" || userData.year_level === null || userData.year_level === undefined
+      ? "" : String(userData.year_level)
+  );
+  setAcademicValue(
+    "profileBirthday",
+    userData.birthday ? String(userData.birthday).slice(0, 10) : ""
+  );
+
+  // Teaching section: students may request the teacher role, pending users
+  // see their status, everyone else (teachers/admins) sees nothing.
+  const teacherSection = document.getElementById("profileTeacherSection");
+  const teacherForm = document.getElementById("teacherRequestForm");
+  const teacherPending = document.getElementById("teacherRequestPending");
+  if (teacherSection) {
+    const normalizedRole = String(role || "").trim().toLowerCase();
+    const showSection = normalizedRole === "student" || normalizedRole === "teacher_pending";
+    teacherSection.style.display = showSection ? "" : "none";
+    if (teacherForm) teacherForm.style.display = normalizedRole === "student" ? "" : "none";
+    if (teacherPending) teacherPending.style.display = normalizedRole === "teacher_pending" ? "" : "none";
+  }
+}
+
+function setAcademicValue(id, value) {
+  if (typeof setText !== "function") return;
+  const text = value === "" || value === null || value === undefined ? "—" : String(value);
+  setText(id, text);
 }
 
 function openProfileModal() {
@@ -125,8 +163,68 @@ function closeProfileModal() {
   overlay.classList.remove("show");
 }
 
-function fileToCompressedDataUrl(file, maxSize, quality) {
-  return new Promise(function(resolve, reject) {
+/* Teacher role request from inside the profile modal (student workspace).
+   Shared here so it works from any page with the sidebar, not just the
+   student dashboard. Mirrors the old dashboard-panel flow. */
+function submitTeacherRoleRequest() {
+  const submitBtn = document.getElementById("submitTeacherRequestBtn");
+  const statusMsg = document.getElementById("requestStatusMessage");
+  if (!submitBtn || submitBtn.disabled) return;
+
+  function showStatus(kind, text) {
+    if (!statusMsg) return;
+    statusMsg.className = "request-status-msg " + kind;
+    statusMsg.innerText = text;
+    statusMsg.style.display = "";
+  }
+
+  submitBtn.disabled = true;
+  submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Submitting...';
+  showStatus("info", "Submitting your request...");
+
+  const client = window.supabase;
+  if (!client || !client.auth || typeof client.auth.getSession !== "function") {
+    showStatus("error", "Sign-in session unavailable. Please reload and try again.");
+    submitBtn.disabled = false;
+    submitBtn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Submit role request';
+    return;
+  }
+
+  client.auth.getSession()
+    .then(function (result) {
+      const session = result && result.data && result.data.session;
+      if (!session || !session.access_token) throw new Error("You are signed out. Please sign in again.");
+      const apiBase = (window.SUPABASE_CONFIG && window.SUPABASE_CONFIG.apiBase) || "";
+      return fetch(apiBase + "/api/request-teacher-role", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer " + session.access_token
+        }
+      }).then(function (response) {
+        return response.json().then(function (body) {
+          if (!response.ok) throw new Error((body && body.error) || "Failed to submit request");
+        });
+      });
+    })
+    .then(function () {
+      showStatus("success", "Request submitted successfully! Redirecting...");
+      if (currentDashboardUser) {
+        currentDashboardUser.role = "teacher_pending";
+        writeDashboardProfileCache(currentDashboardUser);
+      }
+      try { localStorage.setItem("userRole", "teacher_pending"); } catch (e) {}
+      setTimeout(function () { window.location.href = "teacher-pending.html"; }, 1500);
+    })
+    .catch(function (error) {
+      console.error("Failed to submit teacher request:", error);
+      showStatus("error", (error && error.message) || "An error occurred");
+      submitBtn.disabled = false;
+      submitBtn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Submit role request';
+    });
+}
+
+function fileToCompressedDataUrl(file, maxSize, quality) {  return new Promise(function(resolve, reject) {
     const reader = new FileReader();
     reader.onload = function() {
       const img = new Image();

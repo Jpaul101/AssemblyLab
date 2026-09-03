@@ -21,6 +21,12 @@
       <div class="modal-box">
         <h3 id="modalTitle" class="modal-title">Confirm Action</h3>
         <p id="modalBody" class="modal-body">Are you sure?</p>
+        <div id="modalReasonWrap" class="modal-reason-wrap hidden">
+          <label for="modalReasonInput" class="modal-reason-label">Reason <small>(optional — saved with the
+              decision)</small></label>
+          <textarea id="modalReasonInput" class="modal-reason-input" rows="3"
+            placeholder="e.g., Insufficient faculty credentials"></textarea>
+        </div>
         <div class="modal-actions">
           <button id="modalCancelBtn" class="btn btn-ghost" type="button">Cancel</button>
           <button id="modalConfirmBtn" class="btn btn-approve" type="button">Confirm</button>
@@ -28,17 +34,83 @@
       </div>
     </div>
 
-    <header class="admin-header glass">
-      <div class="header-left">
-        <div class="brand-wrap">
-          <div class="brand-chip">A</div>
-          <div>
-            <div class="brand-title">AssemblyLab</div>
-            <div class="brand-sub">Admin Portal</div>
+    <!-- Read-only account details modal -->
+    <div id="userDetailsModal" class="modal-overlay hidden" role="dialog" aria-modal="true"
+      aria-labelledby="userDetailsTitle">
+      <div class="modal-box user-details-modal">
+        <div class="user-details-head">
+          <h3 id="userDetailsTitle" class="modal-title">Account Details</h3>
+          <button id="userDetailsCloseBtn" class="icon-btn" type="button" aria-label="Close account details"
+            title="Close">
+            <i class="fas fa-times" aria-hidden="true"></i>
+          </button>
+        </div>
+        <div id="userDetailsContent"></div>
+      </div>
+    </div>
+
+    <!-- Student profile editor. Email and role remain read-only by design. -->
+    <div id="studentEditModal" class="modal-overlay hidden" role="dialog" aria-modal="true"
+      aria-labelledby="studentEditTitle">
+      <div class="modal-box governance-modal">
+        <div class="user-details-head">
+          <h3 id="studentEditTitle" class="modal-title">Edit Student</h3>
+          <button id="studentEditCloseBtn" class="icon-btn" type="button" aria-label="Close student editor">
+            <i class="fas fa-times" aria-hidden="true"></i>
+          </button>
+        </div>
+        <p id="studentEditIdentity" class="modal-body"></p>
+        <form id="studentEditForm" class="governance-form">
+          <input id="studentEditId" type="hidden">
+          <label>First name<input id="studentEditFirstname" required maxlength="120"></label>
+          <label>Last name<input id="studentEditLastname" required maxlength="120"></label>
+          <label>Student ID<input id="studentEditStudentId" required maxlength="120"></label>
+          <label>Program<input id="studentEditProgram" required maxlength="120"></label>
+          <label>Section<input id="studentEditSection" required maxlength="120"></label>
+          <label>Year level<input id="studentEditYear" required type="number" min="1" max="6"></label>
+          <label>Birthday<input id="studentEditBirthday" required type="date"></label>
+          <div class="modal-actions governance-form-actions">
+            <button id="studentEditCancelBtn" class="btn btn-ghost" type="button">Cancel</button>
+            <button id="studentEditSaveBtn" class="btn btn-approve" type="submit">Save changes</button>
           </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- App shell sidebar (mirrors @efferd/app-shell-3 structure) -->
+    <aside class="admin-sidebar" id="adminSidebar" aria-label="Admin navigation">
+      <div class="sidebar-brand">
+        <span class="brand-logo"><img src="assets/images/assemblylab-logo.png" alt="AssemblyLab logo"></span>
+        <div class="sidebar-brand-text">
+          <div class="brand-title">AssemblyLab</div>
+          <div class="brand-sub">Admin Portal</div>
         </div>
       </div>
-      <div class="header-right">
+
+      <nav class="main-tabs sidebar-nav" role="tablist" aria-label="Dashboard sections">
+        <button class="main-tab active" data-main-tab="overview" role="tab" aria-selected="true"
+          aria-controls="mainTabOverview" type="button">
+          <i class="fas fa-chart-simple" aria-hidden="true"></i>
+          <span>Overview</span>
+        </button>
+        <button class="main-tab" data-main-tab="teachers" role="tab" aria-selected="false"
+          aria-controls="mainTabTeachers" type="button">
+          <i class="fas fa-users" aria-hidden="true"></i>
+          <span>Teachers</span>
+        </button>
+        <button class="main-tab" data-main-tab="users" role="tab" aria-selected="false"
+          aria-controls="mainTabUsers" type="button">
+          <i class="fas fa-address-book" aria-hidden="true"></i>
+          <span>Users</span>
+        </button>
+        <button class="main-tab" data-main-tab="activity" role="tab" aria-selected="false"
+          aria-controls="mainTabActivity" type="button">
+          <i class="fas fa-clock-rotate-left" aria-hidden="true"></i>
+          <span>Activity Log</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
         <div id="adminProfile" class="admin-profile">
           <div id="adminAvatar" class="admin-avatar">A</div>
           <div class="admin-profile-text">
@@ -46,218 +118,457 @@
             <span class="role-badge">Administrator</span>
           </div>
         </div>
-        <button id="signOut" class="ghost-btn" type="button">
-          <i class="fas fa-sign-out-alt"></i> Sign out
+        <button id="signOut" class="ghost-btn sidebar-signout" type="button">
+          <i class="fas fa-sign-out-alt"></i>
+          <span>Sign out</span>
         </button>
       </div>
-    </header>
+    </aside>
 
-    <main class="admin-main">
-      <!-- Hero Section -->
-      <section class="admin-hero hero-panel reveal">
-        <p class="eyebrow">AssemblyLab Management</p>
-        <h1>Admin Dashboard</h1>
-        <p class="hero-copy">
-          Review and approve teacher onboarding requests, manage student imports, and monitor platform activity.
-        </p>
-      </section>
-
-      <!-- Stats Grid -->
-      <section class="stats-grid reveal delay-1">
-        <article class="stat-card highlight-card">
-          <div class="stat-card-top">
-            <p>Pending Requests</p>
-            <span class="pill pill--orange">Needs review</span>
-          </div>
-          <h2 id="pendingCount">
-            <span class="skeleton skeleton-lg"></span>
-            <span class="skeleton-value">0</span>
-          </h2>
-          <span class="stat-card-hint">Teachers waiting for account approval</span>
-        </article>
-        <article class="stat-card">
-          <div class="stat-card-top">
-            <p>Approved Teachers</p>
-            <span class="pill pill--green">Active</span>
-          </div>
-          <h2 id="approvedCount">
-            <span class="skeleton skeleton-sm"></span>
-            <span class="skeleton-value">0</span>
-          </h2>
-        </article>
-        <article class="stat-card">
-          <div class="stat-card-top">
-            <p>Rejected Requests</p>
-            <span class="pill pill--red">Declined</span>
-          </div>
-          <h2 id="rejectedCount">
-            <span class="skeleton skeleton-sm"></span>
-            <span class="skeleton-value">0</span>
-          </h2>
-        </article>
-        <article class="stat-card">
-          <div class="stat-card-top">
-            <p>Total Teachers</p>
-            <span class="pill">Platform</span>
-          </div>
-          <h2 id="totalCount">
-            <span class="skeleton skeleton-sm"></span>
-            <span class="skeleton-value">0</span>
-          </h2>
-        </article>
-        <article class="stat-card">
-          <div class="stat-card-top">
-            <p>Total Students</p>
-            <span class="pill">Platform</span>
-          </div>
-          <h2 id="studentCount">
-            <span class="skeleton skeleton-sm"></span>
-            <span class="skeleton-value">0</span>
-          </h2>
-        </article>
-      </section>
-
-      <!-- Main Content Grid -->
-      <section class="content-grid reveal delay-2">
-        <!-- Teacher Approval Queue -->
-        <article class="panel-card queue-panel">
-          <div class="panel-head">
-            <h3><i class="fas fa-users"></i> Teacher Approval Queue</h3>
-            <div class="panel-head-actions">
-              <button id="recentDecisionsBtn" class="icon-btn" title="History" type="button">
-                <i class="fas fa-clock-rotate-left"></i>
-              </button>
-              <span class="tag" id="lastSynced">Live updates</span>
-
-              <!-- Recent Decisions Dropdown -->
-              <div id="recentDecisionsDropdown" class="recent-decisions-dropdown hidden">
-                <div class="dropdown-header">
-                  <h4>History</h4>
-                </div>
-                <div id="recentActions" class="recent-list">
-                  <div class="recent-item muted">No approvals or rejections yet.</div>
-                </div>
+    <!-- Main scrollable column (bordered frame — @efferd/app-shell-1 look) -->
+    <div class="admin-body content-frame">
+      <!-- Slim sticky header: breadcrumb + ghost actions -->
+      <header class="admin-topbar slim-header">
+        <div class="topbar-left">
+          <button id="sidebarToggle" class="icon-btn" type="button" aria-label="Toggle sidebar"
+            title="Toggle sidebar">
+            <i class="fas fa-bars"></i>
+          </button>
+          <nav class="breadcrumb" aria-label="Breadcrumb">
+            <i id="breadcrumbIcon" class="fas fa-chart-simple" aria-hidden="true"></i>
+            <span id="breadcrumbCurrent" class="breadcrumb-current">Overview</span>
+          </nav>
+        </div>
+        <div class="topbar-right">
+          <button id="headerSearchBtn" class="icon-btn" type="button" title="Search teachers ( / )"
+            aria-label="Search teachers">
+            <i class="fas fa-search" aria-hidden="true"></i>
+          </button>
+          <div class="decisions-wrap">
+            <button id="recentDecisionsBtn" class="icon-btn" type="button" title="Decision history"
+              aria-label="Decision history">
+              <i class="fas fa-bell" aria-hidden="true"></i>
+            </button>
+            <!-- Recent Decisions Dropdown -->
+            <div id="recentDecisionsDropdown" class="recent-decisions-dropdown hidden">
+              <div class="dropdown-header">
+                <h4>History</h4>
+              </div>
+              <div id="recentActions" class="recent-list">
+                <div class="recent-item muted">No approvals or rejections yet.</div>
               </div>
             </div>
           </div>
+          <button id="headerSupportBtn" class="icon-btn" type="button" title="Support" aria-label="Support">
+            <i class="fas fa-headset" aria-hidden="true"></i>
+          </button>
+          <button id="themeToggle" class="icon-btn" type="button" aria-label="Toggle dark mode" title="Toggle theme">
+            <i class="fas fa-moon"></i>
+          </button>
+        </div>
+      </header>
 
-          <div class="queue-toolbar">
-            <div class="search-wrap">
-              <i class="fas fa-search search-icon"></i>
-              <input id="searchInput" class="queue-search" type="search" placeholder="Search by name or email" />
+      <main class="admin-main">
+        <!-- Welcome header (@efferd/dashboard-1) -->
+        <section class="welcome-head reveal">
+          <h1>Welcome back, <span id="welcomeName">Admin</span>!</h1>
+          <p>Review and approve teacher onboarding requests, manage student imports, and monitor platform analytics.</p>
+        </section>
+
+      <!-- ============ OVERVIEW TAB ============ -->
+      <section id="mainTabOverview" class="main-tab-section reveal delay-1" role="tabpanel" aria-label="Overview">
+
+        <!-- KPI Stats Grid (@efferd/dashboard-1 stats) -->
+        <div class="kpi-grid">
+          <article class="kpi-card highlight-card stat-clickable" data-jump-tab="pending" role="button" tabindex="0"
+            aria-label="View pending requests">
+            <div class="kpi-top">
+              <p class="kpi-label">Pending Requests</p>
+              <span class="pill pill--orange">Needs review</span>
             </div>
-            <select id="sortSelect" class="queue-sort">
-              <option value="newest">Newest first</option>
-              <option value="oldest">Oldest first</option>
-              <option value="name">Name A-Z</option>
-            </select>
-          </div>
-
-          <!-- Bulk action bar -->
-          <div class="bulk-bar hidden" id="bulkBar">
-            <label class="bulk-check-label">
-              <input type="checkbox" id="selectAllCheck">
-              <span>Select all</span>
-            </label>
-            <span id="selectedCount" class="bulk-count">0 selected</span>
-            <div class="bulk-actions">
-              <button id="bulkApproveBtn" class="btn btn-approve" disabled>
-                <i class="fas fa-check"></i> Approve Selected
-              </button>
-              <button id="bulkRejectBtn" class="btn btn-reject" disabled>
-                <i class="fas fa-times"></i> Reject Selected
-              </button>
-            </div>
-          </div>
-
-          <div id="pendingList" class="queue-list">
-            <div class="queue-item queue-loading">Loading requests...</div>
-          </div>
-
-          <!-- Pagination -->
-          <div id="paginationBar" class="pagination-bar hidden">
-            <button id="prevPageBtn" class="ghost-btn" disabled>
-              <i class="fas fa-chevron-left"></i> Previous
-            </button>
-            <span id="pageInfo" class="page-info">Page 1 of 1</span>
-            <button id="nextPageBtn" class="ghost-btn" disabled>
-              Next <i class="fas fa-chevron-right"></i>
-            </button>
-          </div>
-        </article>
-
-
-        <!-- Student Import -->
-        <article class="panel-card import-panel">
-          <div class="panel-head">
-            <h3><i class="fas fa-file-import"></i> Student Import</h3>
-            <span class="tag">Excel / CSV</span>
-          </div>
-
-          <p class="import-help">Upload an Excel (.xlsx) or CSV file containing student details. Each student will
-            receive a temporary password via email.</p>
-
-          <div class="import-format-box">
-            <small>Required columns:</small>
-            <code>email, firstname, lastname, program, section, year_level, birthday, student_id</code>
-          </div>
-
-          <!-- Drag-and-drop zone -->
-          <div id="dropZone" class="drop-zone">
-            <div class="drop-content">
-              <i class="fas fa-cloud-upload-alt drop-icon"></i>
-              <p class="drop-text">Drag & drop your file here, or</p>
-              <label for="studentFileInput" class="ghost-btn" style="cursor:pointer;"><i class="fas fa-folder-open"></i>
-                Browse files</label>
-            </div>
-            <input type="file" id="studentFileInput" accept=".xlsx,.xls,.csv" class="file-input" />
-          </div>
-
-          <div class="file-selected hidden" id="fileSelectedInfo">
-            <i class="fas fa-file"></i>
-            <span id="fileName" class="file-name">No file selected</span>
-            <button id="clearFileBtn" class="ghost-btn" style="border:none;"><i class="fas fa-times"></i></button>
-          </div>
-
-          <!-- Import preview -->
-          <div id="importPreview" class="import-preview-box hidden">
-            <p class="preview-title"><i class="fas fa-eye"></i> Preview: <span id="previewCount">0</span> records found
+            <p class="kpi-value" id="pendingCount">
+              <span class="skeleton skeleton-lg"></span>
+              <span class="skeleton-value">0</span>
             </p>
-            <div class="preview-table-wrap">
-              <table id="previewTable" class="preview-table">
-                <thead></thead>
-                <tbody></tbody>
+            <p class="kpi-hint"><i class="fas fa-arrow-right"></i> Teachers waiting for approval</p>
+          </article>
+
+          <article class="kpi-card stat-clickable" data-jump-tab="approved" role="button" tabindex="0"
+            aria-label="View approved teachers">
+            <div class="kpi-top">
+              <p class="kpi-label">Approved Teachers</p>
+              <span class="pill pill--green">Active</span>
+            </div>
+            <p class="kpi-value" id="approvedCount">
+              <span class="skeleton skeleton-sm"></span>
+              <span class="skeleton-value">0</span>
+            </p>
+            <p class="kpi-hint"><i class="fas fa-user-check"></i> Faculty on the platform</p>
+          </article>
+
+          <article class="kpi-card">
+            <div class="kpi-top">
+              <p class="kpi-label">Total Students</p>
+              <span class="pill">Platform</span>
+            </div>
+            <p class="kpi-value" id="studentCount">
+              <span class="skeleton skeleton-sm"></span>
+              <span class="skeleton-value">0</span>
+            </p>
+            <p class="kpi-hint"><i class="fas fa-user-graduate"></i> Enrolled learner accounts</p>
+          </article>
+
+          <article class="kpi-card">
+            <div class="kpi-top">
+              <p class="kpi-label">Online Users</p>
+              <span class="pill pill--live"><span class="live-dot" aria-hidden="true"></span> Live</span>
+            </div>
+            <p class="kpi-value" id="onlineCount">
+              <span class="skeleton skeleton-sm"></span>
+              <span class="skeleton-value">0</span>
+            </p>
+            <p class="kpi-hint" id="onlineHint"><i class="fas fa-plug"></i> Connecting…</p>
+          </article>
+        </div>
+
+        <!-- Analytics cards -->
+        <div class="analytics-grid">
+
+          <!-- Quiz Activity (wide — conversation-volume analog) -->
+          <article class="panel-card chart-card chart-card--wide" id="activityCard">
+            <div class="panel-head">
+              <h3><i class="fas fa-chart-line" aria-hidden="true"></i> Quiz Activity</h3>
+              <div class="panel-head-actions">
+                <div class="range-switch" role="group" aria-label="Analytics time range">
+                  <button class="range-btn" data-range="7" type="button">7 days</button>
+                  <button class="range-btn active" data-range="30" type="button">30 days</button>
+                  <button class="range-btn" data-range="90" type="button">90 days</button>
+                </div>
+                <button id="analyticsRefreshBtn" class="icon-btn" type="button" title="Refresh analytics"
+                  aria-label="Refresh analytics">
+                  <i class="fas fa-rotate" aria-hidden="true"></i>
+                </button>
+                <span class="delta-badge hidden" id="activityDeltaBadge"></span>
+                <span class="tag" id="activityTotalTag">Attempts</span>
+              </div>
+            </div>
+            <p class="chart-sub">Daily quiz attempts and unique students, compared against the previous period.</p>
+            <div class="chart-wrap hidden">
+              <canvas id="activityChart" role="img" aria-label="Quiz attempts per day"></canvas>
+            </div>
+            <div class="chart-state" data-state="loading"><span class="chart-spinner" aria-hidden="true"></span>Loading
+              analytics…</div>
+          </article>
+
+          </div>
+
+          <!-- Recent Requests (invoices analog) -->
+          <article class="panel-card chart-card" id="recentRequestsCard">
+            <div class="panel-head">
+              <h3><i class="fas fa-ticket-simple" aria-hidden="true"></i> Recent Requests</h3>
+              <button id="viewAllRequestsBtn" class="ghost-btn" type="button">View all</button>
+            </div>
+            <p class="chart-sub">Latest teacher onboarding requests on the platform.</p>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Name</th>
+                    <th>Email</th>
+                    <th class="cell-num">Submitted</th>
+                    <th class="cell-num">Status</th>
+                  </tr>
+                </thead>
+                <tbody id="recentRequestsBody"></tbody>
               </table>
             </div>
-            <div class="preview-actions">
-              <button id="confirmImportBtn" class="solid-btn"><i class="fas fa-upload"></i> Import All Students</button>
-              <button id="cancelImportBtn" class="ghost-btn"><i class="fas fa-ban"></i> Cancel</button>
+          </article>
+
+          <!-- More analytics (collapsed by default) -->
+          <div class="more-analytics">
+            <button id="moreAnalyticsToggle" class="more-analytics-toggle" type="button" aria-expanded="false"
+              aria-controls="moreAnalyticsPanel">
+              <span><i class="fas fa-chart-pie" aria-hidden="true"></i> More analytics</span>
+              <i class="fas fa-chevron-down more-analytics-chevron" aria-hidden="true"></i>
+            </button>
+            <div id="moreAnalyticsPanel" class="analytics-grid more-analytics-panel hidden">
+
+            <!-- Approval Conversion Funnel (replaces Score Distribution) -->
+            <article class="panel-card chart-card" id="approvalFunnelCard">
+              <div class="panel-head">
+                <h3><i class="fas fa-chart-funnel" aria-hidden="true"></i> Approval Funnel</h3>
+                <span class="tag" id="approvalConversionTag">0%</span>
+              </div>
+              <p class="chart-sub">Teacher onboarding conversion through the selected period — from signups to final decision.</p>
+              <div class="funnel-wrap hidden">
+                <div class="funnel-steps" id="funnelSteps"></div>
+              </div>
+              <div class="chart-state" data-state="loading"><span class="chart-spinner" aria-hidden="true"></span>Loading
+                analytics…</div>
+            </article>
+
+          <!-- Top Students -->
+          <article class="panel-card chart-card" id="topStudentsCard">
+            <div class="panel-head">
+              <h3><i class="fas fa-medal" aria-hidden="true"></i> Top Students</h3>
+              <span class="tag">Most attempts</span>
             </div>
+            <p class="chart-sub">Leaderboard by completed attempts and average score.</p>
+            <div class="chart-state" data-state="loading"><span class="chart-spinner" aria-hidden="true"></span>Loading
+              analytics…</div>
+            <ol class="leaderboard-list hidden" id="topStudentsList"></ol>
+          </article>
+
+          <!-- Top Performing Quizzes -->
+          <article class="panel-card chart-card" id="topQuizzesCard">
+            <div class="panel-head">
+              <h3><i class="fas fa-trophy" aria-hidden="true"></i> Top Performing Quizzes</h3>
+              <div class="metric-toggle" role="group" aria-label="Ranking metric">
+                <button class="metric-btn active" data-metric="avg" type="button">Avg score</button>
+                <button class="metric-btn" data-metric="attempts" type="button">Attempts</button>
+              </div>
+            </div>
+            <p class="chart-sub">Quiz title and author, ranked by average score (quizzes with fewer than 5 attempts are
+              excluded). Switch to Attempts to rank by popularity.</p>
+            <div class="chart-wrap chart-wrap--tall hidden">
+              <canvas id="topQuizzesChart" role="img" aria-label="Top performing quizzes"></canvas>
+            </div>
+            <div class="chart-state" data-state="loading"><span class="chart-spinner" aria-hidden="true"></span>Loading
+              analytics…</div>
+          </article>
+
           </div>
+        </div>
+      </section>
 
-          <label class="import-check">
-            <input type="checkbox" id="sendEmailCheckbox" checked>
-            <span>Send temporary password via email</span>
-          </label>
-
-          <div id="importProgress" class="import-progress-box hidden">
-            <div class="progress-bar">
-              <div id="progressFill" class="progress-fill"></div>
+      <!-- ============ TEACHERS TAB ============ -->
+      <section id="mainTabTeachers" class="main-tab-section hidden" role="tabpanel" aria-label="Teachers">
+        <div class="content-grid">
+          <!-- Teacher Approval Queue -->
+          <article class="panel-card queue-panel">
+            <div class="panel-head">
+              <h3><i class="fas fa-users"></i> Teacher Approval Queue</h3>
+              <div class="panel-head-actions">
+                <span class="tag" id="lastSynced">Live updates</span>
+              </div>
             </div>
-            <div class="progress-status">
-              <span id="progressText" class="progress-text">Processing...</span>
-              <span id="progressCount" class="progress-count"></span>
-            </div>
-          </div>
 
-          <div id="importResults" class="import-results hidden"></div>
-        </article>
+            <!-- Status tabs -->
+            <div class="queue-tabs" role="tablist" aria-label="Request status">
+              <button class="queue-tab active" data-tab="pending" role="tab" aria-selected="true" type="button">Pending
+                <span class="tab-count" id="tabPendingCount">0</span></button>
+              <button class="queue-tab" data-tab="approved" role="tab" aria-selected="false" type="button">Approved <span
+                  class="tab-count" id="tabApprovedCount">0</span></button>
+              <button class="queue-tab" data-tab="rejected" role="tab" aria-selected="false" type="button">Rejected <span
+                  class="tab-count" id="tabRejectedCount">0</span></button>
+            </div>
+
+            <div class="queue-toolbar">
+              <div class="search-wrap">
+                <i class="fas fa-search search-icon"></i>
+                <input id="searchInput" class="queue-search" type="search" placeholder="Search by name or email  ( / )"
+                  aria-label="Search requests by name or email" />
+              </div>
+              <select id="sortSelect" class="queue-sort">
+                <option value="newest">Newest first</option>
+                <option value="oldest">Oldest first</option>
+                <option value="name">Name A-Z</option>
+              </select>
+            </div>
+
+            <!-- Bulk action bar -->
+            <div class="bulk-bar hidden" id="bulkBar">
+              <label class="bulk-check-label">
+                <input type="checkbox" id="selectAllCheck">
+                <span>Select all</span>
+              </label>
+              <span id="selectedCount" class="bulk-count">0 selected</span>
+              <div class="bulk-actions">
+                <button id="bulkApproveBtn" class="btn btn-approve" disabled>
+                  <i class="fas fa-check"></i> Approve Selected
+                </button>
+                <button id="bulkRejectBtn" class="btn btn-reject" disabled>
+                  <i class="fas fa-times"></i> Reject Selected
+                </button>
+              </div>
+            </div>
+
+            <div id="pendingList" class="queue-list">
+              <div class="queue-item queue-loading">Loading requests...</div>
+            </div>
+
+            <!-- Pagination -->
+            <div id="paginationBar" class="pagination-bar hidden">
+              <button id="prevPageBtn" class="ghost-btn" disabled>
+                <i class="fas fa-chevron-left"></i> Previous
+              </button>
+              <span id="pageInfo" class="page-info">Page 1 of 1</span>
+              <button id="nextPageBtn" class="ghost-btn" disabled>
+                Next <i class="fas fa-chevron-right"></i>
+              </button>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- ============ USERS TAB ============ -->
+      <section id="mainTabUsers" class="main-tab-section hidden" role="tabpanel" aria-label="Users">
+        <div class="content-grid">
+
+          <!-- Student Import -->
+          <article class="panel-card import-panel">
+            <div class="panel-head">
+              <h3><i class="fas fa-file-import"></i> Student Import</h3>
+              <span class="tag">Excel / CSV</span>
+            </div>
+
+            <p class="import-help">Upload an Excel (.xlsx) or CSV file containing student details. Credential emails
+              are sent when the email option below is enabled.</p>
+
+            <div class="import-format-box">
+              <small>Required columns:</small>
+              <code>email, firstname, lastname, program, section, year_level, birthday, student_id</code>
+              <button id="downloadTemplateBtn" class="template-link" type="button">
+                <i class="fas fa-file-arrow-down"></i> Download sample CSV template
+              </button>
+            </div>
+
+            <!-- Drag-and-drop zone -->
+            <div id="dropZone" class="drop-zone">
+              <div class="drop-content">
+                <i class="fas fa-cloud-upload-alt drop-icon"></i>
+                <p class="drop-text">Drag & drop your file here, or</p>
+                <label for="studentFileInput" class="ghost-btn" style="cursor:pointer;"><i
+                    class="fas fa-folder-open"></i> Browse files</label>
+              </div>
+              <input type="file" id="studentFileInput" accept=".xlsx,.xls,.csv" class="file-input" />
+            </div>
+
+            <div class="file-selected hidden" id="fileSelectedInfo">
+              <i class="fas fa-file"></i>
+              <span id="fileName" class="file-name">No file selected</span>
+              <button id="clearFileBtn" class="ghost-btn" style="border:none;"><i class="fas fa-times"></i></button>
+            </div>
+
+            <!-- Import preview -->
+            <div id="importPreview" class="import-preview-box hidden">
+              <p class="preview-title"><i class="fas fa-eye"></i> Preview: <span id="previewCount">0</span> records
+                found
+              </p>
+              <div class="preview-table-wrap">
+                <table id="previewTable" class="preview-table">
+                  <thead></thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+              <div class="preview-actions">
+                <button id="confirmImportBtn" class="solid-btn"><i class="fas fa-upload"></i> Import All
+                  Students</button>
+                <button id="cancelImportBtn" class="ghost-btn"><i class="fas fa-ban"></i> Cancel</button>
+              </div>
+            </div>
+
+            <label class="import-check">
+              <input type="checkbox" id="sendEmailCheckbox" checked>
+              <span>Send temporary password via email</span>
+            </label>
+
+            <div id="importProgress" class="import-progress-box hidden">
+              <div class="progress-bar">
+                <div id="progressFill" class="progress-fill"></div>
+              </div>
+              <div class="progress-status">
+                <span id="progressText" class="progress-text">Processing...</span>
+                <span id="progressCount" class="progress-count"></span>
+              </div>
+            </div>
+
+            <div id="importResults" class="import-results hidden"></div>
+          </article>
+
+          <!-- User Directory -->
+          <article class="panel-card users-panel">
+            <div class="panel-head">
+              <h3><i class="fas fa-address-book"></i> User Directory</h3>
+              <span class="tag" id="usersTotalTag">All accounts</span>
+            </div>
+
+            <div class="queue-toolbar users-toolbar">
+              <div class="search-wrap">
+                <i class="fas fa-search search-icon"></i>
+                <input id="usersSearchInput" class="queue-search" type="search"
+                  placeholder="Search by name, email, or ID" aria-label="Search users by name, email, or student ID" />
+              </div>
+              <select id="usersRoleFilter" class="queue-sort" aria-label="Filter users by role">
+                <option value="all">All roles</option>
+                <option value="student">Students</option>
+                <option value="educator">Teachers / Professors</option>
+                <option value="teacher_pending">Pending teachers</option>
+                <option value="admin">Admins</option>
+              </select>
+              <select id="usersStatusFilter" class="queue-sort" aria-label="Filter users by account status">
+                <option value="all">All statuses</option>
+                <option value="active">Active</option>
+                <option value="suspended">Suspended</option>
+              </select>
+            </div>
+
+            <div id="studentBulkBar" class="bulk-bar hidden governance-bulk-bar">
+              <label class="bulk-check-label"><input id="selectAllStudentsCheck" type="checkbox"><span>Select
+                  page</span></label>
+              <span id="selectedStudentsCount" class="bulk-count">0 students selected</span>
+              <select id="studentBulkField" class="queue-sort" aria-label="Student field to update">
+                <option value="program">Program</option>
+                <option value="section">Section</option>
+                <option value="year_level">Year level</option>
+              </select>
+              <input id="studentBulkValue" class="queue-search bulk-value-input" placeholder="New value" maxlength="120">
+              <button id="applyStudentBulkBtn" class="btn btn-approve" type="button" disabled>Apply</button>
+            </div>
+
+            <div id="usersList" class="queue-list">
+              <div class="queue-item queue-loading">Loading users...</div>
+            </div>
+
+            <div id="usersPaginationBar" class="pagination-bar hidden">
+              <button id="usersPrevPageBtn" class="ghost-btn" type="button">
+                <i class="fas fa-chevron-left"></i> Previous
+              </button>
+              <span id="usersPageInfo" class="page-info">Page 1 of 1</span>
+              <button id="usersNextPageBtn" class="ghost-btn" type="button">
+                Next <i class="fas fa-chevron-right"></i>
+              </button>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- ============ ACTIVITY LOG TAB ============ -->
+      <section id="mainTabActivity" class="main-tab-section hidden" role="tabpanel" aria-label="Activity log">
+        <div class="content-grid">
+          <!-- Persistent administrator audit timeline -->
+          <article class="panel-card governance-panel">
+            <div class="panel-head">
+              <h3><i class="fas fa-clock-rotate-left"></i> Admin Activity Log</h3>
+              <button id="refreshAuditBtn" class="icon-btn" type="button" title="Refresh activity log"
+                aria-label="Refresh activity log">
+                <i class="fas fa-rotate"></i>
+              </button>
+            </div>
+            <p class="import-help">Append-only history of administrative account, role, import, and teacher decisions.
+            </p>
+            <div id="auditTrailList" class="audit-list">
+              <div class="queue-item queue-loading">Loading audit events...</div>
+            </div>
+          </article>
+        </div>
       </section>
     </main>
 
-    <footer class="admin-footer">
-      <p>AssemblyLab Admin Portal &middot; All rights reserved</p>
-    </footer>
+      <footer class="admin-footer">
+        <p>AssemblyLab Admin Portal &middot; All rights reserved</p>
+      </footer>
+    </div><!-- /.admin-body -->
   </div>
 
   <div class="grain-overlay" aria-hidden="true"></div>
@@ -265,8 +576,11 @@
   <!-- Supabase Client -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.29.0/dist/umd/supabase.min.js"></script>
   <script src="supabase-config.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <!-- Chart.js for the Overview analytics charts -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="js/admin.js"></script>
+  <script src="js/admin-analytics.js"></script>
 </body>
 
 </html>

@@ -15,10 +15,65 @@
     : { matches: false };
 
   /* ---------- theme: match the dashboards (body class, default light) ---------- */
+  function isDarkStored() {
+    try { return localStorage.getItem('dashboardTheme') === 'dark'; } catch (e) { return false; }
+  }
+
+  function syncThemeButtons(dark) {
+    Array.prototype.forEach.call(
+      document.querySelectorAll('.theme-toggle'),
+      function (btn) {
+        btn.setAttribute('aria-pressed', dark ? 'true' : 'false');
+        btn.setAttribute('aria-label', dark ? 'Switch to light mode' : 'Switch to dark mode');
+        btn.setAttribute('title', dark ? 'Switch to light mode' : 'Switch to dark mode');
+      }
+    );
+  }
+
   function applyTheme() {
-    var dark = false;
-    try { dark = localStorage.getItem('dashboardTheme') === 'dark'; } catch (e) {}
+    var dark = isDarkStored();
     document.body.classList.toggle('dark-mode', dark);
+    syncThemeButtons(dark);
+    return dark;
+  }
+
+  var themingTimer = null;
+
+  /* Briefly enable the CSS cross-fade (body.is-theming) so the flip
+     animates like the admin dashboard instead of snapping. Skipped on
+     initial load — only for user-initiated or cross-tab switches. */
+  function paintTheme(dark, animate) {
+    if (animate && !reduceMotion.matches) {
+      document.body.classList.add('is-theming');
+      if (themingTimer) window.clearTimeout(themingTimer);
+      themingTimer = window.setTimeout(function () {
+        document.body.classList.remove('is-theming');
+        themingTimer = null;
+      }, 400);
+    }
+    document.body.classList.toggle('dark-mode', dark);
+    syncThemeButtons(dark);
+  }
+
+  function setTheme(dark) {
+    try { localStorage.setItem('dashboardTheme', dark ? 'dark' : 'light'); } catch (e) {}
+    paintTheme(dark, true);
+  }
+
+  function initThemeToggle() {
+    Array.prototype.forEach.call(
+      document.querySelectorAll('.theme-toggle'),
+      function (btn) {
+        btn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          setTheme(!document.body.classList.contains('dark-mode'));
+        });
+      }
+    );
+    // A dashboard tab changing the theme carries over live (animated).
+    window.addEventListener('storage', function (e) {
+      if (e && e.key === 'dashboardTheme') paintTheme(e.newValue === 'dark', true);
+    });
   }
 
   /* ---------- mobile drawer ---------- */
@@ -348,6 +403,7 @@
 
   function init() {
     applyTheme();
+    initThemeToggle();
     initNav();
     initReveals();
     initActiveNav();

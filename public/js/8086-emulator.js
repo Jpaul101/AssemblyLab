@@ -1468,6 +1468,14 @@ function toggleDarkMode(){
     btn.classList.add('animating');
     setTimeout(()=>btn.classList.remove('animating'),220);
   }
+  // Smooth cross-fade (body.is-theming rule lives in dashboard.css).
+  try{
+    const reduceMotion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if(!reduceMotion){
+      document.body.classList.add('is-theming');
+      setTimeout(()=>document.body.classList.remove('is-theming'),400);
+    }
+  }catch(e){/* ignore */}
   const next=document.body.classList.contains('dark-mode')?'light':'dark';
   localStorage.setItem('dashboardTheme',next);
   localStorage.setItem('emulator_theme',next);
