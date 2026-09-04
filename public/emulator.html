@@ -442,6 +442,59 @@ body.dark-mode {
     gap: 1px;
   }
 
+  /* Collapsible side panels: rails shrink to an icon strip while the editor
+     flex-fills. State classes are toggled by toggleEmuPanel() in JS. */
+  .panel-tools { display: inline-flex; gap: 6px; }
+  .tool-btn {
+    width: 30px;
+    height: 30px;
+    display: inline-grid;
+    place-items: center;
+    border: 1px solid var(--panel-border);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 13px;
+    cursor: pointer;
+    transition: color 0.18s ease, border-color 0.18s ease, opacity 0.18s ease;
+  }
+  .tool-btn:hover { color: var(--brand-purple); border-color: var(--brand-purple); }
+  .tool-btn:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
+  .tool-btn[aria-pressed="false"] { opacity: 0.45; }
+  .rail-expand {
+    display: none;
+    width: 32px;
+    height: 32px;
+    place-items: center;
+    border: 1px solid var(--panel-border);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 13px;
+    cursor: pointer;
+    transition: color 0.18s ease, border-color 0.18s ease;
+  }
+  .rail-expand:hover { color: var(--brand-purple); border-color: var(--brand-purple); }
+  .rail-expand:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
+  .layout.hide-left { grid-template-columns: 44px minmax(0, 2fr) minmax(0, 1fr); }
+  .layout.hide-right { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) 44px; }
+  .layout.hide-left.hide-right { grid-template-columns: 44px minmax(0, 2fr) 44px; }
+  /* Rail collapsing is desktop/tablet only — phones use the bottom tab bar,
+     where hiding content would strand the active view. */
+  @media (min-width: 769px) {
+    .layout.hide-left > .panel-cpu .panel-header,
+    .layout.hide-left > .panel-cpu .panel-body { display: none; }
+    .layout.hide-left > .panel-cpu { align-items: center; justify-content: center; padding: 8px 0; }
+    .layout.hide-left #rail-left { display: grid; }
+    .layout.hide-right > .panel-side .tabs,
+    .layout.hide-right > .panel-side .right-content { display: none; }
+    .layout.hide-right > .panel-side { align-items: center; justify-content: center; padding: 8px 0; }
+    .layout.hide-right #rail-right { display: grid; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .layout { transition: grid-template-columns 0.22s ease; }
+  }
+
   .panel {
     background: var(--bg-surface);
     display: flex;
@@ -469,14 +522,23 @@ body.dark-mode {
     overflow-y: auto;
     padding: 15px;
   }
-    /* Hide CPU state scrollbar while keeping scroll available */
+    /* Thin scrollbars everywhere (the old zero-width CPU scrollbar stranded
+       content once the segment section was added). */
     .layout > .panel:first-child .panel-body {
-      scrollbar-width: none !important;
+      scrollbar-width: thin;
+      scrollbar-color: var(--panel-border) transparent;
     }
 
     .layout > .panel:first-child .panel-body::-webkit-scrollbar {
-      width: 0 !important;
-      height: 0 !important;
+      width: 8px;
+      height: 8px;
+    }
+    .layout > .panel:first-child .panel-body::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .layout > .panel:first-child .panel-body::-webkit-scrollbar-thumb {
+      background: var(--panel-border);
+      border-radius: 8px;
     }
 
   /* Register Sections */
@@ -505,7 +567,7 @@ body.dark-mode {
     align-items: center;
     padding: 8px;
     background: rgba(148, 163, 184, 0.08);
-    border-radius: 4px;
+    border-radius: 8px;
     font-size: 12px;
     font-family: monospace;
     border-left: 3px solid transparent;
@@ -535,14 +597,14 @@ body.dark-mode {
   /* Flags Grid */
   .flags-grid {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 6px;
   }
 
   .flag-box {
     background: rgba(148, 163, 184, 0.08);
     border: 1px solid var(--panel-border);
-    border-radius: 4px;
+    border-radius: 8px;
     padding: 8px;
     text-align: center;
     cursor: pointer;
@@ -603,7 +665,7 @@ body.dark-mode {
   /* CodeMirror editor overrides */
   .CodeMirror {
     border: 1px solid var(--panel-border);
-    border-radius: 4px;
+    border-radius: 8px;
     font-size: 13px;
     font-family: 'Consolas', monospace;
     background: rgba(15, 23, 42, 0.04) !important;
@@ -611,7 +673,7 @@ body.dark-mode {
     line-height: 1.6;
     margin-bottom: 10px;
     transition: background-color 220ms ease, color 220ms ease, border-color 220ms ease;
-    height: 280px !important;
+    height: clamp(280px, 42vh, 560px) !important;
   }
 
   .CodeMirror-linenumber {
@@ -916,20 +978,20 @@ body.dark-mode {
     flex: 1;
     padding: 8px 12px;
     border: 1px solid var(--panel-border);
-    border-radius: 4px;
+    border-radius: 8px;
     background: var(--bg-surface);
     color: var(--text-dark);
     font-weight: 600;
     font-size: 12px;
     cursor: pointer;
-    transition: all 0.2s ease;
-    font-family: 'Segoe UI', sans-serif;
-    transition: background-color 220ms ease, color 220ms ease, border-color 220ms ease;
+    font-family: 'Inter', 'Segoe UI', sans-serif;
+    transition: transform 0.2s ease, box-shadow 0.2s ease, background-color 220ms ease, color 220ms ease, border-color 220ms ease;
   }
 
   .btn:hover {
     background: var(--bg-main);
     border-color: var(--brand-purple);
+    transform: translateY(-1px);
   }
 
   .btn.primary {
@@ -953,21 +1015,56 @@ body.dark-mode {
 
   .log-wrap, .terminal {
     border: 1px solid var(--panel-border);
-    border-radius: 4px;
+    border-radius: 8px;
     padding: 10px;
     font-family: monospace;
     font-size: 11px;
     background: rgba(15, 23, 42, 0.04);
     margin-bottom: 10px;
     overflow-y: auto;
-    max-height: 120px;
     transition: background-color 220ms ease, color 220ms ease, border-color 220ms ease;
   }
+  .log-wrap { max-height: 120px; }
 
   .terminal { background: #1a1c1f;
     color: #34d399;
     white-space: pre-wrap;
+    font-size: 12.5px;
+    line-height: 1.55;
+    min-height: 140px;
+    max-height: 320px;
+    resize: vertical;
   }
+  .terminal[tabindex] { cursor: text; }
+  .terminal[tabindex]:focus { outline: none; }
+  .terminal[tabindex]:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
+  /* Waiting-for-input state: pulsing frame + block cursor, like a console. */
+  .terminal.term-waiting { outline: 2px solid #2563eb; outline-offset: 2px; }
+  .terminal.term-waiting::after {
+    content: '\2588';
+    margin-left: 2px;
+    color: #34d399;
+    animation: term-blink 1.05s steps(1) infinite;
+  }
+  @keyframes term-blink { 50% { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) {
+    .terminal.term-waiting::after { animation: none; }
+  }
+
+  .vga-screen {
+    background: #000;
+    border: 1px solid var(--panel-border);
+    border-radius: 8px;
+    padding: 10px;
+    margin-bottom: 10px;
+    overflow: auto;
+    max-height: 220px;
+    font-family: monospace;
+    font-size: 11px;
+    line-height: 1.3;
+  }
+  .vga-row { white-space: pre; }
+  .vga-row span { display: inline-block; width: 1ch; text-align: center; }
 
   .terminal-label {
     font-size: 11px;
@@ -979,8 +1076,13 @@ body.dark-mode {
   }
 
   /* Tabs */
-  .tabs {
-    display: flex;
+  .step-cap-note {
+    font-size: 11px;
+    color: var(--text-muted);
+    font-style: italic;
+    padding: 6px 2px;
+  }
+  .tabs {    display: flex;
     border-bottom: 1px solid var(--panel-border);
     background: rgba(148, 163, 184, 0.06);
     transition: background-color 220ms ease, border-color 220ms ease;
@@ -1359,9 +1461,64 @@ body.dark-mode {
       border-color: var(--panel-border);
     }
 
+    @media (min-width: 1025px) and (max-width: 1400px) {
+      /* Laptop middle ground: editor keeps room, side panels share a row.
+         (Below 1024px everything stacks single-column.) */
+      .layout { grid-template-columns: minmax(0, 0.95fr) minmax(0, 2fr); }
+      .layout > .panel:nth-child(3) { grid-column: 1 / -1; }
+      .layout.hide-left { grid-template-columns: 44px minmax(0, 2fr); }
+      .layout.hide-right > .panel-side { display: none; }
+    }
+
     @media (max-width: 1024px) {
+      /* Single column (beats the shared 76px rail rule: the sidebar is a
+         hidden drawer here, so its grid track must not reserve space). */
       .emulator-app {
-        grid-template-columns: 1fr;
+        grid-template-columns: 1fr !important;
+      }
+
+      /* Phones AND small tablets share one drawer pattern. This re-asserts
+         the hidden off-canvas sidebar with page-level specificity (the JS-
+         injected shared stylesheet wins plain ties) and uses the individual
+         `translate` property so no entrance animation pinned on `transform`
+         can ever hold the drawer open over the content. */
+      body.student-theme .emulator-app .student-sidebar {
+        position: fixed !important;
+        top: 0 !important;
+        left: 0 !important;
+        bottom: 0 !important;
+        height: 100dvh !important;
+        width: 280px !important;
+        max-width: 85vw !important;
+        padding: 18px 14px !important;
+        border-right: 1px solid var(--border) !important;
+        border-bottom: none !important;
+        translate: -105% 0 !important;
+        transition: translate 0.25s ease !important;
+        animation: none !important;
+        opacity: 1 !important;
+        z-index: 1200 !important;
+        overflow-y: auto !important;
+        box-shadow: 0 0 40px rgba(2, 6, 23, 0.25) !important;
+      }
+      body.mobile-nav-open.student-theme .emulator-app .student-sidebar {
+        translate: 0 0 !important;
+      }
+      body.mobile-nav-open { overflow: hidden; }
+
+      /* Floating hamburger, upper-left (drawer toggle). Content gets top
+         clearance so it never sits under the button. */
+      body .mobile-nav-toggle {
+        display: flex !important;
+        top: 12px !important;
+        bottom: auto !important;
+        left: 12px !important;
+        right: auto !important;
+      }
+      .emulator-main {
+        height: auto !important;
+        overflow: visible !important;
+        padding-top: 60px !important;
       }
 
       .student-sidebar {
@@ -1430,10 +1587,101 @@ body.dark-mode {
       .layout {
         grid-template-columns: 1fr;
       }
+      /* Grid blowout guard: without min-width:0 the editor column refuses to
+         shrink and CodeMirror measures a ~20px sizer (the 1-char-wide bug). */
+      .layout > *, .editor-wrap, .panel-body { min-width: 0; }
+      .CodeMirror { width: 100%; max-width: 100%; }
+      /* Header truncation + wrapping controls for narrow screens. */
+      .panel-header { gap: 8px; }
+      .panel-header > span { min-width: 0; }
+      .panel-header > span:first-child {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .reg-val { white-space: nowrap; }
+      .btn-row { flex-wrap: wrap; }
+      .btn-row .btn { flex: 1 1 120px; }
+      .statusbar { flex-wrap: wrap; height: auto; min-height: 30px; row-gap: 2px; padding: 4px 12px; }
+      /* On phones the editor comes first — CPU state and steps follow. */
+      .layout > .panel:nth-child(2) { order: -1; }
+    }
+
+    /* Tablets keep collapse-to-hide (phones use bottom tabs instead). */
+    @media (min-width: 769px) and (max-width: 1024px) {
+      .layout.hide-left > .panel-cpu { display: none; }
+      .layout.hide-right > .panel-side { display: none; }
+    }
+
+    /* Bottom tab bar exists only on phones (desktop/tablet use rails). */
+    .m-viewbar { display: none; }
+
+    /* Phones (≤768px): bottom-tab app layout. One view on screen —
+       Code (editor+output), CPU state, or Steps — instead of an endless
+       stack. The rail-collapse system is desktop/tablet only down here. */
+    @media (max-width: 768px) {
+      .layout { display: block; }
+      .layout > .panel { display: none; border-bottom: 1px solid var(--panel-border); }
+      body[data-mview="code"] .layout > .panel-editor { display: block; }
+      body[data-mview="cpu"] .layout > .panel-cpu { display: block; }
+      body[data-mview="side"] .layout > .panel-side { display: block; }
+      .panel-tools { display: none; }
+      .m-viewbar {
+        display: flex;
+        position: fixed;
+        left: 0; right: 0; bottom: 0;
+        z-index: 1100;
+        padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+        gap: 8px;
+        background: color-mix(in srgb, var(--bg-surface) 92%, transparent);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        border-top: 1px solid var(--panel-border);
+      }
+      .m-viewbar button {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        min-height: 46px;
+        border: 1px solid transparent;
+        border-radius: 12px;
+        background: transparent;
+        color: var(--text-muted);
+        font-size: 13px;
+        font-weight: 700;
+        font-family: 'Inter', 'Segoe UI', sans-serif;
+        cursor: pointer;
+      }
+      .m-viewbar button[aria-selected="true"] {
+        background: color-mix(in srgb, var(--brand-purple) 14%, transparent);
+        color: var(--brand-purple);
+        border-color: color-mix(in srgb, var(--brand-purple) 35%, transparent);
+      }
+      .m-viewbar button:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
+      .emulator-main { padding-bottom: 76px !important; }
+      /* Sticky action bar: Run/Step/Reset stay reachable while scrolling. */
+      .panel-editor .btn-row {
+        position: sticky;
+        bottom: 0;
+        z-index: 50;
+        background: color-mix(in srgb, var(--bg-surface) 88%, transparent);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        padding: 8px 0;
+      }
+      .panel-editor .btn-row .btn { min-height: 48px; font-size: 13px; }
+      /* Compact CPU state: two-column registers, byte splits hidden. */
+      .panel-cpu .reg-list { display: grid; grid-template-columns: 1fr 1fr; }
+      .panel-cpu .reg-sub { display: none; }
+      .panel-cpu .reg-section { margin-bottom: 14px; }
+      /* Taller console for small screens. */
+      .terminal { min-height: 200px; }
     }
 </style>
 </head>
-<body class="dashboard student-theme">
+<body class="dashboard student-theme" data-mview="code">
 <script>
   // Apply saved theme ASAP to avoid light-mode scrollbar flash.
   try {
@@ -1461,15 +1709,16 @@ body.dark-mode {
   <div id="input-box">
     <h3 style="margin: 0 0 12px 0; color: var(--text-dark);">Enter Input</h3>
     <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 12px;" id="input-prompt">enter a number:</div>
+    <div id="input-line-state" style="font-size: 12px; font-weight: 600; color: var(--text-dark); margin-bottom: 12px; font-family: monospace;"></div>
     <input type="text" id="input-field" value="" autocomplete="off" spellcheck="false" style="width: 100%; padding: 8px 12px; border: 1px solid var(--panel-border); border-radius: 4px; font-size: 12px; margin-bottom: 12px;"/>
     <div style="display: flex; gap: 8px; justify-content: flex-end;">
-      <button id="input-ok" onclick="resolveInput()" class="btn primary" style="flex: 0 1 auto; padding: 8px 16px;">OK</button>
+      <button id="input-ok" onclick="resolveInput()" class="btn primary" style="flex: 0 1 auto; padding: 8px 16px;" title="Send the Enter key">⏎ Enter</button>
     </div>
   </div>
 </div>
 
-<div class="layout">
-  <div class="panel reveal delay-1">
+<div class="layout" id="emuLayout">
+  <div class="panel panel-cpu reveal delay-1">
     <div class="panel-header"><span>CPU State</span><span style="color: var(--brand-purple);" id="ip-display">IP: 0100h</span></div>
     <div class="panel-body">
       <div class="reg-section">
@@ -1491,6 +1740,15 @@ body.dark-mode {
         </div>
       </div>
       <div class="reg-section">
+        <div class="reg-section-title">segment</div>
+        <div class="reg-list">
+          <div class="reg-row" id="r-DS"><span class="reg-name">DS</span><span class="reg-val" id="v-DS">0000h</span></div>
+          <div class="reg-row" id="r-ES"><span class="reg-name">ES</span><span class="reg-val" id="v-ES">0000h</span></div>
+          <div class="reg-row" id="r-SS"><span class="reg-name">SS</span><span class="reg-val" id="v-SS">0000h</span></div>
+          <div class="reg-row" id="r-CS"><span class="reg-name">CS</span><span class="reg-val" id="v-CS">0000h</span></div>
+        </div>
+      </div>
+      <div class="reg-section">
         <div class="reg-section-title">Flags</div>
         <div class="flags-grid">
           <div class="flag-box" id="f-ZF"><div class="flag-name">ZF</div><div class="flag-val" id="fv-ZF">0</div></div>
@@ -1499,6 +1757,7 @@ body.dark-mode {
           <div class="flag-box" id="f-OF"><div class="flag-name">OF</div><div class="flag-val" id="fv-OF">0</div></div>
           <div class="flag-box" id="f-PF"><div class="flag-name">PF</div><div class="flag-val" id="fv-PF">0</div></div>
           <div class="flag-box" id="f-DF"><div class="flag-name">DF</div><div class="flag-val" id="fv-DF">0</div></div>
+          <div class="flag-box" id="f-AF"><div class="flag-name">AF</div><div class="flag-val" id="fv-AF">0</div></div>
         </div>
       </div>
       <div class="reg-section">
@@ -1506,9 +1765,10 @@ body.dark-mode {
         <div id="mem-view"><div class="mem-empty">no writes yet</div></div>
       </div>
     </div>
+    <button class="rail-expand" id="rail-left" onclick="toggleEmuPanel('left')" title="Show CPU state" aria-label="Show CPU state panel"><i class="fa-solid fa-angles-right"></i></button>
   </div>
-  <div class="panel reveal delay-2">
-    <div class="panel-header"><span>Assembly Editor</span><span style="color: var(--text-muted);">emu8086 syntax</span></div>
+  <div class="panel panel-editor reveal delay-2">
+    <div class="panel-header"><span>Assembly Editor</span><span style="color: var(--text-muted);">emu8086 syntax</span><span class="panel-tools"><button class="tool-btn" id="toggle-left" onclick="toggleEmuPanel('left')" title="Toggle CPU state panel" aria-label="Toggle CPU state panel" aria-pressed="true"><i class="fa-solid fa-microchip"></i></button><button class="tool-btn" id="toggle-right" onclick="toggleEmuPanel('right')" title="Toggle steps panel" aria-label="Toggle steps panel" aria-pressed="true"><i class="fa-solid fa-table-columns"></i></button></span></div>
     <div class="editor-wrap">
       <div id="asm-editor"></div>
       <div class="editor-errors" id="editor-errors">
@@ -1519,17 +1779,21 @@ body.dark-mode {
         <div class="error-list" id="error-list"></div>
       </div>
       <div class="btn-row">
-        <button class="btn primary" id="btn-run" onclick="runFull()">▶ Run</button>
-        <button class="btn" id="btn-step" onclick="stepOnce()">⟳ Step</button>
+        <button class="btn primary" id="btn-run" onclick="runFull()" title="Run (Ctrl+Enter)">▶ Run</button>
+        <button class="btn" id="btn-step" onclick="stepOnce()" title="Step (F10)">⟳ Step</button>
         <button class="btn" id="btn-reset" onclick="resetAll()">↻ Reset</button>
       </div>
       <div class="editor-label">Execution Log</div>
       <div class="log-wrap" id="log"></div>
-      <div class="terminal-label">▶ Program Output</div>
-      <div class="terminal" id="terminal"><span style="color: var(--text-muted);">-- output will appear here --</span></div>
+      <div class="terminal-label" id="terminal-caption">▶ Program Output</div>
+      <div class="terminal" id="terminal" tabindex="0" aria-label="Program output"><span style="color: var(--text-muted);">-- output will appear here --</span></div>
+      <div id="vga-wrap" style="display:none">
+        <div class="terminal-label">▦ Video Screen (80×25 text)</div>
+        <div class="vga-screen" id="vga-screen"></div>
+      </div>
     </div>
   </div>
-  <div class="panel reveal delay-3">
+  <div class="panel panel-side reveal delay-3">
     <div class="tabs">
       <div class="tab active" onclick="switchTab('steps',this)">Steps</div>
       <div class="tab" onclick="switchTab('explain',this)">Explain</div>
@@ -1538,8 +1802,14 @@ body.dark-mode {
     <div class="right-content" id="tab-steps"><div id="step-list" style="color: var(--text-muted); font-family: monospace; font-size: 11px;">no execution yet.</div></div>
     <div class="right-content" id="tab-explain" style="display:none"><div id="explain-list"><div class="step-card explain-empty"><small>AI Tutor</small><h3>Step mode explanations</h3><p>Click <strong>Step</strong> to get per-instruction explanations here.</p></div></div></div>
     <div class="right-content" id="tab-examples" style="display:none"><div class="example-list" id="example-list"></div></div>
+    <button class="rail-expand" id="rail-right" onclick="toggleEmuPanel('right')" title="Show side panel" aria-label="Show side panel"><i class="fa-solid fa-angles-left"></i></button>
   </div>
 </div>
+<nav class="m-viewbar" aria-label="Emulator views">
+  <button type="button" data-mview-btn="code" aria-selected="true" onclick="setEmuMobileView('code')"><i class="fa-solid fa-code"></i><span>Code</span></button>
+  <button type="button" data-mview-btn="cpu" aria-selected="false" onclick="setEmuMobileView('cpu')"><i class="fa-solid fa-microchip"></i><span>CPU</span></button>
+  <button type="button" data-mview-btn="side" aria-selected="false" onclick="setEmuMobileView('side')"><i class="fa-solid fa-list-check"></i><span>Steps</span></button>
+</nav>
 <div class="statusbar reveal delay-2">
   <div>8086 Emulator — Assembly Lab</div>
   <div>IP: <span id="sb-ip">0100h</span></div>
@@ -1594,6 +1864,15 @@ body.dark-mode {
         if (nm.startsWith('.')) definedLabels.add(nm.slice(1));
         return; // data declarations are OK
       }
+
+      // emu8086 procedure blocks: `name PROC` defines a callable label,
+      // `name ENDP` (or bare ENDP) just closes the block.
+      const procMatch = trimmed.match(/^([a-zA-Z_]\w*)\s+PROC\b/i);
+      if (procMatch) {
+        definedLabels.add(procMatch[1].toLowerCase());
+        return;
+      }
+      if (/^(?:[a-zA-Z_]\w*\s+)?ENDP\b/i.test(trimmed)) return;
       
       // Split into tokens
       const tokens = (labelMatch ? labelMatch[2] : trimmed)
@@ -1699,15 +1978,19 @@ body.dark-mode {
             const name = match[2].toLowerCase();
             if (validRegisters.test(name)) continue;
             if (['byte', 'word', 'dword', 'qword', 'ptr', 'offset'].includes(name)) continue;
+            // Segment constants (@data/@code) resolve in the core — not labels.
+            if (match[1] === '@') continue;
             usedLabels.add(name);
           }
         });
       }
     });
     
-    // Check for undefined labels
+    // Check for undefined labels (macro-provided procedures are defined by
+    // the assembler's emu8086 pre-pass, so they are never undefined).
+    const EMU_MACRO_LABELS = ['print_string', 'print_num', 'print_num_uns', 'get_string', 'scan_num', 'pthis'];
     usedLabels.forEach(label => {
-      if (!definedLabels.has(label) && label !== 'start') {
+      if (!definedLabels.has(label) && label !== 'start' && !EMU_MACRO_LABELS.includes(label)) {
         const lineNum = lines.findIndex(l => l.toLowerCase().includes(label));
         if (lineNum >= 0) {
           errors.push({

@@ -1,9 +1,9 @@
 ﻿// ═══════════════════════════════════════════════
 // CPU STATE
 // ═══════════════════════════════════════════════
-const MEM_SIZE = 0x10000;
+const MEM_SIZE = 0x100000; // 1MB real-mode space: video text RAM at 0xB8000
 let mem = new Uint8Array(MEM_SIZE);
-let regs = {AX:0,BX:0,CX:0,DX:0,SI:0,DI:0,SP:0xFFFE,BP:0,IP:0x100};
+let regs = {AX:0,BX:0,CX:0,DX:0,SI:0,DI:0,SP:0xFFFE,BP:0,IP:0x100,DS:0,ES:0,SS:0,CS:0};
 let flags = {ZF:0,CF:0,SF:0,OF:0,PF:0,DF:0,AF:0};
 let halted = false, memWrites = {}, stepCount = 0, running = false;
 let endedNoticeShown = false;
@@ -11,11 +11,13 @@ let inputResolve = null;
 let inputMode = { maxLen: null };
 let lastDosTextPrompt = '';
 let instructions = [], labels = {}, dataVars = {};
+let emuExpandedLineMap = null;
 
 // ═══════════════════════════════════════════════
 // MATH HELPERS
 // ═══════════════════════════════════════════════
 const u16=n=>((n%65536)+65536)%65536;
+const u20=n=>(((n%0x100000)+0x100000)%0x100000); // 20-bit linear addresses
 const s16=n=>{n=u16(n);return n>=32768?n-65536:n;};
 const u8 =n=>((n%256)+256)%256;
 const toH4=n=>u16(n).toString(16).toUpperCase().padStart(4,'0')+'h';
@@ -48,8 +50,9 @@ function setArithFlags(result,bits=16,a=0,b=0,sub=false){
 // ═══════════════════════════════════════════════
 // REGISTER ACCESS
 // ═══════════════════════════════════════════════
-const REG16=['AX','BX','CX','DX','SI','DI','SP','BP','IP'];
+const REG16=['AX','BX','CX','DX','SI','DI','SP','BP','IP','DS','ES','SS','CS'];
 const REG8=['AH','AL','BH','BL','CH','CL','DH','DL'];
+const SEGREGS=['CS','DS','ES','SS'];
 function isReg(n){return REG16.includes(n.toUpperCase())||REG8.includes(n.toUpperCase());}
 function getReg(n){
   n=n.toUpperCase();
@@ -57,6 +60,8 @@ function getReg(n){
   if(n==='BH')return(regs.BX>>8)&0xFF; if(n==='BL')return regs.BX&0xFF;
   if(n==='CH')return(regs.CX>>8)&0xFF; if(n==='CL')return regs.CX&0xFF;
   if(n==='DH')return(regs.DX>>8)&0xFF; if(n==='DL')return regs.DX&0xFF;
+  if(n==='DS')return regs.DS&0xFFFF; if(n==='ES')return regs.ES&0xFFFF;
+  if(n==='SS')return regs.SS&0xFFFF; if(n==='CS')return regs.CS&0xFFFF;
   return regs[n]!==undefined?regs[n]:null;
 }
 function setReg(n,v){
@@ -76,10 +81,20 @@ const is8=(n)=>REG8.includes(n.toUpperCase());
 // ═══════════════════════════════════════════════
 // MEMORY
 // ═══════════════════════════════════════════════
-function rd16(a){a=u16(a);return mem[a]|(mem[(a+1)&0xFFFF]<<8);}
-function wr16(a,v){a=u16(a);v=u16(v);mem[a]=v&0xFF;mem[(a+1)&0xFFFF]=(v>>8)&0xFF;memWrites[a]=v;}
-function rd8(a){return mem[u16(a)];}
-function wr8(a,v){v=u8(v);mem[u16(a)]=v;memWrites[u16(a)]=v;}
+function rd16(a){a=u20(a);return mem[a]|(mem[(a+1)&0xFFFFF]<<8);}
+function wr16(a,v){a=u20(a);v=u16(v);mem[a]=v&0xFF;mem[(a+1)&0xFFFFF]=(v>>8)&0xFF;memWrites[a]=v;vgaTouch(a);vgaTouch((a+1)&0xFFFFF);}
+function rd8(a){return mem[u20(a)];}
+function wr8(a,v){v=u8(v);a=u20(a);mem[a]=v;memWrites[a]=v;vgaTouch(a);}
+
+// ── CGA text video RAM mirror (0xB8000, 80x25 cells of char+attribute) ──
+const VGA_BASE=0xB8000, VGA_COLS=80, VGA_ROWS=25;
+let vgaTouched=false;
+function vgaTouch(addr){ if(addr>=VGA_BASE && addr<VGA_BASE+VGA_COLS*VGA_ROWS*2) vgaTouched=true; }
+const VGA_PALETTE=['#000000','#0000aa','#00aa00','#00aaaa','#aa0000','#aa00aa','#aa5500','#aaaaaa','#555555','#5555ff','#55ff55','#55ffff','#ff5555','#ff55ff','#ffff55','#ffffff'];
+function vgaCell(row,col){
+  const o=VGA_BASE+(row*VGA_COLS+col)*2;
+  return {ch:mem[o]||0x20, attr:(mem[o+1]===undefined?0x07:mem[o+1])};
+}
 
 // ═══════════════════════════════════════════════
 // OPERAND RESOLVER
@@ -168,20 +183,33 @@ function evalExpr(expr){
   return val;
 }
 
+function segLinear(seg, off){
+  const base=((getReg(seg)||0)<<4)>>>0;
+  return (base+u20(off))&0xFFFFF;
+}
+
 function parseMemRef(tok){
   tok=tok.trim();
-  let bits=16;
+  let bits=16, seg=null;
   if(/^byte\s+ptr\s+/i.test(tok)){bits=8;tok=tok.replace(/^byte\s+ptr\s+/i,'');}
   if(/^word\s+ptr\s+/i.test(tok)){bits=16;tok=tok.replace(/^word\s+ptr\s+/i,'');}
-  // arr[SI] style
+  // Segment override: es:[bx], ds:[0300h]
+  const ov=tok.match(/^([a-zA-Z]{2})\s*:\s*(.+)$/);
+  if(ov && SEGREGS.includes(ov[1].toUpperCase())){ seg=ov[1].toUpperCase(); tok=ov[2].trim(); }
+  // arr[SI] style (offset within DS unless overridden)
   const namedIdx=tok.match(/^([a-zA-Z_]\w*)\[([^\]]+)\]$/);
   if(namedIdx){
     const base=dataVars[namedIdx[1].toLowerCase()]?dataVars[namedIdx[1].toLowerCase()].addr:0;
-    return{addr:u16(base+evalExpr(namedIdx[2])),bits};
+    const off=u16(base+evalExpr(namedIdx[2]));
+    if(!seg) seg=/bp/i.test(namedIdx[2])?'SS':'DS';
+    return{addr:segLinear(seg,off),off,bits,seg};
   }
   const m=tok.match(/^\[([^\]]+)\]$/);
   if(!m)return null;
-  return{addr:u16(evalExpr(m[1])),bits};
+  const off=u16(evalExpr(m[1]));
+  // Real 8086 default: SS when BP-based, else DS.
+  if(!seg) seg=/bp/i.test(m[1])?'SS':'DS';
+  return{addr:segLinear(seg,off),off,bits,seg};
 }
 
 function resolveOp(tok,defaultBits=16){
@@ -198,9 +226,9 @@ function resolveOp(tok,defaultBits=16){
       val:()=>mr.bits===8?rd8(mr.addr):rd16(mr.addr),
       set:v=>mr.bits===8?wr8(mr.addr,v):wr16(mr.addr,v)};
   }
-  // Data var (no brackets = address of var's memory)
+  // Data var (no brackets = value at the var's memory; DS-relative like [..]).
   const dv=dataVars[tok.toLowerCase()]||dataVars[up.toLowerCase()];
-  if(dv){return{type:'mem',addr:dv.addr,bits:dv.size*8,val:()=>dv.size===2?rd16(dv.addr):rd8(dv.addr),set:v=>dv.size===2?wr16(dv.addr,v):wr8(dv.addr,v)};}
+  if(dv){const da=segLinear('DS',dv.addr);return{type:'mem',addr:da,off:dv.addr,bits:dv.size*8,val:()=>dv.size===2?rd16(da):rd8(da),set:v=>dv.size===2?wr16(da,v):wr8(da,v)};}
   const n=parseNum(tok);
   if(!isNaN(n))return{type:'imm',bits:defaultBits,val:()=>n,set:()=>{}};
   // Label / offset
@@ -350,7 +378,25 @@ function analyzeRuleIssues(src){
 
   const hasHlt=/\bHLT\b/i.test(src);
   const hasDosExit=/\bMOV\s+AX\s*,\s*4C00H\b/i.test(src) && /\bINT\s+21H\b/i.test(src);
-  if(!hasHlt && !hasDosExit){
+  // A top-level RET returns to DOS in .com programs, so it counts as an
+  // explicit end when it is the last executable statement (trailing data
+  // declarations, DEFINEs and end directives don't count as code).
+  let hasTopRet=false;
+  {
+    const codeLines=cleaned.filter(function(line){
+      if(!line) return false;
+      if(/^(include|org|\.model|\.stack|\.data|\.code|end\b|define_)/i.test(line)) return false;
+      // PROC/ENDP are structural (a proc's inner ret is not program end).
+      if(/^([A-Za-z_]\w*\s+)?(proc|endp)\b/i.test(line)) return false;
+      const noLabel=line.replace(/^(\.?[A-Za-z_]\w*)\s*:\s*/,'').trim();
+      if(!noLabel) return false;
+      if(/^([A-Za-z_]\w*\s+)?(db|dw|dd|dq)\b/i.test(noLabel)) return false;
+      return true;
+    });
+    const last=codeLines.length?codeLines[codeLines.length-1]:'';
+    hasTopRet=/^(ret|retn)\b/i.test(last);
+  }
+  if(!hasHlt && !hasDosExit && !hasTopRet){
     issues.push({
       severity:'warning',
       line:1,
@@ -381,11 +427,332 @@ function reportRuleIssues(issues){
 // ═══════════════════════════════════════════════
 // ASSEMBLER
 // ═══════════════════════════════════════════════
+// ═══════════════════════════════════════════════
+// EMU8086 MACRO PRE-PASS
+// Expands the standard emu8086.inc procedures (print_string, print_num,
+// print_num_uns, get_string, scan_num, pthis) into plain instructions the
+// core already executes, so class activity programs run unchanged. Bodies
+// use only INT 21h AH=01h/02h/09h plus core arithmetic — nothing new to
+// verify. Step-through shows the real instructions (better for teaching
+// than emu8086's black-box macros).
+// ═══════════════════════════════════════════════
+const EMU_MACRO_PROCS = {
+print_string: [
+'print_string:',
+'push ax',
+'push si',
+'__emu_ps_next:',
+'mov al, byte ptr [si]',
+'cmp al, 0',
+'je __emu_ps_done',
+'mov ah, 02h',
+'mov dl, al',
+'int 21h',
+'inc si',
+'jmp __emu_ps_next',
+'__emu_ps_done:',
+'pop si',
+'pop ax',
+'ret'
+],
+print_num_uns: [
+'print_num_uns:',
+'push ax',
+'push bx',
+'push cx',
+'push dx',
+'mov bx, 10',
+'mov cx, 0',
+'__emu_pnu_div:',
+'mov dx, 0',
+'div bx',
+'push dx',
+'inc cx',
+'cmp ax, 0',
+'jne __emu_pnu_div',
+'__emu_pnu_print:',
+'pop dx',
+"add dl, '0'",
+'mov ah, 02h',
+'int 21h',
+'loop __emu_pnu_print',
+'pop dx',
+'pop cx',
+'pop bx',
+'pop ax',
+'ret'
+],
+print_num: [
+'print_num:',
+'push ax',
+'push bx',
+'push cx',
+'push dx',
+'cmp ax, 0',
+'jge __emu_pn_pos',
+'mov dl, 45',
+'mov ah, 02h',
+'int 21h',
+'neg ax',
+'__emu_pn_pos:',
+'mov bx, 10',
+'mov cx, 0',
+'__emu_pn_div:',
+'mov dx, 0',
+'div bx',
+'push dx',
+'inc cx',
+'cmp ax, 0',
+'jne __emu_pn_div',
+'__emu_pn_out:',
+'pop dx',
+"add dl, '0'",
+'mov ah, 02h',
+'int 21h',
+'loop __emu_pn_out',
+'pop dx',
+'pop cx',
+'pop bx',
+'pop ax',
+'ret'
+],
+get_string: [
+'get_string:',
+'push ax',
+'push bx',
+'push cx',
+'push dx',
+'push si',
+'push di',
+'mov si, di',
+'mov cx, dx',
+'mov bx, 0',
+'__emu_gs_next:',
+'mov ah, 01h',
+'int 21h',
+'cmp al, 13',
+'je __emu_gs_done',
+'cmp al, 8',
+'je __emu_gs_bs',
+'cmp bx, cx',
+'jae __emu_gs_next',
+'mov byte ptr [si], al',
+'inc si',
+'inc bx',
+'jmp __emu_gs_next',
+'__emu_gs_bs:',
+'cmp bx, 0',
+'je __emu_gs_next',
+'dec si',
+'dec bx',
+'mov dl, 8',
+'mov ah, 02h',
+'int 21h',
+'mov dl, 32',
+'int 21h',
+'mov dl, 8',
+'int 21h',
+'jmp __emu_gs_next',
+'__emu_gs_done:',
+'mov al, 0',
+'mov byte ptr [si], al',
+'pop di',
+'pop si',
+'pop dx',
+'pop cx',
+'pop bx',
+'pop ax',
+'ret'
+],
+scan_num: [
+'scan_num:',
+'push ax',
+'push bx',
+'push dx',
+'mov cx, 0',
+'mov bx, 0',
+'__emu_sn_next:',
+'mov ah, 01h',
+'int 21h',
+'cmp al, 13',
+'je __emu_sn_done',
+'cmp al, 45',
+'jne __emu_sn_digit',
+'cmp cx, 0',
+'jne __emu_sn_next',
+'mov bx, 1',
+'jmp __emu_sn_next',
+'__emu_sn_digit:',
+"cmp al, '0'",
+'jb __emu_sn_next',
+"cmp al, '9'",
+'ja __emu_sn_next',
+"sub al, '0'",
+'mov ah, 0',
+'push ax',
+'mov ax, cx',
+'mov dx, 10',
+'mul dx',
+'mov cx, ax',
+'pop ax',
+'add cx, ax',
+'jmp __emu_sn_next',
+'__emu_sn_done:',
+'cmp bx, 0',
+'je __emu_sn_pos',
+'neg cx',
+'__emu_sn_pos:',
+'pop dx',
+'pop bx',
+'pop ax',
+'ret'
+]
+};
+
+function expandEmu8086Macros(src){
+  const lines=String(src||'').split('\n');
+  const out=[];
+  // expandedIdx -> originalIdx so editor highlighting stays on the user's
+  // lines even when expansion inserts code (read by assemble() below).
+  const lineMap=[];
+  const pushMapped=function(text, origIdx){
+    lineMap.push(origIdx);
+    out.push(text);
+  };
+  const defined=new Set();
+  const firstUse={};
+  let pthisCount=0;
+  let printCount=0;
+
+  const splitLabelPrefix=function(line){
+    const m=line.match(/^([A-Za-z_]\w*\s*:\s*)(.*)$/);
+    // A bare db/dw line is data, not a label prefix (handled by callers).
+    if(m && !/^(db|dw|dd|dq)\b/i.test(m[2])) return {label:m[1].trim(), rest:m[2]};
+    return {label:null, rest:line};
+  };
+
+  const callTarget=function(line){
+    const parts=splitLabelPrefix(line);
+    const m=parts.rest.match(/^call\s+([A-Za-z_]\w*)\s*(?:;.*)?$/i);
+    return m?{label:parts.label, name:m[1].toLowerCase()}:null;
+  };
+
+  for(let i=0;i<lines.length;i++){
+    const raw=lines[i];
+    const code=raw.replace(/;.*$/,'').trim();
+
+    // DEFINE_X becomes the real procedure body (internal labels are already
+    // per-proc unique, so repeated DEFINEs stay behaviorally identical).
+    const def=code.match(/^DEFINE_(PRINT_STRING|PRINT_NUM_UNS|PRINT_NUM|GET_STRING|SCAN_NUM|PTHIS)\b/i);
+    if(def){
+      const name=def[1].toLowerCase();
+      defined.add(name);
+      if(name!=='pthis') EMU_MACRO_PROCS[name].forEach(function(t){ pushMapped(t, i); });
+      continue;
+    }
+
+    // print "..." / printn "..." text macros (emu8086.inc): jump over an
+    // inline $-terminated string, then print it with INT 21h/09h, AX/DX
+    // preserved exactly like the real macros. printn appends CR LF.
+    {
+      const parts=splitLabelPrefix(code);
+      const pmm=parts.rest.match(/^(print)(n?)\s+("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')\s*$/i);
+      if(pmm || /^printn?\b/i.test(parts.rest)){
+        if(!pmm){
+          throw new Error('Line '+(i+1)+': print "text" requires a quoted string.');
+        }
+        const isN=pmm[2].toLowerCase()==='n';
+        printCount++;
+        const tag='__emu_pr_'+printCount;
+        if(parts.label) pushMapped(parts.label, i);
+        pushMapped('jmp '+tag+'_code', i);
+        pushMapped(tag+'_data db '+pmm[3]+(isN?', 13, 10':'')+", '$'", i);
+        pushMapped(tag+'_code:', i);
+        pushMapped('push ax', i);
+        pushMapped('push dx', i);
+        pushMapped('mov dx, offset '+tag+'_data', i);
+        pushMapped('mov ah, 09h', i);
+        pushMapped('int 21h', i);
+        pushMapped('pop dx', i);
+        pushMapped('pop ax', i);
+        continue;
+      }
+    }
+
+    // call pthis + following unlabeled db line(s) -> print inline string.
+    // (A labelled db line starts a new declaration and is left alone.)
+    const call=callTarget(code);
+    if(call && call.name==='pthis'){
+      const block=[];
+      let j=i+1;
+      while(j<lines.length){
+        const nxt=lines[j].replace(/;.*$/,'').trim();
+        if(!nxt) break;
+        if(!/^(db|dw)\b/i.test(nxt)) break;
+        if(/^[A-Za-z_]\w*\s+(db|dw|dd|dq)\b/i.test(nxt)) break;
+        block.push(lines[j]);
+        j++;
+      }
+      if(!block.length){
+        throw new Error('Line '+(i+1)+': "call pthis" must be followed by a db line with the string to print.');
+      }
+      pthisCount++;
+      const tag='__emu_pthis_'+pthisCount;
+      if(call.label) pushMapped(call.label, i);
+      // AX is preserved (real PTHIS is register-preserving: the sample
+      // program does `mov ax, cx` then prints AX *after* several pthis
+      // calls, so clobbering AH here would corrupt its value).
+      pushMapped('push ax', i);
+      pushMapped('mov dx, offset '+tag, i);
+      pushMapped('mov ah, 09h', i);
+      pushMapped('int 21h', i);
+      pushMapped('pop ax', i);
+      pushMapped('jmp '+tag+'_end', i);
+      block.forEach(function(dbLine, k){
+        const m=dbLine.replace(/;.*$/,'').trim().match(/^(db|dw)\b\s*(.+)$/i);
+        pushMapped((k===0?tag:tag+'_c'+k)+' '+m[1].toLowerCase()+' '+m[2], i);
+      });
+      pushMapped(tag+'_end:', i);
+      i=j-1;
+      continue;
+    }
+
+    if(call && EMU_MACRO_PROCS[call.name] && firstUse[call.name]===undefined){
+      firstUse[call.name]=i;
+    }
+    pushMapped(raw, i);
+  }
+
+  // Friendliness beyond emu8086: a called-but-never-DEFINED macro is
+  // auto-appended (emu8086 would error); the log notes it.
+  Object.keys(firstUse).forEach(function(name){
+    if(!defined.has(name)){
+      EMU_MACRO_PROCS[name].forEach(function(t){ pushMapped(t, firstUse[name]); });
+      try{ logLine('note: auto-included '+name+' (no DEFINE_'+name.toUpperCase()+' found)','info'); }catch(e){}
+    }
+  });
+
+  emuExpandedLineMap=lineMap;
+  return out.join('\n');
+}
+
+// Expanded-index -> original 1-based editor line for assembly errors
+// (macro expansion inserts code; without this errors drift like highlights).
+function emuSrcLine(expandedIdx){
+  if(Array.isArray(emuExpandedLineMap) && emuExpandedLineMap[expandedIdx]!==undefined) return emuExpandedLineMap[expandedIdx]+1;
+  return expandedIdx+1;
+}
+
 function assemble(src){
   try {
+    emuExpandedLineMap=null;
+    consoleTypeahead='';
+    consoleLine='';
+    src=expandEmu8086Macros(src);
     instructions=[];labels={};dataVars={};memWrites={};
     mem.fill(0);
-    regs={AX:0,BX:0,CX:0,DX:0,SI:0,DI:0,SP:0xFFFE,BP:0,IP:0x100};
+    regs={AX:0,BX:0,CX:0,DX:0,SI:0,DI:0,SP:0xFFFE,BP:0,IP:0x100,DS:0,ES:0,SS:0,CS:0};
+    vgaTouched=false;
     flags={ZF:0,CF:0,SF:0,OF:0,PF:0,DF:0,AF:0};
     stepCount=0;halted=false;
     endedNoticeShown=false;
@@ -436,6 +803,11 @@ function assemble(src){
     if(/^\.data\b/i.test(line)){dataMode=true;continue;}
     if(/^\.code\b/i.test(line)){dataMode=false;continue;}
     if(dataMode)continue;
+    // emu8086 user procedures: `name PROC` marks the entry address (like a
+    // label), `name ENDP` (or bare ENDP) just closes the block.
+    const procDef=line.match(/^([A-Za-z_]\w*)\s+PROC\b/i);
+    if(procDef){ labels[procDef[1].toLowerCase()]=addr; continue; }
+    if(/^(?:[A-Za-z_]\w*\s+)?ENDP\b/i.test(line)) continue;
     let labelName=null;
     const lm=line.match(/^([\.]?[a-zA-Z_]\w*)\s*:/);
     if(lm){
@@ -459,7 +831,7 @@ function assemble(src){
     const validInstructions = /^(mov|xchg|lea|add|adc|sub|sbb|cmp|inc|dec|neg|mul|imul|div|idiv|and|or|xor|test|not|shl|sal|shr|sar|rol|ror|push|pop|pushf|popf|jmp|je|jz|jne|jnz|jg|jge|jl|jle|ja|jae|jb|jbe|jo|jno|js|jns|jp|jnp|jcxz|loop|loope|loopz|loopne|loopnz|call|ret|retn|int|iret|hlt|nop|clc|stc|cld|std|cli|sti|cbw|cwd|xlat|in|out|wait|lahf|sahf)$/i;
     
     if(!validInstructions.test(op)){
-      throw new Error(`Line ${i+1}: Unknown instruction "${op}"`);
+      throw new Error(`Line ${emuSrcLine(i)}: Unknown instruction "${op}"`);
     }
     
     // Validate operand count
@@ -467,17 +839,17 @@ function assemble(src){
     const oneOp = ['PUSH','POP','INC','DEC','NOT','NEG','MUL','IMUL','DIV','IDIV','JMP','CALL','INT','IN','OUT','JE','JNE','JZ','JNZ','JG','JL','JGE','JLE','JA','JB','JAE','JBE','JO','JNO','JS','JNS','JP','JNP','JCXZ','LOOP','LOOPE','LOOPZ','LOOPNE','LOOPNZ'];
     
     if(twoOp.includes(op) && args.length!==2){
-      throw new Error(`Line ${i+1}: ${op} requires 2 operands, found ${args.length}`);
+      throw new Error(`Line ${emuSrcLine(i)}: ${op} requires 2 operands, found ${args.length}`);
     }
     if(oneOp.includes(op) && args.length!==1){
-      throw new Error(`Line ${i+1}: ${op} requires 1 operand, found ${args.length}`);
+      throw new Error(`Line ${emuSrcLine(i)}: ${op} requires 1 operand, found ${args.length}`);
     }
     if(op==='RET' && args.length!==0 && args.length!==1){
-      throw new Error(`Line ${i+1}: RET requires 0 or 1 operand, found ${args.length}`);
+      throw new Error(`Line ${emuSrcLine(i)}: RET requires 0 or 1 operand, found ${args.length}`);
     }
     if(['HLT','NOP','IRET','CLI','STI','CLC','STC','CLD','STD',
         'LAHF','SAHF','PUSHF','POPF','WAIT'].includes(op) && args.length!==0){
-      throw new Error(`Line ${i+1}: ${op} takes no operands, found ${args.length}`);
+      throw new Error(        `Line ${emuSrcLine(i)}: ${op} takes no operands, found ${args.length}`);
     }
     
     instructions.push({addr,op,args,raw:line,srcLine:i,label:labelName});
@@ -486,6 +858,14 @@ function assemble(src){
   // Final label pass with real addresses
   for(let i=0;i<instructions.length;i++){
     if(instructions[i].label)labels[instructions[i].label.toLowerCase()]=instructions[i].addr;
+  }
+  // Remap step-highlight lines back to the user's original source lines
+  // (macro expansion inserts code; without this the gutter drifts).
+  if(Array.isArray(emuExpandedLineMap)){
+    for(let i=0;i<instructions.length;i++){
+      const m=emuExpandedLineMap[instructions[i].srcLine];
+      if(m!==undefined)instructions[i].srcLine=m;
+    }
   }
   regs.IP=codeAddr;
   } catch(err) {
@@ -516,18 +896,21 @@ async function execOne(inst){
   switch(op){
     case 'MOV': dst.set(sv&mask); break;
     case 'XCHG':{const t=dv;dst.set(sv&mask);src.set(t&mask);break;}
-    case 'LEA': if(dst&&src&&src.type==='mem')dst.set(src.addr); break;
+    case 'LEA': if(dst&&src&&src.type==='mem')dst.set(src.off!==undefined?src.off:src.addr); break;
     case 'ADD':{const r=dv+sv;dst.set(setArithFlags(r,bits,dv,sv,false)&mask);break;}
     case 'SUB':{const r=dv-sv;dst.set(setArithFlags(r,bits,dv,sv,true)&mask);break;}
     case 'CMP': setArithFlags(dv-sv,bits,dv,sv,true); break;
     case 'ADC':{const r=dv+sv+flags.CF;dst.set(setArithFlags(r,bits,dv,sv+flags.CF,false)&mask);break;}
     case 'SBB':{const r=dv-sv-flags.CF;dst.set(setArithFlags(r,bits,dv,sv+flags.CF,true)&mask);break;}
     case 'MUL':{
-      if(bits===16){const r=regs.AX*sv;regs.AX=r&0xFFFF;regs.DX=(r>>16)&0xFFFF;flags.CF=flags.OF=regs.DX?1:0;}
-      else{const r=(regs.AX&0xFF)*sv;regs.AX=r&0xFFFF;flags.CF=flags.OF=(r>0xFF)?1:0;}
+      // Single-operand form: AX (or AL) is the implicit multiplicand, the
+      // operand is the multiplier (dv). (Previously used sv, which is 0 for
+      // single-operand form and zeroed every MUL — e.g. Factorial gave 0.)
+      if(bits===16){const r=regs.AX*dv;regs.AX=r&0xFFFF;regs.DX=(r>>16)&0xFFFF;flags.CF=flags.OF=regs.DX?1:0;}
+      else{const r=(regs.AX&0xFF)*dv;regs.AX=r&0xFFFF;flags.CF=flags.OF=(r>0xFF)?1:0;}
       break;
     }
-    case 'IMUL':{const r=s16(regs.AX)*s16(sv);regs.AX=u16(r);regs.DX=u16(r>>16);flags.CF=flags.OF=(regs.DX!==0&&regs.DX!==0xFFFF)?1:0;break;}
+    case 'IMUL':{const r=s16(regs.AX)*s16(dv);regs.AX=u16(r);regs.DX=u16(r>>16);flags.CF=flags.OF=(regs.DX!==0&&regs.DX!==0xFFFF)?1:0;break;}
     case 'DIV':{
       // DIV uses args[0] as divisor (dv), not args[1]
       const d=dv&mask;
@@ -604,13 +987,13 @@ async function execOne(inst){
         
         switch(func) {
           case 0x01: // AH=01h: Read single character with echo
-            {
-              const promptLabel = lastDosTextPrompt || 'DOS AH=01h input';
-              const val = await getInput(`${promptLabel} (enter 1 character):`, { maxLen: 1 });
-              const ch = val.charAt(0) || '\0';
-              regs.AX = (regs.AX & 0xFF00) | ch.charCodeAt(0);
-              output += ch;
-            }
+          {
+            // DOS type-ahead: a submitted line feeds this read and the ones
+            // after it; an empty submit is the Enter key itself (0Dh).
+            const ch = await readConsoleChar(lastDosTextPrompt || 'DOS AH=01h input');
+            regs.AX = (regs.AX & 0xFF00) | ch.charCodeAt(0);
+            output += ch;
+          }
             break;
             
           case 0x02: // AH=02h: Write single character (DL = char)
@@ -621,15 +1004,15 @@ async function execOne(inst){
             break;
             
           case 0x09: // AH=09h: Write string at DS:DX (ends with '$')
-            {
-              let addr = regs.DX; // Assuming default DS (we're not tracking DS)
-              let str = '';
-              while(addr < MEM_SIZE) {
-                const ch = rd8(addr);
-                if(ch === 0x24 || ch === 0) break; // '$' or null terminator
-                str += String.fromCharCode(ch);
-                addr = u16(addr + 1);
-              }
+          {
+            let addr = segLinear('DS', regs.DX);
+            let str = '';
+            while(addr < MEM_SIZE) {
+              const ch = rd8(addr);
+              if(ch === 0x24 || ch === 0) break; // '$' or null terminator
+              str += String.fromCharCode(ch);
+              addr = u20(addr + 1);
+            }
               const plainPrompt = str.replace(/[\r\n]/g, ' ').replace(/\s+/g, ' ').trim();
               lastDosTextPrompt = plainPrompt;
               output += str;
@@ -637,20 +1020,40 @@ async function execOne(inst){
             break;
             
           case 0x0A: // AH=0Ah: Buffered input at DS:DX
-            {
-              const maxChars = rd8(regs.DX) || 0;
-              const promptLabel = lastDosTextPrompt || 'DOS AH=0Ah input';
-              const val = await getInput(`${promptLabel} (max ${maxChars} chars):`);
-              const limit = maxChars > 0 ? maxChars : 0;
-              const chars = val.slice(0, limit);
-              wr8(u16(regs.DX + 1), chars.length);
-              let addr = u16(regs.DX + 2);
+          {
+            // A line read starts fresh: drop any char-level type-ahead so a
+            // previous line's Enter can't leak into this one.
+            consoleTypeahead='';
+            consoleLine='';
+            const base = segLinear('DS', regs.DX);
+            const maxChars = rd8(base) || 0;
+            const limit = maxChars > 0 ? maxChars : 0;
+            // Keystroke line editing with live echo, exactly like a console:
+            // characters accumulate visibly, Backspace erases, Enter ends.
+            let line='';
+            while(line.length<limit){
+              const key = await readConsoleChar(lastDosTextPrompt || 'DOS AH=0Ah input');
+              if(key==='\r') break;
+              if(key==='\x08'){
+                if(line.length){ line=line.slice(0,-1); output+='\x08'; }
+                continue;
+              }
+              line+=key;
+              output+=key;
+            }
+            output+='\r\n';
+            // Anything typed past the limit is discarded (DOS ignores it),
+            // and the finished line no longer shows as "so far".
+            consoleTypeahead='';
+            consoleLine='';
+            const chars = line;
+              wr8(u20(base + 1), chars.length);
+              let addr = u20(base + 2);
               for(const ch of chars) {
                 wr8(addr, ch.charCodeAt(0));
-                addr = u16(addr + 1);
+                addr = u20(addr + 1);
               }
               wr8(addr, 0x0D); // DOS buffered input terminator
-              output += chars;
             }
             break;
 
@@ -672,7 +1075,7 @@ async function execOne(inst){
     case 'HLT': halted=true; break;
     case 'CBW': regs.AX=(regs.AX&0x80)?u16((regs.AX&0xFF)|0xFF00):(regs.AX&0xFF); break;
     case 'CWD': regs.DX=(regs.AX&0x8000)?0xFFFF:0; break;
-    case 'XLAT': regs.AX=(regs.AX&0xFF00)|rd8(u16(regs.BX+(regs.AX&0xFF))); break;
+    case 'XLAT': regs.AX=(regs.AX&0xFF00)|rd8(segLinear('DS',u16(regs.BX+(regs.AX&0xFF)))); break;
     case 'NOP':case 'CLC':case 'STC':case 'CLD':case 'STD':case 'CLI':case 'STI':
       if(op==='CLC')flags.CF=0;if(op==='STC')flags.CF=1;
       if(op==='CLD')flags.DF=0;if(op==='STD')flags.DF=1;
@@ -685,38 +1088,124 @@ async function execOne(inst){
 // ═══════════════════════════════════════════════
 // INPUT DIALOG
 // ═══════════════════════════════════════════════
+// DOS-style console type-ahead buffer. A dialog delivers EXACTLY what was
+// typed (no auto-Enter): "paul" answers this read with 'p' and queues "aul"
+// for following reads; only an explicitly empty submit is the Enter key.
+// (Auto-injecting CR after every submit poisoned menu-then-input flows: the
+// dialog's own submit Enter leaked into the next read as phantom input.)
+// consoleLine mirrors the open line so the dialog can show it.
+let consoleTypeahead='';
+let consoleLine='';
+async function readConsoleChar(promptLabel){
+  let ch;
+  if(consoleTypeahead.length){
+    ch=consoleTypeahead.charAt(0);
+    consoleTypeahead=consoleTypeahead.slice(1);
+  } else {
+    const val=await getInput(promptLabel);
+    if(!val) ch='\r';
+    else if(val.length===1) ch=val;
+    else { consoleTypeahead+=val.slice(1); ch=val.charAt(0); }
+  }
+  if(ch==='\r') consoleLine='';
+  else consoleLine+=ch;
+  return ch;
+}
+function refreshInputLineState(){
+  // Static caption while waiting. The program's own prompt text (menus,
+  // questions) is printed on the screen itself — echoing it here too is
+  // what produced the runaway caption.
+  try{
+    const cap=document.getElementById('terminal-caption');
+    if(cap && cap.dataset.waiting==='1'){
+      cap.textContent='\u25b6 Program Output \u2014 '+(consoleLine?('line so far "'+consoleLine+'" \u2014 keep typing or press Enter'):'waiting for input: click below and type');
+    }
+  }catch(e){}
+}
+// Keystroke console: the dialog behaves like emu8086's screen, not a form.
+// Every keypress is delivered to the pending read immediately (the field is
+// cleared on each input event, so it never accumulates); Enter delivers CR
+// and Backspace delivers BS. No OK-click is ever required to send text,
+// which also removes the phantom-Enter problem of submit-based dialogs.
+let inputSession=0;
+let inputHideTimer=null;
 function getInput(prompt, opts={}){
   return new Promise(resolve=>{
-    document.getElementById('input-prompt').textContent=prompt;
-    const input=document.getElementById('input-field');
-    input.value='';
-    inputMode = { maxLen: typeof opts.maxLen==='number' ? opts.maxLen : null };
-    if(inputMode.maxLen){
-      input.maxLength = inputMode.maxLen;
-    } else {
-      input.removeAttribute('maxLength');
-    }
-    document.getElementById('input-overlay').classList.add('show');
+    bindConsoleTerm();
+    inputSession++;
+    if(inputHideTimer){clearTimeout(inputHideTimer);inputHideTimer=null;}
+    setTermWaitingUI(true);
     inputResolve=resolve;
-    setTimeout(()=>document.getElementById('input-field').focus(),50);
+  });
+}
+function setTermWaitingUI(on){
+  try{
+    const term=document.getElementById('terminal');
+    const cap=document.getElementById('terminal-caption');
+    if(on){
+      if(term){
+        term.classList.add('term-waiting');
+        term.setAttribute('aria-label','Program output. Waiting for input — click here and type.');
+        try{term.focus({preventScroll:false});}catch(e){try{term.focus();}catch(_){}}
+      }
+      if(cap)cap.dataset.waiting='1';
+      refreshInputLineState();
+    } else {
+      if(term){
+        term.classList.remove('term-waiting');
+        term.setAttribute('aria-label','Program output');
+      }
+      if(cap){delete cap.dataset.waiting;cap.textContent='▶ Program Output';}
+    }
+  }catch(e){}
+}
+// Idle auto-clear: when reads stop arriving, the waiting chrome fades shortly
+// after — unless another read arrives first (input loops reuse the state
+// with no flicker).
+function settleInputResolve(value){
+  const r=inputResolve; inputResolve=null;
+  const gen=inputSession;
+  if(inputHideTimer)clearTimeout(inputHideTimer);
+  inputHideTimer=setTimeout(()=>{
+    inputHideTimer=null;
+    if(gen===inputSession && !inputResolve) setTermWaitingUI(false);
+  },350);
+  if(r)r(value);
+}
+function bindConsoleTerm(){
+  let term=null;
+  try{term=document.getElementById('terminal');}catch(e){return;}
+  if(!term||term.dataset.consoleBound)return;
+  term.dataset.consoleBound='1';
+  term.addEventListener('keydown',(e)=>{
+    if(!inputResolve)return;
+    if(e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return;
+    if(e.key==='Enter'){e.preventDefault();settleInputResolve('\r');}
+    else if(e.key==='Backspace'){e.preventDefault();settleInputResolve('\x08');}
+    else if(e.key&&e.key.length===1){e.preventDefault();settleInputResolve(e.key);}
+    // Other keys (arrows, Tab, …) keep default behavior for accessibility.
+  });
+  term.addEventListener('paste',(e)=>{
+    if(!inputResolve)return;
+    let t='';
+    try{
+      if(e.clipboardData)t=e.clipboardData.getData('text');
+      else if(window.clipboardData)t=window.clipboardData.getData('Text');
+    }catch(_){}
+    if(!t)return;
+    e.preventDefault();
+    settleInputResolve(t);
   });
 }
 function resolveInput(){
-  const input=document.getElementById('input-field');
-  let v=input.value;
-  if(inputMode.maxLen===1){
-    v=v.charAt(0);
-    if(!v){
-      input.focus();
-      return;
-    }
-  }
-  document.getElementById('input-overlay').classList.remove('show');
-  input.removeAttribute('maxLength');
-  inputMode = { maxLen: null };
-  if(inputResolve){inputResolve(v);inputResolve=null;}
+  // Legacy popup button (overlay retired): still sends Enter if ever shown.
+  settleInputResolve('\r');
 }
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&inputResolve)resolveInput();});
+// Explicit Enter key: submits an empty line, which readConsoleChar delivers
+// as the CR terminator — no typing needed to finish a line.
+function resolveInputEnter(){
+  settleInputResolve('\r');
+}
 
 // ═══════════════════════════════════════════════
 // UI HELPERS
@@ -732,7 +1221,7 @@ function updateUI(changed=[]){
   const ip=regs.IP||0;
   document.getElementById('ip-display').textContent='IP: '+toH4(ip);
   document.getElementById('sb-ip').textContent=toH4(ip);
-  ['ZF','CF','SF','OF','PF','DF'].forEach(f=>{
+  ['ZF','CF','SF','OF','PF','DF','AF'].forEach(f=>{
     const v=flags[f]||0;
     document.getElementById('fv-'+f).textContent=v;
     document.getElementById('f-'+f).classList.toggle('set',v===1);
@@ -750,39 +1239,182 @@ function updateUI(changed=[]){
   }
   document.getElementById('sb-steps').textContent=stepCount;
   document.getElementById('sb-mem').textContent=mk.length;
+  ['DS','ES','SS','CS'].forEach(r=>{
+    const vEl=document.getElementById('v-'+r);
+    if(vEl)vEl.textContent=toH4(regs[r]||0);
+    const rEl=document.getElementById('r-'+r);
+    if(rEl)rEl.classList.toggle('changed',changed.includes(r));
+  });
+  renderVgaScreen();
+}
+// Render CGA text video RAM (80x25 char+attribute cells) into the screen
+// panel. Hidden until the program actually writes to video memory.
+function renderVgaScreen(){
+  const wrap=document.getElementById('vga-wrap');
+  const el=document.getElementById('vga-screen');
+  if(!wrap||!el)return;
+  if(!vgaTouched){wrap.style.display='none';return;}
+  wrap.style.display='';
+  let lastRow=0;
+  for(let r=VGA_ROWS-1;r>=0;r--){
+    let blank=true;
+    for(let c=0;c<VGA_COLS;c++){const cell=vgaCell(r,c);if(cell.ch!==0x20&&cell.ch!==0x00){blank=false;break;}}
+    if(!blank){lastRow=r;break;}
+  }
+  let h='';
+  for(let r=0;r<=lastRow;r++){
+    h+='<div class="vga-row">';
+    for(let c=0;c<VGA_COLS;c++){
+      const cell=vgaCell(r,c);
+      const fg=VGA_PALETTE[cell.attr&0x0F]||'#aaaaaa';
+      const bg=VGA_PALETTE[(cell.attr>>4)&0x07]||'#000000';
+      // 0x00 = cleared cell (space); other control codes have no CGA glyph
+      // here, so show a middle dot rather than nothing.
+      const ch=cell.ch===0x00?' ':(cell.ch<32||cell.ch>126?'&#183;':escH(String.fromCharCode(cell.ch)));
+      h+='<span style="color:'+fg+';background:'+bg+'">'+ch+'</span>';
+    }
+    h+='</div>';
+  }
+  el.innerHTML=h||'<div class="mem-empty">screen empty</div>';
 }
 function logLine(msg,cls=''){const b=document.getElementById('log');const d=document.createElement('div');d.className='log-line '+cls;d.textContent=msg;b.appendChild(d);b.scrollTop=b.scrollHeight;}
 function logClear(){document.getElementById('log').innerHTML='';}
-// Terminal uses a simple line buffer approach
+// Terminal uses a live-span line model: the current line stays editable so
+// backspace (from line-editing input like get_string) deletes visibly,
+// exactly like the emu8086 screen. Newlines materialize the line.
 let termBuffer = '';
 let termCls = 't-out';
+let termLive = null;
+const TERM_MAX_NODES = 400;
+// Typewriter reveal: program output draws char-by-char like a real console
+// instead of appearing in bulk. Long backlogs flush instantly (catch-up) so
+// big dumps never crawl; reduced-motion users get instant output.
+let termQueue = [];
+let termPumpTimer = null;
+let termTypewriterOn = true;
+try{ termTypewriterOn = !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }catch(e){}
+const TYPEWRITER_MS = 14;
+const TYPEWRITER_CATCHUP = 240;
 
-function termFlush(){
-  if(!termBuffer) return;
-  const el=document.getElementById('terminal');
-  const sp=document.createElement('span');
-  sp.className=termCls;
-  sp.textContent=termBuffer;
-  el.appendChild(sp);
-  termBuffer='';
-  termCls='t-out';
+function termTrimNodes(el){
+  while(el.children.length>TERM_MAX_NODES){
+    if(el.firstChild===termLive) break;
+    el.removeChild(el.firstChild);
+  }
+  if(termLive && !termLive.parentNode) termLive=null;
   el.scrollTop=el.scrollHeight;
 }
-function termWrite(text, cls='t-out', newline=false){
+function termPaint(){
   const el=document.getElementById('terminal');
-  if(cls!==termCls){ termFlush(); termCls=cls; }
-  termBuffer+=text;
-  if(newline){ termBuffer+='\n'; termFlush(); }
-  else { el.scrollTop=el.scrollHeight; }
+  if(!termLive){
+    termLive=document.createElement('span');
+    termLive.className=termCls;
+    el.appendChild(termLive);
+  }
+  termLive.textContent=termBuffer;
+  termTrimNodes(el);
+}
+function termNewline(){
+  const el=document.getElementById('terminal');
+  if(termLive){ termLive.textContent=termBuffer+'\n'; termLive=null; }
+  else{
+    const sp=document.createElement('span');
+    sp.className=termCls;
+    sp.textContent='\n';
+    el.appendChild(sp);
+  }
+  termBuffer='';
+  termTrimNodes(el);
+}
+function termWrite(text, cls='t-out', newline=false){
+  text=String(text==null?'':text).replace(/\x07/g,'').replace(/\r\n?/g,'\n');
+  if(!termTypewriterOn){
+    if(cls!==termCls){ termLive=null; termBuffer=''; termCls=cls; }
+    for(const ch of text){
+      if(ch==='\b'){ termBuffer=termBuffer.slice(0,-1); }
+      else if(ch==='\n'){ termNewline(); }
+      else termBuffer+=ch;
+    }
+    if(newline) termNewline(); else termPaint();
+    return;
+  }
+  for(const ch of text){
+    if(ch==='\b'){ termBackspace(); }
+    else if(ch==='\n'){ termQueue.push({nl:true}); }
+    else termQueue.push({ch, cls});
+  }
+  if(newline) termQueue.push({nl:true});
+  pumpTypewriter();
+}
+// A backspace cancels the newest not-yet-shown character first; only when
+// the queue is empty does it delete from the visible line.
+function termBackspace(){
+  while(termQueue.length){
+    const last=termQueue.pop();
+    if(last.nl){ termQueue.push(last); return; }
+    return;
+  }
+  termBuffer=termBuffer.slice(0,-1);
+  termPaint();
+}
+function termRevealOne(item){
+  if(item.nl){ termNewline(); return; }
+  if(item.cls!==termCls){ termLive=null; termBuffer=''; termCls=item.cls; }
+  termBuffer+=item.ch;
+  termPaint();
+}
+function revealAllQueued(){
+  while(termQueue.length) termRevealOne(termQueue.shift());
+}
+function termPumpTick(){
+  if(!termQueue.length){
+    if(termPumpTimer){clearInterval(termPumpTimer);termPumpTimer=null;}
+    return;
+  }
+  if(termQueue.length>TYPEWRITER_CATCHUP) revealAllQueued();
+  else termRevealOne(termQueue.shift());
+  if(!termQueue.length && termPumpTimer){clearInterval(termPumpTimer);termPumpTimer=null;}
+}
+function pumpTypewriter(){
+  if(termPumpTimer||!termQueue.length) return;
+  termPumpTimer=setInterval(termPumpTick, TYPEWRITER_MS);
+}
+function termFlush(){
+  pumpTypewriter();
 }
 function termLine(text,cls='t-out'){ termWrite(text,cls,true); }
 function termAppend(text,cls='t-out'){ termWrite(text,cls,false); }
 function termClear(){
-  termFlush();
+  termQueue=[];
+  if(termPumpTimer){clearInterval(termPumpTimer);termPumpTimer=null;}
   document.getElementById('terminal').innerHTML='';
   termBuffer='';
+  termLive=null;
 }
 function setButtons(d){['btn-run','btn-step','btn-reset'].forEach(id=>document.getElementById(id).disabled=d);}
+// Phones: after a run, bring the console into view (it sits far below the
+// editor in the stacked layout). Desktop keeps focus where it is.
+function revealEmuOutput(){
+  try{
+    const narrow=window.matchMedia&&window.matchMedia('(max-width: 768px)').matches;
+    if(!narrow)return;
+    if(typeof setEmuMobileView==='function')setEmuMobileView('code');
+    const term=document.getElementById('terminal');
+    if(!term||typeof term.scrollIntoView!=='function')return;
+    const reduceMotion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    term.scrollIntoView({behavior:reduceMotion?'auto':'smooth',block:'nearest'});
+  }catch(e){}
+}
+// Keyboard shortcuts: Ctrl+Enter = run, F10 = step. Ignored while the
+// program waits for console input (keystrokes belong to the program then).
+document.addEventListener('keydown',e=>{
+  try{
+    if(typeof inputResolve!=='undefined'&&inputResolve) return;
+    const mod=e.ctrlKey||e.metaKey;
+    if(mod&&(e.key==='Enter'||e.key==='Return')){e.preventDefault();if(typeof runFull==='function')runFull();}
+    else if(e.key==='F10'){e.preventDefault();if(typeof stepOnce==='function')stepOnce();}
+  }catch(_){}
+});
 function getChangedRegs(before){return Object.keys(regs).filter(r=>regs[r]!==before[r]);}
 function getChangedFlags(before){return Object.keys(flags).filter(f=>flags[f]!==before[f]);}
 
@@ -800,6 +1432,8 @@ function formatFlagTrace(changed,before,after){
 
 // Steps panel
 let stepHistory=[];
+let lastStepEl=null;
+const STEP_RENDER_CAP=150;
 function addStepEntry(inst,changedRegs,beforeRegs,afterRegs,changedFlags,beforeFlags,afterFlags){
   stepHistory.push({
     inst,
@@ -807,8 +1441,8 @@ function addStepEntry(inst,changedRegs,beforeRegs,afterRegs,changedFlags,beforeF
     changedFlags:changedFlags||[]
   });
   const el=document.getElementById('step-list');
-  if(!el.querySelector('.step-entry'))el.innerHTML='';
-  el.querySelectorAll('.step-entry.current').forEach(e=>e.classList.remove('current'));
+  if(!el.querySelector('.step-entry')){el.innerHTML='';el.dataset.renderCount='0';lastStepEl=null;}
+  if(lastStepEl&&lastStepEl.parentNode===el)lastStepEl.classList.remove('current');
   const d=document.createElement('div');
   d.className='step-entry current';
   const i=stepHistory.length-1;
@@ -821,7 +1455,20 @@ function addStepEntry(inst,changedRegs,beforeRegs,afterRegs,changedFlags,beforeF
     <div><span class="step-num">[${String(i).padStart(2,'0')}]</span> <span class="step-instr">${escH(inst.raw)}</span></div>
     ${traceParts.join('')}
   `;
-  el.appendChild(d);el.scrollTop=el.scrollHeight;
+  el.appendChild(d);lastStepEl=d;
+  // Cap rendered entries so long runs (loops!) can't flood the DOM; the full
+  // trace stays in stepHistory. A counter note keeps the numbering honest.
+  let n=parseInt(el.dataset.renderCount||'0',10)+1;
+  const over=n-STEP_RENDER_CAP;
+  if(over>0){
+    for(let k=0;k<over;k++){const first=el.querySelector('.step-entry');if(first)el.removeChild(first);}
+    n=STEP_RENDER_CAP;
+    let note=el.querySelector('.step-cap-note');
+    if(!note){note=document.createElement('div');note.className='step-cap-note';el.insertBefore(note,el.firstChild);}
+    note.textContent='showing latest '+STEP_RENDER_CAP+' of '+stepHistory.length+' steps';
+  }
+  el.dataset.renderCount=String(n);
+  el.scrollTop=el.scrollHeight;
 }
 
 // ═══════════════════════════════════════════════
@@ -1413,6 +2060,66 @@ prompt db 'Enter a digit (0-9): $'
 odd_msg db 'The number is odd$'
 even_msg db 'The number is even$'
 end start`
+    },
+    {
+      title: 'Name & Number I/O (emu8086 macros)',
+      difficulty: 'intermediate',
+      code: `include 'emu8086.inc'
+org 100h
+
+
+lea si, msgName
+call print_string
+
+
+mov di, offset nameBuffer   ; destination buffer
+mov dx, 30                  ; max size
+call get_string
+
+
+lea si, msgNum
+call print_string
+call scan_num               ; input number into CX
+mov ax, cx                  ; copy number into AX
+
+
+
+call pthis
+db 13,10,'',0
+
+call pthis
+db 13,10,'   Hello, ',0
+
+lea si, nameBuffer
+call print_string
+
+call pthis
+db 13,10,'   Welcome to EMU8086! ',0
+
+call pthis
+db 13,10,'   You have entered number : ',0
+
+call print_num
+
+call pthis
+db 13,10,'   Thank you and God Bless... ',0
+
+ret
+
+
+msgName db 'Enter your name: ',0
+msgNum  db 13,10,'Enter a number: ',0
+nameBuffer db 30 dup(0)
+
+
+DEFINE_PRINT_STRING
+DEFINE_PRINT_NUM
+DEFINE_PRINT_NUM_UNS
+DEFINE_GET_STRING
+DEFINE_SCAN_NUM
+DEFINE_PTHIS
+
+end`
     }
   ];
 }
@@ -1494,6 +2201,16 @@ function addExplainCard(inst,changed,snap){
   const el=document.getElementById('explain-list');
   if(el.querySelector('.explain-empty'))el.innerHTML='';
   el.querySelectorAll('.step-card.current-explain').forEach(c=>c.classList.remove('current-explain'));
+  // Cap rendered cards like the step list (long step sessions otherwise
+  // flood the DOM); newest stays on top of the scroll.
+  const EXPLAIN_RENDER_CAP=40;
+  let kept=el.querySelectorAll('.step-card');
+  if(kept.length>=EXPLAIN_RENDER_CAP){
+    for(let k=0;k<=kept.length-EXPLAIN_RENDER_CAP;k++){
+      const first=el.querySelector('.step-card');
+      if(first)el.removeChild(first);else break;
+    }
+  }
   const cardId='ec-'+Date.now();
   const changedRegs=changed.filter(r=>snap[r]!==undefined).map(r=>`${r}: ${toH4(snap[r])}`);
   const d=document.createElement('div');
@@ -1613,6 +2330,7 @@ async function runFull(){
     }
     updateUI([]);
     termFlush();
+    revealEmuOutput();
     logLine('','');
     logLine('✓ done — '+stepCount+' instructions executed','ok');
   }catch(e){logLine('✗ '+e.message,'err');}
@@ -1695,9 +2413,12 @@ async function stepOnce(){
 
 function resetAll(){
   halted=false;stepCount=0;stepHistory=[];endedNoticeShown=false;
+  consoleTypeahead='';
+  consoleLine='';
   if(typeof window.clearExecutionLineHighlight==='function')window.clearExecutionLineHighlight();
   mem.fill(0);memWrites={};
-  regs={AX:0,BX:0,CX:0,DX:0,SI:0,DI:0,SP:0xFFFE,BP:0,IP:0x100};
+  regs={AX:0,BX:0,CX:0,DX:0,SI:0,DI:0,SP:0xFFFE,BP:0,IP:0x100,DS:0,ES:0,SS:0,CS:0};
+  vgaTouched=false;
   flags={ZF:0,CF:0,SF:0,OF:0,PF:0,DF:0,AF:0};
   instructions=[];labels={};dataVars={};
   updateUI([]);logClear();termClear();
@@ -1714,3 +2435,81 @@ function switchTab(name,el){
 
 updateUI([]);
 logLine('ready — JS 8086 engine loaded. execution is instant.','dim');
+
+// ═══════════════════════════════════════════════
+// COLLAPSIBLE SIDE PANELS (editor-first layout)
+// Both rails collapse to icon strips so the editor owns the screen.
+// Choice persists in localStorage; editor-header buttons work on mobile
+// too, where collapsed panels hide entirely (see emulator.html CSS).
+// ═══════════════════════════════════════════════
+const EMU_PANEL_KEY='emulatorPanelState';
+function readEmuPanelState(){
+  try{
+    const s=JSON.parse(localStorage.getItem(EMU_PANEL_KEY)||'{}');
+    return{hideLeft:!!s.hideLeft,hideRight:!!s.hideRight};
+  }catch(e){return{hideLeft:false,hideRight:false};}
+}
+function applyEmuPanels(){
+  const layout=document.getElementById('emuLayout');
+  const st=readEmuPanelState();
+  if(layout){
+    layout.classList.toggle('hide-left',st.hideLeft);
+    layout.classList.toggle('hide-right',st.hideRight);
+  }
+  [['toggle-left',!st.hideLeft,'Toggle CPU state panel'],
+   ['toggle-right',!st.hideRight,'Toggle steps panel']].forEach(function(pair){
+    try{
+      const btn=document.getElementById(pair[0]);
+      if(btn)btn.setAttribute('aria-pressed',pair[1]?'true':'false');
+    }catch(e){}
+  });
+  return st;
+}
+function toggleEmuPanel(side){
+  const st=readEmuPanelState();
+  if(side==='left')st.hideLeft=!st.hideLeft;
+  else st.hideRight=!st.hideRight;
+  try{localStorage.setItem(EMU_PANEL_KEY,JSON.stringify(st));}catch(e){}
+  applyEmuPanels();
+  // Panel widths changed: let CodeMirror remeasure now and after the
+  // column animation settles, or it keeps a stale (sometimes 1-char) width.
+  refreshEmuEditor();
+  setTimeout(refreshEmuEditor,280);
+}
+applyEmuPanels();
+// Phones use a bottom tab bar (Code / CPU / Steps) instead of stacked
+// panels. Views are pure CSS (body[data-mview]); this only flips state,
+// persists it, and remeasures the editor when Code returns.
+const EMU_MVIEW_KEY='emulatorMobileView';
+function setEmuMobileView(view){
+  const v=(view==='cpu'||view==='side')?view:'code';
+  try{document.body.dataset.mview=v;}catch(e){}
+  try{
+    document.querySelectorAll('.m-viewbar [data-mview-btn]').forEach(function(b){
+      b.setAttribute('aria-selected',b.dataset.mviewBtn===v?'true':'false');
+    });
+  }catch(e){}
+  try{localStorage.setItem(EMU_MVIEW_KEY,v);}catch(e){}
+  if(v==='code'){refreshEmuEditor();setTimeout(refreshEmuEditor,120);}
+  return v;
+}
+(function initEmuMobileView(){
+  let v='code';
+  try{v=localStorage.getItem(EMU_MVIEW_KEY)||'code';}catch(e){}
+  setEmuMobileView(v);
+})();
+// CodeMirror measures its container once; viewport/orientation changes leave
+// it squeezed until refresh() reruns (the phone 1-char-wide editor bug).
+function refreshEmuEditor(){
+  try{
+    if(typeof cmEditor!=='undefined'&&cmEditor&&typeof cmEditor.refresh==='function')cmEditor.refresh();
+  }catch(e){}
+}
+let emuResizeTimer=null;
+try{
+  window.addEventListener('resize',()=>{
+    if(emuResizeTimer)clearTimeout(emuResizeTimer);
+    emuResizeTimer=setTimeout(refreshEmuEditor,150);
+  });
+  window.addEventListener('orientationchange',()=>{setTimeout(refreshEmuEditor,300);});
+}catch(e){}
