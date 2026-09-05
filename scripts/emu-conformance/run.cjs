@@ -22,7 +22,10 @@ function makeEl() {
     removeChild(c) { const i = this.children.indexOf(c); if (i >= 0) this.children.splice(i, 1); return c; },
     setAttribute(k, v) { this._attrs[k] = String(v); },
     getAttribute(k) { return this._attrs[k] !== undefined ? this._attrs[k] : null; },
+    removeAttribute(k) { delete this._attrs[k]; },
+    hasAttribute(k) { return this._attrs[k] !== undefined; },
     focus() {}, querySelector() { return null; },
+    querySelectorAll() { return []; },
     scrollIntoView() { this._scrolledIntoView = true; },
     addEventListener(type, fn) { (this._listeners[type] = this._listeners[type] || []).push(fn); },
     // test-only helper: fire listeners of a type with a fake event
@@ -47,7 +50,7 @@ const documentStub = {
   },
   createElement() { return makeEl(); },
   addEventListener() {},
-  querySelectorAll() { return []; },
+  querySelectorAll() { return [makeEl(), makeEl(), makeEl()]; },
 };
 
 const store = {};
@@ -318,7 +321,7 @@ async function runProgram(src, inputs) {
     }
   }
 
-  // --- Test 9: menu-choice read must not poison the next digit loop ---
+  // --- Test 9b: menu-choice read must not poison the next digit loop ---
   // (regression: auto-CR after single-char submits made getnum read CX=0)
   {
     const prog = [
@@ -369,7 +372,7 @@ async function runProgram(src, inputs) {
     check('line tracker saw "a" then "ab"', res.seen.indexOf('a') !== -1 && res.seen.indexOf('ab') !== -1, JSON.stringify(res.seen));
   }
 
-  // --- Test 10: terminal keystrokes deliver to pending reads ---
+  // --- Test 10b: terminal keystrokes deliver to pending reads ---
   {
     const res = await vm.runInContext(`(async()=>{
       getInput=__realGetInput;
@@ -574,7 +577,7 @@ async function runProgram(src, inputs) {
     check('output left alone on desktop', deskMiss === true);
   }
 
-  // --- Test 18: mobile view switching state ---
+  // --- Test 18b: mobile view switching state ---
   {
     const res = await vm.runInContext(`(async()=>{
       setEmuMobileView('cpu');
@@ -594,6 +597,708 @@ async function runProgram(src, inputs) {
     check('view persists to storage', res.stored === 'code', JSON.stringify(res.stored));
   }
 
+  // --- Test 19: output tabs switch panes exclusively (Output/Log only) ---
+  {
+    const res = await vm.runInContext(`(async()=>{
+      switchOutTab('log');
+      const lShown=document.getElementById('out-log').hasAttribute('hidden')===false;
+      const oHidden=document.getElementById('out-output').hasAttribute('hidden')===true;
+      switchOutTab('output');
+      const oBack=document.getElementById('out-output').hasAttribute('hidden')===false;
+      const lHidden=document.getElementById('out-log').hasAttribute('hidden')===true;
+      switchOutTab('bogus');
+      const oDefault=document.getElementById('out-output').hasAttribute('hidden')===false;
+      return {lShown, oHidden, lHidden, oBack, oDefault};
+    })()`, sandbox);
+    check('log tab shows log pane only', res.lShown === true && res.oHidden === true, JSON.stringify(res));
+    check('output tab restores', res.oBack === true && res.lHidden === true);
+    check('unknown tab falls back to output', res.oDefault === true);
+  }
+
+  // --- Test 20: video touch renders inline in Output (no tab switch) ---
+  {
+    const res = await vm.runInContext(`(async()=>{
+      vgaTouched=false;
+      renderVgaScreen();
+      const wrapHidden=document.getElementById('vga-wrap').style.display==='none';
+      mem[0xB8000]=88; mem[0xB8001]=15; vgaTouched=true;
+      renderVgaScreen();
+      const wrapShown=document.getElementById('vga-wrap').style.display!=='none';
+      const html=document.getElementById('vga-screen').innerHTML;
+      vgaTouched=false; mem[0xB8000]=0; mem[0xB8001]=0;
+      renderVgaScreen();
+      const wrapGone=document.getElementById('vga-wrap').style.display==='none';
+      return {wrapHidden, wrapShown, wrapGone, hasX:html.indexOf('X')!==-1};
+    })()`, sandbox);
+    check('screen block hidden with no video writes', res.wrapHidden === true);
+    check('first touch renders screen inline', res.wrapShown === true);
+    check('rendered cell shows written char', res.hasX === true);
+    check('screen block hides again when cleared', res.wrapGone === true);
+  }
+
+  // --- Test 21: machine-state pill lifecycle ---
+  {
+    const res = await vm.runInContext(`(async()=>{
+      const pill=()=>document.getElementById('mach-state');
+      setMachState('running');
+      const run={t:pill().textContent, s:pill().dataset.state};
+      getInput('test prompt');
+      const waiting=pill().textContent;
+      const term=document.getElementById('terminal');
+      term.__dispatch('keydown',{key:'a'});
+      const restored=pill().textContent;
+      setMachState('halted');
+      const halted=pill().textContent;
+      setMachState('error');
+      const err=pill().textContent;
+      setMachState('ready');
+      await new Promise(function(r){setTimeout(r,450);});
+      return {run, waiting, restored, halted, err};
+    })()`, sandbox);
+    check('running paints RUNNING', res.run.t === 'RUNNING' && res.run.s === 'running', JSON.stringify(res.run));
+    check('input wait paints WAITING', res.waiting === 'WAITING', JSON.stringify(res.waiting));
+    check('resolve restores base state', res.restored === 'RUNNING', JSON.stringify(res.restored));
+    check('halted and error paint', res.halted === 'HALTED' && res.err === 'ERROR', JSON.stringify({ halted: res.halted, err: res.err }));
+  }
+
+  // --- Test 22: autoplay starts and stops ---
+  {
+    const res = await vm.runInContext(`(async()=>{
+      halted=false;
+      togglePlay();
+      const started=(typeof playTimer!=='undefined'&&playTimer!==null);
+      const btn=document.getElementById('btn-play').innerHTML;
+      togglePlay();
+      const stopped=(typeof playTimer==='undefined'||playTimer===null);
+      return {started, btn, stopped};
+    })()`, sandbox);
+    check('play starts timer', res.started === true);
+    check('play button shows Pause', /Pause/.test(res.btn), JSON.stringify(res.btn));
+    check('play toggles off', res.stopped === true);
+  }
+
+  // --- Test 23: autoplay halts at program end (via real stepOnce) ---
+  {
+    const res = await vm.runInContext(`(async()=>{
+      getEditorValue=function(){return 'MOV AX, 1\\nHLT';};
+      halted=false; stepCount=0;
+      togglePlay();
+      let g=0;
+      while(isPlaying()&&g++<400){ await new Promise(function(r){setTimeout(r,25);}); }
+      const steps=stepCount;
+      try{delete globalThis.getEditorValue;}catch(e){}
+      return {playing:isPlaying(), steps};
+    })()`, sandbox);
+    check('autoplay stops at HLT', res.playing === false, 'playing=' + res.playing);
+    check('autoplay executed steps', res.steps === 2, 'steps=' + res.steps);
+  }
+
+  // --- Test 24: time travel back and forward with input replay ---
+  {
+    const res = await vm.runInContext(`(async()=>{
+      let dialogs=0;
+      getInput=function(){dialogs++;return Promise.resolve('Q');};
+      termTypewriterOn=false;
+      assemble('mov ah, 01h\\nint 21h\\nmov bl, al\\nmov ax, 5\\nadd ax, 3\\nHLT');
+      regs.IP=0x100; let g=0;
+      while(!halted && g++<5000){
+        const inst=instructions.find(function(x){return x.addr===regs.IP;});
+        if(!inst){halted=true;break;}
+        regs.IP=(regs.IP+1)&0xFFFF;
+        const before=Object.assign({},regs), beforeFlags=Object.assign({},flags);
+        const r=await execOne(inst);
+        addStepEntry(inst,getChangedRegs(before),before,Object.assign({},regs),getChangedFlags(beforeFlags),beforeFlags,Object.assign({},flags),r.output||'');
+        stepCount++;
+      }
+      if(halted&&haltStep===null)haltStep=stepCount;
+      const afterRun={AX:regs.AX,BL:regs.BX,steps:stepCount,logLen:inputLog.length,dlg:dialogs,max:maxStep,recs:stepRecords.length};
+      getInput=__realGetInput;
+      await gotoStep(2);
+      const back={AX:regs.AX,BL:regs.BX,steps:stepCount,dlg:dialogs,logLen:inputLog.length,term:termBuffer};
+      await gotoStep(0);
+      const zero={AX:regs.AX,steps:stepCount,term:termBuffer};
+      const inst0=instructions.find(function(x){return x.addr===regs.IP;});
+      regs.IP=(regs.IP+1)&0xFFFF;
+      const b0=Object.assign({},regs), bf0=Object.assign({},flags);
+      const r0=await execOne(inst0);
+      addStepEntry(inst0,getChangedRegs(b0),b0,Object.assign({},regs),getChangedFlags(bf0),bf0,Object.assign({},flags),r0.output||'');
+      stepCount++;
+      const fwd={AX:regs.AX,steps:stepCount};
+      termTypewriterOn=true;
+      return {afterRun, back, zero, fwd};
+    })()`, sandbox);
+    check('run recorded input + records', res.afterRun.logLen === 1 && res.afterRun.recs === 6 && res.afterRun.max === 6, JSON.stringify({ logLen: res.afterRun.logLen, recs: res.afterRun.recs, max: res.afterRun.max }));
+    check('goto(2) restores mid-state', res.back.AX === 0x151 && res.back.BL === 0 && res.back.steps === 2, JSON.stringify(res.back));
+    check('goto uses cache (no new dialogs)', res.back.dlg === 1, 'dialogs=' + res.back.dlg);
+    check('goto(2) rebuilt terminal output', res.back.term === 'Q', JSON.stringify(res.back.term));
+    check('goto(0) zeroes state', res.zero.AX === 0 && res.zero.steps === 0, JSON.stringify(res.zero));
+    check('live step after goto works', res.fwd.AX === 0x100 && res.fwd.steps === 1, JSON.stringify(res.fwd));
+  }
+
+  // --- Test 25: step explanations render in the Steps tab; tutor is chat-only ---
+  {
+    const res = await vm.runInContext(`(async()=>{
+      try{localStorage.removeItem('8086_wkey');}catch(e){}
+      clearTutorChat();
+      const local=localStepExplain({raw:'PUSH AX'},[]);
+      const rec={idx:1,inst:{raw:'PUSH AX',srcLine:0},changedRegs:['AX'],beforeRegs:{AX:0},afterRegs:{AX:5},changedFlags:[],beforeFlags:{},afterFlags:{}};
+      const d=renderStepRecord(rec);
+      const html=d.innerHTML;
+      const noStepBubble=(typeof addTutorStepBubble==='undefined');
+      refreshTutorKeyState();
+      const inputDisabled=document.getElementById('tutor-input').disabled===true;
+      return {what:local.what,
+        inSteps:html.indexOf('step-explain')!==-1 && html.indexOf('Pushes a word onto the stack')!==-1,
+        hasTrace:html.indexOf('chip')!==-1,
+        noStepBubble, inputDisabled};
+    })()`, sandbox);
+    check('local PUSH explanation content', /stack/i.test(res.what), JSON.stringify(res.what));
+    check('step explanation renders in the Steps tab entry', res.inSteps === true, JSON.stringify(res));
+    check('step entry keeps register trace chips', res.hasTrace === true);
+    check('tutor no longer gets step-note bubbles', res.noStepBubble === true);
+    check('chat input disabled without key', res.inputDisabled === true);
+  }
+
+  // --- Test 26: chat with key renders user bubble + AI reply ---
+  {
+    const res = await vm.runInContext(`(async()=>{
+      try{localStorage.setItem('8086_wkey','test-key');}catch(e){}
+      clearTutorCache();clearTutorChat();
+      const input=document.getElementById('tutor-input');
+      input.disabled=false;input.value='What is happening right now?';
+      const replyBody=JSON.stringify({result:JSON.stringify({what:'AI says hi',why:'Because AI.',tip:'Tip!'})});
+      const replyObj={result:JSON.stringify({what:'AI says hi',why:'Because AI.',tip:'Tip!'})};
+      let sentBody=null;
+      fetch=function(url,opts){sentBody=JSON.parse(opts.body);return Promise.resolve({text:function(){return Promise.resolve(replyBody);},json:function(){return Promise.resolve(replyObj);}});};
+      getEditorValue=function(){return 'MOV AX, 1';};
+      assemble('MOV AX, 1');regs.IP=0x100;
+      const ctx=buildTutorContext();
+      await sendTutorMessage();
+      const threadEl=document.getElementById('tutor-thread');
+      const html=threadEl.children.map(function(c){return c.innerHTML||'';}).join('');
+      fetch=undefined;
+      try{delete globalThis.getEditorValue;}catch(e){}
+      try{localStorage.removeItem('8086_wkey');}catch(e){}
+      return {asked:html.indexOf('What is happening')!==-1, filled:html.indexOf('AI says hi')!==-1,
+        marked:ctx.indexOf('--> MOV AX, 1')!==-1, anchored:ctx.indexOf('Copies data from source to destination')!==-1,
+        grounded:sentBody?sentBody.userMsg.indexOf('Machine context:')!==-1:false};
+    })()`, sandbox);
+    check('chat renders user question', res.asked === true);
+    check('AI reply fills chat thread', res.filled === true);
+    check('tutor context marks the current line', res.marked === true);
+    check('tutor context anchors the local step analysis', res.anchored === true);
+    check('state question sends the live machine context', res.grounded === true);
+  }
+
+  // --- Test 26b: identical question is served from the reply cache ---
+  {
+    const res = await vm.runInContext(`(async()=>{
+      try{localStorage.setItem('8086_wkey','test-key');}catch(e){}
+      clearTutorCache();clearTutorChat();
+      let calls=0;
+      const replyBody2=JSON.stringify({result:'cached answer'});
+      fetch=function(){calls++;return Promise.resolve({text:function(){return Promise.resolve(replyBody2);},json:function(){return Promise.resolve({result:'cached answer'});}});};
+      getEditorValue=function(){return 'MOV AX, 1';};
+      await sendTutorMessage('What is the AX register?');
+      const first=calls;
+      tutorHistory.length=0;
+      await sendTutorMessage('What is the AX register?');
+      const second=calls;
+      fetch=undefined;
+      try{delete globalThis.getEditorValue;}catch(e){}
+      try{localStorage.removeItem('8086_wkey');}catch(e){}
+      return {first, second};
+    })()`, sandbox);
+    check('first question hits the endpoint', res.first === 1, 'calls='+res.first);
+    check('identical question served from cache', res.second === 1, 'calls='+res.second);
+  }
+
+  // --- Test 26c: greetings reply locally without hitting the AI endpoint ---
+  {
+    const res = await vm.runInContext(`(async()=>{
+      try{localStorage.setItem('8086_wkey','test-key');}catch(e){}
+      clearTutorCache();clearTutorChat();
+      let calls=0;
+      fetch=function(){calls++;return Promise.resolve({text:function(){return Promise.resolve('{"result":"should never be called"}');},json:function(){return Promise.resolve({result:'should never be called'});}});};
+      await sendTutorMessage('hi');
+      const tEl=document.getElementById('tutor-thread');
+      const html=tEl.children.map(function(c){return c.innerHTML||'';}).join('');
+      fetch=undefined;
+      try{localStorage.removeItem('8086_wkey');}catch(e){}
+      return {calls, greeted:html.indexOf('Hello!')!==-1, thinking:html.toLowerCase().indexOf('thinking')!==-1};
+    })()`, sandbox);
+    check('greeting does not hit the AI endpoint', res.calls === 0, 'calls='+res.calls);
+    check('greeting renders a local welcome', res.greeted === true);
+    check('greeting never shows a spinner', res.thinking === false);
+  }
+
+  // --- Test 26d: general concept questions skip the machine-context block ---
+  {
+    const res = await vm.runInContext(`(async()=>{
+      try{localStorage.setItem('8086_wkey','test-key');}catch(e){}
+      clearTutorCache();clearTutorChat();
+      let capturedBody=null;
+      fetch=function(url,opts){capturedBody=JSON.parse(opts.body);return Promise.resolve({text:function(){return Promise.resolve('{"result":"sure!"}');},json:function(){return Promise.resolve({result:'sure!'});}});};
+      await sendTutorMessage('What does the MOV instruction do?');
+      fetch=undefined;
+      try{localStorage.removeItem('8086_wkey');}catch(e){}
+      return {hasContext:capturedBody?capturedBody.userMsg.indexOf('Machine context:')!==-1:null,
+        asked:capturedBody?capturedBody.userMsg.indexOf('MOV instruction')!==-1:false};
+    })()`, sandbox);
+    check('general question omits machine context', res.hasContext === false, JSON.stringify(res));
+    check('general question still reaches the AI', res.asked === true);
+  }
+
+  // --- Test 26e: current-step context names the last EXECUTED instruction,
+  // not the next one that regs.IP has already advanced to ---
+  {
+    const res = await vm.runInContext(`(async()=>{
+      try{localStorage.setItem('8086_wkey','test-key');}catch(e){}
+      clearTutorCache();clearTutorChat();
+      const src='MOV AX, 5\\nMOV BX, 7\\nHLT';
+      getEditorValue=function(){return src;};
+      assemble(src);regs.IP=0x100;
+      stepRecords=[];halted=false;totalExecuted=0;maxStep=0;
+      const i0=instructions.find(function(x){return x.addr===regs.IP;});
+      regs.IP=(regs.IP+1)&0xFFFF;
+      const b0=Object.assign({},regs),bf0=Object.assign({},flags);
+      await execOne(i0);
+      pushStepRecord({inst:{raw:i0.raw,srcLine:i0.srcLine,addr:i0.addr},
+        changedRegs:getChangedRegs(b0),beforeRegs:b0,afterRegs:Object.assign({},regs),
+        changedFlags:getChangedFlags(bf0),beforeFlags:bf0,afterFlags:Object.assign({},flags),output:''});
+      const ctx=buildTutorContext();
+      try{delete globalThis.getEditorValue;}catch(e){}
+      try{localStorage.removeItem('8086_wkey');}catch(e){}
+      return {last:ctx.indexOf('Current step (last executed): MOV AX, 5')!==-1,
+        next:ctx.indexOf('Next up: MOV BX, 7')!==-1,
+        marksFirst:ctx.indexOf('--> MOV AX, 5')!==-1,
+        notSecond:ctx.indexOf('--> MOV BX, 7')===-1,
+        ax:ctx.indexOf('AX=0005')!==-1};
+    })()`, sandbox);
+    check('context names the last executed step', res.last === true, JSON.stringify(res));
+    check('context lists the next instruction separately', res.next === true);
+    check('context marks the executed line, not the next one', res.marksFirst === true && res.notSecond === true);
+    check('context shows the executed step result', res.ax === true);
+  }
+
+  // --- Test 27: playback speed cycles 1x/2x/4x and persists ---
+  {
+    const res = await vm.runInContext(`(async()=>{
+      playSpeedIdx=1;
+      const labels=[];
+      cyclePlaySpeed(); labels.push(document.getElementById('btn-speed').textContent);
+      const idx1=playSpeedIdx;
+      cyclePlaySpeed(); labels.push(document.getElementById('btn-speed').textContent);
+      const idx2=playSpeedIdx;
+      cyclePlaySpeed(); labels.push(document.getElementById('btn-speed').textContent);
+      const idx3=playSpeedIdx;
+      let stored=null;
+      try{stored=localStorage.getItem('emulatorPlaySpeed');}catch(e){}
+      const delays=PLAY_SPEEDS.map(function(s){return s.ms;});
+      return {labels, idx1, idx2, idx3, stored, delays,
+        faster: PLAY_SPEEDS[1].ms < 350 && PLAY_SPEEDS[2].ms < PLAY_SPEEDS[1].ms};
+    })()`, sandbox);
+    check('speed cycles 2x→4x→1x with labels', res.idx1 === 2 && res.idx2 === 0 && res.idx3 === 1 && res.labels.join(',') === '4×,1×,2×', JSON.stringify(res));
+    check('speed persists', res.stored === '1', JSON.stringify(res.stored));
+    check('top speed is fast (<150ms)', res.faster === true && res.delays[2] <= 100, JSON.stringify(res.delays));
+  }
+
+  // --- Test 28: autoplay never opens the floating AI Tutor or yanks side tabs ---
+  {
+    const res = await vm.runInContext(`(async()=>{
+      getEditorValue=function(){return 'MOV AX, 1\\nHLT';};
+      halted=false; stepCount=0;
+      const panel=document.getElementById('tutor-panel');
+      const fab=document.getElementById('fab-tutor');
+      panel.classList.remove('open');panel.setAttribute('aria-hidden','true');fab.setAttribute('aria-expanded','false');
+      document.getElementById('tab-steps').style.display='';
+      togglePlay();
+      playStepping=true;
+      try{await stepOnce({scroll:false});}finally{playStepping=false;}
+      const tutorStillClosed=!panel.classList.contains('open') && panel.getAttribute('aria-hidden')==='true';
+      const fabStillHidden=fab.getAttribute('aria-expanded')==='false';
+      const stepsStillShown=document.getElementById('tab-steps').style.display==='';
+      stopPlayback();
+      try{delete globalThis.getEditorValue;}catch(e){}
+      return {tutorStillClosed, fabStillHidden, stepsStillShown};
+    })()`, sandbox);
+    check('autoplay leaves the AI Tutor closed', res.tutorStillClosed === true && res.stepsStillShown === true && res.fabStillHidden === true, JSON.stringify(res));
+  }
+
+  // --- Test 28b: floating AI Tutor panel toggles open/closed ---
+  {
+    const res = await vm.runInContext(`(()=>{
+      const panel=document.getElementById('tutor-panel');
+      const fab=document.getElementById('fab-tutor');
+      fab.setAttribute('aria-expanded','false');
+      panel.setAttribute('aria-hidden','true');panel.classList.remove('open');
+      toggleTutorPanel();
+      const opened=panel.classList.contains('open') && panel.getAttribute('aria-hidden')==='false' && fab.getAttribute('aria-expanded')==='true';
+      toggleTutorPanel(false);
+      const closed=!panel.classList.contains('open') && panel.getAttribute('aria-hidden')==='true' && fab.getAttribute('aria-expanded')==='false';
+      toggleTutorPanel(true);
+      const reopen=panel.classList.contains('open');
+      toggleTutorPanel(false);
+      return {opened, closed, reopen};
+    })()`, sandbox);
+    check('tutor panel opens via FAB', res.opened === true, JSON.stringify(res));
+    check('tutor panel closes via close button', res.closed === true, JSON.stringify(res));
+    check('tutor panel reopens via force-open', res.reopen === true, JSON.stringify(res));
+  }
+
+  // --- Test 28c: floating Examples panel toggles and is exclusive with the Tutor ---
+  {
+    const res = await vm.runInContext(`(()=>{
+      const ex=document.getElementById('examples-panel');
+      const tu=document.getElementById('tutor-panel');
+      const btn=document.getElementById('toggle-examples');
+      ex.classList.remove('open');ex.setAttribute('aria-hidden','true');
+      btn.setAttribute('aria-expanded','false');
+      toggleTutorPanel(true); // open the tutor first
+      toggleExamplesPanel();  // should open Examples AND close the Tutor
+      const opened=ex.classList.contains('open') && ex.getAttribute('aria-hidden')==='false' && btn.getAttribute('aria-expanded')==='true';
+      const tutorClosed=!tu.classList.contains('open') && tu.getAttribute('aria-hidden')==='true';
+      toggleExamplesPanel(false);
+      const closed=!ex.classList.contains('open') && ex.getAttribute('aria-hidden')==='true' && btn.getAttribute('aria-expanded')==='false';
+      toggleTutorPanel(false);
+      return {opened, tutorClosed, closed};
+    })()`, sandbox);
+    check('examples panel opens via book icon', res.opened === true, JSON.stringify(res));
+    check('opening examples closes the tutor panel', res.tutorClosed === true);
+    check('examples panel closes again', res.closed === true);
+  }
+
+
+  // --- Test 27: explain-JSON repairs (fences, single quotes, bare keys, trailing prose) ---
+  {
+    const res = await vm.runInContext(`(async()=>{
+      const cases = {
+        clean: '{"what":"a","why":"b","tip":"c"}',
+        fenced: '\`\`\`json\\n{"what":"a","why":"b"}\\n\`\`\`',
+        single: "{'what':'a','why':'b'}",
+        singleApos: "{'what':\\"don't stop\\",'why':'b'}",
+        bare: '{what:"a",why:"b"}',
+        trailingComma: '{"what":"a","why":"b",}',
+        trailingProse: '{"what":"a"} hope this helps {AX: 5}',
+        garbage: 'no json here at all'
+      };
+      const out = {};
+      for (const k of Object.keys(cases)) {
+        try { out[k] = tryParseExplainJson(cases[k]); }
+        catch (e) { out[k] = 'THREW:' + e.message; }
+      }
+      return out;
+    })()`, sandbox);
+    check('clean JSON parses', res.clean && res.clean.what === 'a', JSON.stringify(res.clean));
+    check('fenced JSON parses', res.fenced && res.fenced.what === 'a', JSON.stringify(res.fenced));
+    check('single-quoted parses', res.single && res.single.what === 'a', JSON.stringify(res.single));
+    check('apostrophe inside single quotes survives', res.singleApos && res.singleApos.what === "don't stop", JSON.stringify(res.singleApos));
+    check('bare keys parse', res.bare && res.bare.what === 'a', JSON.stringify(res.bare));
+    check('trailing comma parses', res.trailingComma && res.trailingComma.what === 'a', JSON.stringify(res.trailingComma));
+    check('trailing prose ignored', res.trailingProse && res.trailingProse.what === 'a', JSON.stringify(res.trailingProse));
+    check('garbage returns null', res.garbage === null, JSON.stringify(res.garbage));
+  }
+
+  // --- Test 28: non-JSON AI reply still renders as readable chat prose ---
+  {
+    const res = await vm.runInContext(`(async()=>{
+      try{localStorage.setItem('8086_wkey','test-key');}catch(e){}
+      clearTutorCache();clearTutorChat();
+      const replyBody3=JSON.stringify({result:'not json at all'});
+      fetch=function(){return Promise.resolve({text:function(){return Promise.resolve(replyBody3);},json:function(){return Promise.resolve({result:'not json at all'});}});};
+      getEditorValue=function(){return 'MOV AX, 1';};
+      await sendTutorMessage('Explain this step.');
+      const threadEl2=document.getElementById('tutor-thread');
+      const html=threadEl2.children.map(function(c){return c.innerHTML||'';}).join('');
+      fetch=undefined;
+      try{delete globalThis.getEditorValue;}catch(e){}
+      try{localStorage.removeItem('8086_wkey');}catch(e){}
+      return {html};
+    })()`, sandbox);
+        check('prose AI reply renders in chat', res.html.indexOf('not json at all') !== -1, JSON.stringify(res.html.slice(0, 160)));
+    check('user question bubble present', res.html.indexOf('Explain this step.') !== -1);
+  }
+
+  // --- Test 33: explain-step button on a step entry opens tutor + asks about that step ---
+{
+    const src33 = `(async()=>{
+      try{localStorage.setItem('8086_wkey','test-key');}catch(e){}
+      clearTutorCache();clearTutorChat();
+      const panel=document.getElementById('tutor-panel');
+      panel.classList.remove('open');
+      toggleTutorPanel(true);
+      const replyBody=JSON.stringify({result:JSON.stringify({what:'Copies data','why':'Source to dest','tip':'Does not affect flags'})});
+      let sentUserMsg='__NOT_SENT__';
+      fetch=function(url,opts){
+        sentUserMsg=JSON.parse(opts.body).userMsg;
+        return Promise.resolve({text:function(){return Promise.resolve(replyBody);},json:function(){return Promise.resolve(JSON.parse(replyBody));}});
+      };
+      getEditorValue=function(){return 'MOV AX, 1'};
+      assemble('MOV AX, 1');regs.IP=0x100;
+      const input=document.getElementById('tutor-input');
+      input.disabled=false;
+      const rec={idx:2,inst:{raw:'MOV AX, 1',srcLine:0},changedRegs:['AX'],beforeRegs:{AX:0},afterRegs:{AX:1},changedFlags:[],beforeFlags:{},afterFlags:{}};
+            stepRecords=[null,null,rec];
+      const d=renderStepRecord(rec);
+      const hasExplainBtn=d.innerHTML.indexOf('step-explain-btn')!==-1;
+      await explainStepRecord(2);
+      const threadEl=document.getElementById('tutor-thread');
+      const html=threadEl.children.map(function(c){return c.innerHTML||''}).join('');
+      fetch=undefined;
+      delete globalThis.getEditorValue;
+      try{localStorage.removeItem('8086_wkey');}catch(e){}
+      return {openedPanel:panel.classList.contains('open'), hasExplainBtn, userMsg:sentUserMsg, userBubble:html.indexOf('Explain this specific instruction')!==-1, replyBubble:html.indexOf('Copies data')!==-1};
+    })()`;
+    const res = await vm.runInContext(src33, sandbox);
+    check('explain-step button is present on each step entry', res.hasExplainBtn === true, JSON.stringify(res));
+    check('explain-step opens the tutor panel', res.openedPanel === true, JSON.stringify(res));
+    check('explain-step sends the right instruction to the tutor', typeof res.userMsg === 'string' && res.userMsg.indexOf('MOV AX, 1') !== -1, JSON.stringify(res.userMsg));
+    check('explain-step shows the user question in the chat', res.userBubble === true, JSON.stringify(res));
+    check('explain-step shows the AI reply in the chat', res.replyBubble === true, JSON.stringify(res));
+  }
+
+
+
+  // --- Test 29: malformed full-program reply falls back to local analysis ---
+  {
+    const res = await vm.runInContext(`(async()=>{
+      try{localStorage.setItem('8086_wkey','test-key');}catch(e){}
+      fetch=function(){return Promise.resolve({text:function(){return Promise.resolve('{"result":"just some prose, no json"}');},json:function(){return Promise.resolve({result:'just some prose, no json'});}});};
+      getEditorValue=function(){return 'MOV AX, 1\\nADD AX, 2\\nHLT';};
+      await tutorProgramExplain();
+      const threadEl3=document.getElementById('tutor-thread');
+      const html=threadEl3.children.map(function(c){return c.innerHTML||'';}).join('');
+      fetch=undefined;
+      try{delete globalThis.getEditorValue;}catch(e){}
+      try{localStorage.removeItem('8086_wkey');}catch(e){}
+      return {html};
+    })()`, sandbox);
+    check('full fallback renders analysis', res.html.indexOf('8086 program analysis') !== -1 || res.html.indexOf('Primary instructions used') !== -1 || res.html.indexOf('Instructions used') !== -1 || res.html.indexOf('The run completed') !== -1, JSON.stringify(res.html.slice(0, 160)));
+    check('full fallback notes malformed AI', res.html.indexOf('malformed') !== -1);
+    check('no scary JSON error shown', res.html.indexOf('double-quoted property') === -1);
+  }
+
+  // --- Test 29b: fallback is grounded in actual run data when a run exists ---
+  {
+    const res = await vm.runInContext(`(async()=>{
+      try{localStorage.setItem('8086_wkey','test-key');}catch(e){}
+      clearTutorCache();clearTutorChat();
+      fetch=function(){return Promise.resolve({text:function(){return Promise.resolve('{"result":"nope"}');},json:function(){return Promise.resolve({result:'nope'});}});};
+      getEditorValue=function(){return 'MOV AX, 5\\nADD AX, 3\\nHLT';};
+      const f0={ZF:0,CF:0,SF:0,OF:0,PF:0,DF:0};
+      const mk=(raw,srcLine,before,after,chg)=>({inst:{raw:raw,srcLine:srcLine},changedRegs:chg,beforeRegs:before,afterRegs:after,changedFlags:[],beforeFlags:f0,afterFlags:f0,output:''});
+      // Sparse array on purpose: null slots must be tolerated. totalExecuted
+      // drives the true step count now that records are capped.
+      stepRecords=[null,mk('MOV AX, 5',0,{AX:0,IP:0},{AX:5,IP:1},['AX','IP']),mk('ADD AX, 3',1,{AX:5,IP:1},{AX:8,IP:2},['AX','IP']),mk('HLT',2,{AX:8,IP:2},{AX:8,IP:3},['IP'])];
+      totalExecuted=3;
+      await tutorProgramExplain();
+      const threadEl5=document.getElementById('tutor-thread');
+      const html=threadEl5.children.map(function(c){return c.innerHTML||'';}).join('');
+      fetch=undefined;
+      try{delete globalThis.getEditorValue;}catch(e){}
+      try{localStorage.removeItem('8086_wkey');}catch(e){}
+      return {html};
+    })()`, sandbox);
+    check('run-grounded fallback reports the run', res.html.indexOf('The run completed') !== -1, JSON.stringify(res.html.slice(0, 200)));
+    check('run-grounded fallback shows real values', res.html.indexOf('0008h') !== -1 && res.html.indexOf('0005h') !== -1, JSON.stringify(res.html.slice(0, 200)));
+    check('run-grounded fallback notes the halt', res.html.indexOf('It ended by halting with') !== -1);
+    check('run-grounded fallback has no inventory lead', res.html.indexOf('executable instruction') === -1);
+  }
+
+  // --- Test 30: non-JSON endpoint body is diagnosed, not cryptic ---
+  {
+    const res = await vm.runInContext(`(async()=>{
+      const out={};
+      try{
+        await readAiEnvelope({text:function(){return Promise.resolve('<html><body>404</body></html>');}});
+        out.htmlOk=false;
+      }catch(e){ out.htmlOk=/did not return JSON/.test(e.message||'') && /<html>/.test(e.message||''); }
+      try{
+        const good=await readAiEnvelope({text:function(){return Promise.resolve('{"result":{"what":"x"}}');}});
+        out.jsonOk=good && good.data && good.data.result && good.data.result.what==='x';
+      }catch(e){ out.jsonOk=false; }
+      return out;
+    })()`, sandbox);
+    check('HTML body diagnosed as endpoint issue', res.htmlOk === true, JSON.stringify(res));
+    check('valid envelope still parses', res.jsonOk === true);
+  }
+
+  // --- Test 31: fallback carries the raw reply for diagnosis ---
+  {
+    const res = await vm.runInContext(`(async()=>{
+      try{localStorage.setItem('8086_wkey','test-key');}catch(e){}
+      clearTutorCache();clearTutorChat();
+      const replyBody4=JSON.stringify({result:'{oops {{{ not json'});
+      fetch=function(){return Promise.resolve({text:function(){return Promise.resolve(replyBody4);},json:function(){return Promise.resolve({result:'{oops {{{ not json'});}});};
+      getEditorValue=function(){return 'MOV AX, 1';};
+      await tutorProgramExplain();
+      const threadEl4=document.getElementById('tutor-thread');
+      const html=threadEl4.children.map(function(c){return c.innerHTML||'';}).join('');
+      fetch=undefined;
+      try{delete globalThis.getEditorValue;}catch(e){}
+      try{localStorage.removeItem('8086_wkey');}catch(e){}
+      return {hasDetails:html.indexOf('explain-raw')!==-1, hasRaw:html.indexOf('oops')!==-1};
+    })()`, sandbox);
+    check('fallback shows raw-reply viewer', res.hasDetails === true);
+    check('raw reply text included', res.hasRaw === true);
+  }
+
+  // --- Test 32: emu8086 example files run verbatim (name header, # directives, INT 16h) ---
+  {
+    const res = await vm.runInContext(`(async()=>{
+      // The classic emu8086 "hi-world" structure: name header, # directive,
+      // VGA memory writes, a color loop, INT 16h key wait, then ret.
+      const src=['name "hi-world"','#make_COM#','','org 100h','','mov ax, 0b800h','mov ds, ax','',"mov [02h], 'H'","mov [04h], 'e'",'','mov cx, 2','mov di, 03h','c:  mov [di], 11101100b','    add di, 2','    loop c','','mov ah, 0','int 16h','','ret'].join('\\n');
+      let err=null;
+      try{assemble(src);}catch(e){err=e.message;}
+      getInput=function(){return 'x';};
+      halted=false;
+      let steps=0,runErr=null;
+      try{
+        while(!halted&&steps<200){
+          const inst=instAtIP();
+          if(!inst){halted=true;break;}
+          regs.IP=u16(regs.IP+1);
+          await execOne(inst);
+          steps++;
+        }
+      }catch(e2){runErr=e2.message;}
+      getInput=undefined;
+      const base=segLinear('DS',0);
+      const h=rd8(base+2), eChar=rd8(base+4), attr1=rd8(base+3), attr2=rd8(base+5), al=regs.AX&0xFF;
+      return {err,runErr,h,eChar,attr1,attr2,al,steps,halted};
+    })()`, sandbox);
+    check('emu8086 name/# header lines are skipped', res.err === null, JSON.stringify(res));
+    check('emu8086 hi-world writes chars to VGA memory', res.h === 72 && res.eChar === 101, JSON.stringify(res));
+    check('emu8086 color loop writes attributes', res.attr1 === 0xEC && res.attr2 === 0xEC, JSON.stringify(res));
+    check('INT 16h waits for a key and returns it in AL', res.al === 120, JSON.stringify(res));
+    check('emu8086 hi-world halts cleanly at ret', res.halted === true && res.runErr === null, JSON.stringify(res));
+  }
+
+  // --- Test 33: editor linter is quote-aware (mov [0ch], ',' is 2 operands) ---
+  {
+    const html = fs.readFileSync(path.join(ROOT, 'emulator.html'), 'utf8');
+    const grab = (name) => {
+      const start = html.indexOf('function ' + name);
+      let i = html.indexOf('{', start), depth = 0, end = -1;
+      for (let j = i; j < html.length; j++) {
+        if (html[j] === '{') depth++;
+        else if (html[j] === '}') { depth--; if (depth === 0) { end = j + 1; break; } }
+      }
+      return html.slice(start, end);
+    };
+    const validate = vm.runInContext('(function(){' + grab('validateAssemblySyntax') + '\n' + grab('mergeRuleBasedEditorIssues') + '\nreturn validateAssemblySyntax;})()', sandbox);
+    const errsComma = validate("mov [0ch], ','");
+    const errsMissing = validate('mov ax');
+    const errsValid = validate('mov ax, 5');
+    check('linter accepts char literal containing a comma', errsComma.filter(e => e.severity === 'error').length === 0, JSON.stringify(errsComma));
+    check('linter still flags a missing operand', errsMissing.some(e => e.severity === 'error' && /found 1/.test(e.message)), JSON.stringify(errsMissing));
+    check('linter stays clean for valid lines', errsValid.filter(e => e.severity === 'error').length === 0, JSON.stringify(errsValid));
+  }
+
+  // --- Test 34: VGA screen paints inline (in Output) while the program waits for a key ---
+  {
+    const res = await vm.runInContext(`(async()=>{
+      getEditorValue=function(){return 'org 100h\\nmov ax, 0b800h\\nmov ds, ax\\nmov [02h], 48h\\nmov ah, 0\\nint 16h\\nret';};
+      let resolveInput=null;
+      getInput=function(){return new Promise(function(r){resolveInput=r;});};
+      const p=runFull();
+      await new Promise(function(r){setTimeout(r,200);});
+      const vgaShown=document.getElementById('vga-wrap').style.display==='';
+      const outActive=document.getElementById('out-output').hasAttribute('hidden')===false;
+      resolveInput('x');
+      await p;
+      getInput=undefined;
+      try{delete globalThis.getEditorValue;}catch(e){}
+      return {vgaShown, outActive};
+    })()`, sandbox);
+    check('screen renders while program waits for a key', res.vgaShown === true && res.outActive === true, JSON.stringify(res));
+  }
+
+  // --- Test 35: VGA background color uses full 4-bit high nibble (yellow, not brown) ---
+  {
+    const res = await vm.runInContext(`(async()=>{
+      vgaTouched=false;
+      renderVgaScreen._switched=false;
+      const src=['org 100h','mov ax, 0b800h','mov ds, ax','mov [02h], "H"','mov [03h], 11101100b','ret'].join('\\n');
+      let err=null;
+      try{assemble(src);}catch(e){err=e.message;}
+      halted=false;
+      let steps=0,runErr=null;
+      try{
+        while(!halted&&steps<200){
+          const inst=instAtIP();
+          if(!inst){halted=true;break;}
+          regs.IP=u16(regs.IP+1);
+          await execOne(inst);
+          steps++;
+        }
+      }catch(e2){runErr=e2.message;}
+      renderVgaScreen();
+      const el=document.getElementById('vga-screen');
+      const html=el ? el.innerHTML : '';
+      return {err,runErr,html};
+    })()`, sandbox);
+    // attr 0xEC: fg = low nibble 0xC = light red (#ff5555); bg = high nibble 0xE = yellow (#ffff55).
+    // The old & 0x07 mask stripped bit 3, turning yellow (14) into brown (6 = #aa5500).
+    check('VGA background is yellow (#ffff55), not brown', res.html.includes('#ffff55'), 'html=' + res.html.substring(0,200));
+    check('VGA foreground is light red (#ff5555)', res.html.includes('#ff5555'), 'html=' + res.html.substring(0,200));
+  }
+
+  // --- Test 36: multi-key rotation on 429 ---
+  {
+    const res = await vm.runInContext(`(async()=>{
+      // Set up two keys: first one returns 429, second returns success.
+      localStorage.setItem('8086_wkey','https://primary.example.com, https://backup.example.com');
+      _resetKeyRotation();
+      let callCount=0;
+      fetch=function(url){
+        callCount++;
+        if(url.indexOf('primary')!==-1){
+          return Promise.resolve({status:429,text:function(){return Promise.resolve('');},json:function(){return Promise.resolve({});}});
+        }
+        return Promise.resolve({status:200,text:function(){return Promise.resolve(JSON.stringify({result:'backup-reply'}));},json:function(){return Promise.resolve({result:'backup-reply'});}});
+      };
+      clearTutorCache();
+      getEditorValue=function(){return 'MOV AX, 5\\nHLT';};
+      await sendTutorMessage('What does MOV do?');
+      fetch=undefined;
+      try{delete globalThis.getEditorValue;}catch(e){}
+      localStorage.removeItem('8086_wkey');
+      return {callCount};
+    })()`, sandbox);
+    // Expect 2 calls: primary (429) then backup (200).
+    check('key rotates to backup on 429', res.callCount === 2, 'callCount=' + res.callCount);
+  }
+
+  // --- Test 37: multi-provider adapter (Cloudflare + Groq mix) ---
+  {
+    const res = await vm.runInContext(`(async()=>{
+      // Mix a Cloudflare key and a Groq key.
+      localStorage.setItem('8086_wkey','https://primary.workers.dev, gsk_TESTKEY00000000000000000000000000000000');
+      _resetKeyRotation();
+      let calls=[];
+      fetch=function(url){
+        calls.push(url);
+        // Cloudflare primary returns 429, forcing rotation to Groq.
+        if(url.indexOf('workers.dev')!==-1){
+          return Promise.resolve({status:429,text:function(){return Promise.resolve('');},json:function(){return Promise.resolve({});}});
+        }
+        // Groq backup returns OpenAI-style response.
+        return Promise.resolve({status:200,text:function(){return Promise.resolve(JSON.stringify({choices:[{message:{content:'groq-answer'}}]}));},json:function(){return Promise.resolve({choices:[{message:{content:'groq-answer'}}]});}});
+      };
+      clearTutorCache();
+      getEditorValue=function(){return 'MOV AX, 5\\nHLT';};
+      await sendTutorMessage('What does MOV do?');
+      fetch=undefined;
+      try{delete globalThis.getEditorValue;}catch(e){}
+      localStorage.removeItem('8086_wkey');
+      return {calls, reply:tutorHistory.length>0?tutorHistory[tutorHistory.length-1].text:''};
+    })()`, sandbox);
+    check('rotates from Cloudflare to Groq key', res.calls.length===2 && res.calls[0].indexOf('workers.dev')!==-1 && res.calls[1].indexOf('groq.com')!==-1, JSON.stringify(res.calls));
+    check('extracts Groq OpenAI-style reply', res.reply.indexOf('groq-answer')!==-1, 'reply=' + res.reply);
+  }
+
   console.log(failures ? ('\n' + failures + ' FAILURE(S)') : '\nALL PASS');
   process.exit(failures ? 1 : 0);
-})().catch((e) => { console.error('HARNESS ERROR', e); process.exit(2); });
+})().catch((e) => { console.error('HARNESS ERROR', e); process.exit(2); });

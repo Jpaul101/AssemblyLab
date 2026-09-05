@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Assembly Lab - All Quizzes</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link rel="stylesheet" href="css/dashboard.css">
+    <link rel="stylesheet" href="css/shared-sidebar.css">
+    <link rel="stylesheet" href="css/loading.css">
+    <link rel="stylesheet" href="css/student-quiz-dashboard.css">
+    <link rel="stylesheet" href="css/student-quiz.css">
+</head>
+<body class="dashboard student-theme quiz-page" data-role="student">
+    <div class="student-app emulator-app sidebar-collapsed">
+        <div id="sharedSidebarMount" data-active-page="quiz" style="display: contents;"></div>
+
+        <main class="student-main dashboard-main dashboard-v2 allquizzes-main">
+            <a class="back-link" href="studentQuiz.html"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Back to Quiz Center</a>
+
+            <section class="lib-head reveal delay-1">
+                <div><p class="panel-kicker">Library</p><h1>All quizzes</h1></div>
+                <p class="dashboard-subtitle">Every published assessment, in one place. Pick one up where you left off.</p>
+            </section>
+
+            <section class="lib-toolbar reveal delay-2" aria-label="Quiz library controls">
+                <div class="lib-search">
+                    <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                    <input id="libSearch" type="search" name="all-quiz-search" placeholder="Search quizzes…" aria-label="Search all quizzes" autocomplete="off">
+                </div>
+                <button id="libRefresh" class="ghost-btn" type="button" title="Reload all quizzes" aria-label="Reload all quizzes"><i class="fa-solid fa-rotate" aria-hidden="true"></i><span>Refresh</span></button>
+            </section>
+
+            <p class="lib-count" id="allQuizCount" aria-live="polite">Loading quizzes…</p>
+
+            <div id="allQuizGrid" class="quiz-grid">
+                <p class="loading-note">Loading quizzes…</p>
+            </div>
+
+            <div id="allQuizEmpty" class="empty-state hidden">
+                <div class="empty-icon"><i class="fa-regular fa-folder-open" aria-hidden="true"></i></div>
+                <h3 id="allQuizEmptyTitle">No Quizzes Available</h3>
+                <p id="allQuizEmptyDesc">Your professors haven't published any quizzes yet. Check back later.</p>
+                <button id="libClear" class="clear-btn hidden" type="button">Clear search</button>
+            </div>
+
+            <div id="toastContainer" aria-live="polite"></div>
+        </main>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.29.0/dist/umd/supabase.min.js"></script>
+    <script src="supabase-config.js"></script>
+    <script src="js/shared-sidebar.js"></script>
+    <script src="js/dashboard.js"></script>
+    <script src="js/scroll-anim.js"></script>
+    <script src="js/quiz-cards.js"></script>
+    <script>
+        // Apply saved dashboard theme immediately; default to following system.
+        (function () {
+            try {
+                var saved = null;
+                try { saved = localStorage.getItem('dashboardTheme'); } catch (e) { saved = null; }
+                var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+                document.body.classList.toggle('dark-mode', saved === 'dark' || ((saved === null || saved === 'system') && prefersDark));
+            } catch (e) { /* ignore */ }
+        })();
+
+        // ── Full quiz library: same card system as the hub ──
+        // Card markup, accuracy bar, and name derivation come from the shared
+        // js/quiz-cards.js module (also used by studentQuiz.html).
+        (function () {
+            var grid = document.getElementById('allQuizGrid');
+            var searchInput = document.getElementById('libSearch');
+            var countEl = document.getElementById('allQuizCount');
+            var emptyState = document.getElementById('allQuizEmpty');
+            var emptyTitle = document.getElementById('allQuizEmptyTitle');
+            var emptyDesc = document.getElementById('allQuizEmptyDesc');
+            var clearBtn = document.getElementById('libClear');
+            var refreshBtn = document.getElementById('libRefresh');
+
+            var allQuizzes = [];
+            var accByQuiz = {};
+            var cleanName = window.QuizCards.cleanName;
+            var nameFromEmail = window.QuizCards.nameFromEmail;
+
+            function toast(message) {
+                var box = document.getElementById('toastContainer');
+                if (!box) return;
+                var el = document.createElement('div');
+                el.className = 'toast';
+                el.textContent = String(message);
+                box.appendChild(el);
+                setTimeout(function () {
+                    el.style.opacity = '0';
+                    setTimeout(function () { try { box.removeChild(el); } catch (e) {} }, 300);
+                }, 2600);
+            }
+
+            async function loadQuizzes() {
+                var res = await window.supabase
+                    .from('quizzes')
+                    .select('id, title, description, type, difficulty, "durationMinutes", questions, share_code, dueAt, publishDueAt, createdByName, createdByEmail')
+                    .eq('status', 'published')
+                    .order('createdAt', { ascending: false })
+                    .limit(100);
+                if (res.error) throw res.error;
+                var now = Date.now();
+                allQuizzes = (res.data || []).filter(function (row) {
+                    var dueRaw = row.dueAt || row.publishDueAt || null;
+                    var dueMs = dueRaw ? new Date(dueRaw).getTime() : null;
+                    return dueMs == null || Number.isNaN(dueMs) || dueMs > now;
+                }).map(function (row) {
+                    return {
+                        id: row.id,
+                        title: row.title || 'Untitled Quiz',
+                        questions: Array.isArray(row.questions) ? row.questions.length : 0,
+                        shareCode: row.share_code || '',
+                        author: cleanName(row.createdByName) || nameFromEmail(row.createdByEmail) || ''
+                    };
+                });
+            }
+
+            async function loadAccuracies(user) {
+                try {
+                    var q = window.supabase
+                        .from('quiz_attempts')
+                        .select('quizId, percent, submittedAt, finished_at')
+                        .limit(200);
+                    q = user.email
+                        ? q.or('user_id.eq.' + user.id + ',userEmail.eq.' + user.email)
+                        : q.eq('user_id', user.id);
+                    var res = await q;
+                    if (res.error || !res.data) return;
+                    var latest = {};
+                    res.data.forEach(function (a) {
+                        var key = String(a.quizId || '');
+                        if (!key) return;
+                        var raw = a.submittedAt || a.finished_at || null;
+                        var t = raw ? new Date(raw).getTime() : 0;
+                        if (isNaN(t)) t = 0;
+                        if (!latest[key] || t > latest[key].t) latest[key] = { t: t, p: a.percent };
+                    });
+                    Object.keys(latest).forEach(function (key) {
+                        var p = latest[key].p;
+                        if (typeof p === 'number' && p != null) {
+                            accByQuiz[key] = Math.max(0, Math.min(100, Math.round(p)));
+                        }
+                    });
+                } catch (e) { /* accuracy stays empty */ }
+            }
+
+            function cardHtml(q, i) {
+                var acc = Object.prototype.hasOwnProperty.call(accByQuiz, q.id) ? accByQuiz[q.id] : null;
+                return window.QuizCards.card(q, i, acc);
+            }
+
+            function render() {
+                var search = (searchInput.value || '').toLowerCase();
+                var filtered = allQuizzes.filter(function (q) {
+                    return q.title.toLowerCase().includes(search);
+                });
+
+                if (countEl) {
+                    countEl.textContent = filtered.length + ' of ' + allQuizzes.length + ' ' + (allQuizzes.length === 1 ? 'quiz' : 'quizzes');
+                }
+
+                if (!filtered.length) {
+                    grid.innerHTML = '';
+                    emptyState.classList.remove('hidden');
+                    if (search) {
+                        emptyTitle.textContent = 'No Matching Quizzes';
+                        emptyDesc.textContent = 'No quizzes match your search. Try a different search term.';
+                        clearBtn.classList.remove('hidden');
+                    } else {
+                        emptyTitle.textContent = 'No Quizzes Available';
+                        emptyDesc.textContent = "Your professors haven't published any quizzes yet. Check back later.";
+                        clearBtn.classList.add('hidden');
+                    }
+                    return;
+                }
+
+                emptyState.classList.add('hidden');
+                grid.innerHTML = filtered.map(cardHtml).join('');
+
+                window.QuizCards.bindCards(grid);
+
+                requestAnimationFrame(function () {
+                    requestAnimationFrame(function () {
+                        document.body.classList.add('quiz-page-ready');
+                    });
+                });
+            }
+
+            async function refresh() {
+                try {
+                    await loadQuizzes();
+                    render();
+                } catch (e) {
+                    console.warn('Unable to reload quizzes:', e);
+                    toast('Unable to reload quizzes right now.');
+                }
+            }
+
+            searchInput.addEventListener('input', render);
+            clearBtn.addEventListener('click', function () { searchInput.value = ''; render(); });
+            refreshBtn.addEventListener('click', refresh);
+
+            (async function init() {
+                try {
+                    if (!window.supabase) {
+                        grid.innerHTML = '';
+                        emptyTitle.textContent = 'Unable to Connect';
+                        emptyDesc.textContent = 'Please refresh the page and try again.';
+                        emptyState.classList.remove('hidden');
+                        if (countEl) countEl.textContent = '';
+                        return;
+                    }
+                    var sess = await window.supabase.auth.getSession();
+                    var user = sess.data && sess.data.session && sess.data.session.user;
+                    if (!user) {
+                        window.location.href = 'login.html';
+                        return;
+                    }
+                    await loadQuizzes();
+                    await loadAccuracies(user);
+                    render();
+                } catch (e) {
+                    console.warn('Unable to load quiz library:', e);
+                    grid.innerHTML = '';
+                    emptyTitle.textContent = 'Unable to Load Quizzes';
+                    emptyDesc.textContent = 'Please check your connection and press Refresh.';
+                    emptyState.classList.remove('hidden');
+                    if (countEl) countEl.textContent = '';
+                }
+            })();
+        })();
+    </script>
+</body>
+</html>

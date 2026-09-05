@@ -177,7 +177,7 @@
     overlay.innerHTML = ""
       + "<div class='join-loading-card' role='status' aria-live='polite'>"
       + "<span class='join-loading-spinner' aria-hidden='true'></span>"
-      + "<span id='joinLoadingText' class='join-loading-text'>Joining quiz...</span>"
+      + "<span id='joinLoadingText' class='join-loading-text'>Joining quiz…</span>"
       + "</div>";
 
     document.body.appendChild(overlay);
@@ -755,7 +755,7 @@
     state.answers[question.id] = value;
     // show quick saving feedback
     try {
-      setAutoSaveFeedback('Saving...', 'neutral');
+      setAutoSaveFeedback('Saving…', 'neutral');
       saveDraftToStorage();
       setAutoSaveFeedback('Saved', 'success');
     } catch (e) {
@@ -835,9 +835,9 @@
 
     if (usesTextAnswer) {
       if (question.type === "code-snippet") {
-        elements.shortAnswerInput.placeholder = "Type your answer based on the code snippet...";
+        elements.shortAnswerInput.placeholder = "Type your answer based on the code snippet…";
       } else {
-        elements.shortAnswerInput.placeholder = "Type your answer here...";
+        elements.shortAnswerInput.placeholder = "Type your answer here…";
       }
       elements.shortAnswerInput.value = String(state.answers[question.id] || "");
       elements.shortAnswerInput.oninput = function () {
@@ -1190,7 +1190,7 @@
     state.submitting = true;
     elements.submitBtn.disabled = true;
     elements.submitBtn.classList.add("opacity-60", "cursor-not-allowed");
-    elements.submitBtn.textContent = "Submitting...";
+    elements.submitBtn.textContent = "Submitting…";
 
     try {
       const result = calculateSubmissionResult();
@@ -1381,10 +1381,10 @@
     }
 
     if (Number(percent) >= 75) {
-      return { label: percent + "% (Pass)", className: "pass" };
+      return { label: percent + "% • Passed", className: "pass" };
     }
 
-    return { label: percent + "% (Needs Improvement)", className: "fail" };
+    return { label: percent + "% • Needs Work", className: "fail" };
   }
 
   function renderPastAttempts(items, append) {
@@ -1413,29 +1413,31 @@
       const scoreLabel = attempt.autoGradablePoints > 0
         ? (attempt.earnedPoints + "/" + attempt.autoGradablePoints)
         : "Manual grading";
-      const authorText = String(
-        cleanAuthorName(attempt.quizAuthorName)
-        || cleanAuthorName(attempt.createdByName)
-        || cleanAuthorName(attempt.teacherName)
-        || deriveNameFromEmail(attempt.quizAuthorEmail)
-        || deriveNameFromEmail(attempt.createdByEmail)
-        || deriveNameFromEmail(attempt.teacherEmail)
-        || "Unknown Teacher"
-      );
+      var isPending = attempt.status === "pending_review" || typeof attempt.percent !== "number" || attempt.percent == null;
+      var passed = !isPending && Number(attempt.percent) >= 75;
+      var rowIcon = isPending ? "fa-hourglass-half" : (passed ? "fa-circle-check" : "fa-rotate-right");
+      var subBits = [formatAttemptDate(attempt.submittedAt)];
+      if (attempt.totalQuestions != null) {
+        subBits.push(attempt.totalQuestions + (Number(attempt.totalQuestions) === 1 ? " Question" : " Questions"));
+      }
+      if (attempt.durationSeconds) {
+        var durMin = Math.round(attempt.durationSeconds / 60);
+        if (durMin >= 1) {
+          subBits.push(durMin + (durMin === 1 ? " Min" : " Mins"));
+        }
+      }
 
       return ""
         + "<article class='result-item' data-idx='" + idx + "'>"
-        + "<div class='result-row'>"
+        + "<div class='result-ic " + escHtml(badge.className) + "' aria-hidden='true'><i class='fa-solid " + rowIcon + "'></i></div>"
         + "<div class='result-main'>"
         + "<h4>" + escHtml(attempt.quizTitle || "Untitled Quiz") + "</h4>"
-        + "<p>Author: " + escHtml(authorText) + "</p>"
-        + "<p>Score: " + escHtml(scoreLabel) + " • Submitted: " + escHtml(formatAttemptDate(attempt.submittedAt)) + "</p>"
+        + "<p>" + escHtml(subBits.join(" • ")) + "</p>"
         + "</div>"
         + "<div class='result-meta'><span class='grade-chip " + escHtml(badge.className) + "'>" + escHtml(badge.label) + "</span></div>"
-        + "</div>"
         + "<div class='result-details' aria-hidden='true'>"
-        + "<div class='text-sm text-slate-500 mt-3'>Duration: " + (attempt.durationSeconds ? (Math.round(attempt.durationSeconds/60) + ' min') : '—') + " • Questions: " + escHtml(attempt.totalQuestions || '—') + "</div>"
-        + "<div class='mt-3 text-sm text-slate-700'>" + (attempt.studentNote ? ('Note: ' + escHtml(attempt.studentNote)) : '') + "</div>"
+        + "<p>Score: " + escHtml(scoreLabel) + "</p>"
+        + (attempt.studentNote ? "<p>Note: " + escHtml(attempt.studentNote) + "</p>" : "")
         + "</div>"
         + "</article>";
     }).join("");
@@ -1445,6 +1447,8 @@
     } else {
       elements.pastResultsList.innerHTML = html;
     }
+
+    try { if (typeof window.__syncHubStats === 'function') window.__syncHubStats(); } catch (e) {}
 
     // Wire expand interaction without replacing nodes (avoids visual stutter)
     const articles = elements.pastResultsList.querySelectorAll('.result-item');
@@ -1457,6 +1461,7 @@
         const details = art.querySelector('.result-details');
         if (!details) return;
         const open = details.classList.toggle('open');
+        art.classList.toggle('open', open);
         details.setAttribute('aria-hidden', open ? 'false' : 'true');
       });
     });
@@ -1843,8 +1848,8 @@
       return;
     }
 
-    setJoinLoading(true, "Checking quiz code...");
-    showJoinFeedback("Checking code...", "neutral");
+    setJoinLoading(true, "Checking quiz code…");
+    showJoinFeedback("Checking code…", "neutral");
 
     try {
       // Teachers publish quizzes with a share_code; join directly by code.
@@ -1896,7 +1901,7 @@
       return;
     }
 
-    setJoinLoading(true, "Opening invite link...");
+    setJoinLoading(true, "Opening invite link…");
     try {
       const quiz = await fetchQuizById(quizId, { kind: "direct" });
       if (!quiz) {
@@ -1963,7 +1968,7 @@
     }
 
     state.lastJoinPopupKey = "";
-    setJoinLoading(true, "Opening invite link...");
+    setJoinLoading(true, "Opening invite link…");
     const parsed = parseLink(rawLink);
     if (!parsed) {
       notifyJoinFailure("Please paste a valid invite link.");
@@ -2201,7 +2206,13 @@
     leaveQuiz: leaveQuiz,
     saveDraft: saveDraftToStorage,
     joinUsingCode: joinUsingCode,
-    joinUsingLink: joinUsingLink
+    joinUsingLink: joinUsingLink,
+    goToQuestion: function (index) {
+      if (!state.currentQuiz || !state.currentQuiz.questions.length) return;
+      var i = Math.max(0, Math.min(Number(index) || 0, state.currentQuiz.questions.length - 1));
+      state.currentQuestionIndex = i;
+      renderCurrentQuestion();
+    }
   };
 
   initialize();

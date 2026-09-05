@@ -1,54 +1,67 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title>8086 Assembly Emulator</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/codemirror.min.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/theme/eclipse.min.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/addon/edit/matchbrackets.min.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/addon/lint/lint.min.css">
 <link rel="stylesheet" href="css/dashboard.css">
 <style>
-  /* CSS Variables for easy color management */
+  /* Design tokens: one set drives both themes (dark remaps values below).
+     Surfaces stay flat — no gradient washes — so panels read as one calm
+     workspace instead of competing decorations. */
   :root {
     --brand-purple: #2563eb;
-    --bg-main: #f8fafc;
+    --accent-soft: rgba(37, 99, 235, 0.10);
+    --bg-main: #f1f5f9;
     --bg-surface: #ffffff;
+    --panel-soft: #f8fafc;
     --panel-border: #dbe3ef;
+    --text-main: #0f172a;
     --text-dark: #0f172a;
     --text-muted: #64748b;
+    --success: #16a34a;
+    --warning: #d97706;
+    --danger: #dc2626;
+    --mono: 'JetBrains Mono', 'Consolas', monospace;
     --syntax-inst: #2563eb;
     --syntax-hex: #d97706;
     --syntax-comment: #9ca3af;
   }
 
   body.dark-mode {
-    --bg-main: #1a1c1f;
-    --bg-surface: #232629;
+    --brand-purple: #60a5fa;
+    --accent-soft: rgba(96, 165, 250, 0.14);
+    --bg-main: #16181b;
+    --bg-surface: #1f2225;
+    --panel-soft: #24272b;
     --panel-border: #36393e;
+    --text-main: #e5e6e8;
     --text-dark: #e5e6e8;
     --text-muted: #9aa1a8;
+    --success: #4ade80;
+    --warning: #fbbf24;
+    --danger: #f87171;
     --syntax-inst: #60a5fa;
-    --syntax-hex: #fbbf24;
-    --syntax-comment: #6b7280;
-    background:
-      radial-gradient(circle at 10% 10%, rgba(37, 99, 235, 0.22), transparent 34%),
-      radial-gradient(circle at 90% 6%, rgba(245, 158, 11, 0.2), transparent 30%),
-      #1a1c1f;
+    --syntax-hex: #f59e0b;
+    --syntax-comment: #94a3b8;
+    background: #16181b;
     color: var(--text-dark);
   }
 
   * { box-sizing: border-box; }
-  
-  body { 
-    margin: 0; 
-    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
-    background:
-      radial-gradient(circle at 10% 10%, rgba(37, 99, 235, 0.16), transparent 34%),
-      radial-gradient(circle at 90% 6%, rgba(249, 115, 22, 0.12), transparent 28%),
-      linear-gradient(150deg, #f8fafc, #f1f5f9 40%, #ffffff 100%);
+
+  body {
+    margin: 0;
+    font-family: 'Inter', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background: var(--bg-main);
     color: var(--text-dark);
     min-height: 100vh;
     height: 100vh;
@@ -302,11 +315,11 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    transition: all 0.2s ease;
+    transition: background-color 0.15s ease, color 0.15s ease;
   }
 
   .sidebar-toggle-btn:hover {
-    background: rgba(99, 102, 241, 0.08);
+    background: var(--accent-soft);
     color: var(--brand-purple);
   }
 
@@ -414,27 +427,10 @@
     animation-delay: 0.36s;
   }
 
-body.dark-mode {
-  --bg-main: #1a1c1f;
-  --bg-surface: #232629;
-  --panel-border: #36393e;
-  --text-dark: #e5e6e8;
-  --text-muted: #9aa1a8;
-  --brand-purple: #60a5fa;
-  --syntax-inst: #60a5fa;
-  --syntax-hex: #f59e0b;
-  --syntax-comment: #94a3b8;
-  background:
-    #1a1c1f,
-    radial-gradient(circle at 10% 10%, rgba(37, 99, 235, 0.22), transparent 34%),
-    radial-gradient(circle at 90% 6%, rgba(245, 158, 11, 0.2), transparent 30%),
-    #1a1c1f;
-}
-
   /* Main Layout */
   .layout {
     display: grid;
-    grid-template-columns: 1fr 2fr 1fr;
+    grid-template-columns: 300px minmax(0, 1fr) 340px;
     flex-grow: 1;
     min-height: 0;
     overflow: hidden;
@@ -444,8 +440,10 @@ body.dark-mode {
 
   /* Collapsible side panels: rails shrink to an icon strip while the editor
      flex-fills. State classes are toggled by toggleEmuPanel() in JS. */
+  /* One icon-button language for panel tools and collapse rails. */
   .panel-tools { display: inline-flex; gap: 6px; }
-  .tool-btn {
+  .tool-btn,
+  .rail-expand {
     width: 30px;
     height: 30px;
     display: inline-grid;
@@ -456,29 +454,23 @@ body.dark-mode {
     color: var(--text-muted);
     font-size: 13px;
     cursor: pointer;
-    transition: color 0.18s ease, border-color 0.18s ease, opacity 0.18s ease;
+    transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
   }
-  .tool-btn:hover { color: var(--brand-purple); border-color: var(--brand-purple); }
-  .tool-btn:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
+  .tool-btn:hover, .rail-expand:hover {
+    color: var(--brand-purple);
+    border-color: var(--brand-purple);
+    background: var(--accent-soft);
+  }
+  .tool-btn:focus-visible, .rail-expand:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
   .tool-btn[aria-pressed="false"] { opacity: 0.45; }
   .rail-expand {
     display: none;
     width: 32px;
     height: 32px;
-    place-items: center;
-    border: 1px solid var(--panel-border);
-    border-radius: 8px;
-    background: transparent;
-    color: var(--text-muted);
-    font-size: 13px;
-    cursor: pointer;
-    transition: color 0.18s ease, border-color 0.18s ease;
   }
-  .rail-expand:hover { color: var(--brand-purple); border-color: var(--brand-purple); }
-  .rail-expand:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
-  .layout.hide-left { grid-template-columns: 44px minmax(0, 2fr) minmax(0, 1fr); }
-  .layout.hide-right { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) 44px; }
-  .layout.hide-left.hide-right { grid-template-columns: 44px minmax(0, 2fr) 44px; }
+  .layout.hide-left { grid-template-columns: 44px minmax(0, 1fr) 340px; }
+  .layout.hide-right { grid-template-columns: 300px minmax(0, 1fr) 44px; }
+  .layout.hide-left.hide-right { grid-template-columns: 44px minmax(0, 1fr) 44px; }
   /* Rail collapsing is desktop/tablet only — phones use the bottom tab bar,
      where hiding content would strand the active view. */
   @media (min-width: 769px) {
@@ -486,7 +478,6 @@ body.dark-mode {
     .layout.hide-left > .panel-cpu .panel-body { display: none; }
     .layout.hide-left > .panel-cpu { align-items: center; justify-content: center; padding: 8px 0; }
     .layout.hide-left #rail-left { display: grid; }
-    .layout.hide-right > .panel-side .tabs,
     .layout.hide-right > .panel-side .right-content { display: none; }
     .layout.hide-right > .panel-side { align-items: center; justify-content: center; padding: 8px 0; }
     .layout.hide-right #rail-right { display: grid; }
@@ -520,7 +511,7 @@ body.dark-mode {
   .panel-body {
     flex: 1;
     overflow-y: auto;
-    padding: 15px;
+    padding: 12px;
   }
     /* Thin scrollbars everywhere (the old zero-width CPU scrollbar stranded
        content once the segment section was added). */
@@ -543,7 +534,7 @@ body.dark-mode {
 
   /* Register Sections */
   .reg-section {
-    margin-bottom: 20px;
+    margin-bottom: 14px;
   }
 
   .reg-section-title {
@@ -566,16 +557,17 @@ body.dark-mode {
     justify-content: space-between;
     align-items: center;
     padding: 8px;
-    background: rgba(148, 163, 184, 0.08);
+    background: transparent;
     border-radius: 8px;
     font-size: 12px;
-    font-family: monospace;
+    font-family: var(--mono);
     border-left: 3px solid transparent;
+    border-bottom: 1px solid color-mix(in srgb, var(--panel-border) 55%, transparent);
     transition: background-color 220ms ease, border-color 220ms ease, color 220ms ease;
   }
 
   .reg-row:hover {
-    background: rgba(148, 163, 184, 0.14);
+    background: rgba(148, 163, 184, 0.08);
     border-left-color: var(--brand-purple);
   }
 
@@ -587,7 +579,19 @@ body.dark-mode {
   .reg-val {
     color: var(--syntax-hex);
     font-weight: 600;
+    font-variant-numeric: tabular-nums;
   }
+
+  /* Changed-value highlight (toggled per step/step — previously unstyled). */
+  .reg-row.changed {
+    background: color-mix(in srgb, var(--brand-purple) 12%, transparent);
+    border-left-color: var(--brand-purple);
+  }
+  .flag-box.set {
+    border-color: var(--brand-purple);
+    background: color-mix(in srgb, var(--brand-purple) 12%, transparent);
+  }
+  .flag-box.set .flag-val { color: var(--brand-purple); }
 
   .reg-sub {
     color: var(--text-muted);
@@ -602,17 +606,17 @@ body.dark-mode {
   }
 
   .flag-box {
-    background: rgba(148, 163, 184, 0.08);
+    background: transparent;
     border: 1px solid var(--panel-border);
     border-radius: 8px;
     padding: 8px;
     text-align: center;
     cursor: pointer;
-    transition: all 0.2s ease;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
   }
 
   .flag-box:hover {
-    background: rgba(148, 163, 184, 0.14);
+    background: var(--accent-soft);
     border-color: var(--brand-purple);
   }
 
@@ -628,7 +632,11 @@ body.dark-mode {
     font-weight: 700;
     color: var(--syntax-hex);
     margin-top: 4px;
+    font-variant-numeric: tabular-nums;
   }
+
+  /* Tabular numerals wherever machine values render. */
+  .mem-table td, #ip-display, .statusbar, .step-num { font-variant-numeric: tabular-nums; }
 
   /* Memory View */
   .mem-empty {
@@ -638,7 +646,11 @@ body.dark-mode {
     font-size: 12px;
   }
 
-  /* Editor Panel */
+  /* Editor panel — same flat surface as every panel; the code itself
+     carries the emphasis, not a tinted backdrop. */
+  .panel-editor {
+    background: var(--bg-surface);
+  }
   .editor-wrap {
     display: flex;
     flex-direction: column;
@@ -647,33 +659,38 @@ body.dark-mode {
     padding: 10px;
   }
 
+  /* Wrapper is a pure flex container: CodeMirror itself carries the
+     border and fills all leftover column space, so no dead gap can sit
+     between the editor and the output below it. */
   #asm-editor {
-    flex: 1;
-    font-family: 'Consolas', monospace;
+    flex: 1 1 auto;
+    min-height: 220px;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    font-family: var(--mono);
     font-size: 13px;
     line-height: 1.6;
-    padding: 12px;
-    border: 1px solid var(--panel-border);
-    border-radius: 4px;
-    resize: none;
-    background: rgba(15, 23, 42, 0.04);
     color: var(--text-dark);
     margin-bottom: 10px;
-    transition: background-color 220ms ease, color 220ms ease, border-color 220ms ease;
   }
 
   /* CodeMirror editor overrides */
   .CodeMirror {
+    flex: 1;
     border: 1px solid var(--panel-border);
     border-radius: 8px;
     font-size: 13px;
-    font-family: 'Consolas', monospace;
-    background: rgba(15, 23, 42, 0.04) !important;
+    font-family: var(--mono);
+    background: var(--panel-soft) !important;
     color: var(--text-dark) !important;
     line-height: 1.6;
-    margin-bottom: 10px;
-    transition: background-color 220ms ease, color 220ms ease, border-color 220ms ease;
-    height: clamp(280px, 42vh, 560px) !important;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    height: auto !important;
+  }
+  .CodeMirror.CodeMirror-focused {
+    border-color: var(--brand-purple);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand-purple) 16%, transparent);
   }
 
   .CodeMirror-linenumber {
@@ -690,7 +707,7 @@ body.dark-mode {
   }
 
   body.dark-mode .CodeMirror {
-    background: rgb(35, 38, 41) !important;
+    background: #24272b !important;
     color: var(--text-dark) !important;
   }
 
@@ -836,9 +853,11 @@ body.dark-mode {
     color: #fde68a;
   }
 
-  /* Error console panel */
+  /* Error console panel. `flex: none` is load-bearing: without it the
+     flex-growing editor above squishes this panel shut, which is why
+     errors sometimes never became visible. Border appears with content. */
   .editor-errors {
-    border-top: 1px solid var(--panel-border);
+    flex: none;
     background: rgba(220, 38, 38, 0.05);
     max-height: 0;
     overflow: hidden;
@@ -848,7 +867,8 @@ body.dark-mode {
   }
 
   .editor-errors.show {
-    max-height: 100px;
+    max-height: 148px;
+    border-top: 1px solid var(--panel-border);
   }
 
   .error-header {
@@ -861,7 +881,10 @@ body.dark-mode {
     display: flex;
     align-items: center;
     gap: 6px;
+    flex: none;
   }
+
+  .editor-errors[data-tone="warn"] .error-header { color: var(--warning); }
 
   .error-header i {
     font-size: 12px;
@@ -870,36 +893,61 @@ body.dark-mode {
   .error-list {
     flex: 1;
     overflow-y: auto;
-    font-family: monospace;
+    font-family: var(--mono);
     font-size: 11px;
   }
 
   .error-item {
-    padding: 6px 12px;
-    border-bottom: 1px solid rgba(220, 38, 38, 0.2);
+    padding: 7px 12px 7px 10px;
+    border-bottom: 1px solid var(--panel-border);
+    border-left: 3px solid transparent;
     color: var(--text-dark);
     cursor: pointer;
-    transition: background 120ms ease;
+    transition: background-color 120ms ease;
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 8px;
   }
 
   .error-item:hover {
-    background: rgba(220, 38, 38, 0.1);
+    background: rgba(148, 163, 184, 0.10);
+  }
+
+  .error-item::before {
+    font-family: "Font Awesome 6 Free";
+    font-weight: 900;
+    font-size: 12px;
+    flex: none;
   }
 
   .error-item.error {
-    color: #dc2626;
-    font-weight: 600;
+    border-left-color: var(--danger);
+    background: rgba(220, 38, 38, 0.06);
+  }
+
+  .error-item.error::before {
+    content: "\f06a";
+    color: var(--danger);
   }
 
   .error-item.warning {
-    color: #f59e0b;
+    border-left-color: var(--warning);
+    background: rgba(217, 119, 6, 0.06);
+  }
+
+  .error-item.warning::before {
+    content: "\f071";
+    color: var(--warning);
   }
 
   .error-item.info {
-    color: #3b82f6;
+    border-left-color: var(--brand-purple);
+  }
+
+  .error-item.info::before {
+    content: "\f05a";
+    color: var(--brand-purple);
   }
 
   .error-msg {
@@ -937,12 +985,21 @@ body.dark-mode {
 
   .error-text {
     min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   .error-line {
-    opacity: 0.7;
+    flex: none;
     font-size: 10px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-muted);
+    background: var(--accent-soft);
+    border: 1px solid var(--panel-border);
+    border-radius: 999px;
+    padding: 2px 8px;
     margin-left: 12px;
+    white-space: nowrap;
   }
 
   body.dark-mode .editor-errors {
@@ -970,6 +1027,8 @@ body.dark-mode {
 
   .btn-row {
     display: flex;
+    flex: none;
+    flex-wrap: wrap;
     gap: 6px;
     margin-bottom: 10px;
   }
@@ -985,14 +1044,20 @@ body.dark-mode {
     font-size: 12px;
     cursor: pointer;
     font-family: 'Inter', 'Segoe UI', sans-serif;
-    transition: transform 0.2s ease, box-shadow 0.2s ease, background-color 220ms ease, color 220ms ease, border-color 220ms ease;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
   }
 
   .btn:hover {
-    background: var(--bg-main);
+    background: var(--panel-soft);
     border-color: var(--brand-purple);
-    transform: translateY(-1px);
   }
+
+  .btn:disabled { opacity: 0.45; cursor: default; }
+  .btn:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
 
   .btn.primary {
     background: var(--brand-purple);
@@ -1001,8 +1066,30 @@ body.dark-mode {
   }
 
   .btn.primary:hover {
-    opacity: 0.9;
+    background: #1d4ed8;
+    border-color: #1d4ed8;
   }
+
+  /* Run hierarchy: Run is the primary action, Step secondary, playback
+     grouped, Reset parked at the end. Groups wrap as units on narrow
+     screens so related controls never split apart. */
+  #btn-run {
+    min-height: 38px;
+    padding: 8px 20px;
+    font-size: 13px;
+  }
+  #btn-step {
+    background: var(--accent-soft);
+    border-color: color-mix(in srgb, var(--brand-purple) 40%, transparent);
+    color: var(--brand-purple);
+    min-height: 38px;
+  }
+  #btn-step:hover { background: color-mix(in srgb, var(--brand-purple) 18%, transparent); }
+  body.dark-mode #btn-step { color: #93c5fd; }
+  .btn-group { display: inline-flex; gap: 6px; flex: 0 1 auto; min-width: 0; }
+  .btn-group .btn { flex: 1 1 auto; white-space: nowrap; }
+  .btn-group-end { margin-left: auto; }
+  #btn-speed { font-variant-numeric: tabular-nums; }
 
   .editor-label {
     font-size: 11px;
@@ -1017,7 +1104,7 @@ body.dark-mode {
     border: 1px solid var(--panel-border);
     border-radius: 8px;
     padding: 10px;
-    font-family: monospace;
+    font-family: var(--mono);
     font-size: 11px;
     background: rgba(15, 23, 42, 0.04);
     margin-bottom: 10px;
@@ -1059,7 +1146,7 @@ body.dark-mode {
     margin-bottom: 10px;
     overflow: auto;
     max-height: 220px;
-    font-family: monospace;
+    font-family: var(--mono);
     font-size: 11px;
     line-height: 1.3;
   }
@@ -1075,6 +1162,41 @@ body.dark-mode {
     margin-bottom: 6px;
   }
 
+  /* Output tabs: one console card instead of three stacked boxes. */
+  .out-tabs {
+    display: flex;
+    flex: none;
+    gap: 4px;
+    margin-bottom: 10px;
+    border-bottom: 1px solid var(--panel-border);
+  }
+  .otab {
+    padding: 9px 14px;
+    border: none;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    background: none;
+    color: var(--text-muted);
+    font-size: 12px;
+    font-weight: 600;
+    font-family: 'Inter', 'Segoe UI', sans-serif;
+    cursor: pointer;
+    transition: color 0.18s ease, border-color 0.18s ease;
+  }
+  .otab:hover { color: var(--brand-purple); }
+  .otab.active { color: var(--brand-purple); border-bottom-color: var(--brand-purple); }
+  .otab:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
+  .odot {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    margin-left: 7px;
+    border-radius: 50%;
+    background: #22c55e;
+    vertical-align: 1px;
+  }
+  .out-pane[hidden] { display: none; }
+
   /* Tabs */
   .step-cap-note {
     font-size: 11px;
@@ -1082,32 +1204,30 @@ body.dark-mode {
     font-style: italic;
     padding: 6px 2px;
   }
-  .tabs {    display: flex;
-    border-bottom: 1px solid var(--panel-border);
-    background: rgba(148, 163, 184, 0.06);
-    transition: background-color 220ms ease, border-color 220ms ease;
-  }
-
-  .tab {
-    flex: 1;
-    padding: 12px;
-    text-align: center;
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--text-muted);
-    cursor: pointer;
-    border-bottom: 2px solid transparent;
-    transition: all 0.2s ease;
-  }
-
-  .tab:hover {
+  /* Step count badge on the side tabs — glanceable progress without
+     reading the statusbar. */
+  .tab-badge {
+    display: inline-block;
+    min-width: 20px;
+    padding: 1px 6px;
+    margin-left: 6px;
+    border-radius: 999px;
+    background: var(--accent-soft);
     color: var(--brand-purple);
+    font-size: 10px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    vertical-align: 1px;
   }
+  body.dark-mode .tab-badge { color: #93c5fd; }
+  .tab-badge[hidden] { display: none; }
 
-  .tab.active {
-    color: var(--brand-purple);
-    border-bottom-color: var(--brand-purple);
-  }
+  /* Collapsible output: the toggle parks at the end of the output tabs;
+     collapsed hides the panes and gives the room back to the editor. */
+  .out-tabs .otab-toggle { margin-left: auto; padding: 9px 10px; }
+  .out-tabs .otab-toggle i { transition: transform 0.15s ease; }
+  .out-tabs .otab-toggle[aria-pressed="true"] i { transform: rotate(180deg); }
+  .editor-wrap.out-collapsed .out-pane { display: none; }
 
   .right-content {
     flex: 1;
@@ -1165,7 +1285,7 @@ body.dark-mode {
     border: 1px solid var(--panel-border);
     border-radius: 4px;
     font-size: 12px;
-    font-family: monospace;
+    font-family: var(--mono);
   }
 
   .settings-note {
@@ -1189,7 +1309,7 @@ body.dark-mode {
     color: var(--text-dark);
     font-weight: 600;
     cursor: pointer;
-    transition: all 0.2s ease;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
   }
 
   .settings-btn:hover {
@@ -1213,8 +1333,41 @@ body.dark-mode {
     border-top: 1px solid var(--panel-border);
     font-size: 11px;
     color: var(--text-muted);
-    font-family: monospace;
+    font-family: var(--mono);
     transition: background-color 220ms ease, border-color 220ms ease, color 220ms ease;
+  }
+
+  /* Live machine state pill: READY / RUNNING / WAITING / HALTED / ERROR. */
+  .mach-state {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-right: 10px;
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    background: rgba(148, 163, 184, 0.14);
+    color: var(--text-muted);
+  }
+  .mach-state::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+  .mach-state[data-state="running"] { background: rgba(34, 197, 94, 0.14); color: #16a34a; }
+  .mach-state[data-state="running"]::before { animation: mach-pulse 1.1s ease-in-out infinite; }
+  .mach-state[data-state="waiting"] { background: rgba(234, 179, 8, 0.16); color: #b45309; }
+  .mach-state[data-state="waiting"]::before { animation: mach-pulse 1.1s ease-in-out infinite; }
+  .mach-state[data-state="halted"] { background: rgba(148, 163, 184, 0.16); color: var(--text-muted); }
+  .mach-state[data-state="error"] { background: rgba(239, 68, 68, 0.14); color: #dc2626; }
+  @keyframes mach-pulse { 50% { opacity: 0.35; } }
+  @media (prefers-reduced-motion: reduce) {
+    .mach-state[data-state="running"]::before,
+    .mach-state[data-state="waiting"]::before { animation: none; }
   }
 
   .theme-icon {
@@ -1228,56 +1381,6 @@ body.dark-mode {
     opacity: 0.75;
   }
 
-    /* Enhanced Explanation & Examples Styles */
-    .step-card {
-      background: linear-gradient(135deg, #f0f4ff 0%, #f9faff 100%);
-      border: 1px solid #dbeafe;
-      border-left: 4px solid var(--brand-purple);
-      border-radius: 6px;
-      padding: 12px;
-      margin-bottom: 12px;
-      transition: all 0.2s ease;
-    }
-
-    .step-card:hover {
-      box-shadow: 0 2px 8px rgba(99, 102, 241, 0.1);
-    }
-
-    .step-card.current-explain {
-      box-shadow: 0 0 0 1px rgba(99, 102, 241, 0.25), 0 8px 22px rgba(99, 102, 241, 0.18);
-      animation: explainPulse 1.8s ease-in-out infinite;
-    }
-
-    @keyframes explainPulse {
-      0% { box-shadow: 0 0 0 1px rgba(99, 102, 241, 0.25), 0 8px 22px rgba(99, 102, 241, 0.10); }
-      50% { box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.18), 0 12px 26px rgba(99, 102, 241, 0.22); }
-      100% { box-shadow: 0 0 0 1px rgba(99, 102, 241, 0.25), 0 8px 22px rgba(99, 102, 241, 0.10); }
-    }
-
-    .step-card h3 {
-      margin: 4px 0;
-      color: var(--brand-purple);
-      font-size: 15px;
-      font-weight: 700;
-    }
-
-    .step-card p {
-      margin: 6px 0 0 0;
-      color: var(--text-dark);
-      font-size: 13px;
-      line-height: 1.6;
-    }
-
-    .step-card small {
-      display: block;
-      color: var(--brand-purple);
-      font-weight: 700;
-      font-size: 10px;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-      margin-bottom: 6px;
-    }
-
     .step-list {
       padding-left: 20px;
       font-size: 13px;
@@ -1288,7 +1391,7 @@ body.dark-mode {
     .step-list li {
       margin-bottom: 10px;
       padding: 8px 10px;
-      background: rgba(99, 102, 241, 0.08);
+      background: var(--accent-soft);
       border-radius: 4px;
       padding-left: 12px;
     }
@@ -1297,6 +1400,232 @@ body.dark-mode {
       color: var(--brand-purple);
       font-weight: 700;
     }
+    /* AI Tutor Chat */
+    #tutor-thread { flex: 1 1 auto; overflow-y: auto; padding: 10px 12px 4px; }
+    .tutor-bubble {
+      margin-bottom: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 13px;
+      line-height: 1.55;
+    }
+    .tutor-bubble p { margin: 4px 0; color: var(--text-dark); }
+    .tutor-bubble h3 { margin: 2px 0 6px; color: var(--brand-purple); font-size: 14px; font-weight: 700; }
+    .tutor-bubble small {
+      display: block;
+      color: var(--brand-purple);
+      font-weight: 700;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 4px;
+    }
+    .tutor-ai { background: var(--bg-surface); border: 1px solid var(--panel-border); border-left: 4px solid var(--brand-purple); }
+    .tutor-user { background: var(--brand-purple); margin-left: 32px; border: none; }
+    .tutor-user p, .tutor-user strong { color: #fff; }
+    .tutor-note { background: var(--panel-soft); border: 1px dashed var(--panel-border); border-left: 4px solid #cbd5e1; }
+    .tutor-error { border-left-color: #ef4444; }
+    .tutor-thinking { color: var(--text-muted); font-style: italic; }
+    .tutor-rotating { color: var(--accent, #a78bfa); font-weight: 600; }
+    .tutor-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 12px 8px; }
+    .tutor-chip {
+      border: 1px solid color-mix(in srgb, var(--brand-purple) 35%, transparent);
+      background: var(--accent-soft);
+      color: var(--brand-purple);
+      font-size: 11px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .tutor-chip:hover { background: color-mix(in srgb, var(--brand-purple) 18%, transparent); border-color: var(--brand-purple); }
+    body.dark-mode .tutor-chip { color: #93c5fd; }
+    .tutor-chip:focus-visible { outline: 2px solid #93c5fd; outline-offset: 1px; }
+    .tutor-inputrow { display: flex; gap: 6px; padding: 0 12px 12px; }
+    #tutor-input {
+      flex: 1;
+      min-width: 0;
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 12px;
+      font-family: inherit;
+      background: #fff;
+    }
+    #tutor-input:focus-visible { outline: 2px solid #93c5fd; }
+    #tutor-input:disabled { background: var(--panel-soft); color: var(--text-muted); }
+    #tutor-send {
+      border: none;
+      background: var(--brand-purple);
+      color: #fff;
+      border-radius: 8px;
+      padding: 8px 14px;
+      cursor: pointer;
+      font-weight: 700;
+    }
+    #tutor-send:disabled { opacity: 0.5; cursor: default; }
+
+    /* Floating AI Tutor — FAB + chat panel, removed from the side tabs so the
+       whole emulator screen stays readable. */
+    .fab-tutor {
+      position: fixed;
+      right: 22px;
+      bottom: 22px;
+      z-index: 1200;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      border: none;
+      background: var(--brand-purple);
+      color: #fff;
+      padding: 12px 18px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 700;
+      font-family: 'Inter', 'Segoe UI', sans-serif;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+      transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+    }
+    .fab-tutor:hover { transform: translateY(-2px); box-shadow: 0 8px 26px rgba(0, 0, 0, 0.3); }
+    .fab-tutor:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
+    .tutor-panel {
+      position: fixed;
+      right: 22px;
+      bottom: 78px;
+      z-index: 1200;
+      width: min(400px, calc(100vw - 44px));
+      height: min(560px, calc(100vh - 110px));
+      display: none;
+      flex-direction: column;
+      overflow: hidden;
+      background: var(--bg-surface);
+      border: 1px solid var(--panel-border);
+      border-radius: 14px;
+      box-shadow: 0 16px 48px rgba(0, 0, 0, 0.28);
+    }
+    .tutor-panel.open { display: flex; }
+    .tutor-panel.open ~ .fab-tutor { display: none; }
+    .tutor-panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--panel-border);
+      background: var(--accent-soft);
+    }
+    .tutor-panel-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--brand-purple);
+      font-weight: 700;
+      font-size: 13px;
+    }
+    .tutor-panel-tools { display: inline-flex; gap: 6px; }
+    #tutor-clear {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      border: 1px solid var(--panel-border);
+      background: transparent;
+      color: var(--text-muted);
+      border-radius: 8px;
+      padding: 5px 9px;
+      font-size: 11px;
+      font-family: inherit;
+      cursor: pointer;
+      transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+    }
+    #tutor-clear:hover { color: #ef4444; border-color: #ef4444; background: rgba(239, 68, 68, 0.08); }
+    #tutor-close {
+      display: inline-grid;
+      place-items: center;
+      width: 28px;
+      height: 28px;
+      border: 1px solid var(--panel-border);
+      background: transparent;
+      color: var(--text-muted);
+      border-radius: 8px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: color 0.15s ease, border-color 0.15s ease;
+    }
+    #tutor-close:hover { color: var(--brand-purple); border-color: var(--brand-purple); }
+    /* The thread is the scrollable area (flex-fills), as before. */
+    #tutor-panel #tutor-thread {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 10px 12px 4px;
+    }
+    @media (max-width: 768px) {
+      .fab-tutor {
+        right: 14px;
+        bottom: calc(70px + env(safe-area-inset-bottom));
+        padding: 12px 16px;
+      }
+      .tutor-panel {
+        right: 10px;
+        left: 10px;
+        bottom: calc(70px + env(safe-area-inset-bottom));
+        width: auto;
+        height: calc(100vh - 110px);
+      }
+    }
+
+    /* Floating Examples panel — same visual family as the AI Tutor panel,
+       launched from the book icon in the editor header. */
+    .examples-panel {
+      position: fixed;
+      right: 22px;
+      bottom: 78px;
+      z-index: 1200;
+      width: min(400px, calc(100vw - 44px));
+      height: min(560px, calc(100vh - 110px));
+      display: none;
+      flex-direction: column;
+      overflow: hidden;
+      background: var(--bg-surface);
+      border: 1px solid var(--panel-border);
+      border-radius: 14px;
+      box-shadow: 0 16px 48px rgba(0, 0, 0, 0.28);
+    }
+    .examples-panel.open { display: flex; }
+    #examples-panel .example-list {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 10px 12px;
+    }
+    #examples-close {
+      display: inline-grid;
+      place-items: center;
+      width: 28px;
+      height: 28px;
+      border: 1px solid var(--panel-border);
+      background: transparent;
+      color: var(--text-muted);
+      border-radius: 8px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: color 0.15s ease, border-color 0.15s ease;
+    }
+    #examples-close:hover { color: var(--brand-purple); border-color: var(--brand-purple); }
+    @media (max-width: 768px) {
+      .examples-panel {
+        right: 10px;
+        left: 10px;
+        bottom: calc(70px + env(safe-area-inset-bottom));
+        width: auto;
+        height: calc(100vh - 110px);
+      }
+    }
+
+    /* Editor-header tools that stay visible on phones (the standard
+       .panel-tools row is hidden in the mobile layout). */
+    .panel-tools-always { display: inline-flex; gap: 6px; }
 
     .step-entry {
       margin-bottom: 8px;
@@ -1321,6 +1650,44 @@ body.dark-mode {
       color: var(--text-main);
       font-weight: 700;
     }
+        .step-explain {
+      color: var(--text-muted);
+      font-size: 11px;
+      line-height: 1.45;
+      margin-top: 4px;
+    }
+
+    /* Steps list row layout: instruction on the left, explain button on the right */
+    .step-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .step-instr-cell {
+      flex: 1;
+      min-width: 0; /* allow truncation */
+    }
+    .step-explain-btn {
+      flex-shrink: 0;
+      padding: 2px 6px;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 13px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+    }
+    .step-explain-btn:hover,
+    .step-explain-btn:focus {
+      border-color: var(--brand-purple);
+      color: var(--brand-purple);
+      background: color-mix(in srgb, var(--brand-purple) 10%, transparent);
+    }
+    .step-entry.current .step-explain-btn {
+      color: var(--brand-purple);
+    }
 
     .example-list {
       display: flex;
@@ -1332,13 +1699,13 @@ body.dark-mode {
       padding: 8px 10px;
       background: var(--panel-soft);
       border: 1px solid var(--panel-border);
-      border-radius: 6px;
+      border-radius: 8px;
       text-align: left;
       cursor: pointer;
       color: var(--text-main);
-      font-family: monospace;
+      font-family: 'Inter', 'Segoe UI', sans-serif;
       font-size: 11px;
-      transition: all 0.15s ease;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
       width: 100%;
     }
 
@@ -1370,34 +1737,28 @@ body.dark-mode {
       font-size: 10px;
     }
 
-    .explain-loading {
-      margin-top: 8px;
+    .explain-hint {
+      margin: 12px 0 0;
       color: var(--text-muted);
-      font-size: 12px;
-      font-style: italic;
+      font-size: 11px;
     }
-
-    .explain-note {
+    .explain-raw {
       margin-top: 10px;
+      font-size: 11px;
       color: var(--text-muted);
-      font-size: 12px;
     }
-
-    .explain-action {
-      margin-top: 12px;
-      padding: 9px 14px;
-      border: 1px solid var(--brand-purple);
-      border-radius: 6px;
-      background: var(--brand-purple);
-      color: white;
-      font-weight: 600;
-      font-size: 12px;
-      cursor: pointer;
-      transition: all 0.2s ease;
-    }
-
-    .explain-action:hover {
-      opacity: 0.92;
+    .explain-raw summary { cursor: pointer; font-weight: 700; }
+    .explain-raw pre {
+      margin: 6px 0 0;
+      padding: 8px 10px;
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      background: rgba(148, 163, 184, 0.08);
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-size: 11px;
+      max-height: 160px;
+      overflow: auto;
     }
 
     /* Instruction highlighting */
@@ -1456,17 +1817,24 @@ body.dark-mode {
     }
 
     .chip-muted {
-      background: #f3f4f6;
+      background: var(--panel-soft);
       color: var(--text-muted);
       border-color: var(--panel-border);
     }
 
+    /* Hardcoded pastel fills wash out in dark mode — remap to tokens. */
+    body.dark-mode .inst-highlight { background: rgba(96, 165, 250, 0.16); color: #93c5fd; }
+    body.dark-mode .reg-highlight { background: rgba(251, 191, 36, 0.14); color: #fbbf24; }
+    body.dark-mode .num-highlight { background: rgba(52, 211, 153, 0.14); color: #34d399; }
+    body.dark-mode .chip-reg { background: rgba(96, 165, 250, 0.14); color: #93c5fd; border-color: rgba(96, 165, 250, 0.4); }
+    body.dark-mode .chip-concept { background: rgba(251, 146, 60, 0.14); color: #fdba74; border-color: rgba(251, 146, 60, 0.4); }
+
     @media (min-width: 1025px) and (max-width: 1400px) {
       /* Laptop middle ground: editor keeps room, side panels share a row.
          (Below 1024px everything stacks single-column.) */
-      .layout { grid-template-columns: minmax(0, 0.95fr) minmax(0, 2fr); }
+      .layout { grid-template-columns: minmax(0, 280px) minmax(0, 1fr); }
       .layout > .panel:nth-child(3) { grid-column: 1 / -1; }
-      .layout.hide-left { grid-template-columns: 44px minmax(0, 2fr); }
+      .layout.hide-left { grid-template-columns: 44px minmax(0, 1fr); }
       .layout.hide-right > .panel-side { display: none; }
     }
 
@@ -1601,7 +1969,9 @@ body.dark-mode {
       }
       .reg-val { white-space: nowrap; }
       .btn-row { flex-wrap: wrap; }
-      .btn-row .btn { flex: 1 1 120px; }
+      .btn-row .btn-group { flex: 1 1 100%; }
+      .btn-row .btn-group .btn { flex: 1; }
+      .btn-row .btn-group-end { margin-left: 0; }
       .statusbar { flex-wrap: wrap; height: auto; min-height: 30px; row-gap: 2px; padding: 4px 12px; }
       /* On phones the editor comes first — CPU state and steps follow. */
       .layout > .panel:nth-child(2) { order: -1; }
@@ -1661,17 +2031,20 @@ body.dark-mode {
       }
       .m-viewbar button:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
       .emulator-main { padding-bottom: 76px !important; }
-      /* Sticky action bar: Run/Step/Reset stay reachable while scrolling. */
+      /* Sticky action bar: the toolbar sits above the editor and stays
+         pinned to the top while scrolling, so Run/Step are always handy. */
       .panel-editor .btn-row {
         position: sticky;
-        bottom: 0;
+        top: 0;
         z-index: 50;
-        background: color-mix(in srgb, var(--bg-surface) 88%, transparent);
+        background: color-mix(in srgb, var(--bg-surface) 92%, transparent);
         backdrop-filter: blur(8px);
         -webkit-backdrop-filter: blur(8px);
         padding: 8px 0;
       }
-      .panel-editor .btn-row .btn { min-height: 48px; font-size: 13px; }
+      .panel-editor .btn-row .btn { min-height: 44px; font-size: 13px; }
+      .panel-editor .btn-row .btn-group { flex: 1 1 100%; }
+      .panel-editor .btn-row .btn-group-end { margin-left: 0; }
       /* Compact CPU state: two-column registers, byte splits hidden. */
       .panel-cpu .reg-list { display: grid; grid-template-columns: 1fr 1fr; }
       .panel-cpu .reg-sub { display: none; }
@@ -1709,7 +2082,7 @@ body.dark-mode {
   <div id="input-box">
     <h3 style="margin: 0 0 12px 0; color: var(--text-dark);">Enter Input</h3>
     <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 12px;" id="input-prompt">enter a number:</div>
-    <div id="input-line-state" style="font-size: 12px; font-weight: 600; color: var(--text-dark); margin-bottom: 12px; font-family: monospace;"></div>
+    <div id="input-line-state" style="font-size: 12px; font-weight: 600; color: var(--text-dark); margin-bottom: 12px; font-family: var(--mono);"></div>
     <input type="text" id="input-field" value="" autocomplete="off" spellcheck="false" style="width: 100%; padding: 8px 12px; border: 1px solid var(--panel-border); border-radius: 4px; font-size: 12px; margin-bottom: 12px;"/>
     <div style="display: flex; gap: 8px; justify-content: flex-end;">
       <button id="input-ok" onclick="resolveInput()" class="btn primary" style="flex: 0 1 auto; padding: 8px 16px;" title="Send the Enter key">⏎ Enter</button>
@@ -1768,8 +2141,22 @@ body.dark-mode {
     <button class="rail-expand" id="rail-left" onclick="toggleEmuPanel('left')" title="Show CPU state" aria-label="Show CPU state panel"><i class="fa-solid fa-angles-right"></i></button>
   </div>
   <div class="panel panel-editor reveal delay-2">
-    <div class="panel-header"><span>Assembly Editor</span><span style="color: var(--text-muted);">emu8086 syntax</span><span class="panel-tools"><button class="tool-btn" id="toggle-left" onclick="toggleEmuPanel('left')" title="Toggle CPU state panel" aria-label="Toggle CPU state panel" aria-pressed="true"><i class="fa-solid fa-microchip"></i></button><button class="tool-btn" id="toggle-right" onclick="toggleEmuPanel('right')" title="Toggle steps panel" aria-label="Toggle steps panel" aria-pressed="true"><i class="fa-solid fa-table-columns"></i></button></span></div>
+    <div class="panel-header"><span>Assembly Editor</span><span style="color: var(--text-muted);">emu8086 syntax</span><span class="panel-tools"><button class="tool-btn" id="toggle-left" onclick="toggleEmuPanel('left')" title="Toggle CPU state panel" aria-label="Toggle CPU state panel" aria-pressed="true"><i class="fa-solid fa-microchip"></i></button><button class="tool-btn" id="toggle-right" onclick="toggleEmuPanel('right')" title="Toggle steps panel" aria-label="Toggle steps panel" aria-pressed="true"><i class="fa-solid fa-table-columns"></i></button></span><span class="panel-tools-always"><button class="tool-btn" id="toggle-examples" onclick="toggleExamplesPanel()" title="Browse examples" aria-label="Browse example programs" aria-expanded="false" aria-controls="examples-panel"><i class="fa-solid fa-book-open"></i></button></span></div>
     <div class="editor-wrap">
+      <div class="btn-row" role="toolbar" aria-label="Execution controls">
+        <span class="btn-group">
+          <button class="btn primary" id="btn-run" onclick="runFull()" title="Run (Ctrl+Enter)"><i class="fa-solid fa-play"></i> Run</button>
+          <button class="btn" id="btn-step" onclick="stepOnce()" title="Step (F10)"><i class="fa-solid fa-forward-step"></i> Step</button>
+        </span>
+        <span class="btn-group">
+          <button class="btn" id="btn-play" onclick="togglePlay()" title="Auto-play steps" aria-pressed="false"><i class="fa-solid fa-play"></i> Play</button>
+          <button class="btn" id="btn-speed" onclick="cyclePlaySpeed()" title="Playback speed" aria-label="Playback speed">2×</button>
+          <button class="btn" id="btn-back" onclick="gotoStep(stepCount-1)" title="Step back to the previous instruction"><i class="fa-solid fa-backward-step"></i> Back</button>
+        </span>
+        <span class="btn-group btn-group-end">
+          <button class="btn" id="btn-reset" onclick="resetAll()"><i class="fa-solid fa-rotate-right"></i> Reset</button>
+        </span>
+      </div>
       <div id="asm-editor"></div>
       <div class="editor-errors" id="editor-errors">
         <div class="error-header">
@@ -1778,30 +2165,28 @@ body.dark-mode {
         </div>
         <div class="error-list" id="error-list"></div>
       </div>
-      <div class="btn-row">
-        <button class="btn primary" id="btn-run" onclick="runFull()" title="Run (Ctrl+Enter)">▶ Run</button>
-        <button class="btn" id="btn-step" onclick="stepOnce()" title="Step (F10)">⟳ Step</button>
-        <button class="btn" id="btn-reset" onclick="resetAll()">↻ Reset</button>
+      <div class="out-tabs" role="tablist" aria-label="Program output views">
+        <button type="button" class="otab active" data-otab="output" onclick="switchOutTab('output',this)" role="tab" aria-selected="true">Output</button>
+        <button type="button" class="otab" data-otab="log" onclick="switchOutTab('log',this)" role="tab" aria-selected="false">Log</button>
+        <button type="button" class="otab otab-toggle" id="btn-out-collapse" data-otab="" onclick="toggleOutPanes()" title="Collapse output panel" aria-label="Collapse output panel" aria-pressed="false"><i class="fa-solid fa-chevron-up"></i></button>
       </div>
-      <div class="editor-label">Execution Log</div>
-      <div class="log-wrap" id="log"></div>
-      <div class="terminal-label" id="terminal-caption">▶ Program Output</div>
-      <div class="terminal" id="terminal" tabindex="0" aria-label="Program output"><span style="color: var(--text-muted);">-- output will appear here --</span></div>
-      <div id="vga-wrap" style="display:none">
-        <div class="terminal-label">▦ Video Screen (80×25 text)</div>
-        <div class="vga-screen" id="vga-screen"></div>
+      <div class="out-pane" id="out-output" role="tabpanel">
+        <div class="terminal-label" id="terminal-caption">▶ Program Output</div>
+        <div class="terminal" id="terminal" tabindex="0" aria-label="Program output"><span style="color: var(--text-muted);">-- output will appear here --</span></div>
+        <div id="vga-wrap" style="display:none">
+          <div class="terminal-label">▦ Video Screen (80×25 text)</div>
+          <div class="vga-screen" id="vga-screen"></div>
+        </div>
+      </div>
+      <div class="out-pane" id="out-log" role="tabpanel" hidden>
+        <div class="editor-label">Execution Log</div>
+        <div class="log-wrap" id="log"></div>
       </div>
     </div>
   </div>
   <div class="panel panel-side reveal delay-3">
-    <div class="tabs">
-      <div class="tab active" onclick="switchTab('steps',this)">Steps</div>
-      <div class="tab" onclick="switchTab('explain',this)">Explain</div>
-      <div class="tab" onclick="switchTab('examples',this)">Examples</div>
-    </div>
-    <div class="right-content" id="tab-steps"><div id="step-list" style="color: var(--text-muted); font-family: monospace; font-size: 11px;">no execution yet.</div></div>
-    <div class="right-content" id="tab-explain" style="display:none"><div id="explain-list"><div class="step-card explain-empty"><small>AI Tutor</small><h3>Step mode explanations</h3><p>Click <strong>Step</strong> to get per-instruction explanations here.</p></div></div></div>
-    <div class="right-content" id="tab-examples" style="display:none"><div class="example-list" id="example-list"></div></div>
+    <div class="panel-header"><span>Steps</span><span class="tab-badge" id="tab-badge-steps" hidden></span></div>
+    <div class="right-content" id="tab-steps"><div id="step-list" style="color: var(--text-muted); font-family: var(--mono); font-size: 11px;">no execution yet.</div></div>
     <button class="rail-expand" id="rail-right" onclick="toggleEmuPanel('right')" title="Show side panel" aria-label="Show side panel"><i class="fa-solid fa-angles-left"></i></button>
   </div>
 </div>
@@ -1811,11 +2196,44 @@ body.dark-mode {
   <button type="button" data-mview-btn="side" aria-selected="false" onclick="setEmuMobileView('side')"><i class="fa-solid fa-list-check"></i><span>Steps</span></button>
 </nav>
 <div class="statusbar reveal delay-2">
-  <div>8086 Emulator — Assembly Lab</div>
+  <div><span class="mach-state" id="mach-state" data-state="ready">READY</span>8086 Emulator — Assembly Lab</div>
   <div>IP: <span id="sb-ip">0100h</span></div>
   <div>Steps: <span id="sb-steps">0</span></div>
   <div>Memory Writes: <span id="sb-mem">0</span></div>
 </div>
+
+<section id="tutor-panel" class="tutor-panel" aria-hidden="true" aria-label="AI Tutor chat">
+  <header class="tutor-panel-head">
+    <span class="tutor-panel-title"><i class="fa-solid fa-robot"></i> AI Tutor</span>
+    <span class="tutor-panel-tools">
+      <button id="tutor-clear" type="button" onclick="clearTutorChat()" title="Clear conversation" aria-label="Clear conversation"><i class="fa-solid fa-eraser"></i> Clear</button>
+      <button id="tutor-close" type="button" onclick="toggleTutorPanel(false)" title="Close AI Tutor" aria-label="Close AI Tutor"><i class="fa-solid fa-xmark"></i></button>
+    </span>
+  </header>
+  <div id="tutor-thread"></div>
+  <div class="tutor-chips">
+    <button class="tutor-chip" type="button" onclick="tutorQuick('step')">Explain current step</button>
+    <button class="tutor-chip" type="button" onclick="tutorQuick('program')">Explain my whole program</button>
+  </div>
+  <div class="tutor-inputrow">
+    <input id="tutor-input" type="text" placeholder="Ask the AI tutor…" aria-label="Ask the AI tutor" onkeydown="if(event.key==='Enter'){event.preventDefault();sendTutorMessage();}">
+    <button id="tutor-send" type="button" onclick="sendTutorMessage()">Send</button>
+  </div>
+</section>
+
+<button id="fab-tutor" type="button" class="fab-tutor" onclick="toggleTutorPanel()" aria-expanded="false" aria-controls="tutor-panel" aria-label="Open AI Tutor">
+  <i class="fa-solid fa-robot"></i><span>Ask AI</span>
+</button>
+
+<section id="examples-panel" class="examples-panel" aria-hidden="true" aria-label="Example programs">
+  <header class="tutor-panel-head">
+    <span class="tutor-panel-title"><i class="fa-solid fa-book-open"></i> Examples</span>
+    <span class="tutor-panel-tools">
+      <button id="examples-close" type="button" onclick="toggleExamplesPanel(false)" title="Close examples" aria-label="Close examples"><i class="fa-solid fa-xmark"></i></button>
+    </span>
+  </header>
+  <div class="example-list" id="example-list"></div>
+</section>
 </div>
 </div>
 
@@ -1823,27 +2241,58 @@ body.dark-mode {
 <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/mode/clike/clike.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/addon/edit/matchbrackets.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/addon/lint/lint.min.js"></script>
+<!-- Emulator core loads BEFORE the inline linter below: the linter consumes
+     its globals (splitArgs and the window.EMU_TABLES opcode tables) instead
+     of keeping drift-prone copies. -->
+<script src="js/8086-emulator.js?v=20260405-4"></script>
 
 <script>
   // Assembly syntax validator for real-time error detection
   function validateAssemblySyntax(code) {
     const errors = [];
+    // CRLF sources (every emu8086 example file) leave `\r` behind, which
+    // defeats the `;` comment strip and fuses comments into operands.
+    code = String(code || '').replace(/\r\n?/g, '\n');
     const lines = code.split('\n');
     const usedLabels = new Set();
     const definedLabels = new Set();
-    const validInstructions = /^(mov|xchg|lea|add|adc|sub|sbb|cmp|inc|dec|neg|mul|imul|div|idiv|and|or|xor|test|not|shl|sal|shr|sar|rol|ror|push|pop|pushf|popf|jmp|je|jz|jne|jnz|jg|jge|jl|jle|ja|jae|jb|jbe|jo|jno|js|jns|jp|jnp|jcxz|loop|loope|loopz|loopne|loopnz|call|ret|retn|int|iret|hlt|nop|clc|stc|cld|std|cli|sti|cbw|cwd|xlat|in|out|wait|lahf|sahf)$/i;
+    // Set inside the loop below: nothing after `end` is compiled.
+    // Opcode tables come straight from the assembler core (window.EMU_TABLES,
+    // exposed by 8086-emulator.js which loads before this script) — one
+    // source of truth, no drift-prone copies here.
+    const validInstructions = window.EMU_TABLES.validInstructions;
+    const twoOp = window.EMU_TABLES.twoOp;
+    const oneOp = window.EMU_TABLES.oneOp;
+    const zeroOp = window.EMU_TABLES.zeroOp;
+    const retFamily = window.EMU_TABLES.retFamily;
     const validRegisters = /^(ax|bx|cx|dx|si|di|sp|bp|ip|ah|al|bh|bl|ch|cl|dh|dl|ds|es|ss|cs|flags|cf|pf|af|zf|sf|of|df|if|tf|nt|iopl|vm|rf|ac|id)$/i;
     
-    // Instructions that require exactly 2 operands
-    const twoOp = ['MOV', 'ADD', 'ADC', 'SUB', 'SBB', 'CMP', 'TEST', 'AND', 'OR', 'XOR', 'LEA', 'XCHG', 'SHL', 'SAL', 'SHR', 'SAR', 'ROL', 'ROR'];
-    // Instructions that require exactly 1 operand
-    const oneOp = ['PUSH', 'POP', 'INC', 'DEC', 'NOT', 'NEG', 'MUL', 'IMUL', 'DIV', 'IDIV', 'JMP', 'CALL', 'INT', 'IN', 'OUT', 'JE', 'JNE', 'JZ', 'JNZ', 'JG', 'JL', 'JGE', 'JLE', 'JA', 'JB', 'JAE', 'JBE', 'JO', 'JNO', 'JS', 'JNS', 'JP', 'JNP', 'JCXZ', 'LOOP', 'LOOPE', 'LOOPZ', 'LOOPNE', 'LOOPNZ'];
-    // Instructions that require 0 operands
-    const zeroOp = ['HLT', 'NOP', 'RET', 'RETN', 'IRET', 'CLI', 'STI', 'CLC', 'STC', 'CLD', 'STD', 'LAHF', 'SAHF', 'PUSHF', 'POPF', 'WAIT', 'CBW', 'CWD', 'XLAT'];
-    
+    let pastEnd = false;
     lines.forEach((line, lineNum) => {
       const trimmed = line.replace(/;.*$/, '').trim();
       if (!trimmed) return;
+      // Like emu8086, nothing after the `end` directive is compiled
+      // (hello.asm ships prose explanations down there). The regex can't
+      // match endp/ends/endm — no word boundary after `end` in those.
+      if (/^end(\s|$)/i.test(trimmed)) {
+        pastEnd = true;
+        return;
+      }
+      if (pastEnd) return;
+      // `#make_com#`-style loader directives carry no syntax to check.
+      if (/^#/.test(trimmed)) return;
+
+      // `NAME = value` constants: define the name, nothing to check.
+      // (`NAME EQU value` and `NAME = expr` alike.)
+      const equMatch = trimmed.match(/^([a-zA-Z_]\w*)\s+EQU\s+/i) || trimmed.match(/^([a-zA-Z_]\w*)\s*=\s*.+$/i);
+      if (equMatch) {
+        definedLabels.add(equMatch[1].toLowerCase());
+        return;
+      }
+
+      // EXE-template structure lines are structural, not instructions.
+      if (/^([a-zA-Z_]\w*\s+)?(SEGMENT|ENDS)\b/i.test(trimmed)) return;
+      if (/^ASSUME\b/i.test(trimmed)) return;
       
       // Check for label definition
       const labelMatch = trimmed.match(/^([\.]?[a-zA-Z_]\w*):(.*)$/);
@@ -1883,7 +2332,7 @@ body.dark-mode {
       const inst = tokens[0].toUpperCase();
       
       // Check for directive (directives are OK with any format)
-      if (/^(include|org|\.model|\.stack|\.data|\.code|end|db|dw|dd|dq)$/i.test(inst)) {
+      if (/^(include|org|\.model|\.stack|\.data|\.code|\.exit|\.startup|end|db|dw|dd|dq)$/i.test(inst)) {
         if (inst === 'end' && tokens[1]) {
           usedLabels.add(tokens[1].toLowerCase());
         }
@@ -1904,10 +2353,19 @@ body.dark-mode {
       }
       
       // Validate operand count for REAL instructions
-      const operandText = tokens.slice(1).join(' ').trim();
-      const operands = operandText
-        ? operandText.split(',').map(o => o.trim()).filter(Boolean)
-        : [];
+      // (mirror the assembler: drop emu8086 size prefixes like `short`,
+      //  including chains such as `far ptr label`).
+      let operandText = tokens.slice(1).join(' ').trim();
+      let stripped = true;
+      while (stripped) {
+        stripped = false;
+        const m = operandText.match(/^(short|near|far|ptr)\s+/i);
+        if (m) { operandText = operandText.slice(m[0].length); stripped = true; }
+      }
+      // Quote- and bracket-aware comma split (mirrors the assembler's
+      // splitArgs): a char literal like ',' is data, not a separator —
+      // a naive split(',') made `mov [0ch], ','` falsely report 3 operands.
+      const operands = operandText ? splitArgs(operandText) : [];
       const operandCount = operands.length;
       
       // Two-operand instructions
@@ -1962,9 +2420,23 @@ body.dark-mode {
           return;
         }
       }
+
+      // RET family: 0 or 1 operand (matches the assembler's rule)
+      else if (retFamily.includes(inst)) {
+        if (operandCount > 1) {
+          errors.push({
+            line: lineNum,
+            message: `${inst} takes 0 or 1 operand, found ${operandCount}`,
+            severity: 'error'
+          });
+          return;
+        }
+      }
       
-      // Collect label references for later validation
-      if (operands.length) {
+      // Collect label references for later validation.
+      // (`rep movsb` names an instruction, not a label.)
+      const isRepPrefix = /^(REP|REPE|REPZ|REPNE|REPNZ)$/i.test(inst);
+      if (operands.length && !isRepPrefix) {
         operands.forEach(op => {
           const cleaned = op.replace(/^offset\s+/i, '');
           if (/^(0x[0-9a-f]+|[0-9a-f]+h|[01]+b|-?[0-9]+|'[^']')$/i.test(cleaned)) {
@@ -1977,7 +2449,7 @@ body.dark-mode {
           while ((match = refPattern.exec(cleaned)) !== null) {
             const name = match[2].toLowerCase();
             if (validRegisters.test(name)) continue;
-            if (['byte', 'word', 'dword', 'qword', 'ptr', 'offset'].includes(name)) continue;
+            if (['byte', 'word', 'dword', 'qword', 'ptr', 'offset', 'short', 'near', 'far'].includes(name)) continue;
             // Segment constants (@data/@code) resolve in the core — not labels.
             if (match[1] === '@') continue;
             usedLabels.add(name);
@@ -1988,7 +2460,7 @@ body.dark-mode {
     
     // Check for undefined labels (macro-provided procedures are defined by
     // the assembler's emu8086 pre-pass, so they are never undefined).
-    const EMU_MACRO_LABELS = ['print_string', 'print_num', 'print_num_uns', 'get_string', 'scan_num', 'pthis'];
+    const EMU_MACRO_LABELS = ['print_string', 'print_num', 'print_num_uns', 'get_string', 'scan_num', 'pthis', 'clear_screen'];
     usedLabels.forEach(label => {
       if (!definedLabels.has(label) && label !== 'start' && !EMU_MACRO_LABELS.includes(label)) {
         const lineNum = lines.findIndex(l => l.toLowerCase().includes(label));
@@ -2070,6 +2542,7 @@ body.dark-mode {
       : `${warningCount} warning${warningCount !== 1 ? 's' : ''}`;
     
     errorCount.textContent = totalStr;
+    try { panel.dataset.tone = errorCount_val > 0 ? 'error' : 'warn'; } catch (e) {}
     
     errorList.innerHTML = errors.map((err, idx) => {
       const line = typeof err.line === 'number'
@@ -2102,9 +2575,9 @@ body.dark-mode {
 
   // Define custom x86 assembly syntax highlighting mode
   CodeMirror.defineMode('x86-asm', function() {
-    const instructions = /^(mov|xchg|lea|add|adc|sub|sbb|cmp|inc|dec|neg|mul|imul|div|idiv|and|or|xor|test|not|shl|sal|shr|sar|rol|ror|push|pop|pushf|popf|jmp|je|jz|jne|jnz|jg|jge|jl|jle|ja|jae|jb|jbe|jo|jno|js|jns|jp|jnp|jcxz|loop|loope|loopz|loopne|loopnz|call|ret|retn|int|iret|hlt|nop|clc|stc|cld|std|cli|sti|cbw|cwd|xlat|in|out|wait|lahf|sahf)\b/i;
-    const registers = /^(ax|bx|cx|dx|si|di|sp|bp|ip|ah|al|bh|bl|ch|cl|dh|dl|ds|es|ss|cs|flags|cf|pf|af|zf|sf|of|df|if|tf|nt|iopl|vm|rf|ac|id)\b/i;
-    const directives = /^(include|org|\.model|\.stack|\.data|\.code|end|define_|emu8086|db|dw|dd|dq|byte|word|dword|qword)/i;
+    const instructions = /^(mov|xchg|lea|les|lds|add|adc|sub|sbb|cmp|inc|dec|neg|mul|imul|div|idiv|and|or|xor|test|not|shl|sal|shr|sar|rol|ror|rcl|rcr|push|pop|pusha|popa|pushf|popf|jmp|jc|jnc|jna|jnb|jnae|jnbe|jng|jnge|jnl|jnle|je|jz|jne|jnz|jg|jge|jl|jle|ja|jae|jb|jbe|jo|jno|js|jns|jp|jnp|jcxz|loop|loope|loopz|loopne|loopnz|rep|repe|repz|repne|repnz|movsb|movsw|lodsb|lodsw|stosb|stosw|scasb|scasw|cmpsb|cmpsw|aaa|aas|aam|aad|daa|das|cmc|into|call|ret|retn|retf|int|iret|hlt|nop|clc|stc|cld|std|cli|sti|cbw|cwd|xlat|xlatb|in|out|wait|lahf|sahf)\b/i;
+    const registers = /^(ax|bx|cx|dx|si|di|sp|bp|ip|ah|al|bh|bl|ch|cl|dh|dl|ds|es|ss|cs|flags|cf|pf|af|zf|sf|of|df|if|tf|nt|iopl|vm|rf|ac|id)$/i;
+    const directives = /^(include|org|\.model|\.stack|\.data|\.code|\.exit|\.startup|end|define_|emu8086|db|dw|dd|dq|byte|word|dword|qword)/i;
     const keywords = /^(start|loop_|exit|main|subroutine)/i;
 
     return {
@@ -2232,13 +2705,15 @@ body.dark-mode {
     currentExecLine = null;
   }
 
-  function highlightExecutionLine(lineNum) {
+  function highlightExecutionLine(lineNum, scroll) {
     if (!cmEditor || typeof lineNum !== 'number' || lineNum < 0) return;
     clearExecutionLineHighlight();
     currentExecLine = lineNum;
     cmEditor.addLineClass(lineNum, 'background', 'cm-executing-line');
     cmEditor.addLineClass(lineNum, 'gutter', 'cm-executing-gutter');
-    cmEditor.scrollIntoView({ line: lineNum, ch: 0 }, 80);
+    // Scrolling follows manual stepping only — runs and autoplay pass false
+    // so reading code mid-run is never yanked away.
+    if (scroll !== false) cmEditor.scrollIntoView({ line: lineNum, ch: 0 }, 80);
   }
 
   window.highlightExecutionLine = highlightExecutionLine;
@@ -2305,6 +2780,5 @@ body.dark-mode {
   <script src="supabase-config.js"></script>
   <script src="js/shared-sidebar.js"></script>
   <script src="js/dashboard.js"></script>
-<script src="js/8086-emulator.js?v=20260405-3"></script>
 </body>
 </html>

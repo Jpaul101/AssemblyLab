@@ -6,11 +6,62 @@ let mem = new Uint8Array(MEM_SIZE);
 let regs = {AX:0,BX:0,CX:0,DX:0,SI:0,DI:0,SP:0xFFFE,BP:0,IP:0x100,DS:0,ES:0,SS:0,CS:0};
 let flags = {ZF:0,CF:0,SF:0,OF:0,PF:0,DF:0,AF:0};
 let halted = false, memWrites = {}, stepCount = 0, running = false;
+// runCancel is the emergency brake: Reset sets it so a runaway Run
+// (infinite loop, long INT 15h waits, pending input) stops promptly.
+// runFull checks it every iteration and hands all UI back to resetAll.
+let runCancel = false;
 let endedNoticeShown = false;
+// emu8086-compat state: EQU constants, I/O ports, text cursor, DOS vectors
+// and a tiny in-memory DOS file system (reset per program in assemble()).
+let equConsts = {};
+let ioPorts = {};
+let cursorRow = 0, cursorCol = 0;
+let dosVectors = {};
+let dosFiles = {}, dosHandles = {}, dosNextHandle = 5;
+
+// Tiny in-memory DOS file system: enough for the file examples
+// (create/open/read/write/seek/close/delete) with real DOS semantics —
+// handles, file positions, EOF short reads, CF + AX error codes —
+// without touching the host disk. One flat namespace, reset per program.
+function dosNorm(name){
+  return String(name||'').toUpperCase().replace(/\//g,'\\').replace(/^([A-Z]:)?\\/,'').split('\\').pop()||'';
+}
+function dosReadAsciiz(addr){
+  let s='';
+  for(let k=0;k<128;k++){const c=rd8(u20(addr+k));if(!c)break;s+=String.fromCharCode(c);}
+  return dosNorm(s);
+}
+function dosCreate(nm){dosFiles[nm]={data:[]};const h=dosNextHandle++;dosHandles[h]={f:nm,pos:0};return h;}
+function dosOpen(nm){if(!dosFiles[nm])return -1;const h=dosNextHandle++;dosHandles[h]={f:nm,pos:0};return h;}
+function dosClose(h){if(!dosHandles[h])return false;delete dosHandles[h];return true;}
+function dosRead(h,n,addr){
+  const e=dosHandles[h];if(!e||!dosFiles[e.f])return -1;
+  const d=dosFiles[e.f].data;let k=0;
+  while(k<n&&e.pos<d.length){wr8(u20(addr+k),d[e.pos]);e.pos++;k++;}
+  return k;
+}
+function dosWrite(h,n,addr){
+  const e=dosHandles[h];if(!e||!dosFiles[e.f])return -1;
+  const d=dosFiles[e.f].data;
+  for(let k=0;k<n;k++){const v=rd8(u20(addr+k));if(e.pos<d.length)d[e.pos]=v;else d.push(v);e.pos++;}
+  return n;
+}
+function dosDelete(nm){if(!dosFiles[nm])return false;delete dosFiles[nm];return true;}
+function dosSeek(h,method,off){
+  const e=dosHandles[h];if(!e||!dosFiles[e.f])return -1;
+  const len=dosFiles[e.f].data.length;
+  let p=method===0?off:(method===1?e.pos+off:len+off);
+  if(p<0)p=0;e.pos=p;return p;
+}
 let inputResolve = null;
 let inputMode = { maxLen: null };
 let lastDosTextPrompt = '';
 let instructions = [], labels = {}, dataVars = {};
+// Data-space label positions (`m1:` before data, `s: db ...`): consulted
+// FIRST by evalExpr so `$ - label` size arithmetic measures data like
+// emu8086. Kept separate from `labels` (code space, owned by pass 2) so
+// the two meanings can't oscillate across fixpoint rounds.
+let dataLabels = {};
 let emuExpandedLineMap = null;
 
 // ═══════════════════════════════════════════════
@@ -101,10 +152,18 @@ function vgaCell(row,col){
 // ═══════════════════════════════════════════════
 function parseNum(tok){
   if(!tok)return NaN; tok=tok.trim();
-  if(/^0x[0-9a-fA-F]+$/i.test(tok))return parseInt(tok,16);
-  if(/^[0-9a-fA-F]+h$/i.test(tok))return parseInt(tok.slice(0,-1),16);
-  if(/^[01]+b$/i.test(tok))return parseInt(tok.slice(0,-1),2);
-  if(/^-?[0-9]+$/.test(tok))return parseInt(tok,10);
+  // EQU constants behave like literals everywhere numbers are accepted.
+  if(typeof equConsts!=='undefined'){
+    const ev=equConsts[tok.toLowerCase()];
+    if(ev!==undefined)return ev;
+  }
+  // emu8086 allows digit separators (`0000_0011_0000_1100b`, traffic_lights).
+  // Only when leading with a digit so `_label` names never become numbers.
+  let t=/^-?[0-9]/.test(tok)?tok.replace(/_/g,''):tok;
+  if(/^0x[0-9a-fA-F]+$/i.test(t))return parseInt(t,16);
+  if(/^[0-9a-fA-F]+h$/i.test(t))return parseInt(t.slice(0,-1),16);
+  if(/^[01]+b$/i.test(t))return parseInt(t.slice(0,-1),2);
+  if(/^-?[0-9]+$/.test(t))return parseInt(t,10);
   const cm=tok.match(/^'(.)'$/);if(cm)return cm[1].charCodeAt(0);
   return NaN;
 }
@@ -119,9 +178,11 @@ function emitDataValue(value, size, writeByte){
     return;
   }
 
-  const dupMatch = value.match(/^(\d+)\s+dup\((.+)\)$/i);
+  // `N dup(x)` repeats (count may be a numeric literal or an EQU/`=` constant).
+  const dupMatch = (!/^["']/.test(value)) ? value.match(/^(.+?)\s+dup\((.+)\)$/i) : null;
   if(dupMatch){
-    const count = parseInt(dupMatch[1], 10) || 0;
+    const dc = parseNum(dupMatch[1].trim());
+    const count = isNaN(dc) ? 0 : dc;
     const inner = dupMatch[2].trim();
     const innerString = inner.match(/^"((?:[^"\\]|\\.)*)"$/) || inner.match(/^'((?:[^'\\]|\\.)*)'$/);
     if(innerString){
@@ -168,19 +229,69 @@ function emitDataValue(value, size, writeByte){
 }
 
 function evalExpr(expr){
-  // Evaluate register/label/number expressions like BX+2, SI-1, 0200h
-  expr=expr.trim();
-  const parts=expr.split(/([+\-])/);
-  let val=0,sign=1;
-  for(let p of parts){
-    p=p.trim();
-    if(p==='+'){sign=1;continue;} if(p==='-'){sign=-1;continue;} if(!p)continue;
-    const rv=getReg(p); if(rv!==null){val+=sign*rv;sign=1;continue;}
-    const nv=parseNum(p); if(!isNaN(nv)){val+=sign*nv;sign=1;continue;}
-    const lv=labels[p.toLowerCase()]; if(lv!==undefined){val+=sign*lv;sign=1;continue;}
-    const dv=dataVars[p.toLowerCase()]; if(dv){val+=sign*dv.addr;sign=1;continue;}
-  }
-  return val;
+  // Constant/address expressions: registers, labels, data addresses, EQU
+  // constants, every literal format, + - * / and parentheses
+  // (`size = ($ - x1) / 2`). Unknown atoms contribute 0, as before.
+  const s=String(expr||'');
+  let pos=0;
+  const skipWs=()=>{while(pos<s.length&&(s[pos]===' '||s[pos]==='\t'))pos++;};
+  const atomVal=(tok)=>{
+    if(!tok)return 0;
+    let neg=false;
+    if(tok[0]==='-'||tok[0]==='+'){neg=(tok[0]==='-');tok=tok.slice(1);}
+    if(!tok)return 0;
+    let v=0;
+    const rv=getReg(tok);
+    if(rv!==null)v=rv;
+    else{
+      const nv=parseNum(tok);
+      if(!isNaN(nv))v=nv;
+      else{
+        // Data-space positions win over code addresses: `$ - m1` must
+        // measure the data image, not the instruction index.
+        const dl=(typeof dataLabels!=='undefined')?dataLabels[tok.toLowerCase()]:undefined;
+        if(dl!==undefined)v=dl;
+        else{
+          const lv=labels[tok.toLowerCase()];
+          if(lv!==undefined)v=lv;
+          else{const dv=dataVars[tok.toLowerCase()];if(dv)v=dv.addr;}
+        }
+      }
+    }
+    return neg?-v:v;
+  };
+  const parseAtom=()=>{
+    skipWs();
+    if(pos>=s.length)return 0;
+    if(s[pos]==='('){pos++;const v=parseSum();skipWs();if(s[pos]===')')pos++;return v;}
+    if(s[pos]==='"'||s[pos]==="'"){
+      const q=s[pos];let k=pos+1;
+      while(k<s.length&&s[k]!==q)k++;
+      const tok=s.slice(pos,Math.min(k+1,s.length));pos=Math.min(k+1,s.length);
+      return atomVal(tok);
+    }
+    if(s[pos]==='-'||s[pos]==='+'){const sg=s[pos];pos++;skipWs();const v=parseAtom();return sg==='-'?-v:v;}
+    const m=/^[A-Za-z0-9_.$?]+/.exec(s.slice(pos));
+    if(!m||!m[0]){pos++;return 0;}
+    pos+=m[0].length;
+    return atomVal(m[0]);
+  };
+  const parseTerm=()=>{
+    let v=parseAtom();
+    for(;;){skipWs();const c=s[pos];
+      if(c==='*'){pos++;v=v*parseAtom();}
+      else if(c==='/'){pos++;const d=parseAtom();v=d?Math.trunc(v/d):0;}
+      else return v;}
+  };
+  const parseSum=()=>{
+    let v=parseTerm();
+    for(;;){skipWs();const c=s[pos];
+      if(c==='+'){pos++;v=v+parseTerm();}
+      else if(c==='-'){pos++;v=v-parseTerm();}
+      else return v;}
+  };
+  const v=parseSum();
+  return (typeof v==='number'&&isFinite(v))?Math.trunc(v):0;
 }
 
 function segLinear(seg, off){
@@ -190,9 +301,9 @@ function segLinear(seg, off){
 
 function parseMemRef(tok){
   tok=tok.trim();
-  let bits=16, seg=null;
-  if(/^byte\s+ptr\s+/i.test(tok)){bits=8;tok=tok.replace(/^byte\s+ptr\s+/i,'');}
-  if(/^word\s+ptr\s+/i.test(tok)){bits=16;tok=tok.replace(/^word\s+ptr\s+/i,'');}
+  let bits=16, seg=null, explicit=false;
+  if(/^byte\s+ptr\s+/i.test(tok)){bits=8;explicit=true;tok=tok.replace(/^byte\s+ptr\s+/i,'');}
+  if(/^word\s+ptr\s+/i.test(tok)){bits=16;explicit=true;tok=tok.replace(/^word\s+ptr\s+/i,'');}
   // Segment override: es:[bx], ds:[0300h]
   const ov=tok.match(/^([a-zA-Z]{2})\s*:\s*(.+)$/);
   if(ov && SEGREGS.includes(ov[1].toUpperCase())){ seg=ov[1].toUpperCase(); tok=ov[2].trim(); }
@@ -202,14 +313,14 @@ function parseMemRef(tok){
     const base=dataVars[namedIdx[1].toLowerCase()]?dataVars[namedIdx[1].toLowerCase()].addr:0;
     const off=u16(base+evalExpr(namedIdx[2]));
     if(!seg) seg=/bp/i.test(namedIdx[2])?'SS':'DS';
-    return{addr:segLinear(seg,off),off,bits,seg};
+    return{addr:segLinear(seg,off),off,bits,seg,explicit:true};
   }
   const m=tok.match(/^\[([^\]]+)\]$/);
   if(!m)return null;
   const off=u16(evalExpr(m[1]));
   // Real 8086 default: SS when BP-based, else DS.
   if(!seg) seg=/bp/i.test(m[1])?'SS':'DS';
-  return{addr:segLinear(seg,off),off,bits,seg};
+  return{addr:segLinear(seg,off),off,bits,seg,explicit};
 }
 
 function resolveOp(tok,defaultBits=16){
@@ -222,13 +333,13 @@ function resolveOp(tok,defaultBits=16){
   }
   const mr=parseMemRef(tok);
   if(mr){
-    return{type:'mem',addr:mr.addr,bits:mr.bits,
+    return{type:'mem',addr:mr.addr,bits:mr.bits,explicit:mr.explicit,
       val:()=>mr.bits===8?rd8(mr.addr):rd16(mr.addr),
       set:v=>mr.bits===8?wr8(mr.addr,v):wr16(mr.addr,v)};
   }
   // Data var (no brackets = value at the var's memory; DS-relative like [..]).
   const dv=dataVars[tok.toLowerCase()]||dataVars[up.toLowerCase()];
-  if(dv){const da=segLinear('DS',dv.addr);return{type:'mem',addr:da,off:dv.addr,bits:dv.size*8,val:()=>dv.size===2?rd16(da):rd8(da),set:v=>dv.size===2?wr16(da,v):wr8(da,v)};}
+  if(dv){const da=segLinear('DS',dv.addr);return{type:'mem',addr:da,off:dv.addr,bits:dv.size*8,val:()=>dv.size===2?rd16(da):rd8(da),set:v=>dv.size===2?wr16(da,v):wr8(da,v),explicit:true};}
   const n=parseNum(tok);
   if(!isNaN(n))return{type:'imm',bits:defaultBits,val:()=>n,set:()=>{}};
   // Label / offset
@@ -236,6 +347,9 @@ function resolveOp(tok,defaultBits=16){
     const expr=tok.slice(7).trim();
     const directData=dataVars[expr.toLowerCase()];
     if(directData)return{type:'imm',bits:16,val:()=>directData.addr,set:()=>{}};
+    // `offset arr[2]` / `offset s1[bx]`: base address plus index.
+    const nm=expr.match(/^([A-Za-z_]\w*)\[([^\]]+)\]$/);
+    if(nm&&dataVars[nm[1].toLowerCase()])return{type:'imm',bits:16,val:()=>u16(dataVars[nm[1].toLowerCase()].addr+evalExpr(nm[2])),set:()=>{}};
     return{type:'imm',bits:16,val:()=>u16(evalExpr(expr)),set:()=>{}};
   }
   const lv=labels[tok.toLowerCase()];
@@ -260,19 +374,35 @@ function splitArgs(s){
 }
 
 // ═══════════════════════════════════════════════
+// OPCODE CLASSIFICATION — single source of truth
+// ═══════════════════════════════════════════════
+// Shared by assemble(), analyzeRuleIssues(), and the inline editor linter in
+// emulator.html (via window.EMU_TABLES) so the three can never drift apart.
+// RET/RETN/RETF accept 0 or 1 operand and are deliberately absent from the
+// count tables; callers enforce that rule themselves.
+const VALID_INSTRUCTIONS_RE=/^(mov|xchg|lea|les|lds|add|adc|sub|sbb|cmp|inc|dec|neg|mul|imul|div|idiv|and|or|xor|test|not|shl|sal|shr|sar|rol|ror|rcl|rcr|push|pop|pusha|popa|pushf|popf|jmp|je|jz|jne|jnz|jg|jge|jl|jle|ja|jae|jb|jbe|jo|jno|js|jns|jp|jnp|jc|jnc|jna|jnb|jnae|jnbe|jng|jnge|jnl|jnle|jcxz|loop|loope|loopz|loopne|loopnz|rep|repe|repz|repne|repnz|movsb|movsw|lodsb|lodsw|stosb|stosw|scasb|scasw|cmpsb|cmpsw|aaa|aas|aam|aad|daa|das|cmc|into|call|ret|retn|retf|int|iret|hlt|nop|clc|stc|cld|std|cli|sti|cbw|cwd|xlat|xlatb|in|out|wait|lahf|sahf)$/i;
+const TWO_OP_OPS=['MOV','ADD','ADC','SUB','SBB','CMP','TEST','AND','OR','XOR','LEA','LES','LDS','XCHG','SHL','SAL','SHR','SAR','ROL','ROR','RCL','RCR','IN','OUT'];
+const ONE_OP_OPS=['PUSH','POP','INC','DEC','NOT','NEG','MUL','IMUL','DIV','IDIV','JMP','CALL','INT','JE','JNE','JZ','JNZ','JG','JL','JGE','JLE','JA','JB','JAE','JBE','JO','JNO','JS','JNS','JP','JNP','JC','JNC','JNA','JNB','JNAE','JNBE','JNG','JNGE','JNL','JNLE','JCXZ','LOOP','LOOPE','LOOPZ','LOOPNE','LOOPNZ','REP','REPE','REPZ','REPNE','REPNZ'];
+const ZERO_OP_OPS=['HLT','NOP','IRET','CLI','STI','CLC','STC','CLD','STD','LAHF','SAHF','PUSHF','POPF','WAIT','AAA','AAS','AAM','AAD','DAA','DAS','CMC','PUSHA','POPA','INTO','XLAT','XLATB','MOVSB','MOVSW','LODSB','LODSW','STOSB','STOSW','SCASB','SCASW','CMPSB','CMPSW'];
+const RET_FAMILY=['RET','RETN','RETF'];
+try{if(typeof window!=='undefined')window.EMU_TABLES={validInstructions:VALID_INSTRUCTIONS_RE,twoOp:TWO_OP_OPS,oneOp:ONE_OP_OPS,zeroOp:ZERO_OP_OPS,retFamily:RET_FAMILY};}catch(e){}
+
+// ═══════════════════════════════════════════════
 // RULE-BASED PRECHECK (TUTOR DETECTOR)
 // ═══════════════════════════════════════════════
 function analyzeRuleIssues(src){
   const issues=[];
-  const lines=String(src||'').split('\n');
+  // CRLF sources (every emu8086 example) leave `\r` behind, which defeats
+  // the `;` comment strip below and fuses comments into operands.
+  const lines=String(src||'').replace(/\r\n?/g,'\n').split('\n');
   const cleaned=lines.map(function(raw){
     return raw.replace(/;.*$/,'').trim();
   });
 
   const directiveSet=new Set(['INCLUDE','ORG','.MODEL','.STACK','.DATA','.CODE','END','DB','DW','DD','DQ']);
-  const twoOpSet=new Set(['MOV','ADD','ADC','SUB','SBB','CMP','TEST','AND','OR','XOR','LEA','XCHG','SHL','SAL','SHR','SAR','ROL','ROR']);
-  const oneOpSet=new Set(['PUSH','POP','INC','DEC','NOT','NEG','MUL','IMUL','DIV','IDIV','JMP','CALL','INT','IN','OUT','JE','JNE','JZ','JNZ','JG','JL','JGE','JLE','JA','JB','JAE','JBE','JO','JNO','JS','JNS','JP','JNP','JCXZ','LOOP','LOOPE','LOOPZ','LOOPNE','LOOPNZ']);
-  const zeroOpSet=new Set(['HLT','NOP','RET','RETN','IRET','CLI','STI','CLC','STC','CLD','STD','LAHF','SAHF','PUSHF','POPF','WAIT','CBW','CWD','XLAT']);
+  const twoOpSet=new Set(TWO_OP_OPS);
+  const oneOpSet=new Set(ONE_OP_OPS);
+  const zeroOpSet=new Set(ZERO_OP_OPS);
 
   function addIssue(severity, lineNumber, message, rule){
     issues.push({severity:severity, line:lineNumber, message:message, rule:rule});
@@ -280,7 +410,7 @@ function analyzeRuleIssues(src){
 
   function isImmediateLike(token){
     const t=String(token||'').trim();
-    return /^-?[0-9]+$/i.test(t) || /^[0-9A-F]+H$/i.test(t) || /^0X[0-9A-F]+$/i.test(t) || /^[01]+B$/i.test(t) || /^'.'$/i.test(t);
+    return /^-?[0-9_]+$/i.test(t) || /^[0-9A-F_]+H$/i.test(t) || /^0X[0-9A-F_]+$/i.test(t) || /^[01_]+B$/i.test(t) || /^'.'$/i.test(t);
   }
 
   function isLikelyRegisterTypo(token){
@@ -298,6 +428,8 @@ function analyzeRuleIssues(src){
   for(let i=0;i<cleaned.length;i++){
     const line=cleaned[i];
     if(!line) continue;
+    // Nothing after `end` is compiled (hello.asm prose) — don't lint it.
+    if(/^end(\s|$)/i.test(line)) break;
 
     let work=line;
     const labelPrefix=work.match(/^([A-Za-z_]\w*)\s*:\s*(.*)$/);
@@ -323,6 +455,9 @@ function analyzeRuleIssues(src){
     }
     if(zeroOpSet.has(op) && args.length!==0){
       addIssue('error', i+1, op+' takes no operands.', 'operand-count-zero');
+    }
+    if(RET_FAMILY.includes(op) && args.length>1){
+      addIssue('error', i+1, op+' takes 0 or 1 operand.', 'operand-count-ret');
     }
 
     if(/\bMOV\s+CX\s*,/i.test(work)) hasCxInit=true;
@@ -378,25 +513,37 @@ function analyzeRuleIssues(src){
 
   const hasHlt=/\bHLT\b/i.test(src);
   const hasDosExit=/\bMOV\s+AX\s*,\s*4C00H\b/i.test(src) && /\bINT\s+21H\b/i.test(src);
+  // INT 20h anywhere terminates the program, just like 4Ch.
+  const hasInt20=/\bINT\s+20H\b/i.test(src);
   // A top-level RET returns to DOS in .com programs, so it counts as an
   // explicit end when it is the last executable statement (trailing data
   // declarations, DEFINEs and end directives don't count as code).
+  const codeLines=cleaned.filter(function(line){
+    if(!line) return false;
+    if(/^(include|org|\.model|\.stack|\.data|\.code|end\b|define_)/i.test(line)) return false;
+    // PROC/ENDP are structural (a proc's inner ret is not program end).
+    if(/^([A-Za-z_]\w*\s+)?(proc|endp)\b/i.test(line)) return false;
+    const noLabel=line.replace(/^(\.?[A-Za-z_]\w*)\s*:\s*/,'').trim();
+    if(!noLabel) return false;
+    if(/^([A-Za-z_]\w*\s+)?(db|dw|dd|dq)\b/i.test(noLabel)) return false;
+    // EQU/`=` constants are declarations, not executable code.
+    if(/^[A-Za-z_]\w*\s+EQU\s+/i.test(noLabel)) return false;
+    if(/^[A-Za-z_]\w*\s*=\s*.+$/i.test(noLabel)) return false;
+    return true;
+  });
   let hasTopRet=false;
+  let lastIsLoop=false;
   {
-    const codeLines=cleaned.filter(function(line){
-      if(!line) return false;
-      if(/^(include|org|\.model|\.stack|\.data|\.code|end\b|define_)/i.test(line)) return false;
-      // PROC/ENDP are structural (a proc's inner ret is not program end).
-      if(/^([A-Za-z_]\w*\s+)?(proc|endp)\b/i.test(line)) return false;
-      const noLabel=line.replace(/^(\.?[A-Za-z_]\w*)\s*:\s*/,'').trim();
-      if(!noLabel) return false;
-      if(/^([A-Za-z_]\w*\s+)?(db|dw|dd|dq)\b/i.test(noLabel)) return false;
-      return true;
-    });
     const last=codeLines.length?codeLines[codeLines.length-1]:'';
-    hasTopRet=/^(ret|retn)\b/i.test(last);
+    hasTopRet=/^(ret|retn|retf)\b/i.test(last);
+    // A trailing unconditional jump back is a deliberate endless loop
+    // (device controllers like traffic_lights run forever by design) —
+    // not a forgotten end marker.
+    lastIsLoop=/^jmp\s+(\$|[A-Za-z_]\w*)\s*$/i.test(last);
   }
-  if(!hasHlt && !hasDosExit && !hasTopRet){
+  // An empty editor (or comments/directives/data only) is not a broken
+  // program — stay silent instead of demanding an end marker for no code.
+  if(codeLines.length&&!hasHlt && !hasDosExit && !hasInt20 && !hasTopRet && !lastIsLoop){
     issues.push({
       severity:'warning',
       line:1,
@@ -437,6 +584,37 @@ function reportRuleIssues(issues){
 // than emu8086's black-box macros).
 // ═══════════════════════════════════════════════
 const EMU_MACRO_PROCS = {
+clear_screen: [
+'clear_screen:',
+'push ax',
+'push bx',
+'push cx',
+'push dx',
+'push di',
+'push ds',
+'mov ax, 40h',
+'mov ds, ax',
+'mov ah, 06h',
+'mov al, 0',
+'mov bh, 07h',
+'mov ch, 0',
+'mov cl, 0',
+'mov dh, [84h]',
+'mov dl, [4Ah]',
+'int 10h',
+'mov ah, 02h',
+'mov bh, 0',
+'mov dh, 0',
+'mov dl, 0',
+'int 10h',
+'pop ds',
+'pop di',
+'pop dx',
+'pop cx',
+'pop bx',
+'pop ax',
+'ret'
+],
 print_string: [
 'print_string:',
 'push ax',
@@ -610,7 +788,10 @@ scan_num: [
 };
 
 function expandEmu8086Macros(src){
-  const lines=String(src||'').split('\n');
+  // emu8086 ships CRLF files; `/;.*$/` cannot match past a stray `\r`, so
+  // without this every commented line misassembles (the `;` survives as an
+  // "instruction", and trailing comments fuse into operands as imm 0).
+  const lines=String(src||'').replace(/\r\n?/g,'\n').split('\n');
   const out=[];
   // expandedIdx -> originalIdx so editor highlighting stays on the user's
   // lines even when expansion inserts code (read by assemble() below).
@@ -637,13 +818,106 @@ function expandEmu8086Macros(src){
     return m?{label:parts.label, name:m[1].toLowerCase()}:null;
   };
 
-  for(let i=0;i<lines.length;i++){
-    const raw=lines[i];
+  // User-defined macros (`name macro params ... name endm`) are collected
+  // up front with their `local` labels, erased from the output, and expanded
+  // at each invocation (print_char_by_char's `print_new_line`, mouse.asm's
+  // `print_space`, user-supplied `putc`/`print` variants, ...). Expanded
+  // bodies flow back through this same loop, so nested user macros and
+  // builtin lowerings inside bodies just work (with a recursion cut-out).
+  const userMacros={};
+  const macroSkip=new Set();
+  for(let mi=0;mi<lines.length;mi++){
+    const mc=lines[mi].replace(/;.*$/,'').trim();
+    const mm=mc.match(/^([A-Za-z_]\w*)\s+macro\b(.*)$/i);
+    if(!mm)continue;
+    const mname=mm[1].toLowerCase();
+    const params=(mm[2]||'').split(',').map(s=>s.trim()).filter(Boolean);
+    const mbody=[];const mlocals=new Set();
+    let mj=mi+1;
+    while(mj<lines.length){
+      const bc=lines[mj].replace(/;.*$/,'').trim();
+      if(new RegExp('^('+mname+'\\s+)?endm\\b','i').test(bc))break;
+      const lm=bc.match(/^local\s+(.+)$/i);
+      if(lm)lm[1].split(',').forEach(x=>{x=x.trim();if(x)mlocals.add(x.toLowerCase());});
+      else mbody.push(lines[mj]);
+      mj++;
+    }
+    userMacros[mname]={params,locals:mlocals,body:mbody};
+    for(let mk=mi;mk<=Math.min(mj,lines.length-1);mk++)macroSkip.add(mk);
+    mi=mj;
+  }
+  let userMacroCount=0;
+  const escRe=s=>String(s||'').replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  const expandUserMacro=(mname,argTexts,invOrig,depth)=>{
+    const def=userMacros[mname];
+    const tag='__m'+(++userMacroCount);
+    const ren={};
+    def.body.forEach(bl=>{
+      const c=bl.replace(/;.*$/,'').trim();
+      const lm=c.match(/^([A-Za-z_]\w*)\s*:/)||c.match(/^([A-Za-z_]\w*)\s+(db|dw|dd|dq)\s+/i);
+      if(lm)ren[lm[1].toLowerCase()]=lm[1]+tag;
+    });
+    def.locals.forEach(l=>{ren[l]=l+tag;});
+    return def.body.map(bl=>{
+      const ci=bl.indexOf(';');let t=ci>=0?bl.slice(0,ci):bl;const cmt=ci>=0?bl.slice(ci):'';
+      Object.keys(ren).forEach(k=>{t=t.replace(new RegExp('\\b'+escRe(k)+'\\b','gi'),ren[k]);});
+      def.params.forEach((p,pi)=>{const a=(argTexts[pi]!==undefined?argTexts[pi]:'');t=t.replace(new RegExp('\\b'+escRe(p)+'\\b','gi'),a);});
+      return {text:t+cmt,orig:invOrig,depth:depth+1};
+    });
+  };
+
+  const work=lines.map((t,idx)=>({text:t,orig:idx,depth:0}));
+  // Multi-value EQU (`new_line equ 0Dh,0Ah, '$'`) is textual in MASM:
+  // substitute whole-word uses outside string literals and comments.
+  // (Single values stay numeric via equConsts in assemble().)
+  {
+    const equTextDefs=[];
+    lines.forEach((ln,idx)=>{
+      const m=ln.replace(/;.*$/,'').trim().match(/^([A-Za-z_]\w*)\s+EQU\s+(.+)$/i);
+      if(m&&/,/.test(m[2]))equTextDefs.push({name:m[1],text:m[2].trim(),at:idx});
+    });
+    if(equTextDefs.length){
+      const defAt=new Set(equTextDefs.map(e=>e.at));
+      for(let k=0;k<lines.length;k++){
+        if(defAt.has(k))continue;
+        const ln=lines[k];const ci=ln.indexOf(';');
+        let code=ci>=0?ln.slice(0,ci):ln;const cmt=ci>=0?ln.slice(ci):'';
+        const parts=code.split(/("[^"]*"|'[^']*')/g);
+        for(let p=0;p<parts.length;p+=2){
+          for(const e of equTextDefs)parts[p]=parts[p].replace(new RegExp('\\b'+escRe(e.name)+'\\b','gi'),e.text);
+        }
+        lines[k]=parts.join('')+cmt;
+        work[k].text=lines[k];
+      }
+    }
+  }
+  for(let wi=0;wi<work.length;wi++){
+    const item=work[wi];
+    const i=item.orig;
+    const raw=item.text;
     const code=raw.replace(/;.*$/,'').trim();
+    if(macroSkip.has(i))continue;
+    // User-macro invocation. A same-named PROC/MACRO/ENDP/ENDM/ENDS line is
+    // structural (e.g. bin2dec's `print PROC`), not a call — leave it.
+    {
+      const parts=splitLabelPrefix(code);
+      const wm=parts.rest.match(/^([A-Za-z_]\w*)\b(.*)$/);
+      const wname=wm?wm[1].toLowerCase():null;
+      if(wname&&userMacros[wname]&&!/\b(proc|macro|endm|endp|ends)\b/i.test(parts.rest)){
+        if(item.depth>=8)throw new Error('Line '+(i+1)+': macro expansion too deep (recursive macro `'+wname+'`?).');
+        const argTexts=(wm[2]||'').trim()?splitArgs(wm[2]):[];
+        const want=userMacros[wname].params.length;
+        if(argTexts.length!==want)throw new Error('Line '+(i+1)+': macro `'+wname+'` expects '+want+' argument(s), found '+argTexts.length+'.');
+        if(parts.label)pushMapped(parts.label,i);
+        const items=expandUserMacro(wname,argTexts,i,item.depth);
+        for(let k=items.length-1;k>=0;k--)work.splice(wi+1,0,items[k]);
+        continue;
+      }
+    }
 
     // DEFINE_X becomes the real procedure body (internal labels are already
     // per-proc unique, so repeated DEFINEs stay behaviorally identical).
-    const def=code.match(/^DEFINE_(PRINT_STRING|PRINT_NUM_UNS|PRINT_NUM|GET_STRING|SCAN_NUM|PTHIS)\b/i);
+    const def=code.match(/^DEFINE_(PRINT_STRING|PRINT_NUM_UNS|PRINT_NUM|GET_STRING|SCAN_NUM|PTHIS|CLEAR_SCREEN)\b/i);
     if(def){
       const name=def[1].toLowerCase();
       defined.add(name);
@@ -651,11 +925,73 @@ function expandEmu8086Macros(src){
       continue;
     }
 
+    // (Macro definitions were collected and erased above; invocations
+    // expand through the worklist at the top of this loop.)
+
+    // putc / gotoxy / cursoroff / cursoron (emu8086.inc direct macros):
+    // lowered to plain INT 10h BIOS calls so examples run unchanged.
+    // (A user procedure literally named `putc`/`gotoxy` — `putc proc`,
+    //  `putc macro`, `putc endm`, `putc endp` — is left alone.)
+    {
+      const parts=splitLabelPrefix(code);
+      if(/\b(proc|macro|endm|endp|ends)\b/i.test(parts.rest)){ pushMapped(raw, i); }
+      else {
+      const putm=parts.rest.match(/^putc\s+(.+?)\s*$/i);
+      if(putm){
+        if(parts.label) pushMapped(parts.label, i);
+        pushMapped('push ax', i);
+        pushMapped('mov al, '+putm[1].trim(), i);
+        pushMapped('mov ah, 0Eh', i);
+        pushMapped('int 10h', i);
+        pushMapped('pop ax', i);
+        continue;
+      }
+      const gxm=parts.rest.match(/^gotoxy\s+(.+?)\s*$/i);
+      if(gxm){
+        const ga=gxm[1].split(',').map(function(s){return s.trim();});
+        if(ga.length!==2||!ga[0]||!ga[1]){
+          throw new Error('Line '+(i+1)+': gotoxy needs "col, row" (e.g. gotoxy 10, 5).');
+        }
+        if(parts.label) pushMapped(parts.label, i);
+        pushMapped('push ax', i);
+        pushMapped('push bx', i);
+        pushMapped('push dx', i);
+        pushMapped('mov dl, '+ga[0], i);
+        pushMapped('mov dh, '+ga[1], i);
+        pushMapped('mov bh, 0', i);
+        pushMapped('mov ah, 02h', i);
+        pushMapped('int 10h', i);
+        pushMapped('pop dx', i);
+        pushMapped('pop bx', i);
+        pushMapped('pop ax', i);
+        continue;
+      }
+      const curm=parts.rest.match(/^(cursoroff|cursoron)\s*$/i);
+      if(curm){
+        const off=curm[1].toLowerCase()==='cursoroff';
+        if(parts.label) pushMapped(parts.label, i);
+        pushMapped('push ax', i);
+        pushMapped('push cx', i);
+        pushMapped('mov ah, 01h', i);
+        pushMapped('mov ch, '+(off?'28h':'08h'), i);
+        pushMapped('mov cl, 09h', i);
+        pushMapped('int 10h', i);
+        pushMapped('pop cx', i);
+        pushMapped('pop ax', i);
+        continue;
+      }
+      } // end proc/macro/endm guard
+    }
+
     // print "..." / printn "..." text macros (emu8086.inc): jump over an
     // inline $-terminated string, then print it with INT 21h/09h, AX/DX
     // preserved exactly like the real macros. printn appends CR LF.
+    // (A user procedure named `print` — `print proc`, `print macro`,
+    //  `print endm`, `print endp` — is left alone for the assembler.)
     {
       const parts=splitLabelPrefix(code);
+      if(/\b(proc|macro|endm|endp|ends)\b/i.test(parts.rest)){ pushMapped(raw, i); }
+      else {
       const pmm=parts.rest.match(/^(print)(n?)\s+("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')\s*$/i);
       if(pmm || /^printn?\b/i.test(parts.rest)){
         if(!pmm){
@@ -677,21 +1013,24 @@ function expandEmu8086Macros(src){
         pushMapped('pop ax', i);
         continue;
       }
+      } // end proc/macro/endm guard
     }
 
     // call pthis + following unlabeled db line(s) -> print inline string.
-    // (A labelled db line starts a new declaration and is left alone.)
+    // (A labelled db line starts a new declaration and is left alone.
+    // Consumed from the worklist itself so macro-expanded pthis blocks,
+    // whose db lines are spliced items rather than source neighbors, work.)
     const call=callTarget(code);
     if(call && call.name==='pthis'){
       const block=[];
-      let j=i+1;
-      while(j<lines.length){
-        const nxt=lines[j].replace(/;.*$/,'').trim();
+      let wj=wi+1;
+      while(wj<work.length){
+        const nxt=work[wj].text.replace(/;.*$/,'').trim();
         if(!nxt) break;
         if(!/^(db|dw)\b/i.test(nxt)) break;
         if(/^[A-Za-z_]\w*\s+(db|dw|dd|dq)\b/i.test(nxt)) break;
-        block.push(lines[j]);
-        j++;
+        block.push(work[wj].text);
+        wj++;
       }
       if(!block.length){
         throw new Error('Line '+(i+1)+': "call pthis" must be followed by a db line with the string to print.');
@@ -713,7 +1052,7 @@ function expandEmu8086Macros(src){
         pushMapped((k===0?tag:tag+'_c'+k)+' '+m[1].toLowerCase()+' '+m[2], i);
       });
       pushMapped(tag+'_end:', i);
-      i=j-1;
+      work.splice(wi+1, wj-(wi+1)); // consume the inlined db lines
       continue;
     }
 
@@ -724,10 +1063,22 @@ function expandEmu8086Macros(src){
   }
 
   // Friendliness beyond emu8086: a called-but-never-DEFINED macro is
-  // auto-appended (emu8086 would error); the log notes it.
+  // auto-appended (emu8086 would error); the log notes it. Bodies are
+  // inserted before any `end` directive (code after END never assembles),
+  // and skipped entirely when the program defines the procedure itself
+  // (e.g. string.asm ships its own get_string/print_string).
+  let endAt=out.length;
+  for(let k=0;k<out.length;k++){
+    if(/^end(\s|$)/i.test(out[k].replace(/;.*$/,'').trim())){endAt=k;break;}
+  }
+  const userProc=function(name){
+    return new RegExp('^\\s*'+name+'\\s+(proc\\b|:)','im').test(src);
+  };
   Object.keys(firstUse).forEach(function(name){
-    if(!defined.has(name)){
-      EMU_MACRO_PROCS[name].forEach(function(t){ pushMapped(t, firstUse[name]); });
+    if(!defined.has(name) && !userProc(name)){
+      const body=EMU_MACRO_PROCS[name];
+      for(let b=0;b<body.length;b++){lineMap.splice(endAt+b,0,firstUse[name]);out.splice(endAt+b,0,body[b]);}
+      endAt+=body.length;
       try{ logLine('note: auto-included '+name+' (no DEFINE_'+name.toUpperCase()+' found)','info'); }catch(e){}
     }
   });
@@ -743,16 +1094,32 @@ function emuSrcLine(expandedIdx){
   return expandedIdx+1;
 }
 
+// Initial register state of the current run (captured at assemble/reset) —
+// more reliable than the first step record, which long runs evict via the
+// STEP_RECORD_CAP splice.
+let runStartRegs=null;
 function assemble(src){
   try {
+    lastAssembledSrc=String(src||'');
+    // Fresh program (not a time-travel replay): drop history, inputs and
+    // furthest-step bookkeeping. (Playback is stopped by its callers —
+    // Run/Reset/manual-step — never here, or autoplay would die on its
+    // very first tick when stepOnce assembles.)
+    if(!replaying){
+      stepRecords=[];inputLog=[];totalExecuted=0;maxStep=0;haltStep=null;
+    }
     emuExpandedLineMap=null;
     consoleTypeahead='';
     consoleLine='';
     src=expandEmu8086Macros(src);
     instructions=[];labels={};dataVars={};memWrites={};
+    equConsts={};ioPorts={};dosFiles={};dosHandles={};dosNextHandle=5;dosVectors={};
+    cursorRow=0;cursorCol=0;
     mem.fill(0);
     regs={AX:0,BX:0,CX:0,DX:0,SI:0,DI:0,SP:0xFFFE,BP:0,IP:0x100,DS:0,ES:0,SS:0,CS:0};
+    runStartRegs={...regs};
     vgaTouched=false;
+    
     flags={ZF:0,CF:0,SF:0,OF:0,PF:0,DF:0,AF:0};
     stepCount=0;halted=false;
     endedNoticeShown=false;
@@ -767,16 +1134,86 @@ function assemble(src){
   let codeAddr=org;
 
   // Pass 1: collect data variables and labels
-  let dataMode=false;
-  for(const raw of lines){
+  // (Assembly stops at the `end` directive like emu8086: hello.asm ships
+  // prose explanations after `end` that must never assemble.)
+  // Constants may reference labels/data defined LATER in the file
+  // (`size = ($ - x1) / 2`), so collection runs to a fixpoint: repeat
+  // until constant values (and therefore the layout) stop changing.
+  const equDefs=[];
+  const upsertEquDef=(name,expr,dollar,kind)=>{
+    const ex=String(expr||'').trim();
+    const hit=equDefs.find(d=>d.name===name);
+    if(hit){hit.expr=ex;hit.dollar=dollar;hit.kind=kind;}
+    else equDefs.push({name,expr:ex,dollar,kind});
+  };
+  let dataMode=false, sawEnd=false, endPoint=null;
+  // Data collection and code building repeat until constants stop changing.
+  // `labels` intentionally survives across rounds: pass 2 refreshes code
+  // labels to identical values every round (code layout never depends on
+  // constants), so round 1+ can resolve forward code-label references like
+  // `size = $ - label`. `instructions`/`dataVars` rebuild from scratch.
+  for(let round=0;round<6;round++){
+    dataVars={};dataLabels={};instructions=[];dataAddr=hasDataSection?0x200:org;
+    dataMode=false;sawEnd=false;endPoint=null;
+  for(let li=0;li<lines.length;li++){
+    const raw=lines[li];
     let line=raw.replace(/;.*$/,'').trim();
-    if(!line||/^(include|\.model|define_|end\b)/i.test(line))continue;
+    if(!line)continue;
+    if(/^end(\s|$)/i.test(line)){
+      const em=line.match(/^end\s+([A-Za-z_]\w*)\s*$/i);
+      if(em)endPoint=em[1].toLowerCase();
+      sawEnd=true;continue;
+    }
+    if(sawEnd)continue;
+    // `#REG=hh#` loader presets (e.g. `#AX=12#` in BIN templates): apply them.
+    // (Checked before the `#`-directive skip below, which ignores the rest.)
+    const preset=line.match(/^#([A-Za-z]{2})=([0-9A-Fa-f]+)#$/);
+    if(preset&&isReg(preset[1].toUpperCase())){ try{setReg(preset[1],parseInt(preset[2],16));}catch(e){} continue; }
+    // emu8086 project meta-lines: `name "hi-world"` header and `#make_COM#`-style
+    // compiler directives. Neither is real code — skip them or every emu8086
+    // example fails with `Unknown instruction "NAME"`.
+    if(/^(include|\.model|define_|end\b|name(\s+["']|\s*$)|#)/i.test(line))continue;
+    // EXE-template structure: `stack segment` / `data segment` / `ends` /
+    // `assume cs:code,...` carry no executable meaning in flat emulation.
+    if(/^([A-Za-z_]\w*\s+)?(SEGMENT|ENDS)\b/i.test(line))continue;
+    if(/^ASSUME\b/i.test(line))continue;
+    // `NAME = value` constants assemble anywhere a literal is accepted.
+    const equm=line.match(/^([A-Za-z_]\w*)\s+EQU\s+(.+)$/i);
+    if(equm){ upsertEquDef(equm[1].toLowerCase(),equm[2],dataAddr,'equ'); equConsts[equm[1].toLowerCase()]=u16(evalExpr(equm[2].trim())); continue; }
+    // `NAME = expr` constants (`size = $ - offset buffer`): `$` is the
+    // current location counter, `offset` is a no-op here.
+    const eqm=line.match(/^([A-Za-z_]\w*)\s*=\s*(.+)$/i);
+    if(eqm){
+      upsertEquDef(eqm[1].toLowerCase(),eqm[2],dataAddr,'eq');
+      const ex=eqm[2].replace(/\$/g,String(dataAddr)).replace(/offset\s+/gi,'');
+      equConsts[eqm[1].toLowerCase()]=u16(evalExpr(ex.trim()));
+      continue;
+    }
     if(/^org\s+/i.test(line)){org=parseNum(line.split(/\s+/)[1])||0x100;codeAddr=org;regs.IP=org;continue;}
     if(/^\.data\b/i.test(line)){dataMode=true;continue;}
     if(/^\.code\b/i.test(line)){dataMode=false;continue;}
     if(/^\.stack\b/i.test(line))continue;
     const lm=line.match(/^([a-zA-Z_]\w*)\s*:/);
-    if(lm){line=line.slice(lm[0].length).trim();if(!line)continue;}
+    let lineLabel=null;
+    if(lm){
+      lineLabel=lm[1].toLowerCase();line=line.slice(lm[0].length).trim();
+      // A bare label heading a DATA run also marks the data position, so
+      // `$ - label` size arithmetic (palindrome.asm's `s_size = $ - m1`)
+      // measures data like emu8086. (Code meaning still comes from pass 2;
+      // the separate map keeps the two from oscillating across rounds.)
+      if(!line){
+        let dataCtx=false;
+        for(let k=li+1;k<lines.length;k++){
+          const nl=lines[k].replace(/;.*$/,'').trim();
+          if(!nl)continue;
+          if(/^[A-Za-z_]\w*\s*:\s*$/.test(nl))continue;
+          if(/^([A-Za-z_]\w*\s+)?(db|dw|dd|dq)\b/i.test(nl))dataCtx=true;
+          break;
+        }
+        if(dataCtx)dataLabels[lineLabel]=dataAddr;
+        continue;
+      }
+    }
     const dm=(dataMode||/^([a-zA-Z_]\w*)\s+(db|dw|dd|dq)\s+(.+)$/i.test(line))
       ? line.match(/^([a-zA-Z_]\w*)\s+(db|dw|dd|dq)\s+(.+)$/i)
       : null;
@@ -785,6 +1222,7 @@ function assemble(src){
       const kind=dm[2].toLowerCase();
       const sz=kind==='db'?1:kind==='dw'?2:kind==='dd'?4:8;
       dataVars[name]={addr:dataAddr,size:sz};
+      dataLabels[name]=dataAddr;
       const writeByte = (b)=>{ mem[dataAddr++] = u8(b); };
       for(const v of splitArgs(dm[3])){
         const vt=v.trim();
@@ -792,13 +1230,43 @@ function assemble(src){
       }
       continue;
     }
-  }
+    // Bare `db/dw/...` with no name (e.g. palindrome.asm's `db 0Dh,0Ah,'$'`
+    // after an `=` line): still allocates and advances `$` like emu8086.
+    // A `label:` prefix on such a line names its address (MASM allows it).
+    const dmBare=line.match(/^(db|dw|dd|dq)\s+(.+)$/i);
+    if(dmBare){
+      const kind=dmBare[1].toLowerCase();
+      const sz=kind==='db'?1:kind==='dw'?2:kind==='dd'?4:8;
+      if(lineLabel&&!dataVars[lineLabel])dataVars[lineLabel]={addr:dataAddr,size:sz};
+      if(lineLabel)dataLabels[lineLabel]=dataAddr;
+      const writeByte = (b)=>{ mem[dataAddr++] = u8(b); };
+      for(const v of splitArgs(dmBare[2])){
+        const vt=v.trim();
+        emitDataValue(vt, sz, writeByte);
+      }
+      continue;
+    }
+  } // end pass-1 sweep
 
   // Pass 2: build instruction list (code only)
   let addr=codeAddr;dataMode=false;
+  // emu8086 jump/call size aliases resolve to the plain forms (flat model
+  // has no near/far distinction); XLATB/RETF are spelling variants of XLAT/RETN.
+  const JMP_ALIAS={JC:'JB',JNC:'JAE',JNA:'JBE',JNAE:'JB',JNB:'JAE',JNBE:'JA',JNG:'JLE',JNGE:'JL',JNL:'JGE',JNLE:'JG'};
+  let sawEnd2=false;
   for(let i=0;i<lines.length;i++){
     let line=lines[i].replace(/;.*$/,'').trim();
-    if(!line||/^(include|\.model|define_|end\b)/i.test(line))continue;
+    // emu8086 project meta-lines: `name "hi-world"` header and `#`-directives.
+    if(!line||/^(include|\.model|define_|end\b|name(\s+["']|\s*$)|#)/i.test(line)){
+      if(/^end(\s|$)/i.test(line))sawEnd2=true;
+      continue;
+    }
+    if(sawEnd2)continue;
+    if(/^([A-Za-z_]\w*\s+)?(SEGMENT|ENDS)\b/i.test(line))continue;
+    if(/^ASSUME\b/i.test(line))continue;
+    if(/^[A-Za-z_]\w*\s+EQU\s+/i.test(line))continue;
+    if(/^[A-Za-z_]\w*\s*=\s*.+$/i.test(line))continue;
+    if(/^\.(exit|startup)\b/i.test(line))continue;
     if(/^(org|\.stack)\b/i.test(line))continue;
     if(/^\.data\b/i.test(line)){dataMode=true;continue;}
     if(/^\.code\b/i.test(line)){dataMode=false;continue;}
@@ -819,46 +1287,77 @@ function assemble(src){
     }
     if(!line)continue;
     
-    // Check for data declaration (not an instruction)
+    // Check for data declaration (not an instruction). A `label:` prefix on
+    // one keeps pointing at the DATA (pass 1 recorded it there), so `$ - s`
+    // style arithmetic stays exact instead of landing mid-code.
     const dataDecl = line.match(/^([a-zA-Z_]\w*\s+)?(db|dw|dd|dq)\b/i);
-    if(dataDecl) continue; // Skip data declarations in code pass
+    if(dataDecl){
+      if(labelName){
+        const dl=labelName.toLowerCase();
+        if(dataVars[dl]!==undefined)labels[dl]=dataVars[dl].addr;
+      }
+      continue; // Skip data declarations in code pass
+    }
     
     const tokens=line.match(/("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\S+)/g)||[];
-    const op=tokens[0].toUpperCase();
-    const args=splitArgs(tokens.slice(1).join(' '));
+    let op=tokens[0].toUpperCase();
+    let args=splitArgs(tokens.slice(1).join(' '));
+    // Size/address prefixes emu8086 accepts: `jmp short done`,
+    // `call far ptr target`. They carry no meaning here — drop them.
+    while(args.length&&/^(short|near|far|ptr)$/i.test(args[0]))args=args.slice(1);
+    // `rep movsb` style: fold the repeat prefix into the string instruction.
+    let rep=null;
+    if(/^(REP|REPE|REPZ|REPNE|REPNZ)$/i.test(op)&&args.length===1){
+      const inner=args[0].toUpperCase();
+      if(/^(MOVSB|MOVSW|LODSB|LODSW|STOSB|STOSW|SCASB|SCASW|CMPSB|CMPSW)$/.test(inner)){
+        const ru=op.toUpperCase();
+        rep=(ru==='REPE'||ru==='REPZ')?'REPE':(ru==='REPNE'||ru==='REPNZ')?'REPNE':'REP';
+        op=inner;args=[];
+      }
+    }
+    if(JMP_ALIAS[op])op=JMP_ALIAS[op];
+    if(op==='XLATB')op='XLAT';
+    if(op==='RETF')op='RETN';
     
     // Validate instruction syntax
-    const validInstructions = /^(mov|xchg|lea|add|adc|sub|sbb|cmp|inc|dec|neg|mul|imul|div|idiv|and|or|xor|test|not|shl|sal|shr|sar|rol|ror|push|pop|pushf|popf|jmp|je|jz|jne|jnz|jg|jge|jl|jle|ja|jae|jb|jbe|jo|jno|js|jns|jp|jnp|jcxz|loop|loope|loopz|loopne|loopnz|call|ret|retn|int|iret|hlt|nop|clc|stc|cld|std|cli|sti|cbw|cwd|xlat|in|out|wait|lahf|sahf)$/i;
-    
-    if(!validInstructions.test(op)){
+    if(!VALID_INSTRUCTIONS_RE.test(op)){
       throw new Error(`Line ${emuSrcLine(i)}: Unknown instruction "${op}"`);
     }
-    
-    // Validate operand count
-    const twoOp = ['MOV','ADD','ADC','SUB','SBB','CMP','TEST','AND','OR','XOR','LEA','XCHG','SHL','SAL','SHR','SAR','ROL','ROR'];
-    const oneOp = ['PUSH','POP','INC','DEC','NOT','NEG','MUL','IMUL','DIV','IDIV','JMP','CALL','INT','IN','OUT','JE','JNE','JZ','JNZ','JG','JL','JGE','JLE','JA','JB','JAE','JBE','JO','JNO','JS','JNS','JP','JNP','JCXZ','LOOP','LOOPE','LOOPZ','LOOPNE','LOOPNZ'];
-    
-    if(twoOp.includes(op) && args.length!==2){
+
+    // Validate operand count (IN/OUT take port + accumulator: two operands).
+    if(TWO_OP_OPS.includes(op) && args.length!==2){
       throw new Error(`Line ${emuSrcLine(i)}: ${op} requires 2 operands, found ${args.length}`);
     }
-    if(oneOp.includes(op) && args.length!==1){
+    if(ONE_OP_OPS.includes(op) && args.length!==1){
       throw new Error(`Line ${emuSrcLine(i)}: ${op} requires 1 operand, found ${args.length}`);
     }
     if(op==='RET' && args.length!==0 && args.length!==1){
       throw new Error(`Line ${emuSrcLine(i)}: RET requires 0 or 1 operand, found ${args.length}`);
     }
-    if(['HLT','NOP','IRET','CLI','STI','CLC','STC','CLD','STD',
-        'LAHF','SAHF','PUSHF','POPF','WAIT'].includes(op) && args.length!==0){
+    if(ZERO_OP_OPS.includes(op) && args.length!==0){
       throw new Error(        `Line ${emuSrcLine(i)}: ${op} takes no operands, found ${args.length}`);
     }
     
-    instructions.push({addr,op,args,raw:line,srcLine:i,label:labelName});
+    instructions.push({addr,op,args,rep,raw:line,srcLine:i,label:labelName});
     addr++;
   }
   // Final label pass with real addresses
   for(let i=0;i<instructions.length;i++){
     if(instructions[i].label)labels[instructions[i].label.toLowerCase()]=instructions[i].addr;
   }
+  // `end <label>` names the entry point like emu8086 (default: origin).
+  if(endPoint&&labels[endPoint]!==undefined)codeAddr=labels[endPoint];
+  // Re-evaluate every constant against the now-complete tables (code
+  // labels included); a changed value can shift the data layout
+  // (e.g. `buf db SIZE dup(?)`), so the whole round repeats.
+  let constChanged=false;
+  for(const d of equDefs){
+    const ex=d.kind==='equ'?d.expr:d.expr.replace(/\$/g,String(d.dollar)).replace(/offset\s+/gi,'');
+    const v=u16(evalExpr(ex.trim()));
+    if(equConsts[d.name]!==v){equConsts[d.name]=v;constChanged=true;}
+  }
+  if(!constChanged)break;
+  } // end assemble rounds
   // Remap step-highlight lines back to the user's original source lines
   // (macro expansion inserts code; without this the gutter drifts).
   if(Array.isArray(emuExpandedLineMap)){
@@ -885,16 +1384,37 @@ async function execOne(inst){
   let output='',jumped=false;
   
   const a0=args[0]||'', a1=args[1]||'';
-  const dst=a0?resolveOp(a0):null;
-  const src=a1?resolveOp(a1):null;
-  const dv=dst?dst.val():0;
-  const sv=src?src.val():0;
-  const bits=dst?dst.bits:16;
-  const mask=bits===16?0xFFFF:0xFF;
+  let dst=a0?resolveOp(a0):null;
+  let src=a1?resolveOp(a1):null;
+  // MASM-style size inference: a bare (untyped) memory operand takes its
+  // width from an 8-bit register on the other side, so `mov [di], al` and
+  // `add [si], bl` are BYTE ops instead of smearing a word over the
+  // neighbor byte. (Immediates keep the existing byte-fitting heuristic.)
+  if(dst&&dst.type==='mem'&&dst.explicit!==true&&src&&src.type==='reg'&&src.bits===8){
+    const a=dst.addr;
+    dst={type:'mem',addr:a,off:dst.off,bits:8,explicit:true,val:()=>rd8(a),set:v=>wr8(a,v)};
+  }
+  if(src&&src.type==='mem'&&src.explicit!==true&&dst&&dst.type==='reg'&&dst.bits===8){
+    const a=src.addr;
+    src={type:'mem',addr:a,off:src.off,bits:8,explicit:true,val:()=>rd8(a),set:v=>wr8(a,v)};
+  }
+  let dv=dst?dst.val():0;
+  let sv=src?src.val():0;
+  let bits=dst?dst.bits:16;
+  let mask=bits===16?0xFFFF:0xFF;
   const sign=bits===16?0x8000:0x80;
 
   switch(op){
-    case 'MOV': dst.set(sv&mask); break;
+    case 'MOV': {
+      // emu8086 semantics: `mov [addr], imm` with a bare (untyped) memory
+      // destination and a byte-fitting immediate assembles as a BYTE move
+      // (e.g. the classic VGA "hi-world" example writes chars at even and
+      // color attributes at odd addresses). Defaulting to a word write
+      // smears the immediate's zero high byte over the neighbor byte.
+      if(dst&&src&&dst.type==='mem'&&src.type==='imm'&&dst.explicit!==true&&sv>=-128&&sv<=0xFF){wr8(dst.addr,sv&0xFF);}
+      else dst.set(sv&mask);
+      break;
+    }
     case 'XCHG':{const t=dv;dst.set(sv&mask);src.set(t&mask);break;}
     case 'LEA': if(dst&&src&&src.type==='mem')dst.set(src.off!==undefined?src.off:src.addr); break;
     case 'ADD':{const r=dv+sv;dst.set(setArithFlags(r,bits,dv,sv,false)&mask);break;}
@@ -976,16 +1496,62 @@ async function execOne(inst){
       
       if(intNum === 0x10) { // INT 10h - BIOS video services
         const func = regs.AX >> 8; // AH = function code
-        if(func === 0x0E) { // Teletype output
-          output += String.fromCharCode(regs.AX & 0xFF);
+        if(func === 0x00){ termClear(); vgaTouched=false; } // set video mode: fresh screen
+        else if(func === 0x01){ /* cursor shape: no visible cursor here */ }
+        else if(func === 0x02){ cursorRow=(regs.DX>>8)&0xFF; cursorCol=regs.DX&0xFF; }
+        else if(func === 0x03){ regs.DX=((cursorRow&0xFF)<<8)|(cursorCol&0xFF); regs.CX=0x0607; }
+        else if(func === 0x05){ /* active display page */ }
+        else if(func === 0x06 || func === 0x07){ // scroll window / clear
+          const n=regs.AX&0xFF;
+          if(n===0) termClear();
+          else output+='\n'.repeat(Math.min(n,25));
         }
+        else if(func === 0x08){ regs.AX=0x0720; } // read char at cursor: space
+        else if(func === 0x09 || func === 0x0A){ // write char CX times
+          const cnt=Math.min(Math.max(regs.CX||1,1),2000);
+          output+=String.fromCharCode(regs.AX&0xFF).repeat(cnt);
+        }
+        else if(func === 0x0C){ /* plot pixel: no graphics plane in text mode */ }
+        else if(func === 0x0D){ regs.AX=(regs.AX&0xFF00)|0; }
+        else if(func === 0x0E){ output += String.fromCharCode(regs.AX & 0xFF); } // teletype
+        else if(func === 0x13){ // write string at ES:BP, CX chars
+          const len=Math.min(regs.CX,2000);
+          const base=segLinear('ES',regs.BP);
+          let s='';
+          for(let k=0;k<len;k++)s+=String.fromCharCode(rd8(u20(base+k)));
+          output+=s;
+        }
+        else if(regs.AX===0x1003){ /* blink/intensity select */ }
+        break;
+      }
+
+      if(intNum === 0x16) { // INT 16h - BIOS keyboard services
+        const func = regs.AX >> 8; // AH = function code
+        if(func === 0x00 || func === 0x10) { // AH=00h/10h: wait for any key press
+          // Exactly one key is consumed; the rest stays buffered like real
+          // type-ahead (get_string-style loops read a line one key at a time).
+          const ch = await readConsoleChar('press any key');
+          regs.AX = ch.charCodeAt(0); // AL = ASCII code, AH = scan code (0)
+        }
+        else if(func === 0x01 || func === 0x11){ // peek: ZF=0 + key if waiting
+          if(consoleTypeahead&&consoleTypeahead.length){
+            regs.AX=consoleTypeahead.charCodeAt(0); flags.ZF=0;
+          } else flags.ZF=1;
+        }
+        else if(func === 0x02){ regs.AX=(regs.AX&0xFF00)|0; } // shift flags: none
         break;
       }
 
       if(intNum === 0x21) { // INT 21h - DOS services
-        const func = regs.AX >> 8; // AH = function code
-        
+        let func = regs.AX >> 8; // AH = function code
+        // AH=0Ch re-dispatches to 01h/06h/07h/08h/0Ah after flushing input.
+        let again=true;
+        while(again){
+          again=false;
         switch(func) {
+          case 0x00: // AH=00h: terminate (same as 4Ch)
+            halted = true;
+            break;
           case 0x01: // AH=01h: Read single character with echo
           {
             // DOS type-ahead: a submitted line feeds this read and the ones
@@ -1000,6 +1566,128 @@ async function execOne(inst){
             {
               const ch = String.fromCharCode(regs.DX & 0xFF);
               output += ch;
+            }
+            break;
+
+          case 0x06: // AH=06h: direct console (DL out, or FFh = non-blocking in)
+            {
+              const dl=regs.DX&0xFF;
+              if(dl===0xFF){
+                if(consoleTypeahead&&consoleTypeahead.length){
+                  regs.AX=(regs.AX&0xFF00)|(consoleTypeahead.charCodeAt(0)&0xFF);
+                  flags.ZF=0;
+                } else flags.ZF=1;
+              } else output+=String.fromCharCode(dl);
+            }
+            break;
+
+          case 0x07: // AH=07h: stdin, no echo
+          case 0x08: // AH=08h: stdin, no echo (Ctrl-C checked on real DOS)
+            {
+              const ch = await readConsoleChar('DOS input');
+              regs.AX = (regs.AX & 0xFF00) | ch.charCodeAt(0);
+            }
+            break;
+
+          case 0x0B: // AH=0Bh: input status -> AL=FFh if a key waits
+            regs.AX=(regs.AX&0xFF00)|((consoleTypeahead&&consoleTypeahead.length)?0xFF:0x00);
+            break;
+
+          case 0x0C: // AH=0Ch: flush input, then run the function in AL
+            consoleTypeahead=''; consoleLine='';
+            {
+              const sub=regs.AX&0xFF;
+              if(sub===0x01||sub===0x06||sub===0x07||sub===0x08||sub===0x0A){func=sub;again=true;}
+            }
+            break;
+
+          case 0x0E: // AH=0Eh: select drive -> AL = drive count
+            regs.AX=(regs.AX&0xFF00)|0x02;
+            break;
+
+          case 0x19: // AH=19h: current drive -> AL (0 = A:)
+            regs.AX=(regs.AX&0xFF00)|0x00;
+            break;
+
+          case 0x25: // AH=25h: set interrupt vector AL = DS:DX
+            dosVectors[regs.AL]=u16(regs.DX); flags.CF=0;
+            break;
+
+          case 0x2A: // AH=2Ah: system date from the host clock
+            {
+              const d=new Date();
+              regs.CX=d.getFullYear();
+              regs.DX=(((d.getMonth()+1)&0xFF)<<8)|(d.getDate()&0xFF);
+              regs.AX=(regs.AX&0xFF00)|(d.getDay()&0xFF);
+              flags.CF=0;
+            }
+            break;
+
+          case 0x2C: // AH=2Ch: system time from the host clock
+            {
+              const d=new Date();
+              regs.CX=((d.getHours()&0xFF)<<8)|(d.getMinutes()&0xFF);
+              regs.DX=((d.getSeconds()&0xFF)<<8)|0;
+              flags.CF=0;
+            }
+            break;
+
+          case 0x30: // AH=30h: DOS version -> 5.0
+            regs.AX=0x0005;
+            break;
+
+          case 0x35: // AH=35h: get vector AL -> ES:BX
+            regs.ES=0; regs.BX=dosVectors[regs.AL]||0;
+            break;
+
+          case 0x39: // AH=39h: mkdir (accepted, directories not modeled)
+          case 0x3A: // AH=3Ah: rmdir
+          case 0x3B: // AH=3Bh: chdir
+          case 0x47: // AH=47h: get cwd
+          case 0x56: // AH=56h: rename
+            flags.CF=0; regs.AX=(regs.AX&0xFF00)|0;
+            break;
+
+          case 0x3C: // AH=3Ch: create/truncate file DS:DX -> AX handle
+            regs.AX=dosCreate(dosReadAsciiz(segLinear('DS',regs.DX)));
+            flags.CF=0;
+            break;
+
+          case 0x3D: // AH=3Dh: open file DS:DX -> AX handle
+            {
+              const h=dosOpen(dosReadAsciiz(segLinear('DS',regs.DX)));
+              if(h<0){flags.CF=1;regs.AX=0x0002;}else{regs.AX=h;flags.CF=0;}
+            }
+            break;
+
+          case 0x3E: // AH=3Eh: close handle BX
+            if(dosClose(u16(regs.BX))){flags.CF=0;}else{flags.CF=1;regs.AX=0x0006;}
+            break;
+
+          case 0x3F: // AH=3Fh: read CX bytes from BX into DS:DX -> AX count
+            {
+              const n=dosRead(u16(regs.BX),regs.CX,segLinear('DS',regs.DX));
+              if(n<0){flags.CF=1;regs.AX=0x0006;}else{regs.AX=u16(n);flags.CF=0;}
+            }
+            break;
+
+          case 0x40: // AH=40h: write CX bytes from DS:DX to BX -> AX count
+            {
+              const n=dosWrite(u16(regs.BX),regs.CX,segLinear('DS',regs.DX));
+              if(n<0){flags.CF=1;regs.AX=0x0006;}else{regs.AX=u16(n);flags.CF=0;}
+            }
+            break;
+
+          case 0x41: // AH=41h: delete file DS:DX
+            if(dosDelete(dosReadAsciiz(segLinear('DS',regs.DX)))){flags.CF=0;regs.AX=(regs.AX&0xFF00)|0;}
+            else{flags.CF=1;regs.AX=0x0002;}
+            break;
+
+          case 0x42: // AH=42h: seek BX by method AL -> DX:AX new position
+            {
+              const p=dosSeek(u16(regs.BX),regs.AL,(((regs.CX&0xFFFF)<<16)|(regs.DX&0xFFFF))>>>0);
+              if(p<0){flags.CF=1;regs.AX=0x0006;}
+              else{regs.DX=(p>>>16)&0xFFFF;regs.AX=p&0xFFFF;flags.CF=0;}
             }
             break;
             
@@ -1065,6 +1753,37 @@ async function execOne(inst){
             // Unknown DOS function - just continue
             break;
         }
+        } // end AH=0Ch re-dispatch loop
+      } else if(intNum===0x20 || intNum===0x27) {
+        halted = true; // INT 20h terminate / INT 27h TSR-exit
+      } else if(intNum===0x11) {
+        regs.AX=rd16(0x410); // equipment word from the BIOS data area
+      } else if(intNum===0x12) {
+        regs.AX=rd16(0x413); // installed RAM (KB) from the BIOS data area
+      } else if(intNum===0x1A) {
+        if((regs.AX>>8)===0x00){ // midnight tick count (~18.2 ticks/sec)
+          const n=new Date();
+          const ticks=Math.floor(((n.getHours()*3600+n.getMinutes()*60+n.getSeconds())*182+n.getMilliseconds()*182/1000)/10);
+          regs.CX=(ticks>>>16)&0xFFFF;regs.DX=ticks&0xFFFF;regs.AX=(regs.AX&0xFF00)|0;
+        }
+      } else if(intNum===0x15) {
+        if((regs.AX>>8)===0x86){ // microsecond wait (capped so code can't hang)
+          const us=(((regs.CX&0xFFFF)*65536+(regs.DX&0xFFFF))>>>0);
+          // Small slices so Reset (runCancel) breaks a long wait promptly
+          // instead of sleeping through it.
+          let left=Math.min(Math.floor(us/1000),2000);
+          while(left>0){
+            if(typeof runCancel!=='undefined'&&runCancel)break;
+            const chunk=Math.min(50,left);
+            await new Promise(function(r){setTimeout(r,chunk);});
+            left-=chunk;
+          }
+        }
+      } else if(intNum===0x33) {
+        regs.AX=0; // no mouse driver installed (mouse examples can't point)
+      } else if(intNum===0x19) {
+        termLine('INT 19h reboot requested — halting instead.','t-err');
+        halted = true;
       } else {
         // Other interrupt numbers are unsupported in this teaching emulator.
         termLine('Unsupported interrupt: INT ' + args[0] + '. Use hex form (e.g., 21h or 10h).', 't-err');
@@ -1080,6 +1799,76 @@ async function execOne(inst){
       if(op==='CLC')flags.CF=0;if(op==='STC')flags.CF=1;
       if(op==='CLD')flags.DF=0;if(op==='STD')flags.DF=1;
       break;
+    // ── String instructions (emu8086 §string ops). The assembler folds a
+    // `rep/repe/repne` prefix into inst.rep; CX=0 repeats nothing, DF picks
+    // the direction, destination is ES:DI and source DS:SI like the hardware.
+    case 'MOVSB':case 'MOVSW':case 'LODSB':case 'LODSW':case 'STOSB':case 'STOSW':
+    case 'SCASB':case 'SCASW':case 'CMPSB':case 'CMPSW':{
+      const isW=/W$/.test(op), n=isW?2:1;
+      const usesSI=(op==='MOVSB'||op==='MOVSW'||op==='LODSB'||op==='LODSW'||op==='CMPSB'||op==='CMPSW');
+      const usesDI=(op!=='LODSB'&&op!=='LODSW');
+      const delta=flags.DF?-n:n;
+      let count=inst.rep?u16(regs.CX):1, guard=0;
+      while(count-->0&&guard++<2000000){
+        const siA=segLinear('DS',regs.SI), diA=segLinear('ES',regs.DI);
+        if(op==='MOVSB')wr8(diA,rd8(siA));
+        else if(op==='MOVSW')wr16(diA,rd16(siA));
+        else if(op==='LODSB')regs.AX=(regs.AX&0xFF00)|rd8(siA);
+        else if(op==='LODSW')regs.AX=rd16(siA);
+        else if(op==='STOSB')wr8(diA,regs.AX&0xFF);
+        else if(op==='STOSW')wr16(diA,regs.AX);
+        else if(op==='SCASB'||op==='SCASW'){const v=isW?regs.AX:(regs.AX&0xFF);const m=isW?rd16(diA):rd8(diA);setArithFlags(v-m,isW?16:8,v,m,true);}
+        else{const s=isW?rd16(siA):rd8(siA);const d=isW?rd16(diA):rd8(diA);setArithFlags(s-d,isW?16:8,s,d,true);}
+        if(usesSI)regs.SI=u16(regs.SI+delta);
+        if(usesDI)regs.DI=u16(regs.DI+delta);
+        if(inst.rep){
+          regs.CX=u16(regs.CX-1);
+          if(inst.rep==='REPE'&&flags.ZF!==1)break;
+          if(inst.rep==='REPNE'&&flags.ZF!==0)break;
+        }
+      }
+      break;
+    }
+    // ── BCD / ASCII-adjust (emu8086 bcd_*.asm examples).
+    case 'AAA':{let al=regs.AX&0xFF,ah=(regs.AX>>8)&0xFF;if((al&0x0F)>9||flags.AF){al=u8(al+6);ah=u8(ah+1);flags.AF=1;flags.CF=1;}else{flags.AF=0;flags.CF=0;}al&=0x0F;regs.AX=(ah<<8)|al;flags.ZF=al===0?1:0;flags.SF=(al&0x80)?1:0;flags.PF=parity(al);break;}
+    case 'AAS':{let al=regs.AX&0xFF,ah=(regs.AX>>8)&0xFF;if((al&0x0F)>9||flags.AF){al=u8(al-6);ah=u8(ah-1);flags.AF=1;flags.CF=1;}else{flags.AF=0;flags.CF=0;}al&=0x0F;regs.AX=(ah<<8)|al;flags.ZF=al===0?1:0;flags.SF=(al&0x80)?1:0;flags.PF=parity(al);break;}
+    case 'AAM':{const q=Math.floor((regs.AX&0xFF)/10),r=(regs.AX&0xFF)%10;regs.AX=((q&0xFF)<<8)|(r&0xFF);flags.ZF=r===0?1:0;flags.SF=(r&0x80)?1:0;flags.PF=parity(r);break;}
+    case 'AAD':{const v=((((regs.AX>>8)&0xFF)*10)+(regs.AX&0xFF))&0xFF;regs.AX=v;flags.ZF=v===0?1:0;flags.SF=(v&0x80)?1:0;flags.PF=parity(v);break;}
+    case 'DAA':{let al=regs.AX&0xFF;const oc=flags.CF;if((al&0x0F)>9||flags.AF){al=u8(al+6);flags.AF=1;}else flags.AF=0;if(al>0x9F||oc){al=u8(al+0x60);flags.CF=1;}else flags.CF=0;regs.AX=(regs.AX&0xFF00)|al;flags.ZF=al===0?1:0;flags.SF=(al&0x80)?1:0;flags.PF=parity(al);break;}
+    case 'DAS':{let al=regs.AX&0xFF;const oc=flags.CF;if((al&0x0F)>9||flags.AF){al=u8(al-6);flags.AF=1;}else flags.AF=0;if(al>0x9F||oc){al=u8(al-0x60);flags.CF=1;}else flags.CF=0;regs.AX=(regs.AX&0xFF00)|al;flags.ZF=al===0?1:0;flags.SF=(al&0x80)?1:0;flags.PF=parity(al);break;}
+    // ── Far-pointer loads, flag transfers, block stack ops, rotates.
+    case 'LES':case 'LDS':{
+      const m=parseMemRef(a1);
+      // Far pointer: word at [addr] -> register, word at [addr+2] -> segment.
+      if(m&&dst&&dst.type==='reg'){dst.set(rd16(m.addr));setReg(op==='LES'?'ES':'DS',rd16(u20(m.addr+2)));}
+      break;
+    }
+    case 'CMC':flags.CF=flags.CF?0:1;break;
+    case 'PUSHA':{const vs=[regs.AX,regs.CX,regs.DX,regs.BX,regs.SP,regs.BP,regs.SI,regs.DI];for(const v of vs){regs.SP=u16(regs.SP-2);wr16(regs.SP,v);}break;}
+    case 'POPA':{const vs=[];for(let k=0;k<8;k++){vs.push(rd16(regs.SP));regs.SP=u16(regs.SP+2);}regs.DI=vs[0];regs.SI=vs[1];regs.BP=vs[2];regs.BX=vs[4];regs.DX=vs[5];regs.CX=vs[6];regs.AX=vs[7];break;}
+    case 'RCL':case 'RCR':{
+      const c=(sv||1)&0x1F;let v=dv;
+      for(let k=0;k<c;k++){
+        if(op==='RCL'){const msb=(v>>(bits-1))&1;const cf=flags.CF;flags.CF=msb;v=((v<<1)&mask)|cf;}
+        else{const lsb=v&1;const cf=flags.CF;flags.CF=lsb;v=((v>>>1)&mask)|(cf<<(bits-1));}
+      }
+      dst.set(v&mask);break;
+    }
+    case 'LAHF':regs.AX=(regs.AX&0x00FF)|((((flags.SF<<7)|(flags.ZF<<6)|(flags.AF<<4)|(flags.PF<<2)|0x02|flags.CF)&0xFF)<<8);break;
+    case 'SAHF':{const ah=(regs.AX>>8)&0xFF;flags.SF=(ah>>7)&1;flags.ZF=(ah>>6)&1;flags.AF=(ah>>4)&1;flags.PF=(ah>>2)&1;flags.CF=ah&1;break;}
+    case 'IRET':{
+      const nip=rd16(regs.SP);regs.SP=u16(regs.SP+2);
+      const nf=rd16(regs.SP);regs.SP=u16(regs.SP+2);
+      regs.IP=nip;jumped=true;
+      flags.CF=nf&1;flags.PF=(nf>>2)&1;flags.AF=(nf>>4)&1;flags.ZF=(nf>>6)&1;flags.SF=(nf>>7)&1;flags.DF=(nf>>10)&1;flags.OF=(nf>>11)&1;
+      if(!instructions.find(x=>x.addr===regs.IP))halted=true;
+      break;
+    }
+    case 'INTO':if(flags.OF){termLine('INTO: overflow is set, but this emulator has no interrupt vector table.','t-err');halted=true;}break;
+    case 'IN':{dst.set(ioPorts[u16(sv)]||0);break;}
+    // OUT keeps the source width: `out 4, ax` writes a word (traffic
+    // lights), `out 7, al` a byte (stepper motor). dst.set would mask.
+    case 'OUT':{ioPorts[u16(dv)]=(src&&src.bits===16)?u16(sv):u8(sv);break;}
     default: break; // silently skip unknown/define_ etc
   }
   return{jumped,output};
@@ -1102,10 +1891,21 @@ async function readConsoleChar(promptLabel){
     ch=consoleTypeahead.charAt(0);
     consoleTypeahead=consoleTypeahead.slice(1);
   } else {
+    // The program is about to block on input. Refresh the UI NOW so the
+    // VGA screen paints (and auto-switches to the Screen tab on first
+    // touch) while we wait — during Run the loop is record-only and never
+    // calls updateUI mid-flight, so without this the screen stays blank
+    // until the read resolves.
+    try{updateUI([]);}catch(e){}
     const val=await getInput(promptLabel);
     if(!val) ch='\r';
     else if(val.length===1) ch=val;
     else { consoleTypeahead+=val.slice(1); ch=val.charAt(0); }
+  }
+  // Log every delivered console char for time-travel replay (skipped while
+  // replaying — the replay itself consumes this log in order).
+  if(!replaying){
+    try{inputLog.push(ch);}catch(e){}
   }
   if(ch==='\r') consoleLine='';
   else consoleLine+=ch;
@@ -1130,11 +1930,18 @@ function refreshInputLineState(){
 let inputSession=0;
 let inputHideTimer=null;
 function getInput(prompt, opts={}){
+  // Silent replay feeding time travel: serve recorded console inputs in
+  // order, with no dialog, no waiting chrome, no logging.
+  if(replaying){
+    const v=replayIdx<inputLog.length?inputLog[replayIdx++]:'';
+    return Promise.resolve(v);
+  }
   return new Promise(resolve=>{
     bindConsoleTerm();
     inputSession++;
     if(inputHideTimer){clearTimeout(inputHideTimer);inputHideTimer=null;}
     setTermWaitingUI(true);
+    paintMachState('waiting');
     inputResolve=resolve;
   });
 }
@@ -1164,6 +1971,7 @@ function setTermWaitingUI(on){
 // with no flicker).
 function settleInputResolve(value){
   const r=inputResolve; inputResolve=null;
+  paintMachState(machBase);
   const gen=inputSession;
   if(inputHideTimer)clearTimeout(inputHideTimer);
   inputHideTimer=setTimeout(()=>{
@@ -1210,6 +2018,40 @@ function resolveInputEnter(){
 // ═══════════════════════════════════════════════
 // UI HELPERS
 // ═══════════════════════════════════════════════
+// Output tabs (Output / Screen / Log): one console card instead of three
+// stacked boxes. Namespaced (.otab) so nothing else queries '.tab' globally.
+function switchOutTab(name,el){
+  const target=(name==='log')?name:'output';
+  try{
+    document.querySelectorAll('.otab').forEach(function(t){
+      const on=t.dataset.otab===target;
+      t.classList.toggle('active',on);
+      t.setAttribute('aria-selected',on?'true':'false');
+    });
+    ['output','log'].forEach(function(k){
+      const p=document.getElementById('out-'+k);
+      if(!p)return;
+      if(k===target)p.removeAttribute('hidden');
+      else p.setAttribute('hidden','');
+    });
+  }catch(e){}
+}
+// Collapsible output console: hides the panes and gives the room back to
+// the editor. Pure view state — execution and logging continue underneath.
+function toggleOutPanes(){
+  try{
+    const wrap=document.querySelector('.editor-wrap');
+    const btn=document.getElementById('btn-out-collapse');
+    if(!wrap)return;
+    const collapsed=wrap.classList.toggle('out-collapsed');
+    if(btn){
+      btn.setAttribute('aria-pressed',collapsed?'true':'false');
+      btn.title=collapsed?'Expand output panel':'Collapse output panel';
+      btn.setAttribute('aria-label',btn.title);
+    }
+    if(typeof refreshEmuEditor==='function'){refreshEmuEditor();setTimeout(refreshEmuEditor,120);}
+  }catch(e){}
+}
 function updateUI(changed=[]){
   ['AX','BX','CX','DX','SI','DI','SP','BP'].forEach(r=>{
     const v=regs[r]||0;
@@ -1239,6 +2081,14 @@ function updateUI(changed=[]){
   }
   document.getElementById('sb-steps').textContent=stepCount;
   document.getElementById('sb-mem').textContent=mk.length;
+  // Glanceable progress on the Steps tab (hidden until the first step).
+  try{
+    const badge=document.getElementById('tab-badge-steps');
+    if(badge){
+      if(stepCount>0){badge.hidden=false;badge.textContent=stepCount>999?'999+':String(stepCount);}
+      else badge.hidden=true;
+    }
+  }catch(e){}
   ['DS','ES','SS','CS'].forEach(r=>{
     const vEl=document.getElementById('v-'+r);
     if(vEl)vEl.textContent=toH4(regs[r]||0);
@@ -1253,8 +2103,11 @@ function renderVgaScreen(){
   const wrap=document.getElementById('vga-wrap');
   const el=document.getElementById('vga-screen');
   if(!wrap||!el)return;
-  if(!vgaTouched){wrap.style.display='none';return;}
-  wrap.style.display='';
+  // The screen lives inside the Output pane now (no separate Screen tab):
+  // it simply appears below the terminal on first video-memory touch.
+  const show=!!vgaTouched;
+  wrap.style.display=show?'':'none';
+  if(!show)return;
   let lastRow=0;
   for(let r=VGA_ROWS-1;r>=0;r--){
     let blank=true;
@@ -1267,7 +2120,7 @@ function renderVgaScreen(){
     for(let c=0;c<VGA_COLS;c++){
       const cell=vgaCell(r,c);
       const fg=VGA_PALETTE[cell.attr&0x0F]||'#aaaaaa';
-      const bg=VGA_PALETTE[(cell.attr>>4)&0x07]||'#000000';
+      const bg=VGA_PALETTE[(cell.attr>>4)&0x0F]||'#000000';
       // 0x00 = cleared cell (space); other control codes have no CGA glyph
       // here, so show a middle dot rather than nothing.
       const ch=cell.ch===0x00?' ':(cell.ch<32||cell.ch>126?'&#183;':escH(String.fromCharCode(cell.ch)));
@@ -1391,7 +2244,88 @@ function termClear(){
   termBuffer='';
   termLive=null;
 }
-function setButtons(d){['btn-run','btn-step','btn-reset'].forEach(id=>document.getElementById(id).disabled=d);}
+function setButtons(d){
+  // Reset is NEVER disabled: it is the emergency brake for runaway runs
+  // (infinite loops, long waits). Everything else locks during execution.
+  ['btn-run','btn-step','btn-back','btn-play','btn-speed'].forEach(id=>{try{const b=document.getElementById(id);if(b)b.disabled=d;}catch(e){}});
+  try{const r=document.getElementById('btn-reset');if(r)r.disabled=false;}catch(e){}
+}
+// ── Autoplay: steps on a timer; naturally yields at input prompts because
+// stepOnce stays `running` while awaiting console input. ──
+let playTimer=null, playStepping=false;
+// Playback speeds (ms per step): 1x, 2x, 4x. Persisted like panel layout.
+const PLAY_SPEEDS=[{label:'1×',ms:300},{label:'2×',ms:140},{label:'4×',ms:60}];
+let playSpeedIdx=1;
+try{
+  const saved=parseInt(localStorage.getItem('emulatorPlaySpeed')||'',10);
+  if(saved>=0&&saved<PLAY_SPEEDS.length)playSpeedIdx=saved;
+}catch(e){}
+function playDelay(){return PLAY_SPEEDS[playSpeedIdx].ms;}
+function isPlaying(){return playTimer!==null;}
+function startPlayTimer(){
+  if(playTimer)clearInterval(playTimer);
+  playTimer=setInterval(()=>{playTick().catch(()=>stopPlayback());},playDelay());
+}
+function cyclePlaySpeed(){
+  playSpeedIdx=(playSpeedIdx+1)%PLAY_SPEEDS.length;
+  try{localStorage.setItem('emulatorPlaySpeed',String(playSpeedIdx));}catch(e){}
+  paintSpeedButton();
+  // A live playback picks the new pace immediately.
+  if(isPlaying())startPlayTimer();
+}
+function paintSpeedButton(){
+  try{
+    const b=document.getElementById('btn-speed');
+    if(!b)return;
+    b.textContent=PLAY_SPEEDS[playSpeedIdx].label;
+    b.title='Playback speed: '+PLAY_SPEEDS[playSpeedIdx].label+' (click to change)';
+    b.setAttribute('aria-label','Playback speed '+PLAY_SPEEDS[playSpeedIdx].label+'. Activate to change.');
+  }catch(e){}
+}
+function paintPlayButton(){
+  try{
+    const b=document.getElementById('btn-play');
+    if(!b)return;
+    const playing=isPlaying();
+    b.innerHTML=playing?'<i class="fa-solid fa-pause"></i> Pause':'<i class="fa-solid fa-play"></i> Play';
+    b.setAttribute('aria-pressed',playing?'true':'false');
+  }catch(e){}
+}
+function stopPlayback(){
+  if(playTimer){clearInterval(playTimer);playTimer=null;}
+  paintPlayButton();
+}
+async function playTick(){
+  if(!isPlaying())return;
+  if(running)return;
+  if(halted){stopPlayback();return;}
+  playStepping=true;
+  try{await stepOnce({scroll:false});}
+  catch(e){stopPlayback();return;}
+  finally{playStepping=false;}
+  if(halted)stopPlayback();
+}
+function togglePlay(){
+  if(isPlaying()){stopPlayback();return;}
+  // At the end of a program, Play restarts from the top like Run does.
+  if(halted){resetAll();}
+  startPlayTimer();
+  paintPlayButton();
+  paintSpeedButton();
+}
+// Live machine state for the statusbar pill: READY / RUNNING / WAITING /
+// HALTED / ERROR. machBase is the resting state; input waits paint WAITING
+// and restore the base on resolve.
+let machBase='ready';
+function paintMachState(s){
+  try{
+    const el=document.getElementById('mach-state');
+    if(!el)return;
+    el.dataset.state=s;
+    el.textContent=String(s||'ready').toUpperCase();
+  }catch(e){}
+}
+function setMachState(s){machBase=s;paintMachState(s);}
 // Phones: after a run, bring the console into view (it sits far below the
 // editor in the stacked layout). Desktop keeps focus where it is.
 function revealEmuOutput(){
@@ -1399,6 +2333,7 @@ function revealEmuOutput(){
     const narrow=window.matchMedia&&window.matchMedia('(max-width: 768px)').matches;
     if(!narrow)return;
     if(typeof setEmuMobileView==='function')setEmuMobileView('code');
+    if(typeof switchOutTab==='function')switchOutTab('output');
     const term=document.getElementById('terminal');
     if(!term||typeof term.scrollIntoView!=='function')return;
     const reduceMotion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1434,27 +2369,62 @@ function formatFlagTrace(changed,before,after){
 let stepHistory=[];
 let lastStepEl=null;
 const STEP_RENDER_CAP=150;
-function addStepEntry(inst,changedRegs,beforeRegs,afterRegs,changedFlags,beforeFlags,afterFlags){
+// ── Scroll-follow helpers: Steps/Explain panels only stick to the latest
+// entry while the user is already near the bottom. If the user has scrolled
+// up to read an earlier step, new entries append quietly without yanking
+// the view away to the latest step. ──
+function getPanelScroller(listId, tabId){
+  // The actual scrollable element is the .right-content wrapper
+  // (#tab-steps), not the inner list itself.
+  return document.getElementById(tabId) || document.getElementById(listId);
+}
+function isNearBottom(scroller, threshold){
+  try{
+    if(!scroller) return true;
+    // A hidden tab (display:none) has no meaningful scroll position —
+    // report "not following" so background appends never yank it; the
+    // user's position is preserved for when they open the tab.
+    const style=(window.getComputedStyle)?window.getComputedStyle(scroller):null;
+    if(style && style.display==='none') return false;
+    if(scroller.scrollHeight<=scroller.clientHeight+1) return true;
+    return (scroller.scrollHeight-scroller.scrollTop-scroller.clientHeight)<=(threshold||80);
+  }catch(e){ return true; }
+}
+function stickToBottomIfFollowing(scroller, wasNearBottom){
+  try{
+    if(!scroller||!wasNearBottom) return;
+    scroller.scrollTop=scroller.scrollHeight;
+  }catch(e){}
+}
+// ── Time travel: full display records (capped), consumed-input log for
+// deterministic replay, and furthest-step bookkeeping. ──
+let stepRecords=[];
+const STEP_RECORD_CAP=2000;
+let inputLog=[];
+let replaying=false, replayIdx=0;
+let totalExecuted=0, maxStep=0, haltStep=null;
+let lastAssembledSrc='';
+function pushStepRecord(o){
+  o.idx=replaying?stepRecords.length:totalExecuted;
+  stepRecords.push(o);
+  if(stepRecords.length>STEP_RECORD_CAP)stepRecords.splice(0,stepRecords.length-STEP_RECORD_CAP);
+  if(!replaying){totalExecuted++;if(totalExecuted>maxStep)maxStep=totalExecuted;}
+}
+function addStepEntry(inst,changedRegs,beforeRegs,afterRegs,changedFlags,beforeFlags,afterFlags,output){
   stepHistory.push({
     inst,
     changedRegs:changedRegs||[],
     changedFlags:changedFlags||[]
   });
+  pushStepRecord({inst:{raw:inst.raw,srcLine:inst.srcLine,addr:inst.addr},
+    changedRegs:changedRegs||[],beforeRegs,afterRegs,
+    changedFlags:changedFlags||[],beforeFlags,afterFlags,output:output||''});
   const el=document.getElementById('step-list');
+  const stepScroller=getPanelScroller('step-list','tab-steps');
+  const stepFollow=isNearBottom(stepScroller);
   if(!el.querySelector('.step-entry')){el.innerHTML='';el.dataset.renderCount='0';lastStepEl=null;}
   if(lastStepEl&&lastStepEl.parentNode===el)lastStepEl.classList.remove('current');
-  const d=document.createElement('div');
-  d.className='step-entry current';
-  const i=stepHistory.length-1;
-  const regTrace=formatRegisterTrace(changedRegs,beforeRegs,afterRegs);
-  const flagTrace=formatFlagTrace(changedFlags,beforeFlags,afterFlags);
-  const traceParts=[];
-  if(regTrace.length) traceParts.push(`<div class="chip-row">${buildChips(regTrace,'chip chip-reg')}</div>`);
-  if(flagTrace.length) traceParts.push(`<div class="chip-row">${buildChips(flagTrace,'chip chip-muted')}</div>`);
-  d.innerHTML=`
-    <div><span class="step-num">[${String(i).padStart(2,'0')}]</span> <span class="step-instr">${escH(inst.raw)}</span></div>
-    ${traceParts.join('')}
-  `;
+  const d=renderStepRecord(stepRecords[stepRecords.length-1]);
   el.appendChild(d);lastStepEl=d;
   // Cap rendered entries so long runs (loops!) can't flood the DOM; the full
   // trace stays in stepHistory. A counter note keeps the numbering honest.
@@ -1468,15 +2438,230 @@ function addStepEntry(inst,changedRegs,beforeRegs,afterRegs,changedFlags,beforeF
     note.textContent='showing latest '+STEP_RENDER_CAP+' of '+stepHistory.length+' steps';
   }
   el.dataset.renderCount=String(n);
-  el.scrollTop=el.scrollHeight;
+  stickToBottomIfFollowing(stepScroller, stepFollow);
+}
+// Build (but do not attach) a step-list entry from a stored record. The
+// entry jumps to its step when clicked — the scrubber for time travel.
+function renderStepRecord(rec){
+  const d=document.createElement('div');
+  d.className='step-entry current';
+  d.style.cursor='pointer';
+  d.title='Jump to step '+rec.idx;
+  const regTrace=formatRegisterTrace(rec.changedRegs,rec.beforeRegs,rec.afterRegs);
+  const flagTrace=formatFlagTrace(rec.changedFlags,rec.beforeFlags,rec.afterFlags);
+  const traceParts=[];
+  if(regTrace.length) traceParts.push(`<div class="chip-row">${buildChips(regTrace,'chip chip-reg')}</div>`);
+  if(flagTrace.length) traceParts.push(`<div class="chip-row">${buildChips(flagTrace,'chip chip-muted')}</div>`);
+  // Fold the one-line "what this instruction did" explanation into the step
+  // list (it used to duplicate in the AI Tutor as a "Step note" bubble).
+  let explainHtml='';
+  try{
+    const local=localStepExplain(rec.inst,[]);
+    if(local&&local.what) explainHtml=`<div class="step-explain">${escH(local.what)}</div>`;
+  }catch(e){}
+    const instrText=escH(rec.inst.raw);
+  const instrSpan=`<span class="step-instr">${instrText}</span>`;
+  d.innerHTML=`
+    <div class="step-row">
+      <span class="step-num">[${String(rec.idx).padStart(2,'0')}]</span>
+      <span class="step-instr-cell">${instrSpan}</span>
+      <button class="step-explain-btn" title="Explain this step" aria-label="Explain this step" onclick="explainStepRecord(${rec.idx})">
+        <i class="fa-solid fa-circle-question"></i>
+      </button>
+    </div>
+    ${explainHtml}
+    ${traceParts.join('')}
+  `;
+  // Clicking the body (not the explain button) jumps to the step.
+  d.addEventListener('click',function(e){
+    // Don't jump if the explain button (or its icon) was clicked.
+    if(e.target.closest && e.target.closest('.step-explain-btn')) return;
+    gotoStep(rec.idx);
+  });
+  return d;
+}
+function rebuildStepList(){
+  const el=document.getElementById('step-list');
+  const stepScroller=getPanelScroller('step-list','tab-steps');
+  const stepFollow=isNearBottom(stepScroller);
+  el.innerHTML='';el.dataset.renderCount='0';lastStepEl=null;
+  const start=Math.max(0,stepRecords.length-STEP_RENDER_CAP);
+  stepRecords.slice(start).forEach(rec=>{
+    const d=renderStepRecord(rec);
+    el.appendChild(d);lastStepEl=d;
+  });
+  el.dataset.renderCount=String(stepRecords.length-start);
+  if(start>0){
+    const note=document.createElement('div');
+    note.className='step-cap-note';
+    note.textContent='showing latest '+STEP_RENDER_CAP+' of '+stepCount+' steps';
+    el.insertBefore(note,el.firstChild);
+  }
+  stickToBottomIfFollowing(stepScroller, stepFollow);
+}
+// (resetTutorThread lives in the AI TUTOR CHAT module below.)
+// Jump to an earlier step by silently replaying from scratch with the
+// recorded console inputs (deterministic core ⇒ identical states).
+// Forward motion after a jump continues live — no replay needed.
+async function gotoStep(k){
+  k=Math.max(0,Math.min(Math.floor(k)||0,maxStep));
+  if(replaying)return;
+  if(isPlaying())stopPlayback();
+  if(typeof running!=='undefined'&&running)return;
+  if(typeof inputResolve!=='undefined'&&inputResolve){logLine('answer the pending input first','info');return;}
+  if(k===stepCount&&stepRecords.length)return;
+  if(!lastAssembledSrc){logLine('nothing to rewind to yet','info');return;}
+  // Same cooperative pattern as runFull: Reset sets runCancel as its
+  // emergency brake, so arm it false here and watch for it mid-replay.
+  runCancel=false;
+  replaying=true; replayIdx=0;
+  try{
+    consoleTypeahead='';consoleLine='';
+    assemble(lastAssembledSrc);
+    stepRecords=[];
+    let count=0, guard=0;
+    const REPLAY_YIELD_EVERY=500;
+    while(count<k&&!halted&&guard++<200000){
+      // A Reset during a yield owns the UI now — stand down without painting.
+      if(runCancel)return;
+      const inst=instAtIP();
+      if(!inst){halted=true;break;}
+      regs.IP=u16(regs.IP+1);
+      const before={...regs},beforeFlags={...flags};
+      const r=await execOne(inst);
+      pushStepRecord({inst:{raw:inst.raw,srcLine:inst.srcLine,addr:inst.addr},
+        changedRegs:getChangedRegs(before),beforeRegs:before,afterRegs:{...regs},
+        changedFlags:getChangedFlags(beforeFlags),beforeFlags,afterFlags:{...flags},
+        output:(r&&r.output)||''});
+      count++;
+      // Replay otherwise runs on microtasks only — yield periodically so
+      // long replays never freeze the tab.
+      if(count%REPLAY_YIELD_EVERY===0)await new Promise(function(resolve){setTimeout(resolve,0);});
+    }
+    if(runCancel)return;
+    stepCount=count;
+    // Continue the global step numbering from the jumped-to position so live
+    // steps after the jump keep timeline-consistent idx values.
+    totalExecuted=count;
+    renderTimeTravelState();
+  }finally{replaying=false;}
+}
+function renderTimeTravelState(){
+  updateUI([]);
+  // Rebuild the console transcript from recorded outputs (animation off).
+  const wasTW=termTypewriterOn;
+  termTypewriterOn=false;
+  try{
+    termClear();
+    let text='';
+    for(const r of stepRecords)text+=r.output||'';
+    if(text)termAppend(text);
+  }finally{termTypewriterOn=wasTW;}
+  rebuildStepList();
+  resetTutorThread('Time travel reset the AI tutor thread — ask anything about the step you jumped to.');
+  const inst=instAtIP();
+  if(inst&&typeof window.highlightExecutionLine==='function')window.highlightExecutionLine(inst.srcLine);
+  halted=(haltStep!==null&&stepCount>=haltStep);
+  endedNoticeShown=halted;
+  if(halted){logLine('— jumped to step '+stepCount+' (halted) —','dim');setMachState('halted');}
+  else{logLine('— jumped to step '+stepCount+' —','dim');setMachState('ready');}
 }
 
 // ═══════════════════════════════════════════════
 // AI EXPLANATIONS
 // ═══════════════════════════════════════════════
-const EXPLAIN_SYS=`You are a friendly 8086 assembly tutor. Explain ONE current instruction only. Never invent values or effects not shown by the instruction. Accuracy rules: CMP compares operand1-operand2 and updates flags only; DIV uses DX:AX as dividend for 16-bit divisor and stores quotient in AX and remainder in DX; JE/JZ jump only when ZF=1; JNE/JNZ jump only when ZF=0; MOV copies data and does not update arithmetic flags; HLT stops execution. INT 21h is DOS interrupt services (not BIOS), INT 10h is BIOS video services. Return RAW JSON ONLY: {"what":"what this instruction does in plain English (1 sentence)","why":"why/how it works at CPU level (1 sentence)","tip":"one helpful beginner tip"}`;
 
 function getApiKey(){return localStorage.getItem('8086_wkey')||'';}
+
+// ── Multi-provider adapter ────────────────────────────────────────────────────
+// Auto-detects key type so you can mix Cloudflare Workers + Groq keys.
+//   Groq key:         gsk_xxxxxxxx...
+//   Cloudflare URL:   https://xxx.yourname.workers.dev
+function _detectProvider(k){
+  if(/^gsk_[A-Za-z0-9]{20,}/.test(k.trim()))return 'groq';
+  return 'cloudflare';
+}
+// Build provider-specific URL, headers, and body. opts: {maxTokens, jsonMode}
+// (jsonMode asks Groq for guaranteed-valid JSON; the Cloudflare worker keeps
+// its plain systemPrompt/userMsg contract and relies on lenient parsing).
+function _buildRequest(provider,sys,userMsg,opts){
+  opts=opts||{};
+  const maxTokens=opts.maxTokens||800;
+  // Resolve the CURRENT key (rotation-aware) — getApiKey() would return the
+  // whole comma-joined list in multi-key setups.
+  const key=getCurrentKey();
+  if(provider==='groq'){
+    const body={model:'llama-3.3-70b-versatile',messages:[{role:'system',content:sys},{role:'user',content:userMsg}],max_tokens:maxTokens};
+    if(opts.jsonMode)body.response_format={type:'json_object'};
+    return {
+      url:'https://api.groq.com/openai/v1/chat/completions',
+      headers:{'Authorization':'Bearer '+key,'Content-Type':'application/json'},
+      body:body
+    };
+  }
+  // Cloudflare Workers AI
+  return {
+    url:key,
+    headers:{'Content-Type':'application/json'},
+    body:{systemPrompt:sys,userMsg:userMsg,maxTokens:maxTokens}
+  };
+}
+// Extract the assistant reply text from a parsed JSON response.
+function _extractReply(provider,data){
+  if(provider==='groq'){
+    // OpenAI-style: {choices:[{message:{content:"..."}}]}
+    const ch=data&&data.choices&&data.choices[0]&&data.choices[0].message&&data.choices[0].message.content;
+    return ch!==undefined&&ch!==null?ch:data;
+  }
+  // Cloudflare: {data:"..."} or {result:"..."}
+  if(data&&typeof data==='object'){
+    if(typeof data.data==='string')return data.data;
+    if(typeof data.result==='string')return data.result;
+  }
+  return data;
+}
+
+// ── Key rotation for multi-key setup ─────────────────────────────────────────
+// Store multiple API endpoints separated by commas in the 8086_wkey field.
+// On 429 (rate limit) the tutor auto-rotates to the next key and retries.
+let _keyRotationState={index:0, exhausted:new Set(), lastRotate:0};
+function _resetKeyRotation(){_keyRotationState={index:0, exhausted:new Set(), lastRotate:Date.now()};}
+function getKeyList(){
+  const raw=getApiKey();
+  return raw.split(',').map(function(k){return k.trim();}).filter(Boolean);
+}
+function getCurrentKey(){
+  const keys=getKeyList();
+  if(keys.length===0)return '';
+  // Skip exhausted keys automatically
+  let attempts=0;
+  while(attempts<keys.length&&_keyRotationState.exhausted.has(_keyRotationState.index)){
+    _keyRotationState.index=(_keyRotationState.index+1)%keys.length;
+    attempts++;
+  }
+  return keys[_keyRotationState.index]||'';
+}
+function rotateKey(){
+  const keys=getKeyList();
+  if(keys.length<=1)return false;
+  // Mark current as exhausted
+  _keyRotationState.exhausted.add(_keyRotationState.index);
+  _keyRotationState.lastRotate=Date.now();
+  // Advance to next
+  _keyRotationState.index=(_keyRotationState.index+1)%keys.length;
+  return true;
+}
+function allKeysExhausted(){
+  const keys=getKeyList();
+  return keys.length>0&&_keyRotationState.exhausted.size>=keys.length;
+}
+function maybeUnexhaustKeys(){
+  if(_keyRotationState.exhausted.size===0)return;
+  if(Date.now()-_keyRotationState.lastRotate>60000){
+    _keyRotationState.exhausted.clear();
+    _keyRotationState.lastRotate=Date.now();
+  }
+}
 
 function normalizeExplainText(text){
   return String(text||'')
@@ -1496,23 +2681,113 @@ function normalizeExplainJson(res){
   return res;
 }
 
-function tryParseExplainJson(raw){
-  const text=String(raw||'');
-  const s=text.indexOf('{');
-  const e=text.lastIndexOf('}');
-  if(s===-1||e<=s) return null;
-  const jsonText=text.slice(s,e+1);
-  try{
-    return JSON.parse(jsonText);
-  }catch(_err){
-    // Some models return trailing commas; do one safe cleanup pass.
-    try{
-      const sanitized=jsonText.replace(/,\s*([}\]])/g,'$1');
-      return JSON.parse(sanitized);
-    }catch(_err2){
-      return null;
+function stripExplainFences(text){
+  return String(text||'').replace(/```(?:json)?\s*/gi,'').replace(/```\s*/g,'');
+}
+// Balanced {...} span honoring "..." and '...' strings plus backslash
+// escapes — trailing prose like "hope this helps {AX}" can't poison it,
+// unlike first-{/last-} slicing.
+function extractJsonSpan(text){
+  const t=String(text||'');
+  let start=-1, depth=0, instr=null, esc=false;
+  for(let i=0;i<t.length;i++){
+    const c=t[i];
+    if(instr){
+      if(esc){esc=false;continue;}
+      if(c==='\\'){esc=true;continue;}
+      if(c===instr){instr=null;continue;}
+      continue;
+    }
+    if(c==='"'||c==="'"){instr=c;continue;}
+    if(c==='{'){if(start===-1)start=i;depth++;}
+    else if(c==='}'){
+      if(depth>0){depth--;if(depth===0&&start!==-1)return t.slice(start,i+1);}
     }
   }
+  return null;
+}
+function fixTrailingCommas(s){return String(s).replace(/,\s*([}\]])/g,'$1');}
+// {what: "..."} -> {"what": "..."} — string-aware so braces inside values
+// don't false-trigger.
+function quoteBareKeys(s){
+  let out='',inStr=null,esc=false;
+  for(let i=0;i<s.length;i++){
+    const c=s[i];
+    if(inStr){
+      out+=c;
+      if(esc)esc=false;
+      else if(c==='\\')esc=true;
+      else if(c===inStr)inStr=null;
+      continue;
+    }
+    if(c==='"'||c==="'"){inStr=c;out+=c;continue;}
+    const m=/^([\{,]\s*)([A-Za-z_][A-Za-z0-9_]*)(\s*:)/.exec(s.slice(i));
+    if(m){out+=m[1]+'"'+m[2]+'"'+m[3];i+=m[0].length-1;continue;}
+    out+=c;
+  }
+  return out;
+}
+// '...' regions -> "..." (inner " escaped, stray ' encoded). Double-quoted
+// regions pass through byte-identical, so valid JSON is untouched.
+function singleToDoubleQuotes(s){
+  let out='',i=0;
+  const n=s.length;
+  while(i<n){
+    const c=s[i];
+    if(c==='"'){
+      out+=c;i++;
+      let esc=false;
+      while(i<n){
+        const d=s[i];
+        out+=d;
+        if(esc)esc=false;
+        else if(d==='\\')esc=true;
+        else if(d==='"'){i++;break;}
+        i++;
+      }
+      continue;
+    }
+    if(c==="'"){
+      // Only treat as a string delimiter right after structural chars —
+      // a lone apostrophe in prose (don't) must not open a region.
+      const prev=out.replace(/\s+$/,'').slice(-1);
+      if(prev!=='{'&&prev!==','&&prev!==':'&&prev!=='['){
+        out+=c;i++;continue;
+      }
+      out+='"';i++;
+      let esc=false;
+      while(i<n){
+        const d=s[i];
+        if(esc){
+          if(d==='n'||d==='t'||d==='r'||d==='b'||d==='f'||d==='u'||d==='/'||d==='\\'||d==='"')out+='\\'+d;
+          else if(d==="'")out+='\\u0027';
+          else out+=d;
+          esc=false;i++;continue;
+        }
+        if(d==='\\'){esc=true;i++;continue;}
+        if(d==="'"){i++;break;}
+        if(d==='"'){out+='\\"';i++;continue;}
+        out+=d;i++;
+      }
+      out+='"';
+      continue;
+    }
+    out+=c;i++;
+  }
+  return out;
+}
+function tryParseExplainJson(raw){
+  const text=stripExplainFences(raw);
+  const span=extractJsonSpan(text);
+  if(!span) return null;
+  const attempts=[span];
+  attempts.push(fixTrailingCommas(span));
+  attempts.push(quoteBareKeys(fixTrailingCommas(span)));
+  attempts.push(singleToDoubleQuotes(quoteBareKeys(fixTrailingCommas(span))));
+  for(const cand of attempts){
+    try{return JSON.parse(cand);}catch(e){}
+  }
+  return null;
 }
 
 function localStepExplain(inst, changedRegs){
@@ -1530,6 +2805,43 @@ function localStepExplain(inst, changedRegs){
     JNE:{what:'Jumps to the target label only if ZF is 0.',why:'JNE checks that the Zero Flag is clear from a previous compare/test.',tip:'Use JNE when you want the not-equal path.'},
     JNZ:{what:'Jumps to the target label only if ZF is 0.',why:'JNZ branches when the Zero Flag is clear.',tip:'JNZ is equivalent to JNE.'},
     JMP:{what:'Jumps to another instruction address.',why:'IP is replaced with the target address so execution continues there.',tip:'Use labels to keep jump targets readable.'},
+    PUSH:{what:'Pushes a word onto the stack.',why:'SP moves down by 2 and the value is stored at the new top of stack.',tip:'Every PUSH needs a matching POP.'},
+    POP:{what:'Pops a word off the stack.',why:'The top stack value is loaded into the destination and SP moves up by 2.',tip:'POP order reverses PUSH order.'},
+    INC:{what:'Adds 1 to the operand.',why:'The ALU increments the value and updates flags except CF.',tip:'INC is the idiomatic loop-counter step.'},
+    DEC:{what:'Subtracts 1 from the operand.',why:'The ALU decrements the value and updates flags except CF.',tip:'LOOP combines DEC CX with a conditional jump.'},
+    NEG:{what:'Negates the operand (two\u2019s complement).',why:'The CPU computes 0 minus the value and sets CF unless the result is zero.',tip:'NEG flips the sign of signed numbers.'},
+    MUL:{what:'Multiplies AL or AX by the operand.',why:'Byte form widens AL into AX; word form widens AX into DX:AX, setting CF/OF on overflow.',tip:'Check DX after word MUL — the high half hides there.'},
+    AND:{what:'Bitwise AND of destination with source.',why:'Each result bit is 1 only if both input bits are 1; CF and OF are cleared.',tip:'Use TEST instead when you only need the flags.'},
+    OR:{what:'Bitwise OR of destination with source.',why:'Each result bit is 1 if either input bit is 1; CF and OF are cleared.',tip:'OR with 0FFh forces all bits on.'},
+    XOR:{what:'Bitwise XOR of destination with source.',why:'Each result bit is 1 when the input bits differ; CF and OF are cleared.',tip:'XOR AX,AX is the classic zeroing idiom.'},
+    TEST:{what:'ANDs operands to set flags without storing.',why:'Like AND, but the destination keeps its value.',tip:'TEST AL,1 is the standard odd/even check.'},
+    NOT:{what:'Flips every bit of the operand.',why:'Each 1 becomes 0 and vice versa; flags are unchanged.',tip:'NOT is one\u2019s complement — pair with INC for two\u2019s complement.'},
+    SHL:{what:'Shifts bits left, filling with zero.',why:'Each shift doubles unsigned values; the last shifted-out bit lands in CF.',tip:'SHL by 1 is a fast multiply-by-2.'},
+    SAL:{what:'Shifts bits left, filling with zero.',why:'SAL is identical to SHL on 8086.',tip:'Use SAL/SHL for unsigned doubling.'},
+    SHR:{what:'Shifts bits right, filling with zero.',why:'Each shift halves unsigned values; the last shifted-out bit lands in CF.',tip:'SHR treats the value as unsigned — see SAR for signed.'},
+    SAR:{what:'Shifts bits right, preserving the sign bit.',why:'The top bit is duplicated so negative numbers stay negative.',tip:'SAR by 1 is a fast signed divide-by-2.'},
+    CALL:{what:'Calls a procedure or labeled routine.',why:'The return address is pushed on the stack and IP jumps to the target.',tip:'RET at the end returns to the instruction after CALL.'},
+    RET:{what:'Returns from a procedure to the caller.',why:'The return address is popped off the stack into IP.',tip:'Every CALL needs its RET.'},
+    LEA:{what:'Loads the effective address of a memory operand.',why:'The address computation runs but no memory is read.',tip:'LEA SI,msg is how strings get their address.'},
+    XCHG:{what:'Swaps two operands.',why:'Values exchange places with no temporary register needed.',tip:'XCHG is handy but slower than MOV on real hardware.'},
+    JG:{what:'Jumps if greater (signed).',why:'Taken when ZF is 0 and SF equals OF, i.e. a signed greater-than.',tip:'Use JG after CMP for signed comparisons.'},
+    JL:{what:'Jumps if less (signed).',why:'Taken when SF differs from OF after a signed compare.',tip:'Use JL after CMP for signed comparisons.'},
+    JGE:{what:'Jumps if greater-or-equal (signed).',why:'Taken when SF equals OF.',tip:'JGE is the signed counterpart of JAE.'},
+    JLE:{what:'Jumps if less-or-equal (signed).',why:'Taken when ZF is 1 or SF differs from OF.',tip:'JLE is the signed counterpart of JBE.'},
+    JA:{what:'Jumps if above (unsigned).',why:'Taken when CF is 0 and ZF is 0.',tip:'Use JA after CMP for unsigned comparisons.'},
+    JB:{what:'Jumps if below (unsigned).',why:'Taken when CF is 1, i.e. a borrow happened.',tip:'JB is equivalent to JC.'},
+    JAE:{what:'Jumps if above-or-equal (unsigned).',why:'Taken when CF is 0.',tip:'JAE is equivalent to JNC.'},
+    JBE:{what:'Jumps if below-or-equal (unsigned).',why:'Taken when CF is 1 or ZF is 1.',tip:'Use JBE for unsigned range checks.'},
+    JCXZ:{what:'Jumps if CX is zero.',why:'Checks CX directly without touching any flags.',tip:'JCXZ guards loops against a zero count.'},
+    PUSHF:{what:'Pushes the flags register onto the stack.',why:'All status flags are saved as one word for later restore.',tip:'Pair PUSHF with POPF.'},
+    POPF:{what:'Restores flags from the stack.',why:'Pops one word back into the flags register.',tip:'Useful for saving flag state across calls.'},
+    CBW:{what:'Extends AL into AX preserving the sign.',why:'AH becomes 00h or FFh depending on AL\u2019s top bit.',tip:'CBW prepares byte dividends for word DIV.'},
+    CWD:{what:'Extends AX into DX:AX preserving the sign.',why:'DX becomes 0000h or FFFFh depending on AX\u2019s top bit.',tip:'CWD prepares word dividends for 16-bit DIV.'},
+    NOP:{what:'Does nothing for one instruction.',why:'IP simply advances; flags and registers are untouched.',tip:'NOP pads timing and alignment.'},
+    CLC:{what:'Clears the Carry Flag.',why:'CF becomes 0 directly.',tip:'CLC before ADC starts a clean multi-word add.'},
+    STC:{what:'Sets the Carry Flag.',why:'CF becomes 1 directly.',tip:'STC before SBB borrows into the subtraction.'},
+    CLD:{what:'Clears the Direction Flag.',why:'String operations then move forward (SI/DI increment).',tip:'CLD is the normal state for string ops.'},
+    STD:{what:'Sets the Direction Flag.',why:'String operations then move backward (SI/DI decrement).',tip:'Remember CLD afterwards or later code walks backward.'},
     HLT:{what:'Stops CPU execution in this emulator.',why:'HLT sets the processor to halt state until execution is reset.',tip:'Use HLT as an explicit end marker for simple programs.'},
     INT:{what:'Calls an interrupt service routine identified by the interrupt number.',why:'The CPU transfers control to the interrupt handler for that vector.',tip:'For DOS services, set AH then use INT 21h.'},
     LOOP:{what:'Decrements CX and loops while CX is not zero.',why:'The CPU subtracts 1 from CX and branches if CX != 0.',tip:'Initialize CX before entering LOOP.'}
@@ -1546,23 +2858,65 @@ function getInstructionOp(inst){
   return (inst && inst.raw ? String(inst.raw).trim().split(/\s+/)[0] : '').toUpperCase();
 }
 
-function shouldForceLocalStepExplain(op){
-  return false;
-}
 
-function chooseStepExplain(inst, parsedExplain, changedRegs){
-  if(parsedExplain) return parsedExplain;
-  return {what:'AI explanation unavailable. Configure an API key or check network connectivity.',why:'',tip:''};
+// Actual-run summary shared by the AI walkthrough prompt and the built-in
+// fallback analysis: real step counts, final registers/flags, output, and
+// per-source-line execution counts + values (for loop annotations).
+function summarizeRun(){
+  if(!stepRecords||!stepRecords.length)return null;
+  const counts={},lastAfter={};
+  let output='';
+  stepRecords.forEach(function(rec){
+    if(!rec||!rec.inst||rec.inst.srcLine===undefined||rec.inst.srcLine===null)return;
+    counts[rec.inst.srcLine]=(counts[rec.inst.srcLine]||0)+1;
+    lastAfter[rec.inst.srcLine]=rec.afterRegs;
+    output+=rec.output||'';
+  });
+  // Sparse arrays (time travel / tests) can hold null slots — only real
+  // records count toward the summary.
+  const real=stepRecords.filter(function(r){return r&&r.inst;});
+  if(!real.length)return null;
+  const first=real[0],last=real[real.length-1];
+  output=output.replace(/\s+/g,' ').trim();
+  // True executed count: the record array is capped (front-spliced at
+  // STEP_RECORD_CAP), so trust the global counter once it has advanced
+  // further than the surviving records.
+  const steps=(typeof totalExecuted==='number'&&totalExecuted>real.length)?totalExecuted:real.length;
+  // DOS termination: last instruction INT 21h preceded by MOV AX,4C00h /
+  // MOV AH,4Ch (the emulator's other supported program end).
+  let dosExit=false;
+  if(getInstructionOp(last.inst)==='INT'&&/21h/i.test(String(last.inst.raw||''))){
+    for(let j=real.length-2;j>=Math.max(0,real.length-8);j--){
+      const rw=String((real[j].inst&&real[j].inst.raw)||'');
+      if(/\bmov\s+(ax|ah)\s*,\s*4c(00)?h\b/i.test(rw)){dosExit=true;break;}
+      if(getInstructionOp(real[j].inst)==='INT')break;
+    }
+  }
+  return {
+    steps:steps,
+    initialRegs:(runStartRegs&&Object.keys(runStartRegs).length)?runStartRegs:(first.beforeRegs||{}),
+    finalRegs:last.afterRegs||{},
+    finalFlags:last.afterFlags||{},
+    halted:getInstructionOp(last.inst)==='HLT',
+    dosExit:dosExit,
+    output:output.slice(0,400),
+    counts:counts,
+    lastAfter:lastAfter
+  };
 }
-
-function localProgramExplain(code){
+// Render the run summary as a grounding block for the AI walkthrough prompt.
+function runSummaryBlock(run){
+  if(!run)return '';
+  const regLine=['AX','BX','CX','DX','SI','DI','BP','SP'].map(r=>r+'='+toH4(run.finalRegs[r]||0)).join(' ');
+  const flagLine='ZF='+Number(run.finalFlags.ZF||0)+' CF='+Number(run.finalFlags.CF||0)+' SF='+Number(run.finalFlags.SF||0)+' OF='+Number(run.finalFlags.OF||0);
+  const parts=['Steps executed: '+run.steps,'Final registers: '+regLine,'Final flags: '+flagLine];
+  if(run.halted)parts.push('Execution ended with HLT.');
+  else if(run.dosExit)parts.push('Execution ended by returning to DOS (INT 21h, AH=4Ch).');
+  if(run.output)parts.push('Program output: '+run.output);
+  return 'Execution results (from the actual run):\n'+parts.join('\n');
+}
+function localProgramExplain(code,run){
   const normalizedCode=String(code||'').replace(/;.*$/gm,'').toLowerCase();
-  const effectiveLines=normalizedCode
-    .split('\n')
-    .map(function(line){ return line.trim(); })
-    .filter(function(line){ return !!line; })
-    .filter(function(line){ return !/^(include|org|end\b|\.model|\.stack|\.data|\.code)/i.test(line); })
-    .filter(function(line){ return !/^[a-z_][a-z0-9_]*\s*:\s*$/i.test(line); });
 
   const rawLines=code.split('\n');
   const lines=rawLines.map(l=>l.replace(/;.*$/,'').trim()).filter(Boolean);
@@ -1609,14 +2963,6 @@ function localProgramExplain(code){
       return op;
     })
     .filter(Boolean);
-
-  const directiveCount=lines.filter(function(line){
-    const noLabel=stripLabel(line);
-    if(!noLabel) return false;
-    const m=noLabel.match(/^([.]?[a-z][a-z0-9]*)\b/i);
-    if(!m) return false;
-    return directiveSet.has(m[1].toUpperCase());
-  }).length;
 
   const selfAddRegs=[];
   lines.forEach(function(line){
@@ -1676,32 +3022,63 @@ function localProgramExplain(code){
   const endStyle=hasDosExit?'terminates with DOS AH=4Ch':(hasHlt?'halts with HLT':'ends when instructions run out');
 
   const summaryParts=[];
-  summaryParts.push(`This program contains ${opcodes.length} executable instruction${opcodes.length===1?'':'s'}, ${directiveCount} directive${directiveCount===1?'':'s'}, and ${dataDefs} data definition${dataDefs===1?'':'s'}.`);
-  if(opcodes.length){
-    const topOps=Array.from(new Set(opcodes)).slice(0,6).join(', ');
-    summaryParts.push(`Primary instructions used: ${topOps}.`);
+  const topOps=opcodes.length?Array.from(new Set(opcodes)).slice(0,6).join(', '):'';
+  if(run){
+    if(behavior.length) summaryParts.push(`It ${behavior.join(', ')}.`);
+    const initial=run.initialRegs||{};
+    const changedFinal=['AX','BX','CX','DX','SI','DI','BP','SP'].filter(r=>run.finalRegs[r]!==undefined&&initial[r]!==undefined&&run.finalRegs[r]!==initial[r]);
+    let runSentence=`The run completed ${run.steps} step${run.steps===1?'':'s'}`;
+    if(changedFinal.length)runSentence+=`, leaving ${changedFinal.map(r=>r+' = '+toH4(run.finalRegs[r])).join(', ')}`;
+    summaryParts.push(runSentence+'.');
+    if(run.output) summaryParts.push(`It printed "${run.output}".`);
+    summaryParts.push(run.halted?'It ended by halting with HLT.':(run.dosExit?'It ended by returning to DOS with INT 21h (AH=4Ch).':'It ended when its instructions ran out.'));
+    if(topOps) summaryParts.push(`Instructions used: ${topOps}.`);
+  }else{
+    if(behavior.length) summaryParts.push(`It ${behavior.join(', ')}.`);
+    if(topOps) summaryParts.push(`Primary instructions used: ${topOps}.`);
+    if(dataLabels.length) summaryParts.push(`Data labels used include ${dataLabels.join(', ')}.`);
+    if(codeLabels.length) summaryParts.push(`Code labels include ${codeLabels.join(', ')}.`);
+    summaryParts.push(`Control flow uses ${jumps} jump/branch instruction${jumps===1?'':'s'} and ${endStyle}.`);
   }
-  if(behavior.length) summaryParts.push(`It ${behavior.join(', ')}.`);
-  if(dataLabels.length) summaryParts.push(`Data labels used include ${dataLabels.join(', ')}.`);
-  if(codeLabels.length) summaryParts.push(`Code labels include ${codeLabels.join(', ')}.`);
-  summaryParts.push(`Control flow uses ${jumps} jump/branch instruction${jumps===1?'':'s'} and ${endStyle}.`);
 
   const steps=[];
-  const instructionSteps=effectiveLines
-    .map(describeInstructionStep)
-    .filter(Boolean)
-    .slice(0,4);
-  instructionSteps.forEach(function(step){ steps.push(step); });
-  if(hasBitwise||hasShiftRotate) steps.push('Initialize working registers with constants or prior results before bit-level operations.');
-  if(hasBitwise) steps.push('Use AND/OR/XOR/TEST to mask, combine, or compare bits in registers.');
-  if(hasShiftRotate) steps.push('Apply SHL/SHR (or rotate) to scale values or move bit fields.');
-  if(selfAddRegs.length) steps.push(`Use ADD reg, reg as a fast doubling pattern (here: ${selfAddRegs.join(', ')}).`);
-  if(hasMath&&!hasBranch) steps.push('Update arithmetic results register-by-register and observe resulting flags.');
-  if(hasPrintStr) steps.push('Load AH=09h and DX=offset string, then call INT 21h to print messages ending with $.');
-  if(hasReadChar) steps.push('Read one key with AH=01h, then post-process AL (for example ASCII to numeric conversion).');
-  if(hasBufferedInput) steps.push('Use AH=0Ah with a DOS input buffer: max length byte, count byte, then data bytes.');
-  if(hasParityTest) steps.push('Apply TEST reg,1 and conditional jump to choose odd/even output path.');
-  if(hasBranch&&!hasParityTest) steps.push('Compare or test values, then use conditional jumps (JG, JE, JL, etc.) to branch logic paths.');
+  rawLines.forEach(function(raw,i){
+    const trimmed=raw.replace(/;.*$/,'').trim();
+    if(!trimmed)return;
+    if(/^[a-z_][a-z0-9_]*\s*:\s*$/i.test(trimmed))return;
+    const noLabel=stripLabel(trimmed);
+    const m=noLabel.match(/^([.]?[a-z][a-z0-9]*)\b/i);
+    if(!m)return;
+    if(directiveSet.has(m[1].toUpperCase()))return;
+    let step=describeInstructionStep(trimmed);
+    if(!step)return;
+    step=step.replace(/\.$/,'');
+    const count=run&&run.counts?run.counts[i]:0;
+    const after=run&&run.lastAfter?run.lastAfter[i]:null;
+    if(after){
+      const dm=noLabel.match(/^([a-z]+)\s+([a-z]{2})\s*,/i);
+      if(dm&&/^(ax|bx|cx|dx|si|di|bp|sp)$/i.test(dm[2])){
+        const reg=dm[2].toUpperCase();
+        step+=' ('+reg+' = '+toH4(after[reg]||0)+')';
+      }
+    }
+    if(count>1)step+=' — ran '+count+' times';
+    steps.push(step+'.');
+  });
+  const instCap=run?5:4;
+  if(steps.length>instCap)steps.length=instCap;
+  if(!run){
+    if(hasBitwise||hasShiftRotate) steps.push('Initialize working registers with constants or prior results before bit-level operations.');
+    if(hasBitwise) steps.push('Use AND/OR/XOR/TEST to mask, combine, or compare bits in registers.');
+    if(hasShiftRotate) steps.push('Apply SHL/SHR (or rotate) to scale values or move bit fields.');
+    if(selfAddRegs.length) steps.push(`Use ADD reg, reg as a fast doubling pattern (here: ${selfAddRegs.join(', ')}).`);
+    if(hasMath&&!hasBranch) steps.push('Update arithmetic results register-by-register and observe resulting flags.');
+    if(hasPrintStr) steps.push('Load AH=09h and DX=offset string, then call INT 21h to print messages ending with $.');
+    if(hasReadChar) steps.push('Read one key with AH=01h, then post-process AL (for example ASCII to numeric conversion).');
+    if(hasBufferedInput) steps.push('Use AH=0Ah with a DOS input buffer: max length byte, count byte, then data bytes.');
+    if(hasParityTest) steps.push('Apply TEST reg,1 and conditional jump to choose odd/even output path.');
+    if(hasBranch&&!hasParityTest) steps.push('Compare or test values, then use conditional jumps (JG, JE, JL, etc.) to branch logic paths.');
+  }
   if(!steps.length) steps.push('Execute instructions in order while updating registers, flags, and memory.');
   if(!steps.some(function(s){ return /hlt/i.test(s); })){
     steps.push(hasDosExit?'End with MOV AX,4C00h / INT 21h to return to DOS.':'End with HLT (or natural end) to stop execution.');
@@ -2147,6 +3524,8 @@ function loadExample(element){
   if(textarea && cmEditor){
     cmEditor.setValue(textarea.value);
   }
+  // It's a picker, not a persistent workspace — close it after loading.
+  try{toggleExamplesPanel(false);}catch(e){}
 }
 
 function applySavedTheme(){
@@ -2197,110 +3576,469 @@ window.addEventListener('DOMContentLoaded',()=>{
   applySavedTheme();
 });
 
-function addExplainCard(inst,changed,snap){
-  const el=document.getElementById('explain-list');
-  if(el.querySelector('.explain-empty'))el.innerHTML='';
-  el.querySelectorAll('.step-card.current-explain').forEach(c=>c.classList.remove('current-explain'));
-  // Cap rendered cards like the step list (long step sessions otherwise
-  // flood the DOM); newest stays on top of the scroll.
-  const EXPLAIN_RENDER_CAP=40;
-  let kept=el.querySelectorAll('.step-card');
-  if(kept.length>=EXPLAIN_RENDER_CAP){
-    for(let k=0;k<=kept.length-EXPLAIN_RENDER_CAP;k++){
-      const first=el.querySelector('.step-card');
-      if(first)el.removeChild(first);else break;
+// ═══════════════════════════════════════════════
+// AI TUTOR CHAT
+// ═══════════════════════════════════════════════
+let tutorHistory=[];      // {role:'user'|'ai', text} — transcript sent for context
+let tutorBusy=false;
+let tutorController=null;
+const TUTOR_CACHE_KEY='8086_tutor_cache';
+const TUTOR_CACHE_TTL=24*60*60*1000;
+// Tutor persona: a general 8086 chat tutor. It answers anything about
+// assembly, and only leans on the live machine snapshot when the question is
+// actually about the current run/step (see isStateQuestion in the chat
+// module). Accuracy rules still hold for every answer.
+const TUTOR_SYS='You are a friendly, knowledgeable 8086 assembly tutor chatbot inside an 8086 emulator. You can help with anything: what instructions do (MOV, ADD, CMP, JMP, CALL, INT, LOOP and so on), registers and flags, jumps and branching, loops, the stack, PUSH/POP, interrupts (DOS INT 21h vs BIOS INT 10h), addressing modes, two\'s complement, hex/dec/bin conversions, debugging code, and general questions about how the CPU works. Greet the student warmly and then guide them. If the student writes in another language, reply in that language. Chat naturally and keep it beginner-friendly — 2-4 sentences for a quick answer, a bit more for how-to or concept questions. Plain text (no markdown). If the request includes a "Machine context" block AND the student is asking about the current run (this instruction, these registers, these flags, why did X change, would a jump branch right now), ground your answer strictly in that context: the line labeled "Current step (last executed)" is the instruction that JUST ran and whose results the registers/flags show — explain IT and its register/flag changes, never a neighboring line and never the separately labeled "Next up:" line. If no step has executed yet, the block labels the upcoming instruction "Current instruction (next to execute)" — describe what it will do without claiming it already changed the registers. regs.IP always points at the NEXT instruction to execute, never the one to explain. If the student is NOT asking about the current run, that context block is just background — answer directly from your general 8086 knowledge. Accuracy rules that always hold: CMP compares operand1-operand2 and updates flags only; DIV uses DX:AX as dividend for a 16-bit divisor and stores quotient in AX and remainder in DX; JE/JZ jump only when ZF=1; JNE/JNZ jump only when ZF=0; MOV copies data and does not update arithmetic flags; HLT stops execution. CALL pushes ONLY the return address (IP) — it never saves AX, BX, CX, DX, SI, DI, BP or SP; procedures preserve registers with their own PUSH/POP. LEA loads the offset (address) of its memory operand into the destination register without reading memory. Register changes happen because of the instruction executed, not because of later ones. Value grounding: when explaining a step or the current run, only state register/flag values that appear in the provided data (machine context, recorded step data, or execution results) — never invent or guess values. Brevity: if an instruction changed nothing (e.g. HLT, NOP), say so in one short sentence; never enumerate unchanged registers one by one.';
+function tutorThreadEl(){return document.getElementById('tutor-thread');}
+function tutorScrollerEl(){return document.getElementById('tutor-thread');}
+function hashStr(s){let h=5381;for(let i=0;i<s.length;i++){h=((h<<5)+h+s.charCodeAt(i))|0;}return 'h'+(h>>>0).toString(36);}
+// Reply cache: identical (system prompt + full request) pairs never re-hit
+// the AI endpoint — protects the Workers AI free neuron quota in classrooms.
+function tutorCacheGet(k){
+  try{
+    const all=JSON.parse(localStorage.getItem(TUTOR_CACHE_KEY)||'{}');
+    const hit=all[k];
+    if(hit&&Date.now()-hit.t<TUTOR_CACHE_TTL)return hit.r;
+    if(hit){delete all[k];localStorage.setItem(TUTOR_CACHE_KEY,JSON.stringify(all));}
+  }catch(e){}
+  return null;
+}
+function tutorCacheSet(k,r){
+  try{
+    const all=JSON.parse(localStorage.getItem(TUTOR_CACHE_KEY)||'{}');
+    all[k]={t:Date.now(),r:r};
+    const keys=Object.keys(all);
+    if(keys.length>100){keys.slice(0,keys.length-100).forEach(x=>{delete all[x];});}
+    localStorage.setItem(TUTOR_CACHE_KEY,JSON.stringify(all));
+  }catch(e){}
+}
+function clearTutorCache(){try{localStorage.removeItem(TUTOR_CACHE_KEY);}catch(e){}}
+function refreshTutorKeyState(){
+  const hasKey=!!getApiKey();
+  const input=document.getElementById('tutor-input');
+  const send=document.getElementById('tutor-send');
+  if(input){input.disabled=!hasKey;input.placeholder=hasKey?'Ask the AI tutor…':'Set an API key to unlock the AI tutor';}
+  if(send)send.disabled=!hasKey;
+}
+// Append one bubble. Follow-state is captured BEFORE mutating so reading an
+// earlier bubble is never yanked to the bottom by a new one.
+function addTutorBubble(html,cls){
+  const el=tutorThreadEl();if(!el)return null;
+  const scroller=tutorScrollerEl();
+  const follow=isNearBottom(scroller);
+  const empty=el.querySelector('.tutor-empty');if(empty)empty.remove();
+  const d=document.createElement('div');
+  d.className='tutor-bubble '+(cls||'tutor-ai');
+  d.innerHTML=html;
+  el.appendChild(d);
+  stickToBottomIfFollowing(scroller,follow);
+  return d;
+}
+function addTutorWelcome(){
+  const hasKey=!!getApiKey();
+  addTutorBubble('<small>AI Tutor</small><h3>Welcome!</h3><p>Tap the ? on any step in the Steps panel for an instant explanation.'+(hasKey?' Ask me anything below — registers, flags, jumps, or the whole program.':' Set an API key to unlock chat — the built-in step explanations still work without one.')+'</p>','tutor-note');
+}
+function resetTutorThread(note){
+  const el=tutorThreadEl();
+  if(el)el.innerHTML='';
+  if(note)addTutorBubble('<p>'+escH(note)+'</p>','tutor-note');
+  else addTutorWelcome();
+  try{
+    const scroller=tutorScrollerEl();
+    if(scroller)scroller.scrollTop=0;
+  }catch(e){}
+}
+// Live machine snapshot sent with every chat message so answers are grounded
+// in actual values. "Current step" is the LAST instruction that actually
+// executed (its results are in the registers/flags): every execution path
+// records it in stepRecords, while regs.IP has already advanced to the NEXT
+// instruction, so instAtIP() alone would make the tutor explain the wrong line.
+function buildTutorContext(){
+  const last=stepRecords&&stepRecords.length?stepRecords[stepRecords.length-1].inst:null;
+  const next=instAtIP();
+  const target=last||next;
+  const regLine=['AX','BX','CX','DX','SI','DI','BP','SP'].map(r=>r+'='+toH4(regs[r]||0)).join(' ');
+  const flagLine='ZF='+flags.ZF+' CF='+flags.CF+' SF='+flags.SF+' OF='+flags.OF+' PF='+flags.PF+' DF='+flags.DF;
+  const lines=getEditorValue().trim().split('\n');
+  const at=target?target.srcLine:-1;
+  const from=Math.max(0,at-4);
+  const around=lines.slice(from,Math.max(0,at+6)).map((l,i)=>((from+i)===at?'--> ':'    ')+l).join('\n');
+  let anchor='';
+  if(target){
+    const local=localStepExplain(target,[]);
+    if(local&&local.what)anchor='\nVerified analysis of the current step (ground truth for this exact step):\nwhat: '+local.what+'\nwhy: '+(local.why||'');
+  }
+  const head=last
+    ? 'Current step (last executed): '+(last.raw||'(none)')
+      +((next&&next.raw)?'\nNext up: '+next.raw:'')
+    : 'Current instruction (next to execute): '+(next?next.raw:'(none)');
+  return 'IP: '+toH4(regs.IP)+' (points to the next instruction to execute)\nRegisters: '+regLine+'\nFlags: '+flagLine+'\n'+head+'\nCode around IP (--> marks the current step):\n'+around+anchor;
+}
+function tutorTranscript(){
+  const turns=tutorHistory.slice(-10);
+  if(!turns.length)return '';
+  return 'Conversation so far:\n'+turns.map(t=>(t.role==='user'?'Student: ':'Tutor: ')+t.text).join('\n')+'\n\n';
+}
+// Read an AI envelope robustly: the body must be JSON. A misconfigured
+// endpoint URL typically returns HTML here — surfacing that (instead of a
+// bare SyntaxError) tells the user the endpoint, not the model, is wrong.
+async function readAiEnvelope(resp){
+  let bodyText='';
+  try{ bodyText=await resp.text(); }
+  catch(e){ throw new Error('empty response from AI endpoint'); }
+  try{ return {data:JSON.parse(bodyText), rawText:bodyText}; }
+  catch(e){
+    const preview=bodyText.trim().slice(0,120);
+    throw new Error('endpoint did not return JSON'
+      + (preview?(' (starts with: '+preview+(bodyText.trim().length>120?'…':'')+')'):' (empty body)')
+      + ' — check the API endpoint URL');
+  }
+}
+// Collapsible raw-reply viewer for fallback cards, so a malformed model
+// reply can actually be diagnosed instead of guessed at.
+function stringifyAiRaw(raw){
+  try{
+    if(raw===null||raw===undefined) return '';
+    if(typeof raw==='string') return raw.slice(0,800);
+    return JSON.stringify(raw,null,2).slice(0,800);
+  }catch(e){ try{return String(raw).slice(0,800);}catch(_){return '';} }
+}
+function aiRawDetails(raw){
+  const text=stringifyAiRaw(raw);
+  if(!text.trim()) return '';
+  try{ console.warn('[AssemblyLab] AI raw reply:', stringifyAiRaw(raw).slice(0,1200)); }catch(e){}
+  return `<details class="explain-raw"><summary>View raw AI reply</summary><pre>${escH(text)}</pre></details>`;
+}
+// The AI endpoint has returned `result` as both a JSON string and an
+// already-parsed object (which String() turns into "[object Object]" and
+// can never parse). Accept either, plus common alternate envelope keys.
+function parseAiPayload(payload){
+  if(payload!==null&&typeof payload==='object') return payload;
+  if(typeof payload==='string') return tryParseExplainJson(payload);
+  return null;
+}
+function renderTutorResting(bubble){
+  if(bubble){
+    bubble.classList.add('tutor-error');
+    bubble.innerHTML='<p><strong>The AI tutor is resting until midnight UTC</strong> (free-tier limit reached). Built-in step explanations keep working — try again tomorrow.</p>';
+  }
+}
+// Shared renderer for {title,summary,steps,concepts} program cards, used by
+// both the chat reply path and the whole-program walkthrough (which appends
+// the malformed-reply hint) so the two cards can never drift apart.
+function programCardHtml(res){
+  return `<h3>${highlightExplainText(res.title||'Program Explanation')}</h3><p>${highlightExplainText(res.summary||'')}</p>${(res.steps||[]).length?`<ol class="step-list">${(res.steps||[]).map(s=>`<li>${highlightExplainText(s)}</li>`).join('')}</ol>`:''}${(res.concepts||[]).length?`<p><strong>Concepts</strong></p><div class="chip-row">${buildChips(res.concepts,'chip chip-concept')}</div>`:''}`;
+}
+// Structured replies ({what,why,tip} or {title,summary,steps,concepts}) render
+// rich; anything else renders as plain prose so the tutor can still converse.
+function renderTutorReply(bubble,raw){
+  let text=typeof raw==='string'?raw:JSON.stringify(raw);
+  let html=null;
+  const parsed=parseAiPayload(raw);
+  if(parsed&&typeof parsed==='object'){
+    const n=normalizeExplainJson(parsed);
+    if(typeof n.what==='string'){
+      html=`<p>${highlightExplainText(n.what||'')}</p><ol class="step-list"><li><strong>How it works:</strong> ${highlightExplainText(n.why||'')}</li>${n.tip?`<li><strong>Tip:</strong> ${highlightExplainText(n.tip)}</li>`:''}</ol>`;
+    } else if(typeof n.summary==='string'){
+      html=programCardHtml(n);
     }
   }
-  const cardId='ec-'+Date.now();
-  const changedRegs=changed.filter(r=>snap[r]!==undefined).map(r=>`${r}: ${toH4(snap[r])}`);
-  const d=document.createElement('div');
-  d.className='step-card current-explain';
-  d.innerHTML=`<small>Current Instruction</small><h3>${highlightExplainText(inst.raw)}</h3><p><strong>Changed Registers</strong></p><div class="chip-row">${buildChips(changedRegs,'chip chip-reg')}</div><div class="explain-loading" id="${cardId}">Loading explanation...</div>`;
-  el.appendChild(d);el.scrollTop=el.scrollHeight;
-
-  const key=getApiKey();
-  if(!key){
-    const el2=document.getElementById(cardId);
-    if(el2) el2.outerHTML=`<div class="explain-error"><p>AI explanations are disabled or no API key is configured. Connect to the internet or set an API key to enable remote explanations.</p></div>`;
-    return;
+  if(html===null)html=`<p>${highlightExplainText(String(text||'').slice(0,4000))}</p>`;
+  if(bubble)bubble.innerHTML=html;
+  tutorHistory.push({role:'ai',text:String(text||'').slice(0,800)});
+}
+// Shared request core: cache check → fetch with 20s timeout + 429 key-rotation →
+// renderer. Returns true when a reply was rendered into the thread.
+// Multi-provider: auto-detects Grok (gsk_) vs Cloudflare (workers.dev) keys.
+// Multi-key: on 429, auto-rotates to next key and retries once. No per-user limits.
+// opts: {maxTokens, jsonMode, validate(raw)} — validate gates caching so a
+// truncated/garbled structured reply is never replayed from the 24h cache.
+async function tutorRequest(sys,userMsg,renderFn,opts){
+  opts=opts||{};
+  maybeUnexhaustKeys();
+  let key=getCurrentKey();
+  let provider=_detectProvider(key);
+  const send=document.getElementById('tutor-send');
+  tutorBusy=true;
+  if(send){send.disabled=true;send.textContent='…';}
+  const bubble=addTutorBubble('<p class="tutor-thinking">Thinking…</p>','tutor-ai');
+  const cacheKey=hashStr(sys+'|'+userMsg);
+  const cached=tutorCacheGet(cacheKey);
+  tutorController=(typeof AbortController==='function')?new AbortController():null;
+  const timeout=setTimeout(function(){try{if(tutorController)tutorController.abort();}catch(e){}},20000);
+  let ok=false;
+  try{
+    let raw;
+    if(cached!==null){raw=cached;}
+    else{
+      // Build provider-specific request (url + headers + body)
+      let req=_buildRequest(provider,sys,userMsg,opts);
+      // Attempt 1; on 429 rotate to next key and retry once.
+      let resp=await fetch(req.url,{method:'POST',headers:req.headers,body:JSON.stringify(req.body),signal:tutorController?tutorController.signal:undefined});
+      if(resp.status===429){
+        if(allKeysExhausted()||!rotateKey()){
+          renderTutorResting(bubble);
+          return false;
+        }
+        key=getCurrentKey();
+        provider=_detectProvider(key);
+        if(bubble)bubble.innerHTML='<p class="tutor-thinking">Thinking… <span class="tutor-rotating">(switching to backup tutor)</span></p>';
+        req=_buildRequest(provider,sys,userMsg,opts);
+        resp=await fetch(req.url,{method:'POST',headers:req.headers,body:JSON.stringify(req.body),signal:tutorController?tutorController.signal:undefined});
+        if(resp.status===429){
+          renderTutorResting(bubble);
+          return false;
+        }
+      }
+      const env=await readAiEnvelope(resp);
+      raw=_extractReply(provider,env.data);
+      if(raw===undefined||raw===null||String(raw).trim()==='')raw=env.data;
+      // Groq reports finish_reason 'length' when max_tokens cut the reply off
+      // mid-JSON — don't cache it; the caller's fallback handles the rest.
+      const truncated=!!(env.data&&env.data.choices&&env.data.choices[0]&&env.data.choices[0].finish_reason==='length');
+      if(!truncated&&(!opts.validate||opts.validate(raw)===true)){
+        tutorCacheSet(cacheKey,typeof raw==='string'?raw:JSON.stringify(raw));
+      }
+    }
+    renderFn(bubble,raw);
+    ok=true;
+  }catch(e){
+    const aborted=e&&e.name==='AbortError';
+    if(bubble){
+      bubble.classList.add('tutor-error');
+      bubble.innerHTML='<p>'+(aborted?'The AI tutor took too long to reply — try again.':'AI tutor unavailable right now ('+escH(String((e&&e.message)||'error'))+'). Built-in step explanations still work.')+'</p>';
+    }
+  }finally{
+    clearTimeout(timeout);tutorController=null;tutorBusy=false;
+    if(send){send.textContent='Send';refreshTutorKeyState();}
   }
-  const userMsg=`Instruction: ${inst.raw}\nRegisters changed: ${changed.join(',')||'none'}\nFlag changes: ZF=${flags.ZF} CF=${flags.CF} SF=${flags.SF}\nProgram context (first 5 lines): ${getEditorValue().split('\n').slice(0,5).join(' | ')}`;
-  fetch(key,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({systemPrompt:EXPLAIN_SYS,userMsg})})
-    .then(r=>r.json())
-    .then(data=>{
-      const raw=data.result||'';
-      const parsed=tryParseExplainJson(raw);
-      const normalized=parsed?normalizeExplainJson(parsed):null;
-      const res=chooseStepExplain(inst, normalized, changedRegs);
-      const el2=document.getElementById(cardId);
-      if(el2)el2.outerHTML=`<p>${highlightExplainText(res.what||'')}</p><ol class="step-list"><li><strong>How it works:</strong> ${highlightExplainText(res.why||'')}</li>${res.tip?`<li><strong>Tip:</strong> ${highlightExplainText(res.tip)}</li>`:''}</ol>`;
-    })
-    .catch(()=>{
-      const el2=document.getElementById(cardId);
-      if(!el2) return;
-      el2.outerHTML=`<div class="explain-error"><p>AI explanation failed (offline or API error). Connect to the internet or configure an API key to enable remote explanations.</p></div>`;
-    });
+  return ok;
 }
 
 // ═══════════════════════════════════════════════
-// FULL PROGRAM EXPLANATION
+// CHAT SEND / QUICK ACTIONS / PROGRAM WALKTHROUGH
 // ═══════════════════════════════════════════════
-async function generateFullExplain(){
-  const code=getEditorValue().trim();
-  const el=document.getElementById('explain-list');
-  el.innerHTML='<div class="step-card"><small>Program Analysis</small><h3>Generating explanation...</h3><p>Please wait while AI analyzes your program.</p></div>';
-  const key=getApiKey();
-  if(!key){
-    el.innerHTML='<div class="step-card explain-error"><p>AI explanations are disabled or no API key is configured. Connect to the internet or set an API key to enable remote explanations.</p></div>';
+// Chat-bot routing: greetings get an instant local reply (zero AI cost),
+// questions about the current run get the live machine snapshot attached,
+// and everything else flows to the model as a general 8086 conversation.
+function isGreeting(text){
+  const t=String(text||'').trim().toLowerCase().replace(/[!?.]+$/,'');
+  return /^(hi|hii+|hello|hey+|hiya|yo|howdy|sup|hola|good (morning|afternoon|evening))$/.test(t)
+    || /^(thanks|thank you|thx|ty)\b/.test(t);
+}
+function isStateQuestion(text){
+  const t=String(text||'').toLowerCase();
+  const regOrFlag=/\b(ax|bx|cx|dx|si|di|sp|bp|ip|ah|al|bh|bl|ch|cl|dh|dl|zf|cf|sf|of|pf|df|flags?|register)\b/.test(t);
+  const runWord=/\b(current|now|step|this (instruction|line|code)|executed|execute|running|halt|halted|next|continue)\b/.test(t);
+  const asksAboutRun=/\b(why|what happened|what changed|did it|changed|change|branch right now|jump right now)\b/.test(t);
+  return regOrFlag||runWord||asksAboutRun;
+}
+async function sendTutorMessage(presetText,opts){
+  opts=opts||{};
+  if(tutorBusy)return;
+  const input=document.getElementById('tutor-input');
+  const text=String(presetText!==undefined&&presetText!==null?presetText:(input?input.value:'')).trim();
+  if(!text)return;
+  if(input)input.value='';
+  addTutorBubble('<strong>You</strong><p>'+highlightExplainText(text)+'</p>','tutor-user');
+  tutorHistory.push({role:'user',text:text});
+  if(!getApiKey()){
+    addTutorBubble('<p><strong>The AI tutor is not connected.</strong> Set an API key to unlock chat — built-in step explanations still work.</p>','tutor-note');
+    tutorHistory.pop();
     return;
   }
-  const sys=`You are a friendly 8086 assembly tutor. Explain what this program does in beginner-friendly terms. Return RAW JSON ONLY: {"title":"program title in 5 words","summary":"2-3 sentence plain English explanation of what this program does","steps":["key step 1","key step 2","key step 3"],"concepts":["assembly concept used"]}`;
-  try{
-    const resp=await fetch(key,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({systemPrompt:sys,userMsg:'Explain this 8086 program:\n'+code.slice(0,2000)})});
-    const data=await resp.json();
-    const raw=data.result||'';
-    const s=raw.indexOf('{'),e=raw.lastIndexOf('}');
-    if(s===-1||e<=s) throw new Error('no json');
-    const res=JSON.parse(raw.slice(s,e+1));
-    el.innerHTML=`
-      <div class="step-card">
-        <small>Program Explanation</small>
-        <h3>${highlightExplainText(res.title||'Program Explanation')}</h3>
-        <p>${highlightExplainText(res.summary||'')}</p>
-        ${(res.steps||[]).length?`<ol class="step-list">${(res.steps||[]).map(s=>`<li>${highlightExplainText(s)}</li>`).join('')}</ol>`:''}
-        ${(res.concepts||[]).length?`<p><strong>Concepts</strong></p><div class="chip-row">${buildChips(res.concepts,'chip chip-concept')}</div>`:''}
-      </div>`;
-  }catch(e){
-    el.innerHTML=`<div class="step-card explain-error"><p>AI explanation failed: ${String(e.message||'unknown error')}. Ensure API key and network are available.</p></div>`;
+  // Chat-bot behavior: greetings/thanks get a warm local reply — instant,
+  // zero AI quota, and no machine-context noise.
+  if(isGreeting(text)){
+    addTutorBubble('<small>AI Tutor</small><p><strong>Hello!</strong> I am your 8086 assembly tutor. Ask me anything — what an instruction does, registers and flags, jumps, loops, interrupts, or how to debug your code. Step or Run your code and I will ground my answers in your live machine state.</p>','tutor-note');
+    tutorHistory.push({role:'ai',text:'Hello! I am your 8086 assembly tutor — ask me anything about 8086 assembly, or step through your code and I will explain what happens.'});
+    return;
   }
+  // Only questions about the current run need the live machine snapshot;
+  // general questions go to the model as plain chat so it can converse freely.
+  // opts.contextOverride replaces the snapshot entirely (per-step questions
+  // bring their own recorded data instead of the current/final state).
+  let context='';
+  if(opts.contextOverride!==undefined)context=opts.contextOverride;
+  else if(isStateQuestion(text))context='Machine context:\n'+buildTutorContext()+'\n\n';
+  const userMsg=tutorTranscript()+context+'Student question: '+(opts.promptText||text);
+  const ok=await tutorRequest(TUTOR_SYS,userMsg,renderTutorReply);
+  if(!ok)tutorHistory.pop();
+}
+function tutorQuick(kind){
+  if(tutorBusy)return;
+  if(kind==='step'){
+    const last=stepRecords&&stepRecords.length?stepRecords[stepRecords.length-1]:null;
+    const changed=last&&(last.changedRegs||[]).length||(last&&(last.changedFlags||[]).length);
+    sendTutorMessage(changed
+      ?'Explain the current step (the last instruction I executed) and why the registers changed the way they did.'
+      :'Explain the current step (the last instruction I executed) and what it did. If nothing changed, say so in one short sentence — do not list every unchanged register.');
+  }
+  else if(kind==='program')tutorProgramExplain();
+}
+// Explain a specific step record (selected from the Steps panel) in the AI tutor.
+// Opens the tutor panel and grounds the answer in the step's RECORDED
+// before→after register/flag values instead of the live (final) machine state,
+// so historical steps can't invite hallucinated values.
+async function explainStepRecord(stepIdx){
+  if(tutorBusy)return;
+  // Open the floating tutor panel (and close Examples if it's open).
+  toggleTutorPanel(true);
+  // Look up by idx, not array position: the record array is capped at
+  // STEP_RECORD_CAP and spliced from the front, so positions drift from the
+  // global step numbers the step list renders.
+  const rec=stepRecords.find(function(r){return r&&r.idx===stepIdx;});
+  if(!rec){
+    addTutorBubble('<p class="tutor-note"><strong>Step not found.</strong> Step forward again to repopulate the list, then click the ? icon on that step.</p>','tutor-note');
+    return;
+  }
+  const regText=rec.changedRegs.length ? (' changed: ' + rec.changedRegs.join(', ')) : '';
+  const displayText='Explain this specific instruction from my step list: "'+rec.inst.raw+'" (step '+stepIdx+').'+regText;
+  // Ground the answer in this step's RECORDED before→after values — the live
+  // machine context shows the current (possibly final) state, which is the
+  // wrong snapshot for a historical step and invites hallucinated values.
+  const regTrace=formatRegisterTrace(rec.changedRegs,rec.beforeRegs,rec.afterRegs);
+  const flagTrace=formatFlagTrace(rec.changedFlags,rec.beforeFlags,rec.afterFlags);
+  const changeLines=regTrace.concat(flagTrace);
+  const changesBlock=changeLines.length
+    ?'Changes recorded at this step (before -> after):\n'+changeLines.map(l=>'  '+l).join('\n')
+    :'No registers or flags changed at this step.';
+  const local=localStepExplain(rec.inst,rec.changedRegs);
+  let stepBlock='Recorded step data (captured when this step executed, not the current machine state):\nInstruction: '+rec.inst.raw+'\n'+changesBlock;
+  if(local&&local.what)stepBlock+='\nVerified analysis of this instruction (ground truth):\nwhat: '+local.what+'\nwhy: '+(local.why||'');
+  return sendTutorMessage(displayText,{
+    promptText:displayText+' Use only the recorded values in the step data — never guess register contents.',
+    contextOverride:stepBlock+'\n\n'
+  });
+}
+// Full-program walkthrough (replaces the old Explain tab's program card).
+async function tutorProgramExplain(){
+  if(tutorBusy)return;
+  const code=getEditorValue().trim();
+  if(!code)return;
+  addTutorBubble('<strong>You</strong><p>Explain my whole program.</p>','tutor-user');
+  tutorHistory.push({role:'user',text:'Explain my whole program.'});
+  if(!getApiKey()){
+    addTutorBubble('<p><strong>The AI tutor is not connected.</strong> Set an API key to unlock chat — built-in step explanations in the Steps panel still work.</p>','tutor-note');
+    tutorHistory.pop();
+    return;
+  }
+  const run=summarizeRun();
+  const runBlock=runSummaryBlock(run);
+  const sys='You are a friendly 8086 assembly tutor. Explain what this program does in beginner-friendly terms. Return RAW JSON ONLY, no markdown fences, no commentary, double quotes only: {"title":"short program title (6 words max)","summary":"2-sentence plain English explanation of what this program does","steps":["3 to 5 short steps, 15 words or fewer each, in execution order"],"concepts":["2 to 4 assembly concepts this program demonstrates"]}. If Execution results are provided, use those actual values (for example final register contents) in the summary — never invent values.';
+  const userMsg='Explain this 8086 program:\n'+code.slice(0,2000)+(runBlock?'\n\n'+runBlock:'');
+  const ok=await tutorRequest(sys,userMsg,function(bubble,raw){
+    const parsed=parseAiPayload(raw);
+    const normalized=parsed?normalizeExplainJson(parsed):null;
+    const res=sanitizeProgramExplain(code,normalized||localProgramExplain(code,run));
+    if(bubble){
+      bubble.innerHTML=programCardHtml(res)+(normalized?'':'<p class="explain-hint">AI reply was malformed — showing built-in analysis.</p>'+aiRawDetails(typeof raw==='string'?raw:JSON.stringify(raw)));
+    }
+    tutorHistory.push({role:'ai',text:((res.title||'')+' — '+(res.summary||'')).slice(0,800)});
+  },{maxTokens:1024,jsonMode:true,validate:function(raw){
+    const p=parseAiPayload(raw);
+    return !!(p&&typeof p==='object'&&typeof p.summary==='string'&&p.summary.trim());
+  }});
+  if(!ok)tutorHistory.pop();
+}
+function clearTutorChat(){
+  tutorHistory=[];
+  const el=tutorThreadEl();
+  if(el)el.innerHTML='';
+  addTutorWelcome();
+  refreshTutorKeyState();
+}
+// Floating AI Tutor panel: toggle with the FAB (no arg) or force open/close.
+function toggleTutorPanel(force){
+  const panel=document.getElementById('tutor-panel');
+  const fab=document.getElementById('fab-tutor');
+  if(!panel)return;
+  const open=(typeof force==='boolean')?force:!panel.classList.contains('open');
+  panel.classList.toggle('open',open);
+  panel.setAttribute('aria-hidden',open?'false':'true');
+  if(fab)fab.setAttribute('aria-expanded',open?'true':'false');
+  if(open){
+    const scroller=tutorScrollerEl();
+    if(scroller)scroller.scrollTop=scroller.scrollHeight;
+    const input=document.getElementById('tutor-input');
+    if(input&&!input.disabled){try{input.focus();}catch(e){}}
+  }
+  refreshTutorKeyState();
+}
+// Floating Examples panel: toggle with the book icon (no arg) or force
+// open/close. The Examples and AI Tutor panels are mutually exclusive so
+// they can never overlap in the same bottom-right corner.
+function toggleExamplesPanel(force){
+  const panel=document.getElementById('examples-panel');
+  const btn=document.getElementById('toggle-examples');
+  if(!panel)return;
+  const open=(typeof force==='boolean')?force:!panel.classList.contains('open');
+  panel.classList.toggle('open',open);
+  panel.setAttribute('aria-hidden',open?'false':'true');
+  if(btn)btn.setAttribute('aria-expanded',open?'true':'false');
+  if(open)try{toggleTutorPanel(false);}catch(e){}
 }
 
 // ═══════════════════════════════════════════════
 // RUN / STEP
 // ═══════════════════════════════════════════════
+// emu8086-style compile gate: refuse to run/step while the editor shows
+// hard syntax errors. The live validator already computed them; this just
+// enforces them like emu8086's compiler does before emulating.
+function editorBlockingErrors(){
+  try{
+    if(typeof validateAssemblySyntax!=='function')return [];
+    if(typeof getEditorValue!=='function')return [];
+    const list=validateAssemblySyntax(getEditorValue())||[];
+    return list.filter(function(e){return e&&(e.severity==='error');});
+  }catch(e){return [];}
+}
+function blockOnEditorErrors(where){
+  const bad=editorBlockingErrors();
+  if(!bad.length)return false;
+  logLine('✗ '+where+' blocked: fix the '+bad.length+' error'+(bad.length===1?'':'s')+' in the editor first (see the error console above the output).','err');
+  setMachState('error');
+  try{
+    if(typeof updateErrorConsole==='function')updateErrorConsole(bad);
+  }catch(e){}
+  return true;
+}
 async function runFull(){
   if(running)return;
+  if(replaying)return;
+  if(typeof isPlaying==='function'&&isPlaying())stopPlayback();
   const src=getEditorValue().trim();
   if(!src){logLine('no code','err');return;}
+  if(blockOnEditorErrors('Run'))return;
+  runCancel=false;
   running=true;setButtons(true);logClear();termClear();
+  setMachState('running');
   if(typeof window.clearExecutionLineHighlight==='function')window.clearExecutionLineHighlight();
   stepHistory=[];document.getElementById('step-list').innerHTML='';
-  document.getElementById('explain-list').innerHTML='<div class="step-card"><small>AI Tutor</small><h3>Need a full explanation?</h3><p>Use <strong>Step mode</strong> for per-instruction guidance, or generate a full summary for this code.</p><button class="explain-action" onclick="generateFullExplain()">Generate Program Explanation</button></div>';
+  let runFailed=false, runCapped=false;
   try{
     const precheck=analyzeRuleIssues(src);
     if(!reportRuleIssues(precheck)){
       halted=true;
       running=false;
       setButtons(false);
+      setMachState('error');
       return;
     }
     assemble(src);updateUI([]);
     logLine('running...','info');
     let safety=0;
-    while(!halted&&safety++<100000){
+    // Cooperative run: record silently and yield to the event loop every
+    // chunk. The old code touched the DOM (step list + CodeMirror highlight)
+    // on EVERY instruction, so a loop of a few thousand steps blocked the
+    // main thread long enough for the browser to show "page unresponsive".
+    // Rendering once at the end keeps even 100k-step runs fluid.
+    const RUN_YIELD_EVERY=500;
+    while(!halted&&!runCancel&&safety++<100000){
       const inst=instAtIP();
       if(!inst){halted=true;break;}
-      if(typeof window.highlightExecutionLine==='function')window.highlightExecutionLine(inst.srcLine);
+      // No per-step editor highlight during Run: invisible at full speed,
+      // and each CodeMirror line-class change forces an editor re-render.
       const before={...regs};
       const beforeFlags={...flags};
       regs.IP=u16(regs.IP+1);
@@ -2325,21 +4063,66 @@ async function runFull(){
       }
       const changed=getChangedRegs(before);
       const changedFlagKeys=getChangedFlags(beforeFlags);
-      addStepEntry(inst,changed,before,{...regs},changedFlagKeys,beforeFlags,{...flags});
+      // Record-only (no DOM): the visible step list renders once after the
+      // loop via rebuildStepList(). Same data as addStepEntry() produced.
+      stepHistory.push({inst,changedRegs:changed,changedFlags:changedFlagKeys});
+      pushStepRecord({inst:{raw:inst.raw,srcLine:inst.srcLine,addr:inst.addr},
+        changedRegs:changed,beforeRegs:before,afterRegs:{...regs},
+        changedFlags:changedFlagKeys,beforeFlags,afterFlags:{...flags},output:output||''});
       stepCount++;
+      if(safety%RUN_YIELD_EVERY===0){
+        // Let the browser paint + handle input so the tab never goes
+        // "unresponsive"; keep the progress number alive while running.
+        try{document.getElementById('sb-steps').textContent=stepCount;}catch(e){}
+        await new Promise(r=>setTimeout(r,0));
+        if(runCancel)break;
+      }
     }
+    if(runCancel){
+      // Reset was pressed mid-run: it owns the UI now (fresh log, ready
+      // state). Just stand down — but release the buttons first, or they
+      // stay disabled forever with nothing running.
+      running=false;setButtons(false);
+      return;
+    }
+    if(!halted){
+      // Safety cap hit without HLT/end = almost certainly an infinite loop
+      // (e.g. JMP to self, LOOP with a huge CX). Previously this silently
+      // reported success after freezing the tab to get there.
+      halted=true;
+      runCapped=true;
+      logLine('⚠ stopped after 100000 steps — possible infinite loop (check JMP/LOOP targets, or Step instead of Run to watch it)','err');
+    }
+    rebuildStepList();
+    if(halted&&haltStep===null)haltStep=stepCount;
     updateUI([]);
     termFlush();
     revealEmuOutput();
     logLine('','');
-    logLine('✓ done — '+stepCount+' instructions executed','ok');
-  }catch(e){logLine('✗ '+e.message,'err');}
+    if(!runCapped) logLine('✓ done — '+stepCount+' instructions executed','ok');
+    // Only now is the run actually complete (blocked runs and mid-run resets
+    // return above), so the walkthrough invitation belongs here.
+    addTutorBubble('<small>AI Tutor</small><p>Run complete. Tap <strong>Explain my whole program</strong> below for a full walkthrough, or ask anything about the run.</p>','tutor-note');
+  }catch(e){logLine('✗ '+e.message,'err');setMachState('error');runFailed=true;}
+  // A reset mid-run already rebuilt the UI (ready state, clear log):
+  // never paint halted/error over it from the dying run — buttons,
+  // however, must always be released.
+  if(runCancel){running=false;setButtons(false);return;}
   if(typeof window.clearExecutionLineHighlight==='function')window.clearExecutionLineHighlight();
   running=false;setButtons(false);
+  if(halted&&haltStep===null)haltStep=stepCount;
+  if(!runFailed)setMachState('halted');
 }
 
-async function stepOnce(){
+async function stepOnce(opts){
   if(running)return;
+  if(replaying)return;
+  // A manual step pauses autoplay (but not the autoplay tick itself, which
+  // sets playStepping around its own call).
+  if(typeof isPlaying==='function'&&isPlaying()&&!playStepping)stopPlayback();
+  // Autoplay passes {scroll:false}: the gutter mark still tracks, but the
+  // editor never steals the user's scroll position mid-play.
+  const doScroll=!opts||opts.scroll!==false;
   const src=getEditorValue().trim();
   if(!src){logLine('no code','err');return;}
   // First step — assemble
@@ -2347,7 +4130,10 @@ async function stepOnce(){
     logClear();termClear();stepHistory=[];
     if(typeof window.clearExecutionLineHighlight==='function')window.clearExecutionLineHighlight();
     document.getElementById('step-list').innerHTML='';
-    document.getElementById('explain-list').innerHTML='';
+    addTutorBubble('<p>— new run started —</p>','tutor-note');
+    // Editor errors block without latching `halted`: fixing the code and
+    // pressing Step again must simply retry (no Reset dance).
+    if(blockOnEditorErrors('Step'))return;
     const precheck=analyzeRuleIssues(src);
     if(!reportRuleIssues(precheck)){
       halted=true;
@@ -2372,9 +4158,10 @@ async function stepOnce(){
       logLine('— end of program —','dim');
       running=false;
       setButtons(false);
+      setMachState('halted');
       return;
     }
-    if(typeof window.highlightExecutionLine==='function')window.highlightExecutionLine(inst.srcLine);
+    if(typeof window.highlightExecutionLine==='function')window.highlightExecutionLine(inst.srcLine, doScroll);
     logLine('▶ '+inst.raw,'step');
     const before={...regs};
     const beforeFlags={...flags};
@@ -2395,46 +4182,59 @@ async function stepOnce(){
     const snap={...regs};
     stepCount++;
     updateUI(changed);
-    addStepEntry(inst,changed,before,snap,changedFlagKeys,beforeFlags,{...flags});
-    addExplainCard(inst,changed,snap);
-    // Auto-switch to explain tab
-    document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
-    document.querySelectorAll('.tab')[1].classList.add('active');
-    ['steps','explain','examples'].forEach(t=>document.getElementById('tab-'+t).style.display=t==='explain'?'':'none');
+    addStepEntry(inst,changed,before,snap,changedFlagKeys,beforeFlags,{...flags},output);
+    // Stay on the user's current side-panel tab: stepping appends to Steps
+    // in the background but never yanks the user's position in the panel.
     if(halted||!instAtIP()){
       halted=true;
       termFlush();
       logLine('— end of program —','dim');
       endedNoticeShown=true;
     }
-  }catch(e){logLine('✗ '+e.message,'err');}
+  }catch(e){logLine('✗ '+e.message,'err');setMachState('error');}
   running=false;setButtons(false);
+  if(halted&&haltStep===null)haltStep=stepCount;
+  setMachState(halted?'halted':'ready');
 }
 
 function resetAll(){
+  // Emergency brake first: a live run loop (or INT 15h wait) sees this on
+  // its next check and stands down without touching the fresh UI below.
+  runCancel=true;
+  // Release a program stuck waiting for a keystroke: the pending read
+  // resolves immediately, notices the flag, and exits.
+  try{if(typeof settleInputResolve==='function')settleInputResolve('');}catch(e){}
   halted=false;stepCount=0;stepHistory=[];endedNoticeShown=false;
+  stepRecords=[];inputLog=[];totalExecuted=0;maxStep=0;haltStep=null;
+  if(typeof stopPlayback==='function')stopPlayback();
   consoleTypeahead='';
   consoleLine='';
   if(typeof window.clearExecutionLineHighlight==='function')window.clearExecutionLineHighlight();
   mem.fill(0);memWrites={};
   regs={AX:0,BX:0,CX:0,DX:0,SI:0,DI:0,SP:0xFFFE,BP:0,IP:0x100,DS:0,ES:0,SS:0,CS:0};
+  runStartRegs={...regs};
   vgaTouched=false;
+  
   flags={ZF:0,CF:0,SF:0,OF:0,PF:0,DF:0,AF:0};
   instructions=[];labels={};dataVars={};
   updateUI([]);logClear();termClear();
+  setMachState('ready');
   document.getElementById('step-list').innerHTML='no execution yet.';
-  document.getElementById('explain-list').innerHTML='<div class="step-card explain-empty"><small>AI Tutor</small><h3>Step mode explanations</h3><p>Click <strong>Step</strong> to get per-instruction explanations here.</p></div>';
+  tutorHistory=[];resetTutorThread('');
+  try{
+    const rs=getPanelScroller('step-list','tab-steps');
+    if(rs)rs.scrollTop=0;
+  }catch(e){}
+  // Buttons always come back enabled — Reset itself included. (A dying
+  // run's epilogue does the same; whichever runs last, the outcome agrees.)
+  setButtons(false);
   logLine('ready.','dim');
 }
 
-function switchTab(name,el){
-  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
-  el.classList.add('active');
-  ['steps','explain','examples'].forEach(t=>document.getElementById('tab-'+t).style.display=t===name?'':'none');
-}
 
 updateUI([]);
 logLine('ready — JS 8086 engine loaded. execution is instant.','dim');
+try{resetTutorThread('');refreshTutorKeyState();}catch(e){}
 
 // ═══════════════════════════════════════════════
 // COLLAPSIBLE SIDE PANELS (editor-first layout)
@@ -2470,7 +4270,9 @@ function toggleEmuPanel(side){
   if(side==='left')st.hideLeft=!st.hideLeft;
   else st.hideRight=!st.hideRight;
   try{localStorage.setItem(EMU_PANEL_KEY,JSON.stringify(st));}catch(e){}
-  applyEmuPanels();
+applyEmuPanels();
+paintPlayButton();
+paintSpeedButton();
   // Panel widths changed: let CodeMirror remeasure now and after the
   // column animation settles, or it keeps a stale (sometimes 1-char) width.
   refreshEmuEditor();

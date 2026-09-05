@@ -5,6 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Assembly Lab - Take Quiz</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/dashboard.css">
   <link rel="stylesheet" href="css/shared-sidebar.css">
   <script src="https://unpkg.com/lucide@latest"></script>
@@ -166,8 +170,13 @@
       100% { transform: translateX(0); }
     }
   </style>
+  <!-- Take-page styles live in css/student-quiz.css -->
+
+  <!-- (moved to css/student-quiz.css) -->
+
+  <link rel="stylesheet" href="css/student-quiz.css">
 </head>
-<body class="dashboard student-theme min-h-screen">
+<body class="dashboard student-theme quiz-take min-h-screen">
   <script>
     // Apply saved dashboard theme immediately; default to following system
     (function(){
@@ -303,30 +312,14 @@
       }
     })();
   </script>
-  <section id="takeLoadingScreen" class="max-w-3xl mx-auto p-6 md:p-10">
-    <div class="bg-white border border-slate-200 rounded-2xl p-8 text-center">
-      <h1 class="text-2xl font-bold text-slate-900">Preparing Quiz...</h1>
-      <p class="text-slate-600 mt-2">Please wait while we load your quiz.</p>
-      <div class="mt-6 h-2 bg-slate-200 rounded-full overflow-hidden">
-        <div class="h-full bg-indigo-600 w-1/2 animate-pulse"></div>
+  <div class="cockpit-topbar">
+    <nav class="topbar-card" aria-label="Quiz navigation">
+      <a class="cockpit-back" href="studentQuiz.html" aria-label="Back to quizzes">← <span>Quizzes</span></a>
+      <div class="topbar-center">
+        <span class="ready-pill" id="readyPill"><span class="rp-dot" aria-hidden="true"></span><span id="readyPillText">Ready</span></span>
+        <div class="mission-text"><span class="crumb">Quizzes&nbsp;&nbsp;/&nbsp;&nbsp;</span><b id="cockpitQuizTitle">Loading quiz…</b></div>
       </div>
-    </div>
-  </section>
-
-  <section id="takeReadyScreen" class="max-w-3xl mx-auto p-6 md:p-10 hidden">
-    <div class="bg-white border border-slate-200 rounded-2xl p-8 text-center">
-      <h2 id="takeReadyTitle" class="text-2xl font-bold text-slate-900">Quiz is ready</h2>
-      <p id="takeReadyMeta" class="text-slate-600 mt-2">Click start when you are ready.</p>
-      <button id="takeStartBtn" type="button" class="mt-6 px-8 py-3 rounded-xl bg-indigo-600 text-white font-semibold hover:bg-indigo-700">Start Quiz</button>
-    </div>
-  </section>
-
-  <section id="takeTimerBar" class="max-w-4xl mx-auto px-4 md:px-8 pb-2 hidden">
-    <div class="bg-white border border-slate-200 rounded-xl p-3 flex items-center justify-between">
-      <span class="text-xs font-bold text-slate-500 uppercase tracking-widest">Time Remaining</span>
-      <div class="flex items-center gap-3">
-        <span id="takeCountdown" class="text-lg font-bold text-slate-900">--:--</span>
-        <button id="themeToggle" aria-label="Toggle dark mode" title="Toggle theme" class="p-1">
+      <button id="themeToggle" aria-label="Toggle dark mode" title="Toggle theme" class="p-1">
           <svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
             <g class="sun" style="transition: transform 360ms cubic-bezier(.2,.9,.2,1), opacity 240ms ease;">
               <circle cx="12" cy="12" r="4" fill="#FFD166"></circle>
@@ -346,7 +339,42 @@
             </g>
           </svg>
         </button>
+    </nav>
+  </div>
+
+  <section id="takeLoadingScreen" class="max-w-3xl mx-auto p-6 md:p-10">
+    <div class="bg-white border border-slate-200 rounded-2xl p-8 text-center">
+      <h1 class="text-2xl font-bold text-slate-900">Preparing quiz…</h1>
+      <p class="text-slate-600 mt-2">Loading your questions.</p>
+      <div class="mt-6 h-2 bg-slate-200 rounded-full overflow-hidden">
+        <div class="h-full bg-indigo-600 w-1/2 animate-pulse"></div>
       </div>
+    </div>
+  </section>
+
+  <section id="takeReadyScreen" class="max-w-2xl mx-auto p-4 md:p-8 hidden">
+    <div class="bg-white border border-slate-200 rounded-2xl p-8 text-center briefing-card">
+      <span class="briefing-tag">Ready when you are</span>
+      <h2 id="takeReadyTitle" class="text-2xl font-bold text-slate-900">Quiz is ready</h2>
+      <p id="takeReadyMeta" class="text-slate-600 mt-2">Click Start Quiz when you are ready.</p>
+      <div class="briefing-meta" id="briefingChips"></div>
+      <div><button id="takeStartBtn" type="button" class="mt-6 px-8 py-3 rounded-xl bg-indigo-600 text-white font-semibold hover:bg-indigo-700">Start quiz</button></div>
+      <p class="kbd-hint">Shortcuts: <kbd>←</kbd> <kbd>→</kbd> Navigate &nbsp;•&nbsp; <kbd>A</kbd>–<kbd>D</kbd> Select</p>
+    </div>
+    <div class="attempt-strip" id="attemptStrip">
+      <div class="attempt-ring" id="attemptRing" aria-hidden="true"></div>
+      <div class="attempt-info">
+        <h4 id="attemptTitle">Recent attempt</h4>
+        <p id="attemptStripText">No attempts on this quiz yet.</p>
+      </div>
+      <span class="grade-chip neutral" id="attemptPill">Not started</span>
+    </div>
+  </section>
+
+  <section id="takeTimerBar" class="max-w-4xl mx-auto px-4 md:px-8 pb-2 hidden">
+    <div class="bg-white border border-slate-200 rounded-xl p-3 flex items-center justify-between">
+      <span class="text-xs font-bold text-slate-500 uppercase tracking-widest">Time remaining</span>
+      <span id="takeCountdown" class="text-lg font-bold text-slate-900">--:--</span>
     </div>
   </section>
 
@@ -389,6 +417,7 @@
         <div class="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
           <div id="progressBar" class="bg-indigo-600 h-full" style="width: 0%"></div>
         </div>
+        <div id="takeSegments" aria-hidden="true"></div>
       </div>
 
       <div id="questionNavigator" class="hidden"></div>
@@ -403,7 +432,7 @@
         <pre id="questionCodeBlock" class="hidden bg-slate-900 text-slate-100 rounded-lg p-4 text-sm overflow-auto mb-6"></pre>
         <div id="choiceOptions" class="space-y-3"></div>
         <div id="shortAnswerWrap" class="hidden">
-          <textarea id="shortAnswerInput" placeholder="Type your answer..." class="w-full h-36 bg-slate-50 border border-slate-200 rounded-lg p-3 text-sm"></textarea>
+          <textarea id="shortAnswerInput" name="short-answer" placeholder="Type your answer…" autocomplete="off" class="w-full h-36 bg-slate-50 border border-slate-200 rounded-lg p-3 text-sm"></textarea>
         </div>
       </article>
 
@@ -417,7 +446,7 @@
 
       <div id="submitCard" class="hidden bg-white rounded-xl border border-slate-200 p-6 text-center">
         <p id="submitSummary" class="text-slate-600 mb-4">You can still go back before final submission.</p>
-        <button id="submitBtn" class="px-8 py-3 bg-emerald-600 text-white rounded-lg font-bold" type="button">Submit Quiz</button>
+        <button id="submitBtn" class="px-8 py-3 bg-emerald-600 text-white rounded-lg font-bold" type="button">Submit quiz</button>
       </div>
     </section>
   </main>
@@ -590,7 +619,7 @@
             const overrideDuration = Number(params.get("duration") || 0);
             const teacherDuration = Number(quiz && quiz.durationMinutes ? quiz.durationMinutes : 0);
             const duration = overrideDuration > 0 ? overrideDuration : (teacherDuration > 0 ? teacherDuration : 60);
-            readyMeta.textContent = count + " question" + (count === 1 ? "" : "s") + " • " + duration + " minutes. Click Start Quiz when ready.";
+            readyMeta.textContent = 'Click Start Quiz when you are ready.';
           }
           if (startBtn) {
             startBtn.onclick = function () {
@@ -720,6 +749,232 @@
       });
     })();
   </script>
+  <script>
+    // ── Cockpit helpers: title sync, briefing chips, segments, urgency, shortcuts ──
+    (function () {
+      var cockpitTitle = document.getElementById('cockpitQuizTitle');
+      var briefingChips = document.getElementById('briefingChips');
+      var segments = document.getElementById('takeSegments');
+      var timerBar = document.getElementById('takeTimerBar');
+      var countdownEl = document.getElementById('takeCountdown');
+
+      function esc(s) {
+        return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+
+      // Wrap the take-mode prepareStart hook (set earlier in <head>) to also
+      // feed the cockpit HUD + briefing chips. Poll until hooks exist.
+      var wrapTries = 0;
+      var wrapTimer = setInterval(function () {
+        wrapTries += 1;
+        if (window.__QUIZ_TAKE_HOOKS && typeof window.__QUIZ_TAKE_HOOKS.prepareStart === 'function' && !window.__QUIZ_TAKE_HOOKS.__cockpitWrapped) {
+          var orig = window.__QUIZ_TAKE_HOOKS.prepareStart;
+          window.__QUIZ_TAKE_HOOKS.__cockpitWrapped = true;
+          window.__QUIZ_TAKE_HOOKS.prepareStart = function (quiz, startFn) {
+            try {
+              if (cockpitTitle) cockpitTitle.textContent = (quiz && quiz.title) ? quiz.title : 'Mission ready';
+              if (briefingChips && quiz) {
+                var n = quiz.questions ? quiz.questions.length : 0;
+                var mins = Number(quiz.durationMinutes) || 60;
+                briefingChips.innerHTML = ''
+                  + '<span class="briefing-chip chip-blue"><i class="fa-regular fa-circle-question" aria-hidden="true"></i> ' + n + ' questions</span>'
+                  + '<span class="briefing-chip chip-purple"><i class="fa-regular fa-clock" aria-hidden="true"></i> ' + mins + ' minutes</span>'
+                  + '<span class="briefing-chip chip-green"><i class="fa-regular fa-floppy-disk" aria-hidden="true"></i> Autosave on</span>';
+              }
+              try {
+                var st2 = (window.StudentQuiz && typeof window.StudentQuiz.getState === 'function')
+                  ? window.StudentQuiz.getState() : null;
+                var atts = ((st2 && (st2.pastAttemptsAll || st2.pastResultsFiltered)) || [])
+                  .filter(function (a) { return String(a.quizId || '') === String(quiz && quiz.id); });
+                atts.sort(function (a, b) {
+                  var ta = a.submittedAt ? new Date(a.submittedAt).getTime() : 0;
+                  var tb = b.submittedAt ? new Date(b.submittedAt).getTime() : 0;
+                  return (isNaN(tb) ? 0 : tb) - (isNaN(ta) ? 0 : ta);
+                });
+                var strip = document.getElementById('attemptStripText');
+                var ring = document.getElementById('attemptRing');
+                var pill = document.getElementById('attemptPill');
+                var infoTitle = document.getElementById('attemptTitle');
+                function metaPill(t) { return '<span class="meta-pill">' + esc(t) + '</span>'; }
+                function paintStrip(pct, color, title, pillItems, plainText, pillLabel, pillCls) {
+                  if (ring) {
+                    var p = (pct == null) ? 0 : pct;
+                    ring.innerHTML = "<svg width='56' height='56' viewBox='0 0 44 44'>"
+                      + "<circle cx='22' cy='22' r='16' fill='none' stroke='currentColor' stroke-opacity='.14' stroke-width='5'/>"
+                      + "<circle cx='22' cy='22' r='16' fill='none' stroke='" + color + "' stroke-width='5' stroke-linecap='round' pathLength='100' stroke-dasharray='" + p + " 100' transform='rotate(-90 22 22)'/></svg>"
+                      + "<b>" + (pct == null ? '—' : pct + '%') + '</b>';
+                  }
+                  if (infoTitle) infoTitle.textContent = title;
+                  if (strip) {
+                    if (pillItems && pillItems.length) {
+                      strip.innerHTML = pillItems.map(metaPill).join('');
+                    } else {
+                      strip.textContent = plainText || '';
+                    }
+                  }
+                  if (pill) {
+                    pill.textContent = pillLabel;
+                    pill.className = 'grade-chip ' + pillCls;
+                  }
+                }
+                if (strip) {
+                  if (!atts.length) {
+                    paintStrip(null, '#94a3b8', 'Recent attempt', null, 'No attempts on this quiz yet — good luck!', 'Not started', 'neutral');
+                  } else {
+                    var first = atts[0];
+                    var rawTs = first.submittedAt || null;
+                    var ts = rawTs ? new Date(rawTs).getTime() : NaN;
+                    var when = !isNaN(ts)
+                      ? new Date(ts).toLocaleDateString([], { month: 'short', day: 'numeric' })
+                      : '';
+                    var scored = atts.map(function (a) { return a.percent; })
+                      .filter(function (p) { return typeof p === 'number' && p != null; });
+                    var best = scored.length ? Math.max.apply(null, scored.map(function (p) { return Math.round(p); })) : null;
+                    var last = (typeof first.percent === 'number' && first.percent != null) ? Math.round(first.percent) : null;
+                    if (last == null) {
+                      paintStrip(null, '#f59e0b', 'Last attempt', when ? [when] : null, 'Attempt under review', 'Awaiting review', 'pending');
+                    } else {
+                      var items = [];
+                      if (when) items.push(when);
+                      if (best != null && best > last) items.push('Best ' + best + '%');
+                      if (!items.length) items.push('Attempt ' + atts.length);
+                      if (last >= 75) {
+                        paintStrip(last, '#22c55e', 'Last attempt', items, '', 'Passed', 'pass');
+                      } else {
+                        paintStrip(last, '#ef4444', 'Last attempt', items, '', 'Needs work', 'fail');
+                      }
+                    }
+                  }
+                }
+              } catch (e) { /* keep default strip text */ }
+            } catch (e) {}
+            return orig(quiz, startFn);
+          };
+          clearInterval(wrapTimer);
+        } else if (wrapTries > 100) {
+          clearInterval(wrapTimer);
+        }
+      }, 100);
+
+      // Fallback: mirror ready title into cockpit HUD if hooks already fired.
+      setInterval(function () {
+        try {
+          var readyTitle = document.getElementById('takeReadyTitle');
+          if (cockpitTitle && readyTitle && readyTitle.textContent && cockpitTitle.textContent === 'Loading quiz…') {
+            cockpitTitle.textContent = readyTitle.textContent;
+          }
+        } catch (e) {}
+      }, 800);
+
+      // Progress segments: rebuild from StudentQuiz state when workspace visible.
+      function renderSegments() {
+        if (!segments) return;
+        try {
+          var st = (window.StudentQuiz && typeof window.StudentQuiz.getState === 'function') ? window.StudentQuiz.getState() : null;
+          var quiz = st && st.currentQuiz;
+          var workspace = document.getElementById('quizWorkspace');
+          var visible = workspace && !workspace.classList.contains('hidden');
+          if (!quiz || !visible) {
+            if (!segments.children.length) return;
+            // keep last render when hidden
+            return;
+          }
+          var total = quiz.questions.length;
+          if (segments.children.length !== total) {
+            segments.innerHTML = '';
+            for (var i = 0; i < total; i++) {
+              (function (idx) {
+                var b = document.createElement('button');
+                b.type = 'button';
+                b.title = 'Go to question ' + (idx + 1);
+                b.setAttribute('aria-label', 'Go to question ' + (idx + 1));
+                b.addEventListener('click', function () {
+                  try {
+                    // Preferred path: the exposed goToQuestion action jumps
+                    // and re-renders the card directly. Fall back to clicking
+                    // the card's navigator button if the API is unavailable.
+                    if (window.StudentQuiz && typeof window.StudentQuiz.goToQuestion === 'function') {
+                      window.StudentQuiz.goToQuestion(idx);
+                      return;
+                    }
+                    st.currentQuestionIndex = idx;
+                    var nav = document.getElementById('questionNavigator');
+                    var navBtn = nav && nav.querySelectorAll('button')[idx];
+                    if (navBtn) navBtn.click();
+                  } catch (e) {}
+                });
+                segments.appendChild(b);
+              })(i);
+            }
+          }
+          var kids = segments.children;
+          for (var k = 0; k < kids.length; k++) {
+            var q = quiz.questions[k];
+            var v = st.answers ? st.answers[q.id] : null;
+            var answered = v != null && (typeof v !== 'string' || v.trim() !== '');
+            kids[k].className = answered ? 'done' : (k === st.currentQuestionIndex ? 'current' : '');
+          }
+        } catch (e) {}
+      }
+      setInterval(renderSegments, 700);
+
+      // Timer urgency: parse HH:MM:SS countdown, flag under 5 minutes.
+      setInterval(function () {
+        try {
+          if (!countdownEl || !timerBar) return;
+          var txt = (countdownEl.textContent || '').trim();
+          var parts = txt.split(':').map(Number);
+          if (parts.length !== 3 || parts.some(isNaN)) return;
+          var secs = parts[0] * 3600 + parts[1] * 60 + parts[2];
+          timerBar.classList.toggle('timer-urgent', secs > 0 && secs <= 300);
+        } catch (e) {}
+      }, 1000);
+
+      // Keyboard shortcuts: arrows navigate, A-D / 1-4 answer (when not typing).
+      document.addEventListener('keydown', function (e) {
+        try {
+          var workspace = document.getElementById('quizWorkspace');
+          if (!workspace || workspace.classList.contains('hidden')) return;
+          var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+          if (tag === 'textarea' || tag === 'input' || tag === 'select' || (e.target && e.target.isContentEditable)) return;
+          if (e.key === 'ArrowRight') {
+            var nb = document.getElementById('nextBtn');
+            if (nb && !nb.classList.contains('hidden')) { nb.click(); e.preventDefault(); }
+          } else if (e.key === 'ArrowLeft') {
+            var pb = document.getElementById('prevBtn');
+            if (pb && !pb.disabled) { pb.click(); e.preventDefault(); }
+          } else {
+            var map = { a: 0, b: 1, c: 2, d: 3, e: 4, f: 5, '1': 0, '2': 1, '3': 2, '4': 3, '5': 4, '6': 5 };
+            var idx = map[String(e.key || '').toLowerCase()];
+            if (idx != null) {
+              var opts = document.querySelectorAll('#choiceOptions input[type="radio"]');
+              if (opts && opts[idx]) {
+                opts[idx].checked = true;
+                opts[idx].dispatchEvent(new Event('change', { bubbles: true }));
+              }
+            }
+          }
+          } catch (err) {}
+        });
+
+        // Ready/Live status pill follows the workspace visibility.
+        (function () {
+          var pill = document.getElementById('readyPill');
+          var pillText = document.getElementById('readyPillText');
+          var ws = document.getElementById('quizWorkspace');
+          function syncPill() {
+            var live = ws && !ws.classList.contains('hidden');
+            if (pillText) pillText.textContent = live ? 'Live' : 'Ready';
+            if (pill) pill.classList.toggle('is-live', !!live);
+          }
+          if (ws && typeof MutationObserver !== 'undefined') {
+            new MutationObserver(syncPill).observe(ws, { attributes: true, attributeFilter: ['class'] });
+          }
+          syncPill();
+        })();
+
+      })();
+    </script>
   <div id="toastContainer" aria-live="polite"></div>
   <style>
     #toastContainer {

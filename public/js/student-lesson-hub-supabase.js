@@ -201,34 +201,98 @@
     }
   }
 
+  function setEmptyState(title, desc) {
+    var titleEl = document.getElementById("libraryEmptyTitle");
+    var descEl = document.getElementById("libraryEmptyDesc");
+    if (titleEl) titleEl.textContent = title || "No Lessons Found";
+    if (descEl) descEl.textContent = desc || "";
+    // Fallback for legacy plain-text empty container.
+    if (!titleEl && !descEl && elements.assessmentLibraryEmpty) {
+      elements.assessmentLibraryEmpty.textContent = (title ? title + " " : "") + (desc || "");
+    }
+  }
+
+  function showEmpty() {
+    if (!elements.assessmentLibraryEmpty) return;
+    elements.assessmentLibraryEmpty.classList.remove("hidden");
+    elements.assessmentLibraryEmpty.style.display = "";
+  }
+
+  function hideEmpty() {
+    if (!elements.assessmentLibraryEmpty) return;
+    elements.assessmentLibraryEmpty.classList.add("hidden");
+    elements.assessmentLibraryEmpty.style.display = "";
+  }
+
+  function updateLibraryCount(filteredCount) {
+    var badge = document.getElementById("libraryCountBadge");
+    if (!badge) return;
+    var total = state.libraryItems.length;
+    if (!total) {
+      badge.textContent = "0 lessons";
+      return;
+    }
+    var shown = (typeof filteredCount === "number") ? filteredCount : total;
+    badge.textContent = shown === total
+      ? total + (total === 1 ? " lesson" : " lessons")
+      : shown + " of " + total;
+  }
+
+  function lessonStatus(item, progress) {
+    if (item.completed) return { label: "Completed", cls: "completed" };
+    if (progress <= 0) return { label: "New", cls: "new" };
+    return { label: "In Progress", cls: "progress" };
+  }
+
+  function lessonDescription(item) {
+    if (item.completed) return "Lesson completed — review anytime to reinforce your skills.";
+    if ((Number(item.progressPercent || 0) || 0) > 0) return "Pick up right where you left off and keep building your skills.";
+    return "Start this lesson to track progress and earn XP.";
+  }
+
   function renderLibrary(items) {
     if (!elements.assessmentLibraryList || !elements.assessmentLibraryEmpty) return;
+
+    updateLibraryCount(items.length);
 
     if (!items.length) {
       elements.assessmentLibraryList.innerHTML = "";
       const hasAny = state.libraryItems.length > 0;
-      elements.assessmentLibraryEmpty.textContent = hasAny
-        ? "No lessons match your current filters."
-        : "No lesson attempts yet. Join a lesson using a code to begin.";
-      elements.assessmentLibraryEmpty.classList.remove("hidden");
+      if (hasAny) {
+        setEmptyState("No Lessons Found", "No lessons match your current search or filter. Try a different keyword or clear your filters.");
+      } else {
+        setEmptyState("No Lessons Found", "Join a lesson using a code from your teacher above to begin your learning journey.");
+      }
+      showEmpty();
       return;
     }
 
-    elements.assessmentLibraryEmpty.classList.add("hidden");
-    elements.assessmentLibraryList.innerHTML = items.map(function (item) {
-      const progress = Math.max(0, Math.min(100, Number(item.progressPercent || 0) || 0));
+    hideEmpty();
+    elements.assessmentLibraryList.innerHTML = items.map(function (item, index) {
+      const progress = Math.max(0, Math.min(100, Math.round(Number(item.progressPercent || 0) || 0)));
+      const status = lessonStatus(item, progress);
+      const xp = Number(item.xp || 0) || 0;
+      const cover = "cover-" + (index % 4);
+      const cta = item.completed ? "Review Lesson" : (progress > 0 ? "Continue Lesson" : "Start Lesson");
       return ""
         + "<article class='library-card'>"
-        + "<div class='library-top'>"
+        + "<div class='card-cover " + cover + "'>"
+        + "<span class='cover-icon'><i class='fa-solid fa-book-open' aria-hidden='true'></i></span>"
+        + "<span class='cover-xp'><i class='fa-solid fa-bolt' aria-hidden='true'></i> +" + xp + " XP</span>"
+        + "<span class='status-badge " + status.cls + "'>" + status.label + "</span>"
+        + "</div>"
+        + "<div class='card-body'>"
         + "<h4 class='library-title'>" + escHubHtml(item.lessonTitle || "Untitled Lesson") + "</h4>"
-        + "<button type='button' class='ghost-btn' data-lesson-id='" + escHubHtml(item.lessonId || "") + "'>" + (item.completed ? "Review" : "Resume") + "</button>"
-        + "</div>"
-        + "<div class='library-badges'>"
-        + "<span class='library-badge " + (item.completed ? "complete" : "progress") + "'>" + (item.completed ? "Completed" : "In progress") + "</span>"
-        + "<span class='library-badge'>" + progress + "%</span>"
-        + "</div>"
+        + "<p class='library-desc'>" + escHubHtml(lessonDescription(item)) + "</p>"
+        + "<div class='progress-row'><span>" + progress + "% completed</span><span>" + (item.completed ? "Done" : "In progress") + "</span></div>"
         + "<div class='library-progress-track'><span class='library-progress-fill' style='width:" + progress + "%'></span></div>"
-        + "<p class='library-meta'>Last opened: " + escHubHtml(item.lastAccessedLabel || "Recently") + "</p>"
+        + "<p class='library-meta'>"
+        + "<span><i class='fa-regular fa-clock' aria-hidden='true'></i> Self-paced</span>"
+        + "<span><i class='fa-solid fa-bolt' aria-hidden='true'></i> +" + xp + " XP</span>"
+        + "<span><i class='fa-regular fa-calendar' aria-hidden='true'></i> " + escHubHtml(item.lastAccessedLabel || "Recently") + "</span>"
+        + "</p>"
+        + "<button type='button' class='continue-btn' data-lesson-id='" + escHubHtml(item.lessonId || "") + "'>" + cta + " <i class='fa-solid fa-arrow-right' aria-hidden='true'></i></button>"
+        + "</div>"
         + "</article>";
     }).join("");
   }
@@ -300,9 +364,14 @@
   async function loadLibrary() {
     if (!state.user || !elements.assessmentLibraryList) return;
 
-    elements.assessmentLibraryList.innerHTML = "";
-    elements.assessmentLibraryEmpty.style.display = "block";
-    elements.assessmentLibraryEmpty.textContent = "Loading your lesson library...";
+    elements.assessmentLibraryList.innerHTML = ""
+      + "<div class='skel-card'><span class='skel skel-ln'></span><span class='skel skel-ln' style='width:70%'></span><span class='skel skel-ln' style='width:45%'></span></div>"
+      + "<div class='skel-card'><span class='skel skel-ln'></span><span class='skel skel-ln' style='width:60%'></span><span class='skel skel-ln' style='width:40%'></span></div>"
+      + "<div class='skel-card'><span class='skel skel-ln'></span><span class='skel skel-ln' style='width:75%'></span><span class='skel skel-ln' style='width:50%'></span></div>";
+    hideEmpty();
+    updateLibraryCount(0);
+    var badgeLoading = document.getElementById("libraryCountBadge");
+    if (badgeLoading) badgeLoading.textContent = "Loading…";
 
     try {
       const { data: progressData, error: progressError } = await window.supabase
@@ -338,8 +407,9 @@
     } catch (error) {
       console.error("Unable to load assessment library:", error);
       elements.assessmentLibraryList.innerHTML = "";
-      elements.assessmentLibraryEmpty.style.display = "block";
-      elements.assessmentLibraryEmpty.textContent = "Unable to load lesson library right now.";
+      setEmptyState("No Lessons Found", "Unable to load lesson library right now. Please press Refresh to try again.");
+      showEmpty();
+      updateLibraryCount(0);
       if (elements.pinnedContinueCard) {
         elements.pinnedContinueCard.classList.remove("is-visible");
       }

@@ -58,7 +58,7 @@
             margin-bottom: 0.75rem;
         }
         .hero-badge .badge-primary {
-            background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+            background: linear-gradient(135deg, #2563eb, #1d4ed8);
             border-radius: 8px;
             padding: 6px 10px;
             font-size: 0.7rem;
@@ -111,7 +111,7 @@
         .stat-mini-item:nth-child(1) .stat-mini-value { color: #3b82f6; }
         .stat-mini-item:nth-child(2) .stat-mini-value { color: #22c55e; }
         .stat-mini-item:nth-child(3) .stat-mini-value { color: #eab308; }
-        .stat-mini-item:nth-child(4) .stat-mini-value { color: #8b5cf6; }
+        .stat-mini-item:nth-child(4) .stat-mini-value { color: #1d4ed8; }
 
         /* ── Join Quiz Section ── */
         .join-section {
@@ -136,49 +136,6 @@
             color: var(--muted);
             font-size: 0.8rem;
             margin: 0;
-        }
-        .join-controls {
-            flex: 2 1 300px;
-            display: flex;
-            gap: 0.75rem;
-            flex-wrap: wrap;
-        }
-        .input-wrap {
-            flex: 1 1 220px;
-            position: relative;
-        }
-        .input-wrap input {
-            width: 100%;
-            padding: 14px 14px 14px 44px;
-            border-radius: 12px;
-            border: 2px solid var(--border);
-            background: color-mix(in srgb, var(--surface) 96%, var(--accent));
-            color: var(--ink);
-            font-size: 1rem;
-            font-weight: 600;
-            letter-spacing: 2px;
-            text-transform: uppercase;
-            outline: none;
-            transition: all 0.2s ease;
-        }
-        .input-wrap input:focus {
-            border-color: var(--accent);
-            box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent);
-        }
-        .input-wrap input::placeholder {
-            color: var(--muted);
-            letter-spacing: 0;
-            font-weight: 400;
-            text-transform: none;
-        }
-        .input-wrap .input-icon {
-            position: absolute;
-            left: 14px;
-            top: 50%;
-            transform: translateY(-50%);
-            color: var(--muted);
-            font-size: 16px;
-            pointer-events: none;
         }
         .join-btn {
             padding: 14px 24px;
@@ -208,53 +165,8 @@
             transform: translateY(-1px);
         }
 
-        /* ── Search / Filter Bar ── */
-        .toolbar {
-            display: flex;
-            gap: 0.75rem;
-            align-items: center;
-            margin-bottom: 1.25rem;
-            flex-wrap: wrap;
-        }
-        .toolbar .search-wrap {
-            flex: 1 1 300px;
-            position: relative;
-        }
-        .toolbar .search-wrap input {
-            width: 100%;
-            padding: 12px 14px 12px 40px;
-            border-radius: 12px;
-            border: 1px solid var(--border);
-            background: var(--surface);
-            color: var(--ink);
-            font-size: 0.875rem;
-            outline: none;
-            transition: all 0.2s ease;
-        }
-        .toolbar .search-wrap input:focus {
-            border-color: var(--accent);
-            box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent);
-        }
-        .toolbar .search-wrap input::placeholder { color: var(--muted); }
-        .toolbar .search-icon {
-            position: absolute;
-            left: 14px;
-            top: 50%;
-            transform: translateY(-50%);
-            color: var(--muted);
-            pointer-events: none;
-        }
-        .toolbar select {
-            padding: 12px 14px;
-            border-radius: 12px;
-            border: 1px solid var(--border);
-            background: var(--surface);
-            color: var(--muted);
-            font-size: 0.875rem;
-            cursor: pointer;
-            outline: none;
-        }
-        .toolbar .ghost-btn {
+        /* ── Ghost buttons (modal cancel / quiz refresh) ── */
+        .ghost-btn {
             padding: 12px 16px;
             border-radius: 12px;
             border: 1px solid var(--border);
@@ -267,7 +179,7 @@
             gap: 6px;
             transition: all 0.2s ease;
         }
-        .toolbar .ghost-btn:hover { background: color-mix(in srgb, var(--surface) 90%, var(--ink)); color: var(--ink); }
+        .ghost-btn:hover { background: color-mix(in srgb, var(--surface) 90%, var(--ink)); color: var(--ink); }
 
         /* ── Quiz Grid ── */
         .quiz-grid {
@@ -415,68 +327,6 @@
         }
         .empty-state .clear-btn:hover { background: color-mix(in srgb, var(--surface) 90%, var(--ink)); color: var(--ink); }
 
-        /* ── Past Results ── */
-        .past-results-section {
-            background: var(--surface);
-            border-radius: 16px;
-            padding: 1.75rem;
-            border: 1px solid var(--border);
-            margin-top: 1.5rem;
-        }
-        .past-results-section .section-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 1rem;
-        }
-        .past-results-section .section-header h3 {
-            margin: 0;
-            font-size: 1.1rem;
-            font-weight: 700;
-            color: var(--ink);
-        }
-        .result-item {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 14px;
-            border: 1px solid var(--border);
-            border-radius: 12px;
-            background: color-mix(in srgb, var(--surface) 96%, var(--ink));
-            margin-bottom: 8px;
-            transition: all 0.2s ease;
-            cursor: pointer;
-        }
-        .result-item:hover {
-            border-color: color-mix(in srgb, var(--accent) 50%, transparent);
-            transform: translateX(4px);
-        }
-        .result-item .result-left { display: flex; align-items: center; gap: 12px; }
-        .result-item .result-icon {
-            width: 40px; height: 40px; border-radius: 10px;
-            display: flex; align-items: center; justify-content: center;
-            font-size: 1.1rem;
-        }
-        .result-item .result-title {
-            font-weight: 600;
-            font-size: 0.9rem;
-            color: var(--ink);
-            margin-bottom: 2px;
-        }
-        .result-item .result-sub {
-            font-size: 0.75rem;
-            color: var(--muted);
-        }
-        .grade-chip {
-            padding: 6px 12px;
-            border-radius: 999px;
-            font-size: 0.75rem;
-            font-weight: 700;
-            white-space: nowrap;
-        }
-        .grade-chip.pass { background: rgba(34,197,94,0.15); color: #22c55e; }
-        .grade-chip.fail { background: rgba(239,68,68,0.15); color: #ef4444; }
-
         /* ── Toast ── */
         #toastContainer {
             position: fixed;
@@ -501,51 +351,11 @@
             .hero-panel { padding: 1.5rem; }
             .quiz-grid { grid-template-columns: 1fr; }
         }
-
-        /* Skeleton loading */
-        .skeleton-stack { display: grid; gap: 8px; }
-        .skeleton-card { border: 1px solid var(--border); border-radius: 12px; padding: 10px; background: color-mix(in srgb, var(--surface) 94%, var(--accent)); }
-        .skeleton-line {
-            height: 10px; border-radius: 999px;
-            background: linear-gradient(100deg, var(--border) 20%, color-mix(in srgb, var(--surface) 70%, #fff) 45%, var(--border) 70%);
-            background-size: 220% 100%;
-            animation: shimmer 1.1s linear infinite;
-            margin-top: 8px;
-        }
-        .skeleton-line:first-child { margin-top: 0; }
-        .skeleton-line.w-55 { width: 55%; }
-        .skeleton-line.w-80 { width: 80%; }
-        .skeleton-line.w-40 { width: 40%; }
-        @keyframes shimmer {
-            0% { background-position: 120% 0; }
-            100% { background-position: -120% 0; }
-        }
-
-        .hero-join-hint {
-            margin-top: 8px;
-            font-size: 12px;
-            color: var(--muted);
-            text-align: center;
-        }
-
-        .quiz-question-card {
-            border-left: 4px solid var(--accent);
-        }
-        .question-number-badge {
-            width: 32px; height: 32px;
-            display: flex; align-items: center; justify-content: center;
-            background: color-mix(in srgb, var(--accent) 12%, transparent);
-            color: var(--accent);
-            font-weight: 700;
-            border-radius: 8px;
-            font-size: 0.85rem;
-        }
-
-        .past-results-section .section-header span {
-            color: var(--muted) !important;
-        }
     </style>
     <link rel="stylesheet" href="css/student-quiz-dashboard.css">
+    <link rel="stylesheet" href="css/student-quiz.css">
+
+    <!-- Quiz styles live in css/student-quiz.css -->
 </head>
 <body class="dashboard student-theme quiz-page" data-role="student">
     <!-- Logout confirmation modal -->
@@ -564,71 +374,57 @@
         <div id="sharedSidebarMount" data-active-page="quiz" style="display: contents;"></div>
 
         <main class="student-main dashboard-main dashboard-v2 quiz-dashboard-main">
-            <section class="dashboard-heading hero-panel reveal delay-1">
-                <div>
-                    <p class="eyebrow">Student workspace</p>
-                    <h1>Quiz Center</h1>
-                    <p class="dashboard-subtitle">Take published assessments, join private quizzes, and review your recent results.</p>
-                </div>
-                <div class="dashboard-heading-actions">
-                    <span class="quiz-availability-pill"><i class="fa-solid fa-clipboard-check" aria-hidden="true"></i><span id="quizCountBadge">Loading...</span></span>
+            <section class="dashboard-heading hero-panel modern-hero reveal delay-1">
+                <div class="modern-hero-top">
+                    <div class="modern-hero-copy">
+                        <p class="modern-eyebrow">Quizzes</p>
+                        <h1>Quiz Center</h1>
+                        <p class="dashboard-subtitle">Track your performance and take available assessments.</p>
+                    </div>
+                    <div class="hero-widgets">
+                        <div class="hero-search">
+                            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                            <input id="quizSearchInput" type="search" name="quiz-search" placeholder="Search quizzes…" aria-label="Search quizzes" autocomplete="off">
+                        </div>
+                        <div class="hero-code">
+                            <input id="quizCodeInput" type="text" name="quiz-code" placeholder="Code…" maxlength="12" aria-label="Quiz join code" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+                            <button id="heroJoinBtn" class="join-btn inactive" type="button">Join</button>
+                        </div>
+                    </div>
                 </div>
             </section>
 
             <section class="dashboard-metric-grid quiz-metric-grid reveal delay-2" aria-label="Quiz overview">
                 <article class="dashboard-metric">
-                    <div class="metric-icon metric-icon-blue"><i class="fa-solid fa-clipboard-list" aria-hidden="true"></i></div>
-                    <div><p>Available quizzes</p><h2 id="availableQuizStat">0</h2><span>Published and ready to take</span></div>
+                    <div class="metric-icon metric-icon-blue"><i class="fa-solid fa-bolt" aria-hidden="true"></i></div>
+                    <div class="metric-text"><p>Available</p><h2 id="availableQuizStatDup">0</h2><span class="metric-trend" id="trendAvailable">Live now</span></div>
                 </article>
                 <article class="dashboard-metric">
-                    <div class="metric-icon metric-icon-green"><i class="fa-solid fa-key" aria-hidden="true"></i></div>
-                    <div><p>Private access</p><h2>Code</h2><span>Join an assigned assessment</span></div>
+                    <div class="metric-icon metric-icon-green"><i class="fa-solid fa-circle-check" aria-hidden="true"></i></div>
+                    <div class="metric-text"><p>Completed</p><h2 id="completedQuizStatDup">0</h2><span class="metric-trend" id="trendCompleted">No attempts yet</span></div>
                 </article>
                 <article class="dashboard-metric">
                     <div class="metric-icon metric-icon-amber"><i class="fa-solid fa-chart-line" aria-hidden="true"></i></div>
-                    <div><p>Learning record</p><h2>Saved</h2><span>Review recent quiz results</span></div>
+                    <div class="metric-text"><p>Average score</p><h2 id="avgScoreStatDup">—</h2><span class="metric-trend" id="trendAvg">No graded attempts</span></div>
                 </article>
-            </section>
-
-            <section class="dashboard-panel quiz-join-panel reveal delay-2">
-                <div class="dashboard-panel-head">
-                    <div><p class="panel-kicker">Private assessment</p><h2>Join with a code</h2></div>
-                    <i class="fa-solid fa-key panel-head-icon" aria-hidden="true"></i>
-                </div>
-                <div class="join-controls">
-                    <div class="input-wrap">
-                        <i class="fa-solid fa-key input-icon" aria-hidden="true"></i>
-                        <input id="quizCodeInput" type="text" placeholder="Enter join code" maxlength="12" aria-label="Quiz join code" />
-                    </div>
-                    <button id="heroJoinBtn" class="join-btn inactive" type="button">
-                        <i class="fa-solid fa-arrow-right-to-bracket" aria-hidden="true"></i> Join quiz
-                    </button>
-                </div>
-                <p class="hero-join-hint">Paste the code from your teacher, then press Enter.</p>
             </section>
 
             <section class="quiz-library-section reveal delay-2" aria-labelledby="availableQuizzesTitle">
                 <div class="quiz-list-meta dashboard-panel-head">
-                    <div><p class="panel-kicker">Assessments</p><h2 id="availableQuizzesTitle">Available quizzes</h2></div>
-                    <p id="quizListCount" aria-live="polite">Loading quizzes...</p>
-                </div>
-                <div class="toolbar">
-                    <div class="search-wrap">
-                        <i class="fa-solid fa-magnifying-glass search-icon" aria-hidden="true"></i>
-                        <input id="quizSearchInput" type="search" placeholder="Search quizzes" aria-label="Search quizzes">
+                    <div><h2 id="availableQuizzesTitle">Recent Activity</h2></div>
+                    <div class="section-head-side">
+                        <p id="quizListCount" aria-live="polite">Loading quizzes…</p>
+                        <a id="seeAllQuizzesBtn" class="panel-link" href="quizzes.html">See all <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+                        <button id="refreshQuizzesBtn" class="ghost-btn" type="button" title="Reload available quizzes" aria-label="Reload available quizzes"><i class="fa-solid fa-rotate" aria-hidden="true"></i><span>Refresh</span></button>
                     </div>
-                    <label class="sr-only" for="difficultyFilter">Filter by difficulty</label>
-                    <select id="difficultyFilter" aria-label="Filter by difficulty">
-                        <option value="all">All difficulties</option>
-                        <option value="Easy">Easy</option>
-                        <option value="Medium">Medium</option>
-                        <option value="Hard">Hard</option>
-                    </select>
-                    <button id="refreshQuizzesBtn" class="ghost-btn" type="button" title="Reload available quizzes" aria-label="Reload available quizzes"><i class="fa-solid fa-rotate" aria-hidden="true"></i><span>Refresh</span></button>
                 </div>
 
-                <div id="quizGridContainer" class="quiz-grid">
-                    <!-- Quiz cards rendered by JS -->
+                <div class="quiz-carousel">
+                    <div id="quizGridContainer" class="quiz-grid" tabindex="0" role="region" aria-label="Available quizzes carousel">
+                        <!-- Quiz cards rendered by JS -->
+                    </div>
+                    <button id="quizCarouselPrev" class="carousel-arrow prev" type="button" aria-label="Scroll quizzes left"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button>
+                    <button id="quizCarouselNext" class="carousel-arrow next" type="button" aria-label="Scroll quizzes right"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>
                 </div>
 
                 <div id="emptyState" class="empty-state hidden">
@@ -636,22 +432,6 @@
                     <h3 id="emptyStateTitle">No Quizzes Available</h3>
                     <p id="emptyStateDesc">Your professors haven't assigned any quizzes yet. Check back later or ask your instructor to create one.</p>
                     <button id="clearSearchBtn" class="clear-btn hidden" type="button">Clear filters</button>
-                </div>
-            </section>
-
-            <section class="dashboard-panel past-results-section reveal delay-2">
-                <div class="dashboard-panel-head section-header">
-                    <div><p class="panel-kicker">Latest work</p><h2>Past quiz results</h2></div>
-                    <span id="pastResultsCount">0 records</span>
-                </div>
-                <div id="pastResultsList" class="results-list" aria-live="polite">
-                    <div class="skeleton-stack">
-                        <div class="skeleton-card"><div class="skeleton-line w-55"></div><div class="skeleton-line w-80"></div><div class="skeleton-line w-40"></div></div>
-                        <div class="skeleton-card"><div class="skeleton-line w-55"></div><div class="skeleton-line w-80"></div><div class="skeleton-line w-40"></div></div>
-                    </div>
-                </div>
-                <div class="mt-4 flex justify-center" style="margin-top:12px;text-align:center;">
-                    <button id="loadMoreResultsBtn" class="ghost-btn hidden">Show more</button>
                 </div>
             </section>
 
@@ -665,31 +445,47 @@
     <script src="js/shared-sidebar.js"></script>
     <script src="js/dashboard.js"></script>
     <script src="js/scroll-anim.js"></script>
+    <script src="js/quiz-cards.js"></script>
     <script src="js/student-quiz.js"></script>
     <script>
         // ── Live published quizzes from Supabase ──
+        // Card markup, accuracy bar, and name derivation come from the shared
+        // js/quiz-cards.js module (also used by quizzes.html).
         (function() {
             let quizData = [];
 
             const difficultyColors = { easy: '#22c55e', medium: '#eab308', hard: '#ef4444' };
             const difficultyMap = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
+            const cleanName = window.QuizCards.cleanName;
+            const nameFromEmail = window.QuizCards.nameFromEmail;
 
-            function esc(value) {
-                return String(value == null ? '' : value)
-                    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-                    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+            // Latest accuracy for a quiz from this student's attempts (null = never attempted).
+            function quizAccuracy(quizId) {
+                try {
+                    var st = (window.StudentQuiz && typeof window.StudentQuiz.getState === 'function')
+                        ? window.StudentQuiz.getState() : null;
+                    var attempts = (st && (st.pastAttemptsAll || st.pastResultsFiltered)) || [];
+                    var mine = attempts.filter(function (a) { return String(a.quizId || '') === String(quizId); });
+                    if (!mine.length) return null;
+                    mine.sort(function (a, b) {
+                        var ta = a.submittedAt ? new Date(a.submittedAt).getTime() : 0;
+                        var tb = b.submittedAt ? new Date(b.submittedAt).getTime() : 0;
+                        return (isNaN(tb) ? 0 : tb) - (isNaN(ta) ? 0 : ta);
+                    });
+                    var p = mine[0].percent;
+                    return (typeof p === 'number' && p != null) ? Math.max(0, Math.min(100, Math.round(p))) : null;
+                } catch (e) { return null; }
             }
+
+            var lastAccSig = null;
 
             const container = document.getElementById('quizGridContainer');
             const searchInput = document.getElementById('quizSearchInput');
-            const diffFilter = document.getElementById('difficultyFilter');
             const emptyState = document.getElementById('emptyState');
             const emptyTitle = document.getElementById('emptyStateTitle');
             const emptyDesc = document.getElementById('emptyStateDesc');
             const clearBtn = document.getElementById('clearSearchBtn');
             const quizListCount = document.getElementById('quizListCount');
-            const quizCountBadge = document.getElementById('quizCountBadge');
-            const availableQuizStat = document.getElementById('availableQuizStat');
 
             function revealQuizPage() {
                 // Start the page reveal after async quiz content has settled so the
@@ -704,13 +500,14 @@
             async function loadQuizzes() {
                 try {
                     if (!window.supabase) {
-                        if (quizCountBadge) quizCountBadge.textContent = 'Unavailable';
+                        var unavailTop = document.getElementById('availableQuizStatDup');
+                        if (unavailTop) unavailTop.textContent = 'Unavailable';
                         renderQuizzes();
                         return;
                     }
                     const { data, error } = await window.supabase
                         .from('quizzes')
-                        .select('id, title, description, type, difficulty, "durationMinutes", questions, share_code, dueAt, publishDueAt')
+                        .select('id, title, description, type, difficulty, "durationMinutes", questions, share_code, dueAt, publishDueAt, createdByName, createdByEmail')
                         .eq('status', 'published')
                         .order('createdAt', { ascending: false })
                         .limit(60);
@@ -734,12 +531,14 @@
                             difficulty: diff,
                             timeMinutes: Number(row.durationMinutes) || 60,
                             color: difficultyColors[diff] || '#2563eb',
-                            shareCode: row.share_code || ''
+                            shareCode: row.share_code || '',
+                            author: cleanName(row.createdByName) || nameFromEmail(row.createdByEmail) || ''
                         };
                     });
-                    if (quizCountBadge) quizCountBadge.textContent = quizData.length + ' Available';
-                    if (availableQuizStat) availableQuizStat.textContent = String(quizData.length);
+                    var dupTop = document.getElementById('availableQuizStatDup');
+                    if (dupTop) dupTop.textContent = String(quizData.length);
                     renderQuizzes();
+                    syncHubStats();
                 } finally {
                     revealQuizPage();
                 }
@@ -747,12 +546,9 @@
 
             function renderQuizzes() {
                 const search = (searchInput.value || '').toLowerCase();
-                const diff = diffFilter.value ? String(diffFilter.value).toLowerCase() : 'all';
 
                 const filtered = quizData.filter(q => {
-                    const matchSearch = q.title.toLowerCase().includes(search) || q.description.toLowerCase().includes(search);
-                    const matchDiff = diff === 'all' || q.difficulty === diff;
-                    return matchSearch && matchDiff;
+                    return q.title.toLowerCase().includes(search) || q.description.toLowerCase().includes(search);
                 });
 
                 if (quizListCount) {
@@ -762,9 +558,9 @@
                 if (filtered.length === 0) {
                     container.innerHTML = '';
                     emptyState.classList.remove('hidden');
-                    if (search || diff !== 'all') {
+                    if (search) {
                         emptyTitle.textContent = 'No Matching Quizzes';
-                        emptyDesc.textContent = 'No quizzes match your search criteria. Try a different search term or filter.';
+                        emptyDesc.textContent = 'No quizzes match your search. Try a different search term.';
                         clearBtn.classList.remove('hidden');
                     } else {
                         emptyTitle.textContent = 'No Quizzes Available';
@@ -775,41 +571,59 @@
                 }
 
                 emptyState.classList.add('hidden');
-                container.innerHTML = filtered.map(q => {
-                    const badge = difficultyMap[q.difficulty] || 'Medium';
-                    const startHref = q.shareCode
-                        ? 'quiz-take.html?code=' + encodeURIComponent(q.shareCode)
-                        : '#';
-                    return `
-                    <article class="quiz-card" data-id="${esc(q.id)}">
-                        <div class="accent-bar" style="background:linear-gradient(90deg, ${q.color}, transparent);opacity:0.6;"></div>
-                        <div class="card-header">
-                            <div class="card-icon" style="background:${q.color}20;"><i class="fa-solid fa-clipboard-list" aria-hidden="true"></i></div>
-                            <span class="difficulty-badge ${esc(q.difficulty)}">${badge}</span>
-                        </div>
-                        <h3>${esc(q.title)}</h3>
-                        <p class="description">${esc(q.description)}</p>
-                        <div class="meta-row">
-                            <span><i class="fa-regular fa-circle-question"></i> ${q.questions} questions</span>
-                            <span><i class="fa-regular fa-clock"></i> ${q.timeMinutes} min</span>
-                        </div>
-                        <button class="start-btn" style="--quiz-color:${q.color};" data-start-href="${esc(startHref)}" ${q.shareCode ? '' : 'disabled title="No join code yet"'}>
-                            ${q.shareCode ? 'Start quiz' : 'Unavailable'} <i class="fa-solid fa-arrow-right" style="font-size:12px;" aria-hidden="true"></i>
-                        </button>
-                    </article>
-                `}).join('');
+                var keepScroll = container.scrollLeft || 0;
+                container.innerHTML = filtered.map(function(q, i) {
+                    return window.QuizCards.card(q, i, quizAccuracy(q.id));
+                }).join('');
+                container.scrollLeft = keepScroll;
 
-                container.querySelectorAll('.start-btn[data-start-href]').forEach(function (button) {
-                    button.addEventListener('click', function () {
-                        const href = button.getAttribute('data-start-href');
-                        if (href && href !== '#') window.location.href = href;
-                    });
-                });
+                window.QuizCards.bindCards(container);
+
+                try { if (typeof window.__updateQuizCarousel === 'function') window.__updateQuizCarousel(); } catch (e) { /* ignore */ }
             }
 
+            function syncHubStats() {
+                try {
+                    var attempts = [];
+                    if (window.StudentQuiz && typeof window.StudentQuiz.getState === 'function') {
+                        var st = window.StudentQuiz.getState();
+                        attempts = (st && (st.pastAttemptsAll || st.pastResultsFiltered)) || [];
+                    }
+                    var cleared = attempts.length || 0;
+                    var scored = attempts.filter(function (a) { return typeof a.percent === 'number' && a.percent != null; });
+                    var avg = scored.length ? Math.round(scored.reduce(function (s, a) { return s + a.percent; }, 0) / scored.length) : null;
+                    var nowMs = Date.now();
+                    var thisWeek = attempts.filter(function (a) {
+                        var t = a.submittedAt ? new Date(a.submittedAt).getTime() : NaN;
+                        return !isNaN(t) && (nowMs - t) < 7 * 864e5;
+                    }).length;
+                    var set = function (id, v) { var el = document.getElementById(id); if (el) el.textContent = v; };
+                    var setTrend = function (id, v, up) {
+                        var el = document.getElementById(id);
+                        if (el) { el.textContent = v; el.classList.toggle('up', !!up); }
+                    };
+                    set('completedQuizStatDup', String(cleared));
+                    set('avgScoreStatDup', avg == null ? '—' : avg + '%');
+                    setTrend('trendCompleted', thisWeek > 0 ? '+' + thisWeek + ' this week' : 'No new attempts', thisWeek > 0);
+                    setTrend('trendAvg', scored.length ? 'Across ' + scored.length + ' graded' : 'No graded attempts', false);
+                    // Refresh cards when accuracies change (attempts load after quizzes).
+                    var sig = quizData.map(function (qq) {
+                        var a = quizAccuracy(qq.id);
+                        return qq.id + ':' + (a == null ? '-' : a);
+                    }).join('|');
+                    if (sig !== lastAccSig) {
+                        lastAccSig = sig;
+                        renderQuizzes();
+                    }
+                } catch (e) { /* ignore */ }
+            }
+            window.__syncHubStats = syncHubStats;
+            setInterval(syncHubStats, 4000);
+            setTimeout(syncHubStats, 2500);
+            setTimeout(syncHubStats, 6000);
+
             searchInput.addEventListener('input', renderQuizzes);
-            diffFilter.addEventListener('change', renderQuizzes);
-            clearBtn.addEventListener('click', function() { searchInput.value = ''; diffFilter.value = 'all'; renderQuizzes(); });
+            clearBtn.addEventListener('click', function() { searchInput.value = ''; renderQuizzes(); });
 
             document.getElementById('refreshQuizzesBtn').addEventListener('click', loadQuizzes);
 
@@ -848,6 +662,74 @@
 
             updateJoinBtn();
             })();
+
+            // Quiz carousel: arrow buttons, edge states, mouse drag-to-scroll
+            (function() {
+                var track = document.getElementById('quizGridContainer');
+                var prev = document.getElementById('quizCarouselPrev');
+                var next = document.getElementById('quizCarouselNext');
+                if (!track || !prev || !next) return;
+
+                function reducedMotion() {
+                    return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                }
+                function step() {
+                    var card = track.querySelector('.quiz-card');
+                    var w = card ? card.getBoundingClientRect().width + 16 : 320;
+                    return Math.max(200, Math.round(w * 2));
+                }
+                function update() {
+                    var max = track.scrollWidth - track.clientWidth;
+                    var can = max > 8;
+                    prev.disabled = !can || track.scrollLeft <= 4;
+                    next.disabled = !can || track.scrollLeft >= max - 4;
+                }
+                prev.addEventListener('click', function () {
+                    track.scrollBy({ left: -step(), behavior: reducedMotion() ? 'auto' : 'smooth' });
+                });
+                next.addEventListener('click', function () {
+                    track.scrollBy({ left: step(), behavior: reducedMotion() ? 'auto' : 'smooth' });
+                });
+
+                var ticking = false;
+                track.addEventListener('scroll', function () {
+                    if (ticking) return;
+                    ticking = true;
+                    requestAnimationFrame(function () { ticking = false; update(); });
+                }, { passive: true });
+                window.addEventListener('resize', update);
+
+                var dragging = false, moved = false, startX = 0, startLeft = 0;
+                track.addEventListener('pointerdown', function (e) {
+                    if (e.pointerType !== 'mouse' || e.button !== 0) return;
+                    dragging = true; moved = false;
+                    startX = e.clientX; startLeft = track.scrollLeft;
+                });
+                window.addEventListener('pointermove', function (e) {
+                    if (!dragging) return;
+                    var dx = e.clientX - startX;
+                    if (Math.abs(dx) > 6) {
+                        moved = true;
+                        track.classList.add('dragging');
+                    }
+                    if (moved) track.scrollLeft = startLeft - dx;
+                });
+                window.addEventListener('pointerup', function () {
+                    dragging = false;
+                    track.classList.remove('dragging');
+                });
+                track.addEventListener('click', function (e) {
+                    if (moved) {
+                        e.stopPropagation();
+                        e.preventDefault();
+                        moved = false;
+                    }
+                }, true);
+
+                window.__updateQuizCarousel = update;
+                update();
+            })();
+
     </script>
 </body>
 </html>
