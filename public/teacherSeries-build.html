@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Build Lesson Series | AssemblyLab</title>
+  <link rel="stylesheet" href="css/dashboard.css">
+  <link rel="stylesheet" href="css/shared-sidebar.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <style>
+    :root {
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --primary-wash: #eff6ff;
+      --primary-ring: rgba(59, 130, 246, 0.22);
+    }
+    ::selection { background: #dbeafe; color: #0f172a; }
+    .build-wrap { width: 100%; max-width: none; margin: 0; padding: 24px 36px 48px; display: grid; gap: 16px; align-content: start; box-sizing: border-box; }
+    .topic-card, .map-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; box-shadow: 0 22px 50px rgba(15,23,42,.08); padding: 20px; }
+    /* Top Action Bar — lives here at series level so lessons stay clean.
+       Sticky full-width card: back + topic title + status + lifecycle actions. */
+    .top-action-bar {
+      position: sticky;
+      top: 16px;
+      z-index: 100;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 16px;
+      padding: 14px 20px;
+      width: 100%;
+      box-sizing: border-box;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.04);
+    }
+    .bar-left { display: flex; align-items: center; gap: 14px; min-width: 0; flex: 1 1 auto; flex-wrap: wrap; }
+    .back-link {
+      color: #64748b;
+      font-size: 13px;
+      font-weight: 700;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+    }
+    .back-link:hover { color: var(--primary); }
+    .back-link:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; border-radius: 6px; }
+    .topic-title-header { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1 1 auto; flex-wrap: wrap; }
+    .topic-title-input {
+      font-size: 18px;
+      font-weight: 800;
+      line-height: 1.35;
+      letter-spacing: -0.01em;
+      border: 1px solid transparent;
+      background: transparent;
+      padding: 4px 8px;
+      border-radius: 8px;
+      color: #0f172a;
+      min-width: 200px;
+      flex: 1 1 220px;
+      max-width: 100%;
+      font-family: inherit;
+      caret-color: #2563eb;
+      transition: background .15s ease, border-color .15s ease, box-shadow .15s ease;
+    }
+    .topic-title-input:hover { background: #f8fafc; border-color: #e2e8f0; }
+    .topic-title-input:focus { background: #fff; border-color: #3b82f6; outline: none; box-shadow: 0 0 0 3px rgba(59,130,246,.22); }
+    .topic-title-input:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; }
+    .topic-title-input::placeholder { color: #64748b; opacity: 1; }
+    .header-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; flex: none; }
+    .topic-status { font-size: 12px; font-weight: 700; border-radius: 999px; padding: 3px 12px; border: 1px solid #e2e8f0; background: #f1f5f9; color: #475569; }
+    .topic-status.published { background: #dcfce7; color: #166534; border-color: #bbf7d0; }
+    .topic-status.draft { background: #ffedd5; color: #9a3412; border-color: #fed7aa; }
+    .field-label { display: block; font-size: 12px; font-weight: 800; color: #0f172a; margin: 10px 0 0; }
+    .field-hint { font-size: 12px; font-weight: 600; color: #64748b; }
+    .topic-card input[type="text"], .topic-card input:not([type]), .topic-card textarea,
+    .ai-panel textarea, .ai-panel select { border: 1px solid #e6ebf2; transition: border-color .15s ease, background .15s ease, box-shadow .15s ease; }
+    .topic-card input:hover, .topic-card textarea:hover,
+    .ai-panel textarea:hover, .ai-panel select:hover { border-color: #cbd5e1; background: #f8fafc; }
+    .topic-card input:focus, .topic-card textarea:focus,
+    .ai-panel textarea:focus, .ai-panel select:focus { outline: none; border-color: #3b82f6; background: #fff; box-shadow: 0 0 0 3px rgba(59,130,246,.15); }
+    /* Buttons: primary / secondary / tertiary — now owned by the top bar */
+    .btn-primary { background: #3b82f6; color: #fff; border: 1px solid #3b82f6; border-radius: 8px; padding: 10px 16px; min-height: 44px; font-weight: 800; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; font-family: inherit; }
+    .btn-primary:hover { background: #2563eb; border-color: #2563eb; }
+    .btn-secondary { background: #fff; color: #0f172a; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px 16px; min-height: 44px; font-weight: 800; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; font-family: inherit; }
+    .btn-secondary:hover { border-color: #3b82f6; color: #2563eb; }
+    .btn-secondary:disabled { opacity: .55; cursor: not-allowed; }
+    .btn-secondary:disabled:hover { border-color: #cbd5e1; color: #0f172a; }
+    .btn-tertiary { background: transparent; color: #475569; border: 1px solid transparent; border-radius: 8px; padding: 10px 12px; min-height: 44px; font-weight: 700; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; font-family: inherit; }
+    .btn-tertiary:hover { color: #2563eb; background: #eff6ff; }
+    .btn-primary:focus-visible, .btn-secondary:focus-visible, .btn-tertiary:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; }
+    /* Inline toast feedback (visibility driven by content — no JS changes needed) */
+    .toast { font-size: 13px; font-weight: 700; border-radius: 8px; padding: 10px 14px; margin: 12px 0 0; background: #f8fafc; border: 1px solid #e2e8f0; }
+    .toast:empty { display: none; }
+    .toast.ok { background: #f0fdf4; border-color: #bbf7d0; color: #166534; }
+    .toast.err { background: #fef2f2; border-color: #fecaca; color: #dc2626; }
+    /* Journey header + stats */
+    /* AI panel: plain card, hairline + lift (collapsed by default) */
+    .ai-panel { margin: 12px 0 4px; border-radius: 12px; background: #fff; border: 1px solid #e2e8f0; box-shadow: 0 22px 50px rgba(15,23,42,.08); }
+    .ai-panel > summary { cursor: pointer; font-weight: 800; font-size: 14px; padding: 14px 16px; list-style: none; display: flex; align-items: center; gap: 8px; color: #0f172a; border-radius: 12px; }
+    .ai-panel > summary::-webkit-details-marker { display: none; }
+    .ai-panel > summary:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; }
+    .ai-panel .ai-body { padding: 0 16px 16px; display: grid; gap: 10px; }
+    .ai-panel > summary { cursor: pointer; font-weight: 800; font-size: 14px; padding: 14px 16px; list-style: none; display: flex; align-items: center; gap: 8px; color: #0f172a; border-radius: 12px; }
+    .ai-panel > summary::-webkit-details-marker { display: none; }
+    .ai-panel > summary:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; }
+    .ai-panel .ai-body { padding: 0 16px 16px; display: grid; gap: 10px; }
+    .dropzone { display: flex; align-items: center; justify-content: center; text-align: center; gap: 10px; flex-wrap: wrap; margin-top: 6px; background: #fff; border: 1.5px dashed #93c5fd; border-radius: 10px; padding: 20px 12px; min-height: 76px; cursor: pointer; font-size: 13px; font-weight: 700; color: #1d4ed8; transition: border-color .15s ease, background .15s ease; }
+    .dropzone:hover { border-color: #3b82f6; background: #f8fafc; }
+    .dropzone.dragover { border-color: #2563eb; background: #dbeafe; }
+    .dropzone input[type="file"] { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+    .dropzone input[type="file"]:focus-visible + span { outline: 2px solid #3b82f6; outline-offset: 2px; border-radius: 6px; }
+    .dropzone .file-name { font-weight: 600; color: #475569; }
+    .ai-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: end; }
+    .helper { font-size: 12px; font-weight: 600; color: #475569; display: inline-flex; align-items: center; gap: 6px; }
+    /* Lesson journey map — circles only, details in click popup (no boxes) */
+    .journey { position: relative; margin-top: 12px; }
+    #buildMap { position: relative; max-width: 480px; margin: 0 auto; padding: 30px 0 10px; display: block; }
+    .map-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; overflow: visible; }
+    .map-route-base { fill: none; stroke: #cbd5e1; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1 14; opacity: .95; }
+    .map-step { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; margin-bottom: 26px; transform: translateX(var(--ox, 0px)); }
+    .map-step:last-child { margin-bottom: 6px; }
+    .map-step.pop-open { z-index: 3; }
+    /* Split studio layout: sticky tools left, path canvas right */
+    .studio-grid { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 16px; margin-top: 12px; align-items: start; }
+    .studio-side { position: sticky; top: 100px; display: grid; gap: 12px; align-content: start; }
+    .control-station { background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 20px; display: grid; gap: 14px; box-shadow: 0 22px 50px rgba(15,23,42,.08); }
+    .cs-section { display: grid; gap: 8px; }
+    .cs-label { margin: 0; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #64748b; }
+    .cs-title { display: block; font-size: 16px; line-height: 1.35; color: #0f172a; overflow: hidden; text-overflow: ellipsis; }
+    .cs-meta { margin: 0; font-size: 12px; font-weight: 700; color: #475569; font-variant-numeric: tabular-nums; }
+    .cs-divider { height: 1px; background: #e2e8f0; }
+    .control-station .ai-panel { margin: 0; border: none; box-shadow: none; background: transparent; }
+    .control-station .ai-panel > summary { display: none; }
+    .control-station .ai-panel .ai-body { padding: 4px 0 0; }
+    .ai-panel[hidden] { display: none; }
+    .quick-nav { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; max-height: 260px; overflow: auto; }
+    .quick-nav button { width: 100%; display: flex; gap: 8px; align-items: baseline; background: transparent; border: 1px solid transparent; border-radius: 8px; padding: 7px 8px; font: inherit; font-size: 12.5px; color: #334155; cursor: pointer; text-align: left; }
+    .quick-nav button:hover { background: #f1f5f9; }
+    .quick-nav button:focus-visible { outline: 2px solid #3b82f6; outline-offset: 1px; }
+    .quick-nav .qn-num { font-family: 'JetBrains Mono', ui-monospace, monospace; font-weight: 800; color: #2563eb; flex: none; }
+    .quick-nav .qn-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .btn-block { width: 100%; justify-content: center; }
+    .studio-canvas { min-width: 0; }
+    /* Gamified 3D circle nodes — circle only, no side cards */
+    .duo-circle { position: relative; width: 56px; height: 56px; border-radius: 50%; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font-family: 'JetBrains Mono', ui-monospace, monospace; cursor: pointer; border: 3px solid transparent; transition: transform .15s ease, box-shadow .15s ease, filter .15s ease; }
+    .duo-circle .node-ico { font-size: 11px; line-height: 1; }
+    .duo-circle .node-num { font-size: 16px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+    .duo-circle.published { border-color: #10b981; background: #f0fdf4; color: #15803d; box-shadow: 0 4px 0 #cbd5e1; }
+    .duo-circle.draft { border-color: #f59e0b; background: #fffbeb; color: #b45309; box-shadow: 0 4px 0 #cbd5e1; }
+    .duo-circle:hover { filter: brightness(.97); }
+    .duo-circle:active { transform: translateY(4px); box-shadow: 0 0 0 transparent; }
+    .duo-circle:focus-visible { outline: 2px solid #3b82f6; outline-offset: 3px; }
+    .duo-circle[aria-expanded="true"] { outline: 2px solid #3b82f6; outline-offset: 3px; }
+    .duo-circle[aria-expanded="true"]::after { display: none; }
+    .duo-circle.drag-over { outline: 2px solid #2563eb; outline-offset: 3px; }
+    /* Hover tooltip above the node */
+    .duo-circle::after { content: attr(data-tip); position: absolute; bottom: calc(100% + 10px); left: 50%; transform: translateX(-50%); width: max-content; max-width: 220px; white-space: normal; background: #0f172a; color: #fff; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; font-size: 12px; font-weight: 600; line-height: 1.45; text-align: center; padding: 8px 10px; border-radius: 8px; box-shadow: 0 12px 26px rgba(15,23,42,.25); opacity: 0; pointer-events: none; transition: opacity .15s ease; z-index: 6; }
+    .duo-circle:hover::after, .duo-circle:focus-visible::after { opacity: 1; }
+    .duo-pop { position: absolute; bottom: calc(100% + 12px); left: 50%; transform: translateX(-50%); width: max-content; max-width: min(260px, 78vw); min-width: 200px; background: transparent; border: none; padding: 4px 8px; z-index: 2; text-align: center; animation: duo-fade .15s ease; box-sizing: border-box; }
+    .duo-pop.below { bottom: auto; top: calc(100% + 12px); }
+    .duo-pop[hidden] { display: none; }
+    .pop-head { display: flex; align-items: flex-start; justify-content: center; gap: 6px; }
+    .pop-head strong { display: block; flex: 1 1 auto; min-width: 0; font-size: 13px; color: #0f172a; line-height: 1.35; }
+    .pop-grip { width: 32px; height: 32px; min-width: 32px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid transparent; background: transparent; border-radius: 8px; cursor: grab; color: #94a3b8; font-size: 12px; touch-action: none; }
+    .pop-grip:hover { color: #2563eb; background: #eff6ff; border-color: #dbeafe; }
+    .pop-grip:active { cursor: grabbing; }
+    .pop-grip:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; }
+    .pop-x { width: 32px; height: 32px; min-width: 32px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid transparent; background: transparent; border-radius: 8px; cursor: pointer; color: #94a3b8; font-size: 14px; }
+    .pop-x:hover { color: #0f172a; background: #f1f5f9; }
+    .pop-x:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; }
+    .pop-sub { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; font-size: 12px; color: #64748b; font-variant-numeric: tabular-nums; }
+    .pop-actions { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 10px; }
+    .pop-edit { flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 36px; padding: 0 12px; border-radius: 8px; background: #3b82f6; color: #fff; font-size: 12px; font-weight: 800; text-decoration: none; }
+    .pop-edit:hover { background: #2563eb; color: #fff; }
+    .pop-edit:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; }
+    .pop-move, .pop-del { width: 36px; height: 36px; min-width: 36px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid transparent; background: transparent; border-radius: 8px; cursor: pointer; font-size: 13px; color: #475569; }
+    .pop-move:hover { color: #2563eb; background: #eff6ff; }
+    .pop-move:focus-visible, .pop-del:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; }
+    .pop-del { color: #94a3b8; }
+    .pop-del:hover { color: #dc2626; background: #fef2f2; }
+    .mini-chip { font-size: 12px; font-weight: 800; border-radius: 999px; padding: 2px 8px; border: 1px solid #e2e8f0; background: #f1f5f9; color: #475569; }
+    .mini-chip.published { background: #dcfce7; color: #166534; border-color: #bbf7d0; }
+    .mini-chip.draft { background: #ffedd5; color: #9a3412; border-color: #fed7aa; }
+    @keyframes duo-fade { from { opacity: 0; } to { opacity: 1; } }
+    /* Lesson sequence sits on the page ground — no outer box */
+    section.map-card { background: transparent; border: none; box-shadow: none; padding: 4px 8px 24px; }
+    .empty-state { text-align: center; padding: 26px 16px; color: #64748b; }
+    .empty-state i { font-size: 26px; color: #93c5fd; }
+    .empty-state p { margin: 8px 0 0; font-size: 13px; font-weight: 600; }
+    .mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+    @media (max-width: 900px) {
+      .studio-grid { grid-template-columns: 1fr; }
+      .studio-side { position: static; }
+    }
+    @media (max-width: 560px) {
+      #buildMap { max-width: 340px; }
+      .duo-pop { min-width: 200px; }
+    }
+    @media (max-width: 768px) {
+      .build-wrap { padding: 16px 12px 40px; }
+      .top-action-bar { flex-wrap: wrap; justify-content: center; padding: 12px 14px; top: 8px; }
+      .bar-left { justify-content: center; width: 100%; }
+      .topic-title-header { justify-content: center; width: 100%; }
+      .topic-title-input { text-align: center; flex-basis: 100%; }
+      .header-actions { justify-content: center; width: 100%; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition: none !important; animation: none !important; }
+    }
+  </style>
+</head>
+<body class="dashboard student-theme professor-theme" data-role="professor">
+  <div class="student-app sidebar-collapsed professor-app">
+    <div id="sharedSidebarMount" data-active-page="lesson" style="display: contents;"></div>
+    <main class="student-main build-wrap">
+      <!-- Top Action Bar — series level owns topic identity + lifecycle so lessons stay clean -->
+      <header class="top-action-bar" aria-label="Topic actions">
+        <div class="bar-left">
+          <a href="teacherLesson.html" class="back-link">← Lessons</a>
+          <div class="topic-title-header">
+            <input id="topicTitleInput" class="topic-title-input" placeholder="e.g. Assembly Introduction" aria-label="Topic title" autocomplete="off">
+            <span class="topic-status draft" id="topicStatusChip">Draft<span id="dirtyDot" class="hidden" aria-hidden="true"> •</span></span>
+          </div>
+        </div>
+        <div class="header-actions">
+          <button id="saveTopicBtn" class="btn-primary" type="button"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i>Save</button>
+          <button id="publishTopicBtn" class="btn-secondary" type="button"><i class="fa-solid fa-paper-plane" aria-hidden="true"></i><span>Publish</span></button>
+          <button id="genQuizSeriesBtn" class="btn-secondary" type="button"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>Generate Quiz</button>
+          <button id="postSeriesBtn" class="btn-secondary" type="button"><i class="fa-solid fa-users" aria-hidden="true"></i>Post to Section</button>
+        </div>
+      </header>
+      <p id="buildFeedback" class="toast" role="status" aria-live="polite"></p>
+      <section class="map-card" aria-label="Lesson sequence">
+        <div class="studio-grid">
+          <aside class="studio-side" aria-label="Sequence tools">
+            <div class="control-station">
+              <div class="cs-section">
+                <p class="cs-label">Lesson overview</p>
+                <strong class="cs-title" id="overviewTitle">Untitled</strong>
+                <p class="cs-meta" id="overviewMeta" aria-live="polite">0 Lessons • 0 Questions • 0% Published</p>
+              </div>
+              <div class="cs-divider" aria-hidden="true"></div>
+              <div class="cs-section">
+                <p class="cs-label">Primary actions</p>
+                <button id="addBiteBtn" class="btn-primary btn-block" type="button"><i class="fa-solid fa-plus" aria-hidden="true"></i>Add lesson</button>
+                <button id="aiToggleBtn" class="btn-secondary btn-block" type="button" aria-expanded="false" aria-controls="aiDetails"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>AI Material Generator</button>
+                <details class="ai-panel" id="aiDetails" hidden aria-label="AI generator">
+              <summary><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>AI generator: upload material → draft lessons</summary>
+              <div class="ai-body">
+              <label class="dropzone" id="aiDropzone" for="aiUploadInput"><i class="fa-solid fa-cloud-arrow-up fa-lg" aria-hidden="true"></i><span>Drag and drop or choose file</span><span class="file-name" id="aiFileName">PDF / TXT / MD · PPT (convert to PDF first)</span>
+                <input id="aiUploadInput" type="file" accept=".pdf,.txt,.md">
+              </label>
+              <label class="field-label" for="aiPasteInput">Or paste material text</label>
+              <textarea id="aiPasteInput" style="width:100%; min-height:64px; padding:10px 12px; border-radius:10px; font-family:inherit; box-sizing:border-box;" placeholder="Paste lesson text here..."></textarea>
+              <div class="ai-row">
+                <label class="field-label" for="aiBiteCount" style="margin:0;">Lessons
+                  <select id="aiBiteCount" style="display:block; padding:10px 12px; border-radius:10px; margin-top:6px; min-height:44px; font-family:inherit; font-weight:700; background:#fff;">
+                    <option value="auto" selected>Automatic (system decides)</option>
+                    <option value="1">1</option>
+                    <option value="2">2</option>
+                    <option value="3">3</option>
+                    <option value="4">4</option>
+                    <option value="5">5</option>
+                    <option value="6">6</option>
+                  </select>
+                </label>
+                <button id="aiGenBitesBtn" class="btn-primary" type="button"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>Generate lessons</button>
+                <span class="helper"><i class="fa-solid fa-circle-info" aria-hidden="true"></i>PPT: Save as PDF first. Drafts editable.</span>
+              </div>
+              </div>
+            </details>
+              <div class="cs-divider" aria-hidden="true"></div>
+              <div class="cs-section">
+                <p class="cs-label">Quick lesson navigator</p>
+                <ol class="quick-nav" id="quickNav"></ol>
+              </div>
+            </div>
+          </aside>
+          <div class="studio-canvas">
+            <div class="journey"><div id="buildMap" style="margin-top:12px;"></div></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.29.0/dist/umd/supabase.min.js"></script>
+  <script src="supabase-config.js"></script>
+  <script src="js/generator.js"></script>
+  <script src="js/lesson-import.js"></script>
+  <script src="js/ai-client.js"></script>
+  <script src="js/sections.js"></script>
+  <script src="js/series.js"></script>
+  <script src="js/shared-sidebar.js"></script>
+  <script src="js/dashboard.js"></script>
+  <script>
+    (function () {
+      const el = (id) => document.getElementById(id);
+      const state = { user: null, seriesId: null, series: null, lessons: [], dirty: false };
+      function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+      function escA(s) { return esc(s).replace(/"/g, '&quot;'); }
+      function fb(m, e) { const n = el('buildFeedback'); if (!n) return; n.textContent = m || ''; n.classList.toggle('ok', !!m && !e); n.classList.toggle('err', !!e); }
+      // Publish is only meaningful with unpublished changes: draft → Publish,
+      // published+edited → Publish changes, published+clean → hidden (chip shows status).
+      function refreshTopicButtons() {
+        const btn = el('publishTopicBtn');
+        if (!btn) return;
+        const label = btn.querySelector('span') || btn;
+        const published = state.series && String(state.series.status || '').toLowerCase() === 'published';
+        if (!published) { btn.disabled = false; btn.style.display = ''; label.textContent = 'Publish'; }
+        else if (state.dirty) { btn.disabled = false; btn.style.display = ''; label.textContent = 'Publish changes'; }
+        else { btn.disabled = true; btn.style.display = 'none'; label.textContent = '✓ Published'; }
+      }
+      function markDirty() {
+        state.dirty = true;
+        const dot = el('dirtyDot');
+        if (dot) dot.classList.remove('hidden');
+        refreshTopicButtons();
+      }
+      function markClean() {
+        state.dirty = false;
+        const dot = el('dirtyDot');
+        if (dot) dot.classList.add('hidden');
+      }
+      async function init() {
+        const q = new URLSearchParams(window.location.search);
+        state.seriesId = (q.get('seriesId') || '').trim();
+        if (!state.seriesId) {
+          fb('Missing seriesId. Create the topic from Lesson Home first.', true);
+          const n = el('buildFeedback');
+          if (n) {
+            const a = document.createElement('a');
+            a.href = 'teacherLesson.html';
+            a.textContent = 'Back to Lesson Home';
+            a.className = 'btn-secondary';
+            a.style.cssText = 'display:inline-flex;margin-top:8px;text-decoration:none;';
+            n.appendChild(document.createElement('br'));
+            n.appendChild(a);
+          }
+          return;
+        }
+        const { data: { session } } = await window.supabase.auth.getSession();
+        if (!session || !session.user) { window.location.href = 'login.html'; return; }
+        state.user = session.user;
+        const { data } = await window.supabase.from('lesson_series').select('*').eq('id', state.seriesId).maybeSingle();
+        if (!data) { fb('Series not found.', true); return; }
+        state.series = data;
+        el('topicTitleInput').value = data.title || '';
+        el('overviewTitle').textContent = data.title || 'Untitled';
+        el('saveTopicBtn').addEventListener('click', () => saveTopic(null));
+        el('publishTopicBtn').addEventListener('click', () => saveTopic('published'));
+        el('topicTitleInput').addEventListener('input', () => {
+          markDirty();
+          el('overviewTitle').textContent = el('topicTitleInput').value.trim() || 'Untitled';
+        });
+        el('aiToggleBtn').addEventListener('click', () => {
+          const panel = el('aiDetails');
+          const btn = el('aiToggleBtn');
+          panel.hidden = !panel.hidden;
+          if (!panel.hidden) panel.open = true;
+          btn.setAttribute('aria-expanded', String(!panel.hidden));
+        });
+        el('addBiteBtn').addEventListener('click', () => {
+          window.location.href = 'teacherLesson-create.html?seriesId=' + encodeURIComponent(state.seriesId) + '&lessonId=new';
+        });
+        el('genQuizSeriesBtn').addEventListener('click', genQuiz);
+        el('postSeriesBtn').addEventListener('click', () => { window.location.href = 'professor-sections.html?seriesId=' + encodeURIComponent(state.seriesId); });
+        el('aiGenBitesBtn').addEventListener('click', genBites);
+        el('aiUploadInput').addEventListener('change', () => {
+          const f = (el('aiUploadInput').files || [])[0];
+          el('aiFileName').textContent = f ? f.name : 'PDF / TXT / MD · PPT (convert to PDF first)';
+        });
+        const dz = el('aiDropzone');
+        if (dz) {
+          ['dragenter', 'dragover'].forEach(ev => dz.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.add('dragover'); }));
+          ['dragleave', 'drop'].forEach(ev => dz.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.remove('dragover'); }));
+          dz.addEventListener('drop', (e) => {
+            const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+            if (!f) return;
+            try { el('aiUploadInput').files = e.dataTransfer.files; } catch (err) {}
+            el('aiFileName').textContent = f.name;
+          });
+        }
+        syncTopicChip();
+        refreshTopicButtons();
+        await reload();
+      }
+      // PDF engine loads lazily on first PDF use (keeps initial page light).
+      let pdfLoading = null;
+      function ensurePdfJs() {
+        if (window.pdfjsLib) return Promise.resolve();
+        if (pdfLoading) return pdfLoading;
+        pdfLoading = new Promise((resolve, reject) => {
+          const s = document.createElement('script');
+          s.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+          s.onload = () => resolve();
+          s.onerror = () => reject(new Error('PDF engine failed to load — paste the text instead.'));
+          document.head.appendChild(s);
+        });
+        return pdfLoading;
+      }
+      // AI: uploaded material -> N lessons (content + 5+ questions each).
+      // "Automatic" lets splitSections decide the count from headings/length.
+      async function genBites() {
+        const btn = el('aiGenBitesBtn');
+        try {
+          btn.disabled = true;
+          fb('Reading material...');
+          let text = String((el('aiPasteInput') || {}).value || '');
+          const file = (el('aiUploadInput') || {}).files && el('aiUploadInput').files[0];
+          if ((!text.trim()) && file) {
+            if (/\.(pptx?|odp)$/i.test(file.name)) { fb('PowerPoint can’t be read directly — please Save as PDF first, then upload.', true); return; }
+            if (/pdf$/i.test(file.type) || /\.pdf$/i.test(file.name)) {
+              try {
+                await ensurePdfJs();
+                window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+                text = await window.AssemblyLabImport.extractPdf(file);
+              } catch (e) { fb(e.message || 'PDF read failed — paste the text instead.', true); return; }
+            } else {
+              text = await file.text();
+            }
+          }
+          text = window.AssemblyLabImport.cleanText(text);
+          if (text.length < 200) { fb('Upload a PDF or paste at least a few paragraphs first.', true); return; }
+          const choice = (el('aiBiteCount') || {}).value || 'auto';
+          const maxBites = choice === 'auto' ? 8 : Math.max(1, Math.min(6, Number(choice) || 3));
+          // AI first: simplified bites + questions in a single call
+          if (window.AssemblyLabAI) {
+            let aiBites = null;
+            try {
+              fb('Simplifying material into bite-size lessons with AI...');
+              aiBites = await window.AssemblyLabAI.generateLesson(text, { maxBites: maxBites, questionsPerBite: 5, topicTitle: (state.series && state.series.title) || '' });
+            } catch (e) {
+              console.warn('AI drafting unavailable, using offline drafts:', e && e.message);
+              if (e && e.code === 'not_configured') fb('AI not configured — using offline drafts.');
+              else fb('AI drafting failed — using offline drafts.');
+            }
+            if (aiBites && aiBites.length) {
+              const rows = aiBites.map((bite, i) => {
+                const title = String(bite.title || ('Lesson ' + (state.lessons.length + i + 1))).slice(0, 80);
+                const points = (bite.points || []).filter(Boolean);
+                const lesson_content = [{
+                  content_id: 'slide_1', title: title,
+                  content: points.join('\n'), contentOrder: 1, bloomLevel: 'remember', bloom: 'remember', bloomWeight: 0.8, contentType: 'instruction',
+                  interaction: { type: 'none' }
+                }].concat((bite.questions || []).map((q, k) => {
+                  const base = { content_id: 'slide_' + (k + 2), title: 'Q' + (k + 1), contentOrder: k + 2, bloomLevel: 'remember', bloom: 'remember', bloomWeight: 0.8, contentType: 'instruction' };
+                  if (q.type === 'code') {
+                    base.content = q.codeTask || '';
+                    base.interaction = { type: 'fill_blank', prompt: q.codeTask || '', codeTemplate: q.codeExpected || '', answer: q.codeExpected || '' };
+                  } else {
+                    base.content = q.quizQuestion || '';
+                    base.interaction = { type: 'mcq', prompt: q.quizQuestion || '', options: q.options || [], correctIndex: q.correctIndex || 0 };
+                  }
+                  return base;
+                }));
+                return {
+                  title: title,
+                  description: String(points[0] || '').slice(0, 140),
+                  status: 'draft', is_active: false,
+                  bloom_taxonomy: { primaryLevel: 'apply', outcomes: [] },
+                  lesson_content: lesson_content,
+                  series_id: state.seriesId,
+                  order_index: state.lessons.length + i + 1,
+                  created_by: state.user.id,
+                  created_by_email: state.user.email || '',
+                  created_at: new Date().toISOString(),
+                  updated_at: new Date().toISOString()
+                };
+              });
+              const { error } = await window.supabase.from('lessons').insert(rows);
+              if (error) throw error;
+              fb(`AI drafted ${rows.length} simplified bite-size lesson${rows.length === 1 ? '' : 's'} — click a node to review.`);
+              el('aiPasteInput').value = '';
+              el('aiUploadInput').value = '';
+              el('aiFileName').textContent = 'PDF / TXT / MD · PPT (convert to PDF first)';
+              await reload();
+              return;
+            }
+          }
+          const sections = choice === 'auto'
+            ? window.AssemblyLabImport.splitSections(text, 8)
+            : window.AssemblyLabImport.splitSections(text, Math.max(1, Math.min(6, Number(choice) || 3)));
+          if (!sections.length) { fb('Could not split the material — try pasting text.', true); return; }
+          fb(`Drafting ${sections.length} lesson${sections.length === 1 ? '' : 's'}...`);
+          const rows = sections.map((sec, i) => {
+            const qs = window.AssemblyLabImport.expandQuestions(sec.content, '', 5, i * 3);
+            const title = (sec.title && sec.title !== ('Part ' + (i + 1)) ? sec.title : null)
+              || ('Lesson ' + (state.lessons.length + i + 1));
+            const lesson_content = [{
+              content_id: 'slide_1', title: title,
+              content: sec.content, contentOrder: 1, bloomLevel: 'remember', bloom: 'remember', bloomWeight: 0.8, contentType: 'instruction',
+              interaction: { type: 'none' }
+            }].concat(qs.map((s, k) => {
+              const base = { content_id: 'slide_' + (k + 2), title: 'Q' + (k + 1), contentOrder: k + 2, bloomLevel: 'remember', bloom: 'remember', bloomWeight: 0.8, contentType: 'instruction' };
+              if (s.type === 'code') {
+                base.content = s.codeTask || '';
+                base.interaction = { type: 'fill_blank', prompt: s.codeTask || '', codeTemplate: s.codeExpected || '', answer: s.codeExpected || '' };
+              } else {
+                base.content = s.quizQuestion || '';
+                base.interaction = { type: 'mcq', prompt: s.quizQuestion || '', options: s.options || [], correctIndex: s.correctIndex || 0 };
+              }
+              return base;
+            }));
+            return {
+              title: title,
+              description: String(sec.content || '').slice(0, 140),
+              status: 'draft', is_active: false,
+              bloom_taxonomy: { primaryLevel: 'apply', outcomes: [] },
+              lesson_content: lesson_content,
+              series_id: state.seriesId,
+              order_index: state.lessons.length + i + 1,
+              created_by: state.user.id,
+              created_by_email: state.user.email || '',
+              created_at: new Date().toISOString(),
+              updated_at: new Date().toISOString()
+            };
+          });
+          const { error } = await window.supabase.from('lessons').insert(rows);
+          if (error) throw error;
+          fb(`Drafted ${rows.length} lesson${rows.length === 1 ? '' : 's'} with 5+ questions each — click a node to review.`);
+          el('aiPasteInput').value = '';
+          el('aiUploadInput').value = '';
+          el('aiFileName').textContent = 'PDF / TXT / MD · PPT (convert to PDF first)';
+          await reload();
+        } catch (e) { console.error(e); fb('Could not draft lessons: ' + (e.message || 'try again'), true); }
+        finally { btn.disabled = false; }
+      }
+      // --- Presentation sync (additive; data logic untouched) ---
+      function syncTopicChip() {
+        const chip = el('topicStatusChip');
+        if (!chip || !state.series) return;
+        const published = String(state.series.status || '').toLowerCase() === 'published';
+        chip.textContent = published ? 'Published' : 'Draft';
+        chip.classList.toggle('published', published);
+        chip.classList.toggle('draft', !published);
+      }
+      function renderJourneyStats(lessons, counts) {
+        const label = el('overviewMeta');
+        if (!label) return;
+        const total = (lessons || []).length;
+        let questions = 0, published = 0;
+        (lessons || []).forEach(l => {
+          questions += Number((counts || {})[l.id] || 0);
+          if (String(l.status || '').toLowerCase() === 'published') published++;
+        });
+        const pct = total ? Math.round((published / total) * 100) : 0;
+        label.textContent = `${total} Lesson${total === 1 ? '' : 's'} • ${questions} Question${questions === 1 ? '' : 's'} • ${pct}% Published`;
+      }
+      async function reload() {
+        state.lessons = await window.AssemblyLabSeries.seriesLessons(state.seriesId, false);
+        const box = el('buildMap');
+        if (!state.lessons.length) { box.innerHTML = '<div class="empty-state"><i class="fa-solid fa-route" aria-hidden="true"></i><p>No lessons yet.<br>Add one from the sidebar, or generate drafts with AI.</p><button class="btn-secondary" id="emptyAddBtn" type="button" style="margin-top:12px;"><i class="fa-solid fa-plus" aria-hidden="true"></i>Add lesson</button></div>'; renderJourneyStats([], {}); state.counts = {}; const nv = el('quickNav'); if (nv) nv.innerHTML = ''; const eb = el('emptyAddBtn'); if (eb) eb.addEventListener('click', () => el('addBiteBtn').click()); return; }
+        // Question counts + content kind per lesson (5+ needed to publish)
+        let counts = {};
+        const kinds = {};
+        try {
+          const rows = await Promise.all(state.lessons.map(l =>
+            window.supabase.from('lessons').select('id,lesson_content').eq('id', l.id).maybeSingle()));
+          rows.forEach(r => {
+            const c = (r.data && r.data.lesson_content) || [];
+            const id = r.data ? r.data.id : '';
+            counts[id] = c.filter(x => x && x.interaction && String(x.interaction.type || 'none') !== 'none').length;
+            kinds[id] = c.some(x => x && x.interaction && x.interaction.codeTemplate) ? 'code'
+              : (counts[id] > 0 ? 'quiz' : 'read');
+          });
+        } catch (e) {}
+        const xOff = (idx) => Math.round(80 * Math.sin(idx * 0.85));
+        const nodePt = (idx) => ({ x: 160 + xOff(idx) * 0.62, y: 70 + idx * 104 });
+        let canvas = '';
+        if (state.lessons.length) {
+          const totalH = 110 + state.lessons.length * 104;
+          const pts = state.lessons.map((_, k) => nodePt(k));
+          let d = 'M ' + pts[0].x + ' ' + pts[0].y;
+          for (let k = 0; k < pts.length - 1; k += 1) {
+            const a = pts[k], b = pts[k + 1], midY = (a.y + b.y) / 2;
+            d += ' C ' + a.x + ' ' + midY + ' ' + b.x + ' ' + midY + ' ' + b.x + ' ' + b.y;
+          }
+          canvas = "<svg class='map-canvas' viewBox='0 0 320 " + totalH + "' preserveAspectRatio='xMidYMin meet' aria-hidden='true'><path class='map-route-base' d='" + d + "'></path></svg>";
+        }
+        box.innerHTML = canvas + state.lessons.map((l, i) => {
+          const nq = counts[l.id] || 0;
+          const ok = nq >= 5;
+          const published = String(l.status || '').toLowerCase() === 'published';
+          const ox = xOff(i);
+          const popId = 'tpop-' + i;
+          const below = i === 0 ? ' below' : '';
+          const statusCls = published ? 'published' : 'draft';
+          const statusWord = published ? 'Published' : 'Draft';
+          const isFinal = i === state.lessons.length - 1;
+          const kind = isFinal ? 'final' : (kinds[l.id] || 'read');
+          const kindIcon = kind === 'final' ? 'fa-star' : (kind === 'code' ? 'fa-code' : (kind === 'quiz' ? 'fa-circle-question' : 'fa-book-open'));
+          const tip = 'Lesson ' + (i + 1) + ': ' + (l.title || 'Untitled') + ' • ' + nq + ' question' + (nq === 1 ? '' : 's') + ' • ' + statusWord;
+          const editHref = 'teacherLesson-create.html?seriesId=' + encodeURIComponent(state.seriesId) + '&lessonId=' + encodeURIComponent(l.id);
+          return `<div class="map-step" style="--ox:${ox}px">`
+          + `<button class="duo-circle ${statusCls}" data-id="${esc(l.id)}" data-tip="${escA(tip)}" aria-label="Lesson ${i + 1}: ${esc(l.title)} (${statusWord.toLowerCase()})" aria-expanded="false" aria-controls="${popId}"><i class="fa-solid ${kindIcon} node-ico" aria-hidden="true"></i><span class="node-num" aria-hidden="true">${i + 1}</span></button>`
+          + `<div class="duo-pop${below}" id="${popId}" role="dialog" aria-labelledby="${popId}-t" hidden>`
+          + `<div class="pop-head"><button class="pop-grip" data-drag="${esc(l.id)}" title="Drag circle to reorder" aria-label="Reorder lesson ${i + 1}: drag circle, or use arrow buttons"><i class="fa-solid fa-grip-vertical" aria-hidden="true"></i></button>`
+          + `<strong id="${popId}-t">Lesson ${i + 1} · ${esc(l.title)}</strong>`
+          + `<button class="pop-x" data-close aria-label="Close lesson ${i + 1} details"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></div>`
+          + `<div class="pop-sub"><span class="mini-chip ${published ? 'published' : 'draft'}">${published ? 'Published' : 'Draft'}</span>`
+          + `<span>${nq} question${nq === 1 ? '' : 's'}</span>${ok ? '' : `<span>needs ${5 - nq} more</span>`}</div>`
+          + `<div class="pop-actions"><a class="pop-edit" href="${editHref}">Edit <i class="fa-solid fa-chevron-right" aria-hidden="true"></i></a>`
+          + `<button class="pop-move" data-move="-1" data-mid="${esc(l.id)}" title="Move up" aria-label="Move lesson ${i + 1} up"><i class="fa-solid fa-arrow-up" aria-hidden="true"></i></button>`
+          + `<button class="pop-move" data-move="1" data-mid="${esc(l.id)}" title="Move down" aria-label="Move lesson ${i + 1} down"><i class="fa-solid fa-arrow-down" aria-hidden="true"></i></button>`
+          + `<button class="pop-del" data-rm="${esc(l.id)}" title="Delete lesson" aria-label="Delete lesson ${i + 1} from series"><i class="fa-solid fa-trash" aria-hidden="true"></i></button></div>`
+          + `</div></div>`;
+        }).join('');
+        renderJourneyStats(state.lessons, counts);
+        state.counts = counts;
+        const steps = Array.from(box.querySelectorAll('.map-step'));
+        function closeAll(except) {
+          steps.forEach((st, k) => {
+            const pop = st.querySelector('.duo-pop');
+            const btn = st.querySelector('.duo-circle');
+            if (!pop || pop.hidden) return;
+            if (except != null && k === except) return;
+            pop.hidden = true;
+            st.classList.remove('pop-open');
+            if (btn) btn.setAttribute('aria-expanded', 'false');
+          });
+        }
+        function openAt(idx) {
+          const st = steps[idx];
+          if (!st) return;
+          const pop = st.querySelector('.duo-pop');
+          const btn = st.querySelector('.duo-circle');
+          if (!pop || !btn) return;
+          closeAll(idx);
+          pop.hidden = false;
+          st.classList.add('pop-open');
+          btn.setAttribute('aria-expanded', 'true');
+          const edit = pop.querySelector('.pop-edit');
+          if (edit) edit.focus();
+        }
+        let dragId = null;
+        async function commitOrder(ordered) {
+          for (let k = 0; k < ordered.length; k++) await window.AssemblyLabSeries.setLessonSeries(ordered[k].id, state.seriesId, k + 1);
+          await reload();
+        }
+        async function moveBite(id, dir) {
+          const ordered = state.lessons.slice();
+          const idx = ordered.findIndex(x => x.id === id);
+          const j = idx + dir;
+          if (idx < 0 || j < 0 || j >= ordered.length) return;
+          const t = ordered[idx]; ordered[idx] = ordered[j]; ordered[j] = t;
+          await commitOrder(ordered);
+        }
+        // Popup toggle: click a circle to open, click again / × / outside / Esc to close.
+        box.querySelectorAll('.duo-circle[data-id]').forEach((c) => {
+          c.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const st = c.closest('.map-step');
+            const idx = steps.indexOf(st);
+            const pop = st ? st.querySelector('.duo-pop') : null;
+            if (pop && !pop.hidden) { closeAll(); c.setAttribute('aria-expanded', 'false'); c.focus(); return; }
+            openAt(idx);
+          });
+          c.addEventListener('keydown', async (e) => {
+            if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+            e.preventDefault();
+            e.stopPropagation();
+            await moveBite(c.dataset.id, e.key === 'ArrowUp' ? -1 : 1);
+          });
+          // Reorder by dragging one circle onto another.
+          c.addEventListener('dragstart', (e) => {
+            dragId = c.dataset.id;
+            try { e.dataTransfer.setData('text/plain', dragId); e.dataTransfer.effectAllowed = 'move'; } catch (err) {}
+          });
+          c.addEventListener('dragover', (e) => {
+            if (!dragId || c.dataset.id === dragId) return;
+            e.preventDefault();
+            c.classList.add('drag-over');
+          });
+          c.addEventListener('dragleave', () => c.classList.remove('drag-over'));
+          c.addEventListener('drop', async (e) => {
+            e.preventDefault();
+            c.classList.remove('drag-over');
+            if (!dragId || c.dataset.id === dragId) return;
+            const ids = state.lessons.map(x => x.id);
+            const from = ids.indexOf(dragId), to = ids.indexOf(c.dataset.id);
+            dragId = null;
+            if (from < 0 || to < 0 || from === to) return;
+            const ordered = state.lessons.slice();
+            const moved = ordered.splice(from, 1)[0];
+            ordered.splice(to, 0, moved);
+            await commitOrder(ordered);
+          });
+          c.addEventListener('dragend', () => {
+            dragId = null;
+            c.draggable = false;
+            box.querySelectorAll('.drag-over').forEach(x => x.classList.remove('drag-over'));
+          });
+        });
+        // Grip in the popup arms its circle for dragging (touch uses ↑ / ↓).
+        box.querySelectorAll('button[data-drag]').forEach(h => {
+          h.addEventListener('pointerdown', () => {
+            const st = h.closest('.map-step');
+            const circle = st ? st.querySelector('.duo-circle') : null;
+            if (circle) circle.draggable = true;
+          });
+        });
+        box.querySelectorAll('button[data-close]').forEach(x => x.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const st = x.closest('.map-step');
+          closeAll();
+          if (st) { const btn = st.querySelector('.duo-circle'); if (btn) btn.focus(); }
+        }));
+        box.querySelectorAll('button[data-move]').forEach(b => b.addEventListener('click', async (e) => {
+          e.stopPropagation();
+          await moveBite(b.dataset.mid, Number(b.dataset.move) || 0);
+        }));
+        box.querySelectorAll('button[data-rm]').forEach(b => b.addEventListener('click', async (e) => {
+          e.stopPropagation();
+          const idx = state.lessons.findIndex(x => x.id === b.dataset.rm);
+          const lesson = idx >= 0 ? state.lessons[idx] : null;
+          const label = lesson ? `Lesson ${idx + 1} (“${lesson.title || 'Untitled'}”)` : 'this lesson';
+          if (!window.confirm(`Remove ${label} from this topic? It becomes ungrouped, not deleted.`)) return;
+          await window.AssemblyLabSeries.setLessonSeries(b.dataset.rm, null, 0);
+          await reload();
+        }));
+        if (!box.dataset.popBound) {
+          box.dataset.popBound = '1';
+          document.addEventListener('click', (e) => { if (!box.contains(e.target)) closeAll(); });
+          document.addEventListener('keydown', (e) => {
+            if (e.key !== 'Escape') return;
+            const openIdx = steps.findIndex((st) => { const p = st.querySelector('.duo-pop'); return p && !p.hidden; });
+            closeAll();
+            if (openIdx >= 0 && steps[openIdx]) { const btn = steps[openIdx].querySelector('.duo-circle'); if (btn) btn.focus(); }
+          });
+        }
+        // Quick lesson navigator: one click scrolls to the node and opens it.
+        const nav = el('quickNav');
+        if (nav) {
+          const smooth = !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+          nav.innerHTML = state.lessons.map((l, i) => `<li><button type="button" data-nav="${i}"><span class="qn-num">${i + 1}.</span><span class="qn-title">${esc(l.title || 'Untitled')}</span></button></li>`).join('');
+          nav.querySelectorAll('button[data-nav]').forEach(b => b.addEventListener('click', () => {
+            const idx = Number(b.dataset.nav);
+            const st = steps[idx];
+            if (!st) return;
+            st.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'center' });
+            openAt(idx);
+          }));
+        }
+      }
+      async function saveTopic(status) {
+        try {
+          // Save preserves the live status; Publish pushes (or re-pushes) edits live.
+          const next = status || (state.series ? state.series.status : 'draft') || 'draft';
+          if (String(next).toLowerCase() === 'published') {
+            const short = (state.lessons || []).filter(l => Number((state.counts || {})[l.id] || 0) < 5);
+            if (!state.lessons.length) { fb('Add at least one lesson before publishing.', true); return; }
+            if (short.length) { fb(`These lessons need 5 questions first: ${short.map(l => l.title || 'Untitled').slice(0, 3).join('; ')}${short.length > 3 ? ` (+${short.length - 3} more)` : ''}.`, true); return; }
+          }
+          const payload = { title: el('topicTitleInput').value, description: '', status: next, is_active: String(next).toLowerCase() === 'published' };
+          const { error } = await window.supabase.from('lesson_series').update(payload).eq('id', state.seriesId);
+          if (error) throw error;
+          if (state.series) state.series.status = next;
+          markClean();
+          syncTopicChip();
+          refreshTopicButtons();
+          fb(next === 'published' ? 'Topic published.' : 'Topic saved.');
+        } catch (e) { fb(e.message, true); }
+      }
+      async function genQuiz() {
+        try {
+          let content = [];
+          for (const l of state.lessons) {
+            const { data } = await window.supabase.from('lessons').select('lesson_content').eq('id', l.id).maybeSingle();
+            if (data && Array.isArray(data.lesson_content)) content = content.concat(data.lesson_content);
+          }
+          const qs = window.AssemblyLabGenerator.lessonToQuizQuestions(content);
+          if (!qs.length) return fb('No quiz-able content in this topic yet.', true);
+          sessionStorage.setItem('al_generated_quiz', JSON.stringify({ title: (state.series.title || 'Topic') + ' Quiz', questions: qs }));
+          try { sessionStorage.setItem('al_generated_source', state.seriesId); } catch (e) {}
+          window.location.href = 'teacherQuiz-create.html?fromSeries=1';
+        } catch (e) { fb('Quiz draft failed.', true); }
+      }
+      document.addEventListener('DOMContentLoaded', init);
+    })();
+  </script>
+</body>
+</html>

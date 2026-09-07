@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Series Path | AssemblyLab</title>
+  <link rel="stylesheet" href="css/dashboard.css">
+  <link rel="stylesheet" href="css/shared-sidebar.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <style>
+    ::selection { background: #dbeafe; color: #0f172a; }
+    .map-wrap { max-width: 720px; margin: 0 auto; padding: 24px; }
+    .journey-stats { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 8px; font-size: 12px; font-weight: 700; color: #475569; font-variant-numeric: tabular-nums; }
+    .journey-bar { flex: 1 1 120px; min-width: 100px; height: 6px; border-radius: 999px; background: #f1f5f9; overflow: hidden; }
+    .journey-bar > span { display: block; height: 100%; width: 0; background: #16a34a; border-radius: 999px; transition: width .25s ease; }
+    /* Duolingo-style winding path — click-only popup */
+    .duo-path { position: relative; max-width: 480px; margin: 20px auto 0; padding: 30px 0 10px; }
+    .duo-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; overflow: visible; }
+    .duo-route-base { fill: none; stroke: #cbd5e1; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1 14; opacity: .95; }
+    .duo-route-progress { fill: none; stroke: #16a34a; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+    .duo-step { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; margin-bottom: 28px; transform: translateX(var(--ox, 0px)); }
+    .duo-step:last-child { margin-bottom: 6px; }
+    .duo-node { width: 56px; height: 56px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 800; font-family: 'JetBrains Mono', ui-monospace, monospace; cursor: pointer; border: 1px solid transparent; color: #fff; transition: filter .15s ease, transform .15s ease; }
+    .duo-node:focus-visible { outline: 2px solid #3b82f6; outline-offset: 3px; }
+    .duo-node.done { background: #16a34a; border-color: #15803d; box-shadow: 0 5px 0 #15803d, 0 22px 50px rgba(15,23,42,.08); }
+    .duo-node.done:hover { filter: brightness(1.06); }
+    .duo-node.current { width: 64px; height: 64px; font-size: 22px; background: #3b82f6; border-color: #2563eb; box-shadow: 0 6px 0 #1d4ed8, 0 10px 26px rgba(37,99,235,.35); }
+    .duo-node.current:hover { filter: brightness(1.06); }
+    .duo-node.locked { background: #e2e8f0; border-color: #cbd5e1; color: #94a3b8; box-shadow: 0 5px 0 #cbd5e1; }
+    .duo-pop { position: absolute; bottom: calc(100% + 12px); left: 50%; transform: translateX(-50%); width: max-content; max-width: 240px; min-width: 200px; background: transparent; border: none; padding: 4px 8px; z-index: 2; text-align: center; animation: duo-fade .15s ease; }
+    .duo-pop.below { bottom: auto; top: calc(100% + 12px); }
+    .duo-pop[hidden] { display: none; }
+    .duo-pop strong { display: block; font-size: 13px; color: #0f172a; line-height: 1.35; }
+    .duo-pop small { display: block; margin-top: 4px; font-size: 12px; color: #64748b; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .duo-lock { display: block; margin-top: 8px; font-size: 12px; font-weight: 700; color: #94a3b8; }
+    .duo-cta { display: flex; align-items: center; justify-content: center; width: 100%; margin-top: 10px; min-height: 40px; border: 1px solid #3b82f6; border-radius: 8px; background: #3b82f6; color: #fff; font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; }
+    .duo-cta:hover { background: #2563eb; border-color: #2563eb; }
+    .duo-cta:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; }
+    @keyframes duo-fade { from { opacity: 0; } to { opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) {
+      .duo-pop { animation: none; }
+      .journey-bar > span { transition: none; }
+    }
+    @media (max-width: 560px) {
+      .duo-path { max-width: 340px; }
+      .duo-pop { max-width: 180px; min-width: 160px; }
+    }
+  </style>
+</head>
+<body class="dashboard student-theme" data-role="student">
+  <div class="student-app sidebar-collapsed">
+    <div id="sharedSidebarMount" data-active-page="lesson" style="display: contents;"></div>
+    <main class="student-main map-wrap">
+      <a href="studentLesson.html" style="font-size:13px; font-weight:700; color:#64748b; text-decoration:none;">← Lesson hub</a>
+      <p class="eyebrow" style="margin-top:8px;">Series path</p>
+      <h1 id="seriesTitle">Loading…</h1>
+      <div class="journey-stats" aria-live="polite">
+        <span id="journeyStats">0 lessons • 0 done</span>
+        <span class="journey-bar" aria-hidden="true"><span id="journeyBarFill"></span></span>
+      </div>
+      <p id="seriesFeedback" class="status-note" style="font-weight:700;"></p>
+      <div id="seriesMap" class="duo-path" style="margin-top:16px;"></div>
+    </main>
+  </div>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.29.0/dist/umd/supabase.min.js"></script>
+  <script src="supabase-config.js"></script>
+  <script src="js/sections.js"></script>
+  <script src="js/series.js"></script>
+  <script src="js/shared-sidebar.js"></script>
+  <script src="js/dashboard.js"></script>
+  <script>
+    (function () {
+      function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+      function xOffset(i) { return Math.round(80 * Math.sin(i * 0.85)); }
+      function nodePoint(i, totalH) {
+        const x = 160 + xOffset(i) * 0.62;
+        const y = 70 + i * 96;
+        return { x: x, y: y };
+      }
+      function buildRouteCanvas(lessons, maxU) {
+        if (!lessons.length) return '';
+        const totalH = 110 + lessons.length * 96;
+        const pts = lessons.map((_, i) => nodePoint(i, totalH));
+        let d = 'M ' + pts[0].x + ' ' + pts[0].y;
+        for (let i = 0; i < pts.length - 1; i += 1) {
+          const a = pts[i], b = pts[i + 1], midY = (a.y + b.y) / 2;
+          d += ' C ' + a.x + ' ' + midY + ' ' + b.x + ' ' + midY + ' ' + b.x + ' ' + b.y;
+        }
+        let prog = '';
+        if (maxU >= 0 && pts.length > 1) {
+          const upto = Math.min(maxU, pts.length - 1);
+          let pd = 'M ' + pts[0].x + ' ' + pts[0].y;
+          for (let i = 0; i < upto; i += 1) {
+            const a = pts[i], b = pts[i + 1], midY = (a.y + b.y) / 2;
+            pd += ' C ' + a.x + ' ' + midY + ' ' + b.x + ' ' + midY + ' ' + b.x + ' ' + b.y;
+          }
+          if (upto > 0 || (lessons.length && maxU >= 0)) prog = "<path class='duo-route-progress' d='" + pd + "'></path>";
+          if (maxU < 0) prog = '';
+        }
+        return "<svg class='duo-canvas' viewBox='0 0 320 " + totalH + "' preserveAspectRatio='xMidYMin meet' aria-hidden='true'>"
+          + "<path class='duo-route-base' d='" + d + "'></path>" + prog + '</svg>';
+      }
+      async function init() {
+        const q = new URLSearchParams(window.location.search);
+        const seriesId = (q.get('seriesId') || '').trim();
+        if (!seriesId) { document.getElementById('seriesFeedback').textContent = 'Missing seriesId.'; return; }
+        const { data: { session } } = await window.supabase.auth.getSession();
+        if (!session || !session.user) { window.location.href = 'login.html'; return; }
+        const { data: series } = await window.supabase.from('lesson_series').select('*').eq('id', seriesId).maybeSingle();
+        if (!series) { document.getElementById('seriesFeedback').textContent = 'Series not found.'; return; }
+        document.getElementById('seriesTitle').textContent = series.title || 'Untitled Series';
+        const lessons = await window.AssemblyLabSeries.seriesLessons(seriesId, true);
+        const pmap = await window.AssemblyLabSeries.myProgressMap(session.user.id, lessons.map(l => l.id));
+        const maxU = window.AssemblyLabSeries.maxUnlockedIndex(lessons, pmap);
+        const box = document.getElementById('seriesMap');
+        if (!lessons.length) { box.innerHTML = '<p class="status-note">No published lessons in this series yet.</p>'; return; }
+        const doneCount = lessons.filter(l => pmap[l.id] && pmap[l.id].completed).length;
+        const stats = document.getElementById('journeyStats');
+        if (stats) stats.textContent = lessons.length + ' lesson' + (lessons.length === 1 ? '' : 's') + ' • ' + doneCount + ' done';
+        const fill = document.getElementById('journeyBarFill');
+        if (fill) fill.style.width = lessons.length ? Math.round((doneCount / lessons.length) * 100) + '%' : '0%';
+        const currentIdx = Math.min(maxU, lessons.length - 1);
+        const canvas = buildRouteCanvas(lessons, maxU);
+        const cards = lessons.map((l, i) => {
+          const done = !!(pmap[l.id] && pmap[l.id].completed);
+          const unlocked = i <= maxU;
+          const isCurrent = !done && unlocked && i === currentIdx;
+          const cls = done ? 'done' : (isCurrent ? 'current' : 'locked');
+          const ox = xOffset(i);
+          const icon = done ? '<i class="fa-solid fa-check" aria-hidden="true"></i>' : (isCurrent ? '<i class="fa-solid fa-star" aria-hidden="true"></i>' : '<i class="fa-solid fa-lock" aria-hidden="true"></i>');
+          const stateLabel = done ? 'Done' : (isCurrent ? 'Start' : 'Locked');
+          const desc = String(l.description || '').slice(0, 140);
+          const aria = 'Lesson ' + (i + 1) + ': ' + (l.title || 'Untitled') + ' (' + stateLabel.toLowerCase() + (unlocked ? '' : ', complete lesson ' + i + ' to unlock') + ')';
+          const popId = 'bite-pop-' + i;
+          const below = i === 0 ? ' below' : '';
+          const popCls = isCurrent ? ' is-current' : '';
+          let popBody = `<strong id="${popId}-t">Lesson ${i + 1} · ${esc(l.title || 'Untitled')}</strong>`;
+          if ((done || isCurrent) && desc) popBody += `<small>${esc(desc)}</small>`;
+          if (done) popBody += `<button type="button" class="duo-cta" data-goto="${esc(l.id)}">Review</button>`;
+          else if (isCurrent) popBody += `<button type="button" class="duo-cta" data-goto="${esc(l.id)}">${doneCount > 0 ? 'Continue' : 'Start'}</button>`;
+          else popBody += `<span class="duo-lock">Locked — complete Lesson ${i} first</span>`;
+          return `<div class="duo-step" style="--ox:${ox}px">` +
+            `<button type="button" class="duo-node ${cls}" data-idx="${i}" aria-label="${esc(aria)}" aria-expanded="false" aria-controls="${popId}"${unlocked ? '' : ' aria-disabled="true"'}>` +
+            `<span aria-hidden="true">${icon}</span></button>` +
+            `<div class="duo-pop${below}${popCls}" id="${popId}" role="dialog" aria-labelledby="${popId}-t" hidden>${popBody}</div>` +
+            `</div>`;
+        }).join('');
+        box.innerHTML = canvas + cards;
+        const steps = Array.from(box.querySelectorAll('.duo-step'));
+        function closeAll(except) {
+          steps.forEach((st, k) => {
+            const pop = st.querySelector('.duo-pop');
+            const btn = st.querySelector('.duo-node');
+            if (!pop || pop.hidden) return;
+            if (except != null && k === except) return;
+            pop.hidden = true;
+            if (btn) btn.setAttribute('aria-expanded', 'false');
+          });
+        }
+        function openAt(idx) {
+          const st = steps[idx];
+          if (!st) return;
+          const pop = st.querySelector('.duo-pop');
+          const btn = st.querySelector('.duo-node');
+          if (!pop || !btn) return;
+          closeAll(idx);
+          pop.hidden = false;
+          btn.setAttribute('aria-expanded', 'true');
+          const target = pop.querySelector('.duo-cta') || pop.querySelector('strong');
+          if (target) {
+            if (target.classList && target.classList.contains('duo-cta')) target.focus();
+            else { target.setAttribute('tabindex', '-1'); target.focus(); }
+          }
+        }
+        box.querySelectorAll('.duo-node').forEach((b) => {
+          b.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const st = b.closest('.duo-step');
+            const idx = steps.indexOf(st);
+            const pop = st ? st.querySelector('.duo-pop') : null;
+            if (pop && !pop.hidden) { closeAll(); b.focus(); return; }
+            openAt(idx);
+          });
+        });
+        box.querySelectorAll('.duo-cta').forEach((c) => {
+          c.addEventListener('click', (e) => {
+            e.stopPropagation();
+            window.location.href = 'lesson-take.html?lessonId=' + encodeURIComponent(c.dataset.goto) + '&seriesId=' + encodeURIComponent(seriesId);
+          });
+        });
+        document.addEventListener('click', (e) => { if (!box.contains(e.target)) closeAll(); });
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') {
+            const openIdx = steps.findIndex((st) => { const p = st.querySelector('.duo-pop'); return p && !p.hidden; });
+            closeAll();
+            if (openIdx >= 0 && steps[openIdx]) { const btn = steps[openIdx].querySelector('.duo-node'); if (btn) btn.focus(); }
+          }
+        });
+      }
+      document.addEventListener('DOMContentLoaded', init);
+    })();
+  </script>
+</body>
+</html>

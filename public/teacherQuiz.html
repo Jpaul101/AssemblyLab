@@ -3,9 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Quiz Home | AssemblyLab</title>
+  <title>Quiz Library | AssemblyLab</title>
   <link rel="stylesheet" href="css/dashboard.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
   <style>
     :root {
       /* Blue System Theme */
@@ -25,6 +28,27 @@
       --status-ongoing: #10b981;
       --status-closed: #64748b;
       --status-pending: #8b5cf6;
+
+      /* Shared Lesson Library tokens (teacherLesson.html) */
+      --paper: #f8fafc;
+      --card: #ffffff;
+      --card-border: #e2e8f0;
+      --card-radius: 20px;
+      --card-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.04);
+      --ink: #0f172a;
+      --ink-2: #334155;
+      --muted: #64748b;
+      --blue: #3b82f6;
+      --blue-deep: #2563eb;
+    }
+    body.dashboard {
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    }
+    ::selection { background: #dbeafe; color: #0f172a; }
+    :focus-visible {
+      outline: 2px solid var(--blue);
+      outline-offset: 2px;
+      border-radius: 8px;
     }
 
     /* Main container padding inside sidebar grid */
@@ -32,54 +56,78 @@
     .quiz-home-page .reveal.delay-4 { animation-delay: 0.48s; }
 
     .student-main {
-      padding: 24px 32px 60px;
-      overflow-y: auto;
+      width: 100%;
+      max-width: none;
+      margin: 0;
+      padding: 24px 36px 48px !important;
+      gap: 16px;
+      display: grid;
+      align-content: start;
       box-sizing: border-box;
-      width: 100%;
-      min-width: 0;
+      overflow-x: clip;
     }
 
-    /* =========================================================
-       1. RESPONSIVE HERO PANEL
-       Visual design lives in css/dashboard.css (.hero-panel); this page
-       only adds layout spacing and the hero's Create Quiz button styling.
-       ========================================================= */
-    .hero-panel {
-      display: flex;
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 8px;
-      margin-bottom: 20px;
-      width: 100%;
-      box-sizing: border-box;
+    /* 1. Compact header + stats strip (mirrors Lesson Library) */
+    .page-header {
+      display: flex; align-items: flex-end; justify-content: space-between;
+      gap: 16px; flex-wrap: wrap; padding: 6px 2px 0;
     }
-
-    .hero-panel .hero-actions {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      width: 100%;
+    .page-head-left h1 {
+      margin: 0; font-size: clamp(22px, 2.4vw, 28px); font-weight: 800;
+      letter-spacing: -0.02em; color: var(--ink);
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
     }
-
-    .hero-panel #createQuizBtn {
-      background: #ffffff;
-      color: #2563eB;
-      padding: 10px 20px;
-      border-radius: 12px;
+    .page-title-icon {
+      width: 38px; height: 38px; border-radius: 11px; flex: none;
+      display: inline-flex; align-items: center; justify-content: center;
+      background: #eff6ff; color: #2563eb; border: 1px solid #dbeafe; font-size: 16px;
+    }
+    .page-sub { margin: 6px 0 0; color: var(--muted); font-size: 13.5px; }
+    .page-head-actions { display: flex; gap: 8px; }
+    .btn-hero-primary {
+      border: 1px solid transparent;
+      border-radius: 10px;
+      padding: 11px 18px;
+      min-height: 44px;
       font-weight: 800;
-      font-size: 13px;
-      border: none;
+      font-size: 14px;
+      color: #fff;
+      background: linear-gradient(135deg, #3b82f6, #2563eb);
       cursor: pointer;
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.2);
-      transition: all 0.2s ease;
+      box-shadow: 0 8px 20px -6px rgba(59,130,246,0.55);
+      transition: transform 180ms ease, box-shadow 180ms ease, filter 180ms ease;
     }
-
-    .hero-panel #createQuizBtn:hover {
-      background: #1d4ed8;
-      transform: translateY(-2px);
+    .btn-hero-primary:hover { transform: translateY(-1px); filter: brightness(1.06); }
+    .stats-strip {
+      display: flex; background: #fff;
+      border: 1px solid #e2e8f0; border-radius: 14px;
+      overflow: hidden;
+    }
+    .stats-strip .stat {
+      flex: 1 1 0; padding: 12px 18px;
+      display: flex; flex-direction: column; gap: 2px;
+      border-left: 1px solid #e2e8f0;
+    }
+    .stats-strip .stat:first-child { border-left: none; }
+    .stat-num { font-size: 1.5rem; font-weight: 800; color: #0f172a; line-height: 1.1; font-variant-numeric: tabular-nums; }
+    .stat-label { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #64748b; }
+    .stat-top { display: flex; align-items: center; gap: 10px; }
+    .stat-icon {
+      width: 34px; height: 34px; border-radius: 10px; flex: none;
+      display: inline-flex; align-items: center; justify-content: center; font-size: 15px;
+      background: #eff6ff; color: #2563eb; border: 1px solid #dbeafe;
+    }
+    .stat-icon.amber { background: #fffbeb; color: #d97706; border-color: #fde68a; }
+    .stat-icon.green { background: #ecfdf5; color: #059669; border-color: #a7f3d0; }
+    .stat-icon.slate { background: #f1f5f9; color: #475569; border-color: #e2e8f0; }
+    .stat-icon.purple { background: #f5f3ff; color: #7c3aed; border-color: #ede9fe; }
+    @media (max-width: 560px) {
+      .stats-strip { flex-wrap: wrap; }
+      .stats-strip .stat { flex: 1 1 40%; }
+      .stats-strip .stat:nth-child(3) { border-left: none; }
     }
 
     /* Feedback Banner */
@@ -107,10 +155,10 @@
       grid-template-columns: 1fr 240px;
       gap: 14px;
       border: 1px solid var(--border, var(--blue-border));
-      border-radius: 16px;
+      border-radius: 14px;
       padding: 12px 16px;
       background: var(--surface, #ffffff);
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.03);
+      box-shadow: var(--card-shadow);
       margin-bottom: 24px;
       box-sizing: border-box;
       width: 100%;
@@ -148,82 +196,7 @@
       font-weight: 600;
     }
 
-    /* =========================================================
-       3. STATS COUNTER GRID
-       ========================================================= */
-    .quiz-home-stats {
-      display: grid;
-      grid-template-columns: repeat(5, minmax(0, 1fr));
-      gap: 16px;
-      margin-bottom: 28px;
-      width: 100%;
-      box-sizing: border-box;
-    }
-
-    .quiz-home-stat {
-      padding: 16px 18px;
-      border: 1px solid var(--border, var(--blue-border));
-      border-radius: 18px;
-      background: var(--surface, #ffffff);
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.03);
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      transition: transform 0.2s, box-shadow 0.2s;
-      position: relative;
-      overflow: hidden;
-      box-sizing: border-box;
-    }
-
-    .quiz-home-stat:hover {
-      transform: translateY(-3px);
-      box-shadow: 0 10px 20px rgba(37, 99, 235, 0.08);
-      border-color: #93c5fd;
-    }
-
-    .quiz-home-stat-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-    }
-
-    .quiz-home-stat p {
-      margin: 0;
-      font-size: 11px;
-      color: var(--muted, var(--text-muted));
-      font-weight: 800;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      line-height: 1.3;
-    }
-
-    .quiz-home-stat-icon {
-      width: 32px;
-      height: 32px;
-      border-radius: 10px;
-      display: grid;
-      place-items: center;
-      font-size: 14px;
-      flex-shrink: 0;
-    }
-
-    .stat-icon-total { background: #dbeafe; color: #1e40af; }
-    .stat-icon-draft { background: #fef3c7; color: #b45309; }
-    .stat-icon-ongoing { background: #dcfce7; color: #15803d; }
-    .stat-icon-closed { background: #f1f5f9; color: #475569; }
-    .stat-icon-pending { background: #f3e8ff; color: #6b21a8; }
-
-    .quiz-home-stat h3 {
-      margin: 10px 0 0 0;
-      font-size: 28px;
-      font-weight: 800;
-      line-height: 1;
-      color: var(--ink, var(--text-dark));
-    }
-
-    /* =========================================================
-       4. PANELS AND CARDS GRID
+    /* 4. PANELS AND CARDS GRID
        ========================================================= */
     .quiz-home-grid {
       display: grid;
@@ -239,10 +212,10 @@
     }
 
     .quiz-home-panel {
-      border: 1px solid var(--border, var(--blue-border));
-      border-radius: 20px;
-      background: var(--surface, #ffffff);
-      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.03);
+      border: 1px solid var(--card-border, #e2e8f0);
+      border-radius: var(--card-radius, 20px);
+      background: var(--card, #ffffff);
+      box-shadow: var(--card-shadow);
       padding: 20px 22px;
       min-height: 200px;
       box-sizing: border-box;
@@ -257,7 +230,7 @@
       border-bottom: 1px solid var(--border, #f1f5f9);
     }
 
-    .panel-head h3 {
+    .panel-head h2 {
       margin: 0;
       font-size: 16px;
       font-weight: 800;
@@ -267,37 +240,109 @@
       gap: 10px;
     }
 
-    .quiz-home-item {
-      border: 1px solid var(--border, #e2e8f0);
-      border-radius: 14px;
-      padding: 14px 16px;
-      background: var(--surface, #ffffff);
-      margin-top: 10px;
-      transition: all 0.2s ease;
+    /* Quiz cards — same anatomy as the student library (cover + body),
+       tall saturated artwork distinguishes them from lesson tiles */
+    #draftList, #ongoingList, #closedList, #allQuizList {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+      gap: 14px;
+    }
+    .t-quiz-card {
+      animation: q-rise .45s ease both;
+      animation-delay: var(--d, 0ms);
+      border: 1px solid #e2e8f0;
+      border-radius: 16px;
+      background: #fff;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+      transition: transform .16s ease, border-color .16s ease, box-shadow .16s ease;
+      padding: 0;
+      overflow: hidden;
       display: flex;
       flex-direction: column;
-      gap: 6px;
     }
-
-    .quiz-home-item:hover {
+    .t-quiz-card:hover {
       transform: translateY(-2px);
-      border-color: var(--blue-primary);
-      box-shadow: 0 6px 16px rgba(37, 99, 235, 0.08);
+      border-color: #93c5fd;
+      box-shadow: 0 12px 26px rgba(28, 44, 76, .08);
     }
-
-    .quiz-home-item h4 {
-      margin: 0;
-      font-size: 15px;
+    .t-quiz-card:focus-within {
+      border-color: #3b82f6;
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, .14);
+    }
+    @keyframes q-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+    .quiz-cover {
+      position: relative;
+      height: 92px;
+      overflow: hidden;
+      flex: none;
+    }
+    .quiz-cover::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image: radial-gradient(circle, rgba(15, 23, 42, .12) 1px, transparent 1.5px);
+      background-size: 14px 14px;
+      mask-image: linear-gradient(115deg, #000 30%, transparent 75%);
+    }
+    .quiz-cover > i {
+      position: absolute;
+      right: -10px;
+      bottom: -20px;
+      font-size: 96px;
+      line-height: 1;
+      color: rgba(255, 255, 255, .55);
+    }
+    .quiz-cover.cover-0 { background: linear-gradient(135deg, #E0E7FF, #C7D2FE); }
+    .quiz-cover.cover-1 { background: linear-gradient(135deg, #CFFAFE, #A5F3FC); }
+    .quiz-cover.cover-2 { background: linear-gradient(135deg, #FEF3C7, #FDE68A); }
+    .quiz-cover.cover-3 { background: linear-gradient(135deg, #D1FAE5, #A7F3D0); }
+    .quiz-cover .cover-qs {
+      position: absolute;
+      left: 12px;
+      bottom: 12px;
+      background: rgba(255, 255, 255, .94);
+      color: #0f172a;
+      font-size: 11px;
       font-weight: 800;
-      color: var(--ink, var(--text-dark));
+      padding: 4px 10px;
+      border-radius: 999px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, .12);
     }
-
-    .quiz-home-item p {
+    .quiz-body {
+      padding: 12px 14px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex: 1;
+    }
+    .quiz-body h3 {
       margin: 0;
-      color: var(--muted, var(--text-muted));
+      font-size: 14px;
+      line-height: 1.4;
+      letter-spacing: -.005em;
+      color: #0f172a;
+      overflow-wrap: break-word;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      min-height: calc(1.4em * 2);
+    }
+    .quiz-body .quiz-meta {
+      margin: 0;
+      color: #64748b;
       font-size: 12px;
       font-weight: 500;
       line-height: 1.4;
+    }
+    .quiz-body .quiz-actions {
+      margin-top: 8px;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .t-quiz-card { animation: none; }
     }
 
     .status-note {
@@ -335,6 +380,60 @@
       background: #dbeafe;
     }
 
+    /* Quiz manager tabs (mirrors Lesson Library tab-bar) */
+    .quiz-tab-bar {
+      display: flex;
+      gap: 8px;
+      padding: 14px 16px 0;
+      overflow-x: auto;
+      scrollbar-width: thin;
+    }
+    .quiz-tab-btn {
+      flex: none;
+      border: 1px solid #e2e8f0;
+      background: #fff;
+      border-radius: 999px;
+      padding: 9px 14px;
+      min-height: 40px;
+      font-size: 13px;
+      font-weight: 800;
+      color: #64748b;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: inherit;
+      transition: all 160ms ease;
+    }
+    .quiz-tab-btn:hover { border-color: #3b82f6; color: #1d4ed8; }
+    .quiz-tab-btn.is-active {
+      background: linear-gradient(135deg, #3b82f6, #2563eb);
+      border-color: transparent;
+      color: #fff;
+      box-shadow: 0 8px 18px -8px rgba(59,130,246,0.6);
+    }
+    .quiz-tab-btn:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; }
+    .tab-count {
+      font-size: 11px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      background: rgba(100,116,139,0.14);
+      color: inherit;
+      border-radius: 999px;
+      padding: 2px 8px;
+      min-width: 26px;
+      text-align: center;
+    }
+    .quiz-tab-btn.is-active .tab-count { background: rgba(255,255,255,0.22); color: #fff; }
+    .quiz-tab-panels { padding: 16px 16px 2rem; overflow: visible; }
+    .quiz-tab-panel { display: none; }
+    .quiz-tab-panel.is-active { display: block; min-height: 320px; animation: quizTabIn 200ms ease-out; }
+    @keyframes quizTabIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+    @media (prefers-reduced-motion: reduce) {
+      .quiz-tab-panel.is-active { animation: none; }
+      .quiz-tab-btn { transition: none; }
+    }
+
     /* Skeleton Loading State */
     .skeleton-stack {
       display: grid;
@@ -369,12 +468,6 @@
     }
 
     /* Breakpoints */
-    @media (max-width: 1100px) {
-      .quiz-home-stats {
-        grid-template-columns: repeat(3, 1fr);
-      }
-    }
-
     @media (max-width: 768px) {
       .student-main {
         padding: 16px 18px 40px !important;
@@ -384,17 +477,7 @@
         grid-template-columns: 1fr;
       }
 
-      .quiz-home-stats {
-        grid-template-columns: repeat(2, 1fr);
-      }
-
       .quiz-home-grid {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    @media (max-width: 480px) {
-      .quiz-home-stats {
         grid-template-columns: 1fr;
       }
     }
@@ -522,18 +605,19 @@
     <div id="sharedSidebarMount" data-active-page="quiz" style="display: contents;"></div>
 
     <main class="student-main">
-      <!-- Responsive Blue Hero Panel -->
-      <section class="hero-panel reveal">
-        <p class="eyebrow">Assessments Hub</p>
-        <h1>Quiz Home</h1>
-        <p class="hero-copy">Monitor drafts, ongoing quizzes, and deadline-completed assessments before opening the builder.</p>
-        <div class="hero-actions">
-          <button id="createQuizBtn" type="button">
-            <i class="fa-solid fa-plus"></i> Create New Quiz
+      <!-- Compact page header (mirrors Lesson Library) -->
+      <section class="page-header" aria-label="Quiz library">
+        <div class="page-head-left">
+          <h1><span class="page-title-icon" aria-hidden="true"><i class="fa-solid fa-clipboard-question"></i></span>Quiz Library</h1>
+          <p class="page-sub">Monitor drafts, ongoing quizzes, and completed assessments before opening the builder.</p>
+        </div>
+        <div class="page-head-actions">
+          <button id="createQuizBtn" class="btn-hero-primary" type="button">
+            <i class="fa-solid fa-plus" aria-hidden="true"></i> Create New Quiz
           </button>
         </div>
-        <p id="homeActionFeedback" class="home-action-feedback" aria-live="polite"></p>
       </section>
+      <p id="homeActionFeedback" class="home-action-feedback" aria-live="polite"></p>
 
       <!-- Search & Status Filter Bar -->
       <section class="quick-toolbar reveal delay-1" aria-label="Quick filters">
@@ -548,156 +632,82 @@
             <option value="draft">Draft</option>
             <option value="ongoing">Ongoing</option>
             <option value="deadline_reached">Deadline reached</option>
-            <option value="pending_review">Pending review</option>
           </select>
         </label>
       </section>
 
-      <!-- 5 Stat Counter Cards -->
-      <section class="quiz-home-stats reveal delay-1">
-        <article class="quiz-home-stat">
-          <div class="quiz-home-stat-top">
-            <p>Total Quizzes</p>
-            <div class="quiz-home-stat-icon stat-icon-total"><i class="fa-solid fa-layer-group"></i></div>
-          </div>
-          <h3 id="totalQuizCount">0</h3>
-        </article>
-
-        <article class="quiz-home-stat">
-          <div class="quiz-home-stat-top">
-            <p>Draft</p>
-            <div class="quiz-home-stat-icon stat-icon-draft"><i class="fa-solid fa-file-pen"></i></div>
-          </div>
-          <h3 id="draftCount">0</h3>
-        </article>
-
-        <article class="quiz-home-stat">
-          <div class="quiz-home-stat-top">
-            <p>Ongoing</p>
-            <div class="quiz-home-stat-icon stat-icon-ongoing"><i class="fa-solid fa-circle-play"></i></div>
-          </div>
-          <h3 id="ongoingCount">0</h3>
-        </article>
-
-        <article class="quiz-home-stat">
-          <div class="quiz-home-stat-top">
-            <p>Deadline Reached</p>
-            <div class="quiz-home-stat-icon stat-icon-closed"><i class="fa-solid fa-clock-rotate-left"></i></div>
-          </div>
-          <h3 id="closedCount">0</h3>
-        </article>
-
-        <article class="quiz-home-stat">
-          <div class="quiz-home-stat-top">
-            <p>Pending Review</p>
-            <div class="quiz-home-stat-icon stat-icon-pending"><i class="fa-solid fa-clipboard-check"></i></div>
-          </div>
-          <h3 id="pendingReviewCount">0</h3>
-        </article>
+      <!-- 5-stat strip (mirrors Lesson Library) -->
+      <section class="stats-strip" aria-label="Overview metrics">
+        <div class="stat"><div class="stat-top"><span class="stat-icon" aria-hidden="true"><i class="fa-solid fa-layer-group"></i></span><span class="stat-num" id="totalQuizCount" aria-live="polite" aria-atomic="true">0</span></div><span class="stat-label">Total Quizzes</span></div>
+        <div class="stat"><div class="stat-top"><span class="stat-icon amber" aria-hidden="true"><i class="fa-solid fa-file-pen"></i></span><span class="stat-num" id="draftCount" aria-live="polite" aria-atomic="true">0</span></div><span class="stat-label">Draft</span></div>
+        <div class="stat"><div class="stat-top"><span class="stat-icon green" aria-hidden="true"><i class="fa-solid fa-circle-play"></i></span><span class="stat-num" id="ongoingCount" aria-live="polite" aria-atomic="true">0</span></div><span class="stat-label">Ongoing</span></div>
+        <div class="stat"><div class="stat-top"><span class="stat-icon slate" aria-hidden="true"><i class="fa-solid fa-clock-rotate-left"></i></span><span class="stat-num" id="closedCount" aria-live="polite" aria-atomic="true">0</span></div><span class="stat-label">Deadline Reached</span></div>
       </section>
 
-      <!-- Pending Reviews Section (Full Span) -->
-      <section class="quiz-home-grid reveal delay-2">
+      <!-- Quiz manager: one container, toggleable status tabs (mirrors Lesson Library) -->
+      <section aria-label="Quiz manager">
         <article class="quiz-home-panel full-span">
-          <div class="panel-head">
-            <h3><i class="fa-solid fa-clipboard-question" style="color:var(--blue-primary);"></i> Pending Manual Reviews</h3>
+          <div class="quiz-tab-bar" role="tablist" aria-label="Filter quizzes by status">
+            <button class="quiz-tab-btn is-active" type="button" role="tab" aria-selected="true" data-tab="all" id="quizTabBtnAll">All Quizzes <span class="tab-count" id="quizTabCountAll">0</span></button>
+            <button class="quiz-tab-btn" type="button" role="tab" aria-selected="false" data-tab="draft" id="quizTabBtnDraft">Draft <span class="tab-count" id="quizTabCountDraft">0</span></button>
+            <button class="quiz-tab-btn" type="button" role="tab" aria-selected="false" data-tab="ongoing" id="quizTabBtnOngoing">Ongoing <span class="tab-count" id="quizTabCountOngoing">0</span></button>
+            <button class="quiz-tab-btn" type="button" role="tab" aria-selected="false" data-tab="closed" id="quizTabBtnClosed">Deadline Reached <span class="tab-count" id="quizTabCountClosed">0</span></button>
           </div>
-          <div id="pendingReviewList" class="skeleton-stack" aria-live="polite">
-            <div class="skeleton-card"><div class="skeleton-line w-55"></div><div class="skeleton-line w-80"></div><div class="skeleton-line w-40"></div></div>
-            <div class="skeleton-card"><div class="skeleton-line w-55"></div><div class="skeleton-line w-80"></div><div class="skeleton-line w-40"></div></div>
-          </div>
-        </article>
-      </section>
-
-      <!-- Live Exam Sessions Roster (Full Span) -->
-      <section class="quiz-home-grid reveal delay-2">
-        <article class="quiz-home-panel full-span">
-          <div class="panel-head">
-            <h3><i class="fa-solid fa-satellite-dish" style="color:var(--blue-primary);"></i> Live Exam Sessions</h3>
-            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-              <label class="sr-only" for="rosterQuizSelect">Select quiz for roster</label>
-              <select id="rosterQuizSelect" class="roster-select" aria-label="Select quiz for roster"></select>
-              <button id="rosterRefreshBtn" class="ghost-btn" type="button" title="Reload roster" aria-label="Reload roster"><i class="fa-solid fa-rotate" aria-hidden="true"></i><span>Refresh</span></button>
+          <div class="quiz-tab-panels">
+            <div class="quiz-tab-panel is-active" data-panel="all" role="tabpanel" aria-label="All quizzes">
+              <div id="allQuizList" class="skeleton-stack" aria-live="polite">
+                <div class="skeleton-card"><div class="skeleton-line w-55"></div><div class="skeleton-line w-80"></div><div class="skeleton-line w-40"></div></div>
+                <div class="skeleton-card"><div class="skeleton-line w-55"></div><div class="skeleton-line w-80"></div><div class="skeleton-line w-40"></div></div>
+              </div>
             </div>
-          </div>
-          <p id="rosterFeedback" class="status-note" aria-live="polite"></p>
-          <div class="roster-table-wrap">
-            <table class="roster-table" aria-label="Student submissions roster">
-              <thead>
-                <tr><th>Student</th><th>Score</th><th>Status</th><th>Time Spent</th><th>Retakes</th><th>Actions</th></tr>
-              </thead>
-              <tbody id="rosterBody"></tbody>
-            </table>
-          </div>
-          <div id="rosterEmpty" class="empty-illustration hidden">
-            <i class="fa-regular fa-folder-open" aria-hidden="true"></i>
-            <p class="status-note">No attempts for this quiz yet.</p>
-          </div>
-        </article>
-      </section>
-
-      <!-- Draft & Ongoing Quizzes Grid -->
-      <section class="quiz-home-grid reveal delay-3">
-        <article class="quiz-home-panel">
-          <div class="panel-head">
-            <h3><i class="fa-solid fa-file-lines" style="color:var(--status-draft);"></i> Draft Quizzes</h3>
-          </div>
-          <div id="draftList" class="skeleton-stack" aria-live="polite">
-            <div class="skeleton-card"><div class="skeleton-line w-55"></div><div class="skeleton-line w-80"></div><div class="skeleton-line w-40"></div></div>
-            <div class="skeleton-card"><div class="skeleton-line w-55"></div><div class="skeleton-line w-80"></div><div class="skeleton-line w-40"></div></div>
-          </div>
-        </article>
-
-        <article class="quiz-home-panel">
-          <div class="panel-head">
-            <h3><i class="fa-solid fa-circle-play" style="color:var(--status-ongoing);"></i> Ongoing Quizzes</h3>
-          </div>
-          <div id="ongoingList" class="skeleton-stack" aria-live="polite">
-            <div class="skeleton-card"><div class="skeleton-line w-55"></div><div class="skeleton-line w-80"></div><div class="skeleton-line w-40"></div></div>
-            <div class="skeleton-card"><div class="skeleton-line w-55"></div><div class="skeleton-line w-80"></div><div class="skeleton-line w-40"></div></div>
-          </div>
-        </article>
-      </section>
-
-      <!-- Deadline Reached & All Quizzes Grid -->
-      <section class="quiz-home-grid reveal delay-4">
-        <article class="quiz-home-panel">
-          <div class="panel-head">
-            <h3><i class="fa-solid fa-calendar-xmark" style="color:var(--status-closed);"></i> Deadline Reached</h3>
-          </div>
-          <div id="closedList" class="skeleton-stack" aria-live="polite">
-            <div class="skeleton-card"><div class="skeleton-line w-55"></div><div class="skeleton-line w-80"></div><div class="skeleton-line w-40"></div></div>
-            <div class="skeleton-card"><div class="skeleton-line w-55"></div><div class="skeleton-line w-80"></div><div class="skeleton-line w-40"></div></div>
-          </div>
-        </article>
-
-        <article class="quiz-home-panel">
-          <div class="panel-head">
-            <h3><i class="fa-solid fa-folder-open" style="color:var(--blue-primary);"></i> All Created Quizzes</h3>
-          </div>
-          <div id="allQuizList" class="skeleton-stack" aria-live="polite">
-            <div class="skeleton-card"><div class="skeleton-line w-55"></div><div class="skeleton-line w-80"></div><div class="skeleton-line w-40"></div></div>
-            <div class="skeleton-card"><div class="skeleton-line w-55"></div><div class="skeleton-line w-80"></div><div class="skeleton-line w-40"></div></div>
+            <div class="quiz-tab-panel" data-panel="draft" role="tabpanel" aria-label="Draft quizzes">
+              <div id="draftList" class="skeleton-stack" aria-live="polite">
+                <div class="skeleton-card"><div class="skeleton-line w-55"></div><div class="skeleton-line w-80"></div><div class="skeleton-line w-40"></div></div>
+                <div class="skeleton-card"><div class="skeleton-line w-55"></div><div class="skeleton-line w-80"></div><div class="skeleton-line w-40"></div></div>
+              </div>
+            </div>
+            <div class="quiz-tab-panel" data-panel="ongoing" role="tabpanel" aria-label="Ongoing quizzes">
+              <div id="ongoingList" class="skeleton-stack" aria-live="polite">
+                <div class="skeleton-card"><div class="skeleton-line w-55"></div><div class="skeleton-line w-80"></div><div class="skeleton-line w-40"></div></div>
+                <div class="skeleton-card"><div class="skeleton-line w-55"></div><div class="skeleton-line w-80"></div><div class="skeleton-line w-40"></div></div>
+              </div>
+            </div>
+            <div class="quiz-tab-panel" data-panel="closed" role="tabpanel" aria-label="Deadline reached quizzes">
+              <div id="closedList" class="skeleton-stack" aria-live="polite">
+                <div class="skeleton-card"><div class="skeleton-line w-55"></div><div class="skeleton-line w-80"></div><div class="skeleton-line w-40"></div></div>
+                <div class="skeleton-card"><div class="skeleton-line w-55"></div><div class="skeleton-line w-80"></div><div class="skeleton-line w-40"></div></div>
+              </div>
+            </div>
           </div>
         </article>
       </section>
     </main>
   </div>
 
-  <!-- Manual Review Modal -->
-  <div id="manualReviewModal" class="manual-review-modal" role="dialog" aria-modal="true" aria-labelledby="manualReviewTitle">
-    <div class="manual-review-card">
+  <!-- Live session roster Modal -->
+  <div id="rosterModal" class="manual-review-modal" role="dialog" aria-modal="true" aria-labelledby="rosterModalTitle">
+    <div class="manual-review-card" style="width:min(900px,100%);">
       <div class="manual-review-head">
         <div>
-          <h3 id="manualReviewTitle" style="margin:0; font-size:18px; font-weight:800;">Manual Review</h3>
-          <p id="manualReviewMeta" class="status-note" style="margin-top:4px;">Attempt details</p>
+          <h2 id="rosterModalTitle" style="margin:0; font-size:18px; font-weight:800;">Live Session</h2>
+          <p id="rosterFeedback" class="status-note" style="margin-top:4px;" aria-live="polite"></p>
         </div>
-        <button id="manualReviewCloseBtn" class="ghost-btn" type="button">Close</button>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button id="rosterRefreshBtn" class="ghost-btn" type="button" title="Reload class list" aria-label="Reload class list"><i class="fa-solid fa-rotate" aria-hidden="true"></i><span>Refresh</span></button>
+          <button id="rosterModalCloseBtn" class="ghost-btn" type="button">Close</button>
+        </div>
       </div>
-      <div id="manualReviewBody"></div>
-      <p id="manualReviewFeedback" class="manual-review-feedback"></p>
-      <div style="margin-top:16px; display:flex; justify-content:flex-end; gap:8px;">
-        <button id="manualReviewSaveBtn" class="action-btn primary" type="button"><i class="fa-solid fa-floppy-disk"></i> Save Review</button>
+      <div class="roster-table-wrap">
+        <table class="roster-table" aria-label="Class list">
+          <thead>
+            <tr><th>Student</th><th>Score</th><th>Status</th><th>Time Spent</th><th>Retakes</th><th>Actions</th></tr>
+          </thead>
+          <tbody id="rosterBody"></tbody>
+        </table>
+      </div>
+      <div id="rosterEmpty" class="empty-illustration hidden">
+        <i class="fa-regular fa-folder-open" aria-hidden="true"></i>
+        <p class="status-note">No attempts for this quiz yet.</p>
       </div>
     </div>
   </div>
@@ -753,7 +763,7 @@
         var s = normalize(statusEl && statusEl.value);
         var needle = statusNeedle(s);
 
-        document.querySelectorAll('.quiz-home-item').forEach(function (card) {
+        document.querySelectorAll('.quiz-card').forEach(function (card) {
           var text = normalize(card.textContent);
           var matchesText = !q || text.indexOf(q) !== -1;
           var matchesStatus = !needle || text.indexOf(needle) !== -1;
@@ -778,10 +788,39 @@
         applyFilter();
       }
 
+      function setQuizTab(name) {
+        document.querySelectorAll('.quiz-tab-btn').forEach(function (btn) {
+          var active = btn.getAttribute('data-tab') === name;
+          btn.classList.toggle('is-active', active);
+          btn.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+        document.querySelectorAll('.quiz-tab-panel').forEach(function (panel) {
+          panel.classList.toggle('is-active', panel.getAttribute('data-panel') === name);
+        });
+        try { sessionStorage.setItem('al_quiz_tab', name); } catch (e) {}
+      }
+
+      function initQuizTabs() {
+        var btns = Array.prototype.slice.call(document.querySelectorAll('.quiz-tab-btn'));
+        if (!btns.length) return;
+        btns.forEach(function (btn, i) {
+          btn.addEventListener('click', function () { setQuizTab(btn.getAttribute('data-tab')); });
+          btn.addEventListener('keydown', function (e) {
+            if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+            e.preventDefault();
+            var next = btns[(i + (e.key === 'ArrowRight' ? 1 : btns.length - 1)) % btns.length];
+            next.focus(); setQuizTab(next.getAttribute('data-tab'));
+          });
+        });
+        var saved = null;
+        try { saved = sessionStorage.getItem('al_quiz_tab'); } catch (e) {}
+        if (saved && document.querySelector('.quiz-tab-btn[data-tab="' + saved + '"]')) setQuizTab(saved);
+      }
+
       if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', initQuickFilter);
+        document.addEventListener('DOMContentLoaded', function () { initQuickFilter(); initQuizTabs(); });
       } else {
-        initQuickFilter();
+        initQuickFilter(); initQuizTabs();
       }
     })();
   </script>

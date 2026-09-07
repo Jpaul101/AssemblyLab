@@ -34,6 +34,12 @@
             <h1 id="welcomeName">Welcome back, Student</h1>
             <p id="welcomeLine" class="dashboard-subtitle">Pick up where you left off and keep building your 8086 skills.</p>
             <p class="dashboard-subtitle" style="margin-top:6px;">Section: <strong id="mySectionLabel">Loading…</strong> • Prof: <strong id="myProfLabel">—</strong></p>
+            <div id="joinClassWrap" style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <label for="joinClassInput" style="font-size:12px;font-weight:800;">Class code</label>
+              <input id="joinClassInput" placeholder="e.g. X7KQ2M" autocomplete="off" maxlength="12" style="padding:9px 12px;border:1px solid #e2e8f0;border-radius:10px;font:inherit;font-size:13px;background:#fff;color:#0f172a;max-width:190px;">
+              <button id="joinClassBtn" class="solid-btn primary" type="button" style="font-size:12px;padding:9px 14px;">Join class</button>
+              <span id="joinClassFeedback" class="status-note" role="status" aria-live="polite"></span>
+            </div>
             <div id="sectionFeedLessons" class="hidden"></div>
             <div id="sectionFeedQuizzes" class="hidden"></div>
           </div>

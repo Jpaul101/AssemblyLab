@@ -11,6 +11,7 @@ const { makeTemporaryPassword, validateStudentInput } = require("../api/_import-
 const adminGovernanceHandler = require("../api/admin-governance");
 const adminAnalyticsHandler = require("../api/admin-analytics");
 const { writeAudit } = require("../api/_admin-governance");
+const aiLessonHandler = require("../api/ai-lesson");
 
 const app = express();
 
@@ -387,5 +388,12 @@ app.post("/api/request-teacher-role", async (req, res) => {
     res.status(500).json({ error: err.message || "Internal server error" });
   }
 });
+
+// Handle CORS preflight for ai-lesson
+app.options("/api/ai-lesson", cors());
+
+// POST endpoint for teacher AI drafting (simplified bites + questions).
+// Requires AI_PROVIDER/AI_API_KEY in .env; returns 501 when not configured.
+app.post("/api/ai-lesson", aiLessonHandler);
 
 app.listen(3000, () => console.log("Server running on port 3000"));

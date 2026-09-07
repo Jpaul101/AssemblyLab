@@ -68,43 +68,16 @@
     }
     .page-sub { margin: 6px 0 0; color: var(--muted); font-size: 13.5px; }
     .page-head-actions { display: flex; gap: 8px; }
-    .stats-strip {
-      display: flex; background: #fff;
-      border: 1px solid #e2e8f0; border-radius: 14px;
-      overflow: hidden;
-    }
-    .stats-strip .stat {
-      flex: 1 1 0; padding: 12px 18px;
-      display: flex; flex-direction: column; gap: 2px;
-      border-left: 1px solid #e2e8f0;
-    }
-    .stats-strip .stat:first-child { border-left: none; }
-    .stat-num { font-size: 1.5rem; font-weight: 800; color: #0f172a; line-height: 1.1; font-variant-numeric: tabular-nums; }
-    .stat-label { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #64748b; }
-    .stat-top { display: flex; align-items: center; gap: 10px; }
-    .stat-icon {
-      width: 34px; height: 34px; border-radius: 10px; flex: none;
-      display: inline-flex; align-items: center; justify-content: center; font-size: 15px;
-      background: #eff6ff; color: #2563eb; border: 1px solid #dbeafe;
-    }
-    .stat-icon.amber { background: #fffbeb; color: #d97706; border-color: #fde68a; }
-    .stat-icon.green { background: #ecfdf5; color: #059669; border-color: #a7f3d0; }
-    .stat-icon.purple { background: #f5f3ff; color: #7c3aed; border-color: #ede9fe; }
-    @media (max-width: 560px) {
-      .stats-strip { flex-wrap: wrap; }
-      .stats-strip .stat { flex: 1 1 40%; }
-      .stats-strip .stat:nth-child(3) { border-left: none; }
-    }
 
     /* ---------- Linear-style data table ---------- */
     .ltable { display: grid; }
     .ltable-head, .ltable-row {
       display: grid; align-items: center; gap: 12px;
-      grid-template-columns: minmax(0, 2.2fr) 120px minmax(0, 1.2fr) minmax(0, 1fr) 110px 48px;
+      grid-template-columns: minmax(0, 2.2fr) minmax(0, 1.2fr) minmax(0, 1fr) 110px 48px;
       padding: 14px 18px;
     }
     .is-selecting .ltable-head, .is-selecting .ltable-row {
-      grid-template-columns: 34px minmax(0, 2.2fr) 110px minmax(0, 1.1fr) minmax(0, 1fr) 100px 44px;
+      grid-template-columns: 34px minmax(0, 2.2fr) minmax(0, 1.1fr) minmax(0, 1fr) 100px 44px;
     }
     .ltable .c-check { display: none; }
     .is-selecting .ltable .c-check { display: block; }
@@ -141,7 +114,6 @@
       .ltable-row { grid-template-columns: minmax(0, 1fr) auto; row-gap: 6px; }
       .is-selecting .ltable-row { grid-template-columns: 34px minmax(0, 1fr) auto; }
       .ltable-row .c-struct, .ltable-row .c-modified { grid-column: 1 / -1; }
-      .ltable-row .c-status { justify-self: start; }
       .ltable-row .c-actions { grid-column: 2; grid-row: 1; }
     }
     .modern-hero {
@@ -672,23 +644,26 @@
     .tab-btn.is-active .tab-count { background: rgba(255,255,255,0.22); color: #fff; }
     .tab-panels { padding: 16px 16px 2rem; overflow: visible; }
     .tab-panel { display: none; }
-    .tab-panel.is-active { display: block; animation: tabIn 200ms ease-out; }
+    .tab-panel.is-active { display: block; min-height: 320px; min-height: clamp(320px, calc(100dvh - 430px), 640px); animation: tabIn 200ms ease-out; }
     @keyframes tabIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 
-    #allLessonList, #draftLessonList, #publishedLessonList, #pendingProgressList {
+    #allLessonList, #draftLessonList, #publishedLessonList, #pendingProgressList, #archivedLessonList {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+      width: 100%;
+      box-sizing: border-box;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
       gap: 1.25rem;
     }
     .tabbed-manager-card.is-table-view #allLessonList,
     .tabbed-manager-card.is-table-view #draftLessonList,
     .tabbed-manager-card.is-table-view #publishedLessonList,
-    .tabbed-manager-card.is-table-view #pendingProgressList {
+    .tabbed-manager-card.is-table-view #pendingProgressList,
+    .tabbed-manager-card.is-table-view #archivedLessonList {
       grid-template-columns: 1fr;
     }
 
     .lesson-home-item {
-      background: #ffffff;
+      background: linear-gradient(180deg, #fbfdff 0, #ffffff 70%);
       border: 1px solid #e2e8f0;
       border-radius: 16px;
       padding: 1.25rem;
@@ -699,6 +674,7 @@
       cursor: pointer;
       transition: all 0.25s ease;
     }
+    .tabbed-manager-card:not(.is-table-view) .lesson-home-item { min-height: 200px; }
     .lesson-home-item:hover {
       transform: translateY(-4px);
       border-color: #3b82f6;
@@ -714,6 +690,37 @@
       flex-wrap: wrap;
     }
     .tabbed-manager-card.is-table-view .lesson-card-main { flex: 1 1 260px; }
+    /* A lone empty/loading state fills the row instead of one fixed track */
+    #allLessonList:has(> :is(.empty-illustration, .skeleton-stack):only-child),
+    #draftLessonList:has(> :is(.empty-illustration, .skeleton-stack):only-child),
+    #publishedLessonList:has(> :is(.empty-illustration, .skeleton-stack):only-child),
+    #pendingProgressList:has(> :is(.empty-illustration, .skeleton-stack):only-child),
+    #archivedLessonList:has(> :is(.empty-illustration, .skeleton-stack):only-child) {
+      grid-template-columns: 1fr;
+    }
+    /* Dashed creator tile that fills the empty grid slot */
+    .ghost-add-card { align-items: center; justify-content: center; text-align: center; gap: 10px; background: transparent; border: 1.5px dashed #93c5fd; box-shadow: none; color: #1d4ed8; font: inherit; }
+    .ghost-add-card:hover { background: #f8fbff; border-color: #3b82f6; transform: translateY(-4px); box-shadow: 0 12px 24px -4px rgba(15, 23, 42, 0.08); }
+    .ghost-add-card:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; }
+    .ghost-add-card i { font-size: 20px; }
+    .ghost-add-card span { font-size: 13px; font-weight: 800; }
+    .is-selecting .ghost-add-card { display: none; }
+    /* Red confirm for destructive archive / delete dialogs */
+    #lessonConfirmOkBtn.danger {
+      background: linear-gradient(135deg, #ef4444, #dc2626);
+      border-color: transparent;
+      color: #fff;
+    }
+    #lessonConfirmOkBtn.danger:hover { filter: brightness(1.06); }
+    /* In-card cover band (grid view only; hidden in table view) */
+    .lesson-card-cover { position: relative; overflow: hidden; margin: -1.25rem -1.25rem 0.5rem; border-radius: 16px 16px 10px 10px; min-height: 72px; display: flex; align-items: flex-end; padding: 10px 14px; background: linear-gradient(120deg, #e3edff 0, #f4f7ff 55%, #ffffff 100%); border-bottom: 1px solid #e2e8f0; }
+    .lesson-card-cover::before { content: ""; position: absolute; inset: 0; background-image: radial-gradient(rgba(59, 130, 246, 0.14) 1px, transparent 1.4px); background-size: 14px 14px; }
+    .cover-glyph { position: absolute; right: 6px; bottom: -14px; font-size: 76px; line-height: 1; color: rgba(59, 130, 246, 0.14); }
+    article.lesson-home-item[data-status="published"] .lesson-card-cover { background: linear-gradient(120deg, #d9f5e8 0, #eefbf4 55%, #ffffff 100%); }
+    article.lesson-home-item[data-status="published"] .cover-glyph { color: rgba(16, 163, 74, 0.14); }
+    article.lesson-home-item[data-status="draft"] .lesson-card-cover { background: linear-gradient(120deg, #fdf0d5 0, #fffaf0 55%, #ffffff 100%); }
+    article.lesson-home-item[data-status="draft"] .cover-glyph { color: rgba(217, 119, 6, 0.16); }
+    .tabbed-manager-card.is-table-view .lesson-card-cover { display: none; }
     .card-top-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
     .manage-btn {
       font-size: 12px; font-weight: 800; color: #fff; background: #2563eb;
@@ -749,10 +756,9 @@
     .drawer-btn.primary:hover { background: #1d4ed8; }
     .drawer-btn.danger { color: #b91c1c; }
     .drawer-btn.danger:hover { border-color: #fca5a5; background: #fef2f2; color: #b91c1c; }
-    .drawer-tabs { display: flex; gap: 6px; padding: 12px 18px 0; border-bottom: 1px solid #e2e8f0; }
-    .drawer-tab { border: none; background: none; padding: 10px 12px; font-size: 13px; font-weight: 800; color: #64748b; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; }
-    .drawer-tab.is-active { color: #1d4ed8; border-bottom-color: #2563eb; }
     .drawer-body { padding: 14px 18px 24px; overflow-y: auto; flex: 1 1 auto; }
+    .drawer-danger-zone { margin-top: auto; padding: 14px 18px 18px; border-top: 1px solid #e2e8f0; }
+    .drawer-btn-block { width: 100%; justify-content: center; }
     .drawer-pane { display: none; }
     .drawer-pane.is-active { display: block; }
     .outline-row { display: flex; align-items: center; gap: 10px; border: 1px solid #e2e8f0; border-radius: 10px; padding: 9px 11px; margin-bottom: 7px; background: #fff; }
@@ -940,7 +946,6 @@
     @media (max-width: 1020px) {
       .metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .series-grid { grid-template-columns: 1fr; }
-      #allLessonList, #draftLessonList, #publishedLessonList, #pendingProgressList { grid-template-columns: 1fr 1fr; }
     }
     @media (max-width: 720px) {
       .student-main { width: 100%; max-width: none; padding: 20px 16px 36px !important; }
@@ -948,12 +953,24 @@
       .toolbar-right { flex-direction: column; align-items: stretch; }
       .view-toggle { justify-content: center; }
       .series-manager-head { flex-direction: column; }
-      #allLessonList, #draftLessonList, #publishedLessonList, #pendingProgressList { grid-template-columns: 1fr; }
       .tabbed-manager-card.is-table-view .lesson-home-item { flex-direction: column; align-items: stretch; }
+    }
+    @media (max-width: 1500px) {
+      #allLessonList, #draftLessonList, #publishedLessonList, #pendingProgressList, #archivedLessonList { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    }
+    @media (max-width: 1200px) {
+      #allLessonList, #draftLessonList, #publishedLessonList, #pendingProgressList, #archivedLessonList { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+    @media (max-width: 900px) {
+      #allLessonList, #draftLessonList, #publishedLessonList, #pendingProgressList, #archivedLessonList { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 640px) {
+      #allLessonList, #draftLessonList, #publishedLessonList, #pendingProgressList, #archivedLessonList { grid-template-columns: 1fr; }
     }
     @media (max-width: 560px) {
       .metrics-grid { grid-template-columns: 1fr; }
-      .hero-actions .btn-hero-primary, .hero-actions .btn-hero-secondary { width: 100%; justify-content: center; }
+      .page-head-actions .btn-hero-primary { width: 100%; justify-content: center; }
+      .tab-panels { padding: 12px 12px 1.5rem; }
     }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
@@ -978,13 +995,7 @@
       </section>
       <p id="homeActionFeedback" class="home-action-feedback" aria-live="polite"></p>
 
-      <!-- 2. Compact stats strip -->
-      <section class="stats-strip" aria-label="Overview metrics">
-        <div class="stat"><div class="stat-top"><span class="stat-icon" aria-hidden="true"><i class="fa-solid fa-layer-group"></i></span><span class="stat-num" id="totalLessonCount" aria-live="polite" aria-atomic="true">0</span></div><span class="stat-label">Topics</span></div>
-        <div class="stat"><div class="stat-top"><span class="stat-icon amber" aria-hidden="true"><i class="fa-solid fa-file-pen"></i></span><span class="stat-num" id="draftLessonCount" aria-live="polite" aria-atomic="true">0</span></div><span class="stat-label">Drafts</span></div>
-        <div class="stat"><div class="stat-top"><span class="stat-icon green" aria-hidden="true"><i class="fa-solid fa-circle-check"></i></span><span class="stat-num" id="publishedLessonCount" aria-live="polite" aria-atomic="true">0</span></div><span class="stat-label">Published</span></div>
-        <div class="stat"><div class="stat-top"><span class="stat-icon purple" aria-hidden="true"><i class="fa-solid fa-clipboard-check"></i></span><span class="stat-num" id="publicLessonCount" aria-live="polite" aria-atomic="true">0</span></div><span class="stat-label">Pending Review</span></div>
-      </section>
+
 
       <!-- 3. Series are managed in the map builder (one entry point) -->
 
@@ -992,7 +1003,7 @@
       <section class="lesson-toolbar" aria-label="Search, filter and view">
         <label class="toolbar-search" for="teacherLessonSearch">
           <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-          <input id="teacherLessonSearch" type="search" placeholder="Search lessons, codes, and topics..." autocomplete="off">
+          <input id="teacherLessonSearch" type="search" placeholder="Search for lesson" autocomplete="off">
         </label>
         <div class="toolbar-right">
           <label class="toolbar-select" for="teacherLessonStatusFilter">
@@ -1025,12 +1036,12 @@
       <!-- 5. Tabbed manager (table layout default) -->
       <section class="tabbed-manager-card is-table-view" id="tabbedLessonManager" aria-label="Lesson manager">
         <div class="tab-bar" role="tablist" aria-label="Filter lessons by status">
-          <button class="tab-btn is-active" type="button" role="tab" aria-selected="true" data-tab="published" id="tabBtnPublished">Lessons <span class="tab-count" id="tabCountPublished">0</span></button>
-          <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="draft" id="tabBtnDraft">Drafts <span class="tab-count" id="tabCountDraft">0</span></button>
+          <button class="tab-btn is-active" type="button" role="tab" aria-selected="true" data-tab="published" id="tabBtnPublished">Published <span class="tab-count" id="tabCountPublished">0</span></button>
+          <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="draft" id="tabBtnDraft">Draft <span class="tab-count" id="tabCountDraft">0</span></button>
           <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="archived" id="tabBtnArchived">Archive <span class="tab-count" id="tabCountArchived">0</span></button>
         </div>
         <div class="tab-panels">
-          <div class="tab-panel is-active" data-panel="published" role="tabpanel" aria-label="Lessons">
+          <div class="tab-panel is-active" data-panel="published" role="tabpanel" aria-label="Published lessons">
             <div id="publishedLessonList" aria-live="polite">
               <div class="skeleton-stack"><div class="skeleton-line w-55"></div><div class="skeleton-line w-80"></div></div>
             </div>
@@ -1062,24 +1073,21 @@
         <button class="drawer-close" id="drawerCloseBtn" type="button" aria-label="Close details">✕</button>
       </div>
       <div class="drawer-actions">
-        <button class="drawer-btn primary" id="drawerEditBtn" type="button"><i class="fa-solid fa-pen" aria-hidden="true"></i>Edit Lesson &amp; Bites</button>
+        <button class="drawer-btn primary" id="drawerEditBtn" type="button"><i class="fa-solid fa-pen" aria-hidden="true"></i>Edit Topic &amp; Lessons</button>
         <button class="drawer-btn" id="drawerPublishBtn" type="button"><i class="fa-solid fa-paper-plane" aria-hidden="true"></i><span>Publish</span></button>
-        <button class="drawer-btn" id="drawerCopyBtn" type="button"><i class="fa-regular fa-copy" aria-hidden="true"></i>Copy Code</button>
-        <button class="drawer-btn danger" id="drawerArchiveBtn" type="button"><i class="fa-solid fa-box-archive" aria-hidden="true"></i>Archive</button>
+        <button class="drawer-btn" id="drawerQuizBtn" type="button"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>Generate Quiz</button>
+        <button class="drawer-btn" id="drawerAssignBtn" type="button"><i class="fa-solid fa-users" aria-hidden="true"></i>Assign</button>
+
       </div>
-    </div>
-    <div class="drawer-tabs" role="tablist" aria-label="Lesson details">
-      <button class="drawer-tab is-active" id="drawerTabOutline" type="button" role="tab" aria-selected="true">Lesson Outline</button>
-      <button class="drawer-tab" id="drawerTabStudents" type="button" role="tab" aria-selected="false">Assigned Students &amp; Progress</button>
     </div>
     <div class="drawer-body">
-      <div class="drawer-pane is-active" id="drawerPaneOutline" role="tabpanel" aria-label="Lesson outline">
-        <div id="drawerOutline"></div>
-      </div>
-      <div class="drawer-pane" id="drawerPaneStudents" role="tabpanel" aria-label="Assigned students and progress">
+      <div class="drawer-pane is-active" id="drawerPaneStudents" role="tabpanel" aria-label="Assigned students and progress">
         <div id="drawerRosterSummary"></div>
         <div id="drawerRoster"></div>
       </div>
+    </div>
+    <div class="drawer-danger-zone">
+      <button class="drawer-btn danger drawer-btn-block" id="drawerArchiveBtn" type="button"><i class="fa-solid fa-box-archive" aria-hidden="true"></i>Archive</button>
     </div>
   </aside>
 

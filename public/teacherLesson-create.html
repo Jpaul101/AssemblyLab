@@ -78,8 +78,8 @@
       flex: none;
     }
 
-    /* Bite head — deliberately NOT a top bar. Series level owns the command
-       bar; each bite stays clean: back + inline title + quiet meta only. */
+    /* Lesson head — deliberately NOT a top bar. Series level owns the command
+       bar; each lesson stays clean: back + inline title + quiet meta only. */
     .bite-head {
       display: flex;
       align-items: center;
@@ -171,7 +171,7 @@
       outline-offset: 2px;
     }
 
-    /* Slide strip — scrolls with the page; only the preview sticks now that bites have no top bar */
+    /* Slide strip — scrolls with the page; only the preview sticks now that lessons have no top bar */
     .slide-timeline-container {
       background: #ffffff;
       border: 1px solid var(--border-color);
@@ -474,13 +474,13 @@
     <div id="sharedSidebarMount" data-active-page="lesson" style="display: contents;"></div>
 
     <main class="student-main">
-      <!-- Bite head — no top bar here; series level owns the command bar for cleaner UI -->
-      <div class="bite-head" aria-label="Bite header">
+      <!-- Lesson head — no top bar here; series level owns the command bar for cleaner UI -->
+      <div class="bite-head" aria-label="Lesson header">
         <div class="bite-crumb">
           <a href="teacherLesson.html" class="back-link" id="studioBackLink">
             <i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Back to Topic
           </a>
-          <input type="text" id="lessonTitleInput" class="bite-title-input" value="8086 Register Basics" placeholder="Bite title..." aria-label="Bite title" autocomplete="off">
+          <input type="text" id="lessonTitleInput" class="bite-title-input" value="8086 Register Basics" placeholder="Lesson title..." aria-label="Lesson title" autocomplete="off">
         </div>
         <div class="bite-meta">
           <span class="bite-count" id="headerQuestionCount"><i class="fa-solid fa-list-check" aria-hidden="true"></i> 0 Questions</span>
@@ -488,13 +488,13 @@
         </div>
       </div>
 
-      <!-- Save status + bite actions (kept here so they stay with the bite, not in a sticky bar) -->
+      <!-- Save status + lesson actions (kept here so they stay with the lesson, not in a sticky bar) -->
       <section class="card-panel" style="margin-bottom:8px; padding:12px 16px;" aria-label="Save status">
         <p id="builderFeedback" class="status-note" aria-live="polite" style="font-weight:700;"></p>
         <p id="lessonStatusText" class="status-note">Draft not saved yet.</p>
         <div class="bite-actions">
           <button id="saveDraftBtn" class="btn-wg btn-wg-secondary" type="button">Save Draft</button>
-          <button id="publishLessonBtn" class="btn-wg btn-wg-success" type="button"><i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Publish Bite</button>
+          <button id="publishLessonBtn" class="btn-wg btn-wg-success" type="button"><i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Publish Lesson</button>
           <button id="genQuizBtn" type="button" class="btn-wg btn-wg-secondary" style="min-height:44px; padding:10px 14px;" title="Convert current questions to a quiz draft">→ Quiz</button>
         </div>
         <div id="lessonCodeBox" class="hidden" style="margin-top:8px; padding:10px 12px; border-radius:10px; background:#dcfce7; border:1px solid #86efac; color:#166534; font-size:13px; font-weight:700;"></div>
@@ -510,13 +510,13 @@
         </button>
       </section>
 
-      <!-- Main Editor: bite-size content + question list (Coddy-style) -->
+      <!-- Main Editor: lesson content + question list (Coddy-style) -->
       <section class="editor-layout-grid">
-        <!-- LEFT: Bite-size Editor -->
+        <!-- LEFT: Lesson Editor -->
         <article class="card-panel">
           <div class="form-group">
-            <label for="biteContentInput">Bite-size content — what the student reads first</label>
-            <textarea id="biteContentInput" class="form-textarea" style="min-height:110px;" placeholder="Explain this bite-size topic in simple terms..."></textarea>
+            <label for="biteContentInput">Lesson content — what the student reads first</label>
+            <textarea id="biteContentInput" class="form-textarea" style="min-height:110px;" placeholder="Explain this topic in simple terms..."></textarea>
           </div>
           <div class="form-group">
             <label for="biteCodeInput">Optional Assembly example</label>
@@ -610,7 +610,8 @@
   <script src="js/generator.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="js/lesson-import.js"></script>
-<script src="js/shared-sidebar.js"></script>
+  <script src="js/ai-client.js"></script>
+  <script src="js/shared-sidebar.js"></script>
   <script src="js/dashboard.js"></script>
 
   <!-- Interactive Slide Builder State Engine -->
@@ -656,7 +657,7 @@
       const previewSlideCounter = document.getElementById('previewSlideCounter');
       const previewProgressBar = document.getElementById('previewProgressBar');
 
-      // Model: slides[0] is always the bite-size content; slides[1..] are questions.
+      // Model: slides[0] is always the lesson content; slides[1..] are questions.
       // Question kinds: 'quiz' (multiple choice) and 'code' (short answer).
       function ensureContentSlide(){
         if(!slides.length || slides[0].type !== 'concept'){
@@ -709,7 +710,7 @@
       function renderTimeline() {
         ensureContentSlide();
         const qs = questionSlides();
-        let html = `<button type="button" class="slide-chip ${activeIndex === 0 ? 'active' : ''}" data-slide="0" aria-current="${activeIndex === 0 ? 'true' : 'false'}" aria-label="Edit bite-size content">`
+        let html = `<button type="button" class="slide-chip ${activeIndex === 0 ? 'active' : ''}" data-slide="0" aria-current="${activeIndex === 0 ? 'true' : 'false'}" aria-label="Edit lesson content">`
           + `<i class="fa-solid fa-book-open" aria-hidden="true"></i><span>Lesson</span></button>`;
         html += qs.map(q => `
           <button type="button" class="slide-chip ${q.idx === activeIndex ? 'active' : ''}" data-slide="${q.idx}" aria-current="${q.idx === activeIndex ? 'true' : 'false'}" aria-label="Edit question ${questionNumber(q.idx)}">
@@ -758,7 +759,7 @@
         ensureContentSlide();
         const qs = questionSlides();
         if(!qs.length){
-          questionList.innerHTML = '<p class="status-note" style="padding:12px; border:1px dashed var(--border-color); border-radius:12px;">No questions yet. Click <strong>+ Add question</strong> — every bite-size lesson needs at least 5.</p>';
+          questionList.innerHTML = '<p class="status-note" style="padding:12px; border:1px dashed var(--border-color); border-radius:12px;">No questions yet. Click <strong>+ Add question</strong> — every lesson needs at least 5.</p>';
           return;
         }
         questionList.innerHTML = qs.map(q => {
@@ -810,8 +811,8 @@
         const content = slides[0];
         const q = activeQuestion();
 
-        prevHeading.innerText = (pageTitleInput && pageTitleInput.value.trim()) || content.title || 'Bite-size Lesson';
-        prevContent.innerText = content.content || 'Write the bite-size explanation on the left...';
+        prevHeading.innerText = (pageTitleInput && pageTitleInput.value.trim()) || content.title || 'Lesson';
+        prevContent.innerText = content.content || 'Write the lesson explanation on the left...';
 
         prevCodeBox.classList.add('hidden');
         prevQuizBox.classList.add('hidden');
@@ -904,23 +905,36 @@
         syncSlidesToWindow();
       }
 
-      // Auto-generate questions from the bite-size content above (5+)
+      // Auto-generate questions from the lesson content above (5+) — AI first, offline fallback
       const autoGenBtn = document.getElementById('autoGenBtn');
-      if (autoGenBtn) autoGenBtn.addEventListener('click', () => {
+      if (autoGenBtn) autoGenBtn.addEventListener('click', async () => {
         try {
           ensureContentSlide();
           const content = String(slides[0].content || '').trim();
           const code = String(slides[0].code || '').trim();
-          if (content.length < 60 && !code) { setFb('Write the bite-size content first, then auto-generate.', true); return; }
+          if (content.length < 60 && !code) { setFb('Write the lesson content first, then auto-generate.', true); return; }
           const valid = slides.filter(questionValid).length;
           const need = Math.max(valid >= 5 ? 3 : 5 - valid, 1);
-          const fresh = window.AssemblyLabImport.expandQuestions(content, code, need, valid);
+          setFb('Drafting questions with AI...', false);
+          let fresh = [], aiNote = '';
+          if (window.AssemblyLabAI) {
+            try {
+              fresh = await window.AssemblyLabAI.generateQuestions(content, code, need);
+            } catch (e) {
+              aiNote = (e && e.code === 'not_configured') ? ' (AI not configured — used offline drafts)' : '';
+              if (!aiNote) console.warn('AI question drafting failed, using offline drafts:', e);
+            }
+          }
+          if (!fresh.length) {
+            fresh = window.AssemblyLabImport.expandQuestions(content, code, need, valid);
+            if (!aiNote) aiNote = ' (offline drafts — AI unavailable)';
+          }
           if (!fresh.length) { setFb('Could not draft questions from this content.', true); return; }
           fresh.forEach(s => slides.push(s));
           mergeConcepts(slides); ensureContentSlide();
           selectSlide(slides.length - 1);
           syncSlidesToWindow();
-          setFb(`Added ${fresh.length} draft question${fresh.length === 1 ? '' : 's'} — review, edit or delete before Save.`, false);
+          setFb(`Added ${fresh.length} draft question${fresh.length === 1 ? '' : 's'}${aiNote} — review, edit or delete before Save.`, false);
         } catch (e) { console.error(e); setFb('Auto-generate unavailable.', true); }
       });
       const genQuizBtn = document.getElementById('genQuizBtn');
@@ -934,8 +948,28 @@
         } catch(e){ console.error(e); setFb('Quiz draft failed.', true); }
       });
 
-      // Import material -> 5+ auto questions (teacher adds/deletes after)
+      // Import material -> simplified bite content + 5+ auto questions (AI first, offline fallback)
       const importBtn = document.getElementById('importGenBtn');
+      function aiBitesToSlides(bites) {
+        const out = [];
+        (bites || []).forEach((b) => {
+          const points = (b.points || []).filter(Boolean);
+          if (!points.length) return;
+          let content = points.join('\n');
+          if (b.code) content += (content ? '\n\n' : '') + (b.explain ? 'Example: ' + b.explain : 'Example:');
+          out.push({ type: 'concept', title: b.title || '', content: content, code: b.code || '', bloom: 'Remember', options: ['', '', ''], correctIndex: 0, quizQuestion: '', codeTask: '', codeExpected: '' });
+          (b.questions || []).forEach((q) => {
+            if (q.type === 'code') {
+              out.push({ type: 'code', title: '', content: '', code: '', bloom: 'Remember', options: ['', '', ''], correctIndex: 0, quizQuestion: '', codeTask: q.codeTask || '', codeExpected: q.codeExpected || '' });
+            } else {
+              const opts = (q.options || []).map(o => String(o || '')).slice(0, 3);
+              while (opts.length < 3) opts.push('');
+              out.push({ type: 'quiz', title: '', content: '', code: '', bloom: 'Remember', options: opts, correctIndex: Number(q.correctIndex || 0) || 0, quizQuestion: q.quizQuestion || '', codeTask: '', codeExpected: '' });
+            }
+          });
+        });
+        return out;
+      }
       if (importBtn) importBtn.addEventListener('click', async () => {
         try {
           importBtn.disabled = true;
@@ -954,8 +988,27 @@
           }
           text = window.AssemblyLabImport.cleanText(text);
           if (text.length < 200) { setFb('Material too short — paste at least a few paragraphs.', true); importBtn.disabled = false; return; }
-          const sections = window.AssemblyLabImport.splitSections(text, 5);
-          const built = window.AssemblyLabImport.buildSlides(sections, 5);
+          setFb('Simplifying material into a bite-size lesson...', false);
+          let built = null, partCount = 0, aiNote = '';
+          if (window.AssemblyLabAI) {
+            try {
+              const bites = await window.AssemblyLabAI.generateLesson(text, { maxBites: 1, questionsPerBite: 8, topicTitle: String((document.getElementById('lessonTitleInput')||{}).value || '') });
+              const aiSlides = aiBitesToSlides(bites);
+              if (aiSlides.length) {
+                built = { slides: aiSlides, questionCount: aiSlides.filter(s => s.type !== 'concept').length };
+                partCount = bites.length || 1;
+              }
+            } catch (e) {
+              if (e && e.code === 'not_configured') aiNote = ' (AI not configured — used offline drafts)';
+              else console.warn('AI import failed, using offline drafts:', e);
+            }
+          }
+          if (!built) {
+            const sections = window.AssemblyLabImport.splitSections(text, 5);
+            built = window.AssemblyLabImport.buildSlides(sections, 5);
+            partCount = sections.length;
+            if (!aiNote) aiNote = ' (offline drafts — AI unavailable)';
+          }
           // Replace placeholder slide if untouched, else append
           const untouched = slides.length === 1 && !String(slides[0].content||'').trim() && !String(slides[0].quizQuestion||'').trim() && !String(slides[0].codeTask||'').trim();
           if (untouched) slides.length = 0;
@@ -964,7 +1017,7 @@
           mergeConcepts(slides); ensureContentSlide();
           selectSlide(Math.min(base, slides.length - 1));
           syncSlidesToWindow();
-          setFb(`Imported ${built.questionCount} auto questions across ${sections.length} parts. Review, edit, add or delete before Save.`, false);
+          setFb(`Imported ${built.questionCount} auto questions from ${partCount} simplified part${partCount === 1 ? '' : 's'}${aiNote}. Review, edit, add or delete before Save.`, false);
         } catch (e) { console.error(e); setFb('Import failed — try pasted text.', true); }
         finally { importBtn.disabled = false; }
       });
@@ -994,7 +1047,7 @@
           const bloom = normBloom(s.bloom);
           const base = {
             content_id: 'slide_' + (idx+1),
-            title: idx === 0 ? (pageTitle || String(s.title || 'Bite-size Lesson').trim()) : ('Q' + questionNumber(idx) + ': ' + String(s.quizQuestion || s.codeTask || ('Question ' + questionNumber(idx))).trim().slice(0, 80)),
+            title: idx === 0 ? (pageTitle || String(s.title || 'Lesson').trim()) : ('Q' + questionNumber(idx) + ': ' + String(s.quizQuestion || s.codeTask || ('Question ' + questionNumber(idx))).trim().slice(0, 80)),
             contentOrder: idx+1,
             bloomLevel: bloom,
             bloom: bloom,
@@ -1112,10 +1165,10 @@
           const validCount=slides.filter(questionValid).length;
           const hasContent=Boolean(String(slides[0].content||'').trim());
           const description=String(slides[0].content||'').trim().slice(0,140);
-          if(!content.length || (!hasContent && !validCount)){ setFb('Write the bite-size content or add at least one question.', true); return; }
+          if(!content.length || (!hasContent && !validCount)){ setFb('Write the lesson content or add at least one question.', true); return; }
           if(status==='published'){
-            if(!hasContent){ setFb('Write the bite-size content before publishing.', true); return; }
-            if(validCount < 5){ setFb(`This bite-size lesson has ${validCount} complete question${validCount===1?'':'s'} — 5 or more are required to publish.`, true); return; }
+            if(!hasContent){ setFb('Write the lesson content before publishing.', true); return; }
+            if(validCount < 5){ setFb(`This lesson has ${validCount} complete question${validCount===1?'':'s'} — 5 or more are required to publish.`, true); return; }
           }
           const q=new URLSearchParams(window.location.search);
           const lessonId=lessonIdFromUrl();

@@ -1,0 +1,205 @@
+// Serverless function: POST /api/ai-lesson
+// Teacher-only AI drafting: simplifies raw course material into short "bite"
+// lessons and writes clean quiz/code questions. Provider-agnostic via _ai.js.
+// Modes (JSON body):
+//   { mode: "lesson",    material, topicTitle?, maxBites?, questionsPerBite? }
+//       -> { bites: [{ title, points[], code, explain, questions[] }] }
+//   { mode: "bites",     material, topicTitle?, maxBites? }
+//       -> { bites: [{ title, points[], code, explain }] }
+//   { mode: "questions", content, code?, count? }
+//       -> { questions: [{ type:"quiz", quizQuestion, options[3], correctIndex }
+//                        | { type:"code", codeTask, codeExpected }] }
+// Ported to backend/server.js as POST /api/ai-lesson.
+
+const { handleOptions, sendJson, supabase } = require("./_supabase");
+const { askAI, aiConfigured, extractJson, resolveProvider, resolveModel } = require("./_ai");
+
+const MAX_MATERIAL_CHARS = 12000;
+const TIMEOUT_MS = 55000;
+
+const SHARED_RULES = [
+  "You are an expert computer-architecture professor preparing micro-lessons for undergraduate students learning 8086 assembly (emu8086 syntax).",
+  "Goal: make the material SHORT, SIMPLE and TEACHABLE. Rewrite everything in plain English a beginner understands. Never copy raw source text.",
+  "One idea per bite. title: max 8 words, plain language, no 'Part 1/2' numbering.",
+  "points: 2 to 4 bullets. Each is ONE complete sentence of max 140 characters. No bullet markers inside the text.",
+  "Define a technical term inside the same sentence where it is first used.",
+  "If the material contains assembly code, pick ONE short example (max 4 lines) as 'code' and write a one-sentence 'explain' of what it does. Otherwise use empty strings.",
+  "Keep every 8086 fact accurate. Never invent instructions, registers or flags.",
+  "Cover the material in order across bites; prefer splitting into more bites over truncating ideas.",
+].join("\n");
+
+const QUESTION_RULES = [
+  "Question rules (applied to every bite):",
+  "- Every question must be answerable from that bite's points and code alone.",
+  '- Type "quiz": a direct question (e.g. "What does MOV AX, 5 do?"), EXACTLY 3 options, one clearly correct, plausible but wrong distractors. No "all of the above".',
+  "- correctIndex: 0-based index of the correct option. Vary it across questions.",
+  "- No fill-in-the-blank or cloze puzzles.",
+  '- At most one type "code" question per bite: "codeTask" says what to type, "codeExpected" is the exact expected instruction line.',
+].join("\n");
+
+const SYSTEM_BITES = SHARED_RULES +
+  "\n\nReturn ONLY valid JSON, no markdown fences, no commentary, exactly this shape:\n" +
+  '[{"title":"...","points":["..."],"code":"","explain":""}]';
+
+function systemLesson(questionsPerBite) {
+  return SHARED_RULES + "\n\n" + QUESTION_RULES +
+    "\nWrite exactly " + questionsPerBite + " questions per bite.\n" +
+    "Return ONLY valid JSON, no markdown fences, no commentary, exactly this shape:\n" +
+    '[{"title":"...","points":["..."],"code":"","explain":"","questions":[{"type":"quiz","quizQuestion":"...","options":["...","...","..."],"correctIndex":0},{"type":"code","codeTask":"...","codeExpected":"..."}]}]';
+}
+
+const SYSTEM_QUESTIONS = [
+  "You are an expert 8086 assembly professor writing quick-check questions for a micro-lesson the student just read.",
+  "Every question must be answerable from the material alone.",
+  '- Type "quiz": a direct question (e.g. "What does MOV AX, 5 do?"), EXACTLY 3 options, one clearly correct, plausible but wrong distractors. No "all of the above".',
+  "- correctIndex: 0-based index of the correct option. Vary it across questions.",
+  "- No fill-in-the-blank or cloze puzzles.",
+  '- At most one type "code" question if the material shows an instruction: "codeTask" says what to type, "codeExpected" is the exact expected instruction line.',
+  "Return ONLY valid JSON, no markdown fences, no commentary, exactly this shape:",
+  '[{"type":"quiz","quizQuestion":"...","options":["...","...","..."],"correctIndex":0},{"type":"code","codeTask":"...","codeExpected":"..."}]',
+].join("\n");
+
+// ---- sanitizers (never trust model output) ----
+function asText(v, max) {
+  return String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, max);
+}
+
+function asCode(v, max) {
+  return String(v == null ? "" : v).replace(/\r/g, "").trim().slice(0, max);
+}
+
+function sanitizeQuestions(arr, maxCount) {
+  const out = [];
+  if (!Array.isArray(arr)) return out;
+  for (const q of arr) {
+    if (out.length >= maxCount) break;
+    const type = String((q && q.type) || "quiz").toLowerCase() === "code" ? "code" : "quiz";
+    if (type === "code") {
+      const codeTask = asText(q.codeTask || q.prompt, 200);
+      const codeExpected = asCode(q.codeExpected || q.answer, 200);
+      if (!codeTask || !codeExpected) continue;
+      out.push({ type: "code", quizQuestion: "", options: [], correctIndex: 0, codeTask: codeTask, codeExpected: codeExpected });
+      continue;
+    }
+    const prompt = asText(q.quizQuestion || q.prompt || q.question, 240);
+    let options = (Array.isArray(q.options) ? q.options : []).map((o) => asText(o, 120)).filter(Boolean);
+    if (!prompt || options.length < 2) continue;
+    if (options.length > 3) options = options.slice(0, 3);
+    while (options.length < 3) options.push("");
+    let ci = Number(q.correctIndex);
+    if (!Number.isInteger(ci) || ci < 0 || ci >= options.length) ci = 0;
+    out.push({ type: "quiz", quizQuestion: prompt, options: options, correctIndex: ci, codeTask: "", codeExpected: "" });
+  }
+  return out;
+}
+
+function sanitizeBites(arr, opts) {
+  const o = opts || {};
+  let list = Array.isArray(arr) ? arr : (arr && Array.isArray(arr.bites) ? arr.bites : []);
+  const out = [];
+  for (const item of list) {
+    if (out.length >= (o.maxBites || 8)) break;
+    const title = asText(item && item.title, 80) || "Bite " + (out.length + 1);
+    const points = (Array.isArray(item && item.points) ? item.points : [])
+      .map((p) => asText(p, 220)).filter(Boolean).slice(0, 6);
+    if (!points.length) continue;
+    const code = asCode(item && item.code, 300);
+    const explain = asText(item && item.explain, 240);
+    const bite = { title: title, points: points, code: code, explain: explain };
+    if (o.withQuestions) bite.questions = sanitizeQuestions(item && item.questions, o.questionsPerBite || 5);
+    out.push(bite);
+  }
+  return out;
+}
+
+function clampInt(v, min, max, dflt) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return dflt;
+  return Math.max(min, Math.min(max, Math.round(n)));
+}
+
+module.exports = async (req, res) => {
+  if (handleOptions(req, res)) return;
+  if (req.method !== "POST") return sendJson(res, 405, { error: "Method not allowed" });
+
+  if (!aiConfigured()) {
+    return sendJson(res, 501, {
+      error: "AI not configured. Set AI_PROVIDER and AI_API_KEY in .env (see .env.example).",
+      code: "not_configured",
+    });
+  }
+  if (!supabase) return sendJson(res, 500, { error: "Supabase service not configured." });
+
+  // Teacher-only access (same model as the other /api endpoints)
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith("Bearer ")) {
+    return sendJson(res, 401, { error: "Missing or invalid authorization header" });
+  }
+  const token = authHeader.split(" ")[1];
+
+  try {
+    const { data: { user }, error: authError } = await supabase.auth.getUser(token);
+    if (authError || !user) return sendJson(res, 401, { error: "Invalid or expired token" });
+
+    const { data: profile, error: profileError } = await supabase
+      .from("user_profiles")
+      .select("*")
+      .eq("id", user.id)
+      .single();
+    if (profileError || !profile) return sendJson(res, 403, { error: "No profile found for this account" });
+    if (String(profile.account_status || "") === "suspended") return sendJson(res, 403, { error: "This account is suspended" });
+    const role = String(profile.role || "");
+    if (role !== "teacher" && role !== "professor" && role !== "admin") {
+      return sendJson(res, 403, { error: "Teacher access required" });
+    }
+
+    const body = req.body || {};
+    const mode = String(body.mode || "lesson");
+
+    if (mode === "lesson" || mode === "bites") {
+      const material = String(body.material || "").trim().slice(0, MAX_MATERIAL_CHARS);
+      if (material.length < 200) return sendJson(res, 400, { error: "Material too short — need at least a few paragraphs." });
+      const topicTitle = asText(body.topicTitle, 80);
+      const maxBites = clampInt(body.maxBites, 1, 8, 5);
+      const withQuestions = mode === "lesson";
+      const questionsPerBite = withQuestions ? clampInt(body.questionsPerBite, 3, 8, 5) : 0;
+
+      const system = withQuestions ? systemLesson(questionsPerBite) : SYSTEM_BITES;
+      const userPayload =
+        (topicTitle ? "TOPIC: " + topicTitle + "\n" : "") +
+        "Create up to " + maxBites + " bites" + (withQuestions ? " with " + questionsPerBite + " questions each." : ".") +
+        "\n\nMATERIAL (may be messy — extract the teachable ideas):\n\"\"\"\n" + material + "\n\"\"\"";
+
+      const raw = await askAI({ system: system, user: userPayload, temperature: 0.4, maxOutputTokens: 8192, timeoutMs: TIMEOUT_MS });
+      const parsed = extractJson(raw);
+      const bites = sanitizeBites(parsed, { maxBites: maxBites, withQuestions: withQuestions, questionsPerBite: questionsPerBite });
+      if (!bites.length) return sendJson(res, 502, { error: "AI returned an unusable response — try again." });
+      return sendJson(res, 200, { success: true, mode: mode, provider: resolveProvider(), model: resolveModel(), bites: bites });
+    }
+
+    if (mode === "questions") {
+      const content = String(body.content || "").trim().slice(0, MAX_MATERIAL_CHARS);
+      const code = String(body.code || "").trim().slice(0, 2000);
+      if (content.length < 30 && !code) return sendJson(res, 400, { error: "Write the lesson content first, then auto-generate." });
+      const count = clampInt(body.count, 3, 10, 5);
+
+      const userPayload =
+        "Write exactly " + count + " question items.\n\nMATERIAL:\n\"\"\"\n" + content +
+        (code ? "\n\nCODE EXAMPLE:\n" + code : "") + "\n\"\"\"";
+
+      const raw = await askAI({ system: SYSTEM_QUESTIONS, user: userPayload, temperature: 0.4, maxOutputTokens: 4096, timeoutMs: TIMEOUT_MS });
+      const parsed = extractJson(raw);
+      const questions = sanitizeQuestions(Array.isArray(parsed) ? parsed : (parsed && parsed.questions), count);
+      if (!questions.length) return sendJson(res, 502, { error: "AI returned an unusable response — try again." });
+      return sendJson(res, 200, { success: true, mode: mode, provider: resolveProvider(), model: resolveModel(), questions: questions });
+    }
+
+    return sendJson(res, 400, { error: "Unknown mode. Use 'lesson', 'bites' or 'questions'." });
+  } catch (err) {
+    console.error("ai-lesson error:", err);
+    const msg = err && err.code === "not_configured" ? "AI not configured." : (err && err.message) || "AI request failed";
+    return sendJson(res, err && err.status ? err.status : 500, { error: msg });
+  }
+};
+
+

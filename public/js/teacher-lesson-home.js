@@ -229,12 +229,13 @@
         && sectionCount === 0 && (!item.title || /untitled/i.test(item.title || ""));
       return ""
         + "<article class='lesson-home-item" + (isLesson ? "" : " attempt-card") + (emptyDraft ? " is-empty-draft" : "") + "' data-status='" + escapeHtml(cardStatus) + "'" + (isLesson ? " data-drawer-lesson='" + escapeHtml(item.id || "") + "' role='button' tabindex='0' aria-label='Open details for " + cardLabel + "'" : "") + ">"
+        + "<div class='lesson-card-cover' aria-hidden='true'><i class='fa-solid fa-code cover-glyph' aria-hidden='true'></i></div>"
         + (isLesson ? "<input type='checkbox' class='select-box' data-select-lesson='" + escapeHtml(item.id || "") + "' aria-label='Select " + cardLabel + "'>" : "")
-        + "<div class='card-top-row'><span style='display:inline-flex;align-items:center;gap:8px;'><span class='topic-icon'><i class='fa-solid fa-code' aria-hidden='true'></i></span><span class='status-pill " + pillCls + "'>" + pillText + "</span></span><span class='card-arrow' aria-hidden='true'>→</span></div>"
+        + "<div class='card-top-row'><span style='display:inline-flex;align-items:center;gap:8px;'><span class='topic-icon'><i class='fa-solid fa-code' aria-hidden='true'></i></span></span><span class='card-arrow' aria-hidden='true'>→</span></div>"
         + "<div class='lesson-card-main'>"
         + "<h4>" + escapeHtml(item.title || (isLesson ? "Untitled Lesson" : "Unknown Lesson")) + "</h4>"
         + (isLesson
-          ? "<p class='lesson-meta'>" + sectionCount + " Bites &bull; " + questionCount + " Questions &bull; " + escapeHtml(fmtShort(item.updated_at)) + "</p>"
+          ? "<p class='lesson-meta'>" + sectionCount + " Lessons &bull; " + questionCount + " Questions &bull; " + escapeHtml(fmtShort(item.updated_at)) + "</p>"
           : "<p class='lesson-meta'>Student: " + escapeHtml(item.studentName || item.userEmail || "Unknown") + "</p>"
           + "<p class='lesson-meta'>Lesson: " + escapeHtml(item.lessonTitle || "Unknown Lesson") + "</p>"
           + "<p class='lesson-meta'>Submitted: " + escapeHtml(formatDate(item.submittedAt)) + "</p>")
@@ -289,10 +290,10 @@
         const lessonId = button.getAttribute("data-id") || "";
         if (!lessonId) return;
         const ok = await confirmDialog({
-          title: "Archive lesson?",
-          body: "It will be hidden from Published but kept in the Archive tab. You can restore it anytime.",
-          confirmText: "Archive",
-          danger: false
+title: "Archive lesson?",
+      body: "It will be hidden from Published but kept in the Archive tab. You can restore it anytime.",
+      confirmText: "Archive",
+      danger: true
         });
         if (!ok) return;
         try {
@@ -344,12 +345,13 @@
     var iconTone = String(status).toLowerCase() === "published" ? "green" : "";
     return ""
       + "<article class='lesson-home-item series-group" + (emptyDraft ? " is-empty-draft" : "") + "' data-status='" + escapeHtml(status.toLowerCase()) + "' data-drawer-series='" + escapeHtml(s.id) + "' role='button' tabindex='0' aria-label='Open details for " + escapeHtml(s.title || "Untitled Topic") + "'>"
+      + "<div class='lesson-card-cover' aria-hidden='true'><i class='fa-solid fa-book-open cover-glyph' aria-hidden='true'></i></div>"
       + "<input type='checkbox' class='select-box' data-select-series='" + escapeHtml(s.id) + "' aria-label='Select " + escapeHtml(s.title || "Untitled Topic") + "'>"
-      + "<div class='card-top-row'><span style='display:inline-flex;align-items:center;gap:8px;'><span class='topic-icon " + iconTone + "'><i class='fa-solid fa-book-open' aria-hidden='true'></i></span><span class='status-pill " + statusPillClass(status) + "'>" + escapeHtml(statusPillLabel(status)) + "</span></span>"
+      + "<div class='card-top-row'><span style='display:inline-flex;align-items:center;gap:8px;'><span class='topic-icon " + iconTone + "'><i class='fa-solid fa-book-open' aria-hidden='true'></i></span></span>"
       + "<span class='card-arrow' aria-hidden='true'>→</span></div>"
       + "<div class='lesson-card-main'>"
       + "<h4>" + escapeHtml(s.title || "Untitled Topic") + "</h4>"
-      + "<p class='lesson-meta'>" + bites.length + " Bites &bull; " + totalQ + " Questions &bull; " + escapeHtml(fmtShort(s.updated_at)) + "</p>"
+      + "<p class='lesson-meta'>" + bites.length + " Lessons &bull; " + totalQ + " Questions &bull; " + escapeHtml(fmtShort(s.updated_at)) + "</p>"
       + "</div>"
       + "</article>";
   }
@@ -365,7 +367,7 @@
   }
 
   function tableHeadHTML() {
-    return "<div class='ltable-head' role='row' aria-hidden='true'><span class='c-check'></span><span>Topic Title</span><span>Status</span><span>Structure</span><span>Section</span><span>Modified</span><span></span></div>";
+    return "<div class='ltable-head' role='row' aria-hidden='true'><span class='c-check'></span><span>Topic Title</span><span>Lesson</span><span>Section</span><span>Modified</span><span></span></div>";
   }
 
   function assignSlot(kind, id) {
@@ -382,8 +384,7 @@
     return "<div class='ltable-row' role='row' data-status='" + escapeHtml(status.toLowerCase()) + "' data-drawer-series='" + escapeHtml(s.id) + "' tabindex='0' aria-label='Open details for " + escapeHtml(s.title || "Untitled Topic") + "'>"
       + "<span class='c-check select-box' role='cell'><input type='checkbox' data-select-series='" + escapeHtml(s.id) + "' aria-label='Select " + escapeHtml(s.title || "Untitled Topic") + "'></span>"
       + "<span class='c-title' role='cell'><span class='topic-icon " + iconTone + "'><i class='fa-solid fa-book-open' aria-hidden='true'></i></span><span>" + escapeHtml(s.title || "Untitled Topic") + "</span></span>"
-      + "<span class='c-status' role='cell'><span class='status-pill " + statusPillClass(status) + "'>" + escapeHtml(statusPillLabel(status)) + "</span></span>"
-      + "<span class='c-struct c-meta' role='cell'>" + bites.length + " Bites &bull; " + totalQ + " Qs</span>"
+      + "<span class='c-struct c-meta' role='cell'>" + bites.length + (bites.length === 1 ? " lesson" : " lessons") + "</span>"
       + "<span class='c-sections' role='cell'>" + assignSlot("series", s.id) + "</span>"
       + "<span class='c-modified c-meta' role='cell'>" + escapeHtml(fmtShort(s.updated_at)) + "</span>"
       + "<span class='c-actions' role='cell'><button type='button' class='row-chevron' data-drawer-series='" + escapeHtml(s.id) + "' aria-label='Open details'>›</button></span>"
@@ -397,8 +398,7 @@
     return "<div class='ltable-row' role='row' data-status='" + escapeHtml(status.toLowerCase()) + "' data-drawer-lesson='" + escapeHtml(item.id || "") + "' tabindex='0' aria-label='Open details for " + escapeHtml(item.title || "Untitled Lesson") + "'>"
       + "<span class='c-check select-box' role='cell'><input type='checkbox' data-select-lesson='" + escapeHtml(item.id || "") + "' aria-label='Select " + escapeHtml(item.title || "Untitled Lesson") + "'></span>"
       + "<span class='c-title' role='cell'><span class='topic-icon'><i class='fa-solid fa-code' aria-hidden='true'></i></span><span>" + escapeHtml(item.title || "Untitled Lesson") + "</span></span>"
-      + "<span class='c-status' role='cell'><span class='status-pill " + statusPillClass(status) + "'>" + escapeHtml(statusPillLabel(status)) + "</span></span>"
-      + "<span class='c-struct c-meta' role='cell'>" + content.length + " parts &bull; " + q + " Qs</span>"
+      + "<span class='c-struct c-meta' role='cell'>1 lesson</span>"
       + "<span class='c-sections' role='cell'>" + assignSlot("lesson", item.id) + "</span>"
       + "<span class='c-modified c-meta' role='cell'>" + escapeHtml(fmtShort(item.updated_at)) + "</span>"
       + "<span class='c-actions' role='cell'><button type='button' class='row-chevron' data-drawer-lesson='" + escapeHtml(item.id || "") + "' aria-label='Open details'>›</button></span>"
@@ -425,7 +425,7 @@
       + mainGroups.map(seriesRowHTML).join("")
       + ungrouped.map(lessonRowHTML).join("") + "</div>";
     if (emptyGroups.length) {
-      html += "<details class='empty-drafts'><summary>Empty drafts (" + emptyGroups.length + ") — untitled topics with no bites</summary>"
+      html += "<details class='empty-drafts'><summary>Empty drafts (" + emptyGroups.length + ") — untitled topics with no lessons</summary>"
         + "<div class='ltable' role='table'>" + emptyGroups.map(seriesRowHTML).join("") + "</div></details>";
     }
     container.innerHTML = html;
@@ -459,6 +459,14 @@
       renderCards(temp, ungrouped, "", iconClass);
       while (temp.firstChild) container.appendChild(temp.firstChild);
     }
+    var ghost = document.createElement("button");
+    ghost.type = "button";
+    ghost.className = "lesson-home-item ghost-add-card";
+    ghost.setAttribute("data-create-lesson", "");
+    ghost.setAttribute("aria-label", "Create new topic");
+    ghost.innerHTML = "<i class='fa-solid fa-plus' aria-hidden='true'></i><span>New topic</span>";
+    ghost.addEventListener("click", function () { if (state.selecting) return; createTopicAndGo(); });
+    container.appendChild(ghost);
     bindSeriesActions(container);
     if (typeof window.__alApplyLessonFilter === "function") {
       try { window.__alApplyLessonFilter(); } catch (e) {}
@@ -715,7 +723,7 @@
     var label = restore ? "Restore" : "Archive";
     var proceed = await confirmDialog({
       title: label + " " + state.selected.size + " selected item" + (state.selected.size === 1 ? "" : "s") + "?",
-      body: restore ? "Selected items go back to drafts." : "Topics archive together with their bites. Find them anytime in the Archive tab.",
+      body: restore ? "Selected items go back to drafts." : "Topics archive together with their lessons. Find them anytime in the Archive tab.",
       confirmText: label,
       danger: !restore
     });
@@ -804,7 +812,7 @@
     var n = state.selected.size;
     var go = await confirmDialog({
       title: "Permanently delete " + n + " selected item" + (n === 1 ? "" : "s") + "?",
-      body: "This cannot be undone. Bites with student records will be kept (archived) instead.",
+      body: "This cannot be undone. Lessons with student records will be kept (archived) instead.",
       confirmText: "Delete",
       danger: true
     });
@@ -848,16 +856,16 @@
     var found = groupLessons().groups.filter(function (g) { return String(g.series.id) === String(seriesId); })[0];
     if (!found) return;
     if (!found.bites.length) {
-      setActionFeedback("Add at least one bite-size lesson before publishing this topic.", "error");
+      setActionFeedback("Add at least one lesson before publishing this topic.", "error");
       return;
     }
     var bad = [];
     found.bites.forEach(function (b, i) {
       var issues = biteIssues(b);
-      if (issues.length) bad.push((i + 1) + ". " + (b.title || "Untitled bite") + " (" + issues.join(", ") + ")");
+      if (issues.length) bad.push((i + 1) + ". " + (b.title || "Untitled lesson") + " (" + issues.join(", ") + ")");
     });
     if (bad.length) {
-      setActionFeedback("These bites are not ready: " + bad.join("; "), "error");
+      setActionFeedback("These lessons are not ready: " + bad.join("; "), "error");
       return;
     }
     try {
@@ -921,13 +929,10 @@
       title: document.getElementById("drawerTitle"),
       edit: document.getElementById("drawerEditBtn"),
       publish: document.getElementById("drawerPublishBtn"),
-      copy: document.getElementById("drawerCopyBtn"),
+      quiz: document.getElementById("drawerQuizBtn"),
+      assign: document.getElementById("drawerAssignBtn"),
       archive: document.getElementById("drawerArchiveBtn"),
-      tabOutline: document.getElementById("drawerTabOutline"),
-      tabStudents: document.getElementById("drawerTabStudents"),
-      paneOutline: document.getElementById("drawerPaneOutline"),
       paneStudents: document.getElementById("drawerPaneStudents"),
-      outline: document.getElementById("drawerOutline"),
       rosterSummary: document.getElementById("drawerRosterSummary"),
       roster: document.getElementById("drawerRoster")
     };
@@ -972,16 +977,6 @@
 
   function closeDrawer() { showDrawer(false); }
 
-  function setDrawerTab(which) {
-    var d = drawerEls();
-    var outline = which !== "students";
-    if (d.tabOutline) { d.tabOutline.classList.toggle("is-active", outline); d.tabOutline.setAttribute("aria-selected", outline ? "true" : "false"); }
-    if (d.tabStudents) { d.tabStudents.classList.toggle("is-active", !outline); d.tabStudents.setAttribute("aria-selected", !outline ? "true" : "false"); }
-    if (d.paneOutline) d.paneOutline.classList.toggle("is-active", outline);
-    if (d.paneStudents) d.paneStudents.classList.toggle("is-active", !outline);
-    if (!outline) loadDrawerRoster();
-  }
-
   function renderDrawer() {
     var ctx = drawerContext();
     var d = drawerEls();
@@ -996,39 +991,17 @@
     if (d.archive) d.archive.innerHTML = String(status).toLowerCase() === "archived"
       ? "<i class='fa-solid fa-trash' aria-hidden='true'></i>Delete"
       : "<i class='fa-solid fa-box-archive' aria-hidden='true'></i>Archive";
-    // Outline
-    if (isSeries) {
-      var bites = ctx.bites || [];
-      d.outline.innerHTML = bites.length ? bites.map(function (b, i) {
-        var nq = countQuestions(b);
-        return "<div class='outline-row'><span class='bite-num'>" + (i + 1) + "</span>"
-          + "<span class='bite-main'><strong>" + escapeHtml(b.title || "Untitled bite") + "</strong>"
-          + "<small>" + nq + "/5 questions &bull; " + escapeHtml(statusPillLabel(b.status)) + "</small></span>"
-          + "<a class='mini-btn' style='text-decoration:none;' href='teacherLesson-create.html?lessonId=" + encodeURIComponent(b.id) + "&seriesId=" + encodeURIComponent(ctx.series.id) + "'>Edit</a></div>";
-      }).join("") : "<p class='status-note'>No bite-size lessons yet — open the builder to add some.</p>";
-    } else {
-      var content = Array.isArray(ctx.lesson.lesson_content) ? ctx.lesson.lesson_content : [];
-      var qs = content.filter(function (x) { return x && x.interaction && String(x.interaction.type || "none") !== "none"; });
-      d.outline.innerHTML = (qs.length ? qs.map(function (x, i) {
-        var prompt = (x.interaction && x.interaction.prompt) || x.title || ("Question " + (i + 1));
-        var t = String((x.interaction && x.interaction.type) || "");
-        var kind = t === "mcq" ? "Multiple choice" : (t === "fill_blank" ? "Short answer" : t);
-        return "<div class='outline-row'><span class='bite-num'>" + (i + 1) + "</span>"
-          + "<span class='bite-main'><strong>" + escapeHtml(String(prompt).slice(0, 90)) + "</strong><small>" + escapeHtml(kind) + "</small></span></div>";
-      }).join("") : "<p class='status-note'>No questions in this lesson yet.</p>")
-        + "<div style='margin-top:10px;'><a class='mini-btn accent' style='text-decoration:none;' href='teacherLesson-create.html?lessonId=" + encodeURIComponent(ctx.lesson.id) + (ctx.lesson.series_id ? "&seriesId=" + encodeURIComponent(ctx.lesson.series_id) : "") + "'>Open in studio</a></div>";
-    }
-    // Reset roster pane; loads on tab switch (or now if already there)
+    // Students class list is the only pane — load it right away
     d.rosterSummary.innerHTML = "";
-    d.roster.innerHTML = "<p class='status-note'>Open the Students tab to load the roster.</p>";
-    if (d.tabStudents && d.tabStudents.classList.contains("is-active")) loadDrawerRoster();
+    d.roster.innerHTML = "<p class='status-note'>Loading class list...</p>";
+    loadDrawerRoster();
   }
 
   async function loadDrawerRoster() {
     var d = drawerEls();
     var ctx = drawerContext();
     if (!ctx) return;
-    d.roster.innerHTML = "<p class='status-note'>Loading roster...</p>";
+    d.roster.innerHTML = "<p class='status-note'>Loading class list...</p>";
     d.rosterSummary.innerHTML = "";
     try {
       var sb = window.supabase;
@@ -1078,12 +1051,12 @@
         + rows.map(function (r) {
           return "<tr><td>" + escapeHtml(r.name) + "</td>"
             + "<td><span class='roster-pill " + r.st[0] + "'>" + r.st[1] + "</span></td>"
-            + "<td>" + r.pct + "% &bull; " + r.done + "/" + total + " bites</td>"
+            + "<td>" + r.pct + "% &bull; " + r.done + "/" + total + " lessons</td>"
             + "<td>" + escapeHtml(r.last) + "</td></tr>";
         }).join("") + "</tbody></table>";
     } catch (e) {
       console.error(e);
-      d.roster.innerHTML = "<p class='status-note'>Unable to load roster right now.</p>";
+      d.roster.innerHTML = "<p class='status-note'>Unable to load class list right now.</p>";
     }
   }
 
@@ -1117,6 +1090,30 @@
     }
   }
 
+  // Draft a quiz from the open topic/lesson (same pipeline as the series builder).
+  async function genDrawerQuiz() {
+    var ctx = drawerContext();
+    if (!ctx) return;
+    try {
+      var ids = ctx.kind === "series"
+        ? ctx.bites.map(function (b) { return b.id; })
+        : [ctx.lesson.id];
+      if (!ids.length) { setActionFeedback("Add at least one lesson before generating a quiz.", "error"); return; }
+      var content = [];
+      for (var i = 0; i < ids.length; i++) {
+        var res = await window.supabase.from("lessons").select("lesson_content").eq("id", ids[i]).maybeSingle();
+        if (res.error) throw res.error;
+        if (res.data && Array.isArray(res.data.lesson_content)) content = content.concat(res.data.lesson_content);
+      }
+      var qs = window.AssemblyLabGenerator.lessonToQuizQuestions(content);
+      if (!qs.length) { setActionFeedback("No quiz-able content in this topic yet.", "error"); return; }
+      var title = (ctx.kind === "series" ? (ctx.series.title || "Topic") : (ctx.lesson.title || "Lesson")) + " Quiz";
+      sessionStorage.setItem("al_generated_quiz", JSON.stringify({ title: title, questions: qs }));
+      try { sessionStorage.setItem("al_generated_source", ctx.kind === "series" ? ctx.series.id : ctx.lesson.id); } catch (e) {}
+      window.location.href = "teacherQuiz-create.html?fromSeries=1";
+    } catch (e) { setActionFeedback("Quiz draft failed.", "error"); }
+  }
+
   function bindDrawerChrome() {
     var d = drawerEls();
     if (!d.drawer || d.drawer.dataset.chromeBound) return;
@@ -1127,8 +1124,6 @@
     document.addEventListener("keydown", function (e) {
       if (e.key === "Escape" && d.drawer.classList.contains("is-open")) closeDrawer();
     });
-    if (d.tabOutline) d.tabOutline.addEventListener("click", function () { setDrawerTab("outline"); });
-    if (d.tabStudents) d.tabStudents.addEventListener("click", function () { setDrawerTab("students"); });
     if (d.edit) d.edit.addEventListener("click", function () {
       var ctx = drawerContext();
       if (!ctx) return;
@@ -1136,18 +1131,12 @@
       else window.location.href = "teacherLesson-create.html?lessonId=" + encodeURIComponent(ctx.lesson.id) + (ctx.lesson.series_id ? "&seriesId=" + encodeURIComponent(ctx.lesson.series_id) : "");
     });
     if (d.publish) d.publish.addEventListener("click", toggleDrawerStatus);
-    if (d.copy) d.copy.addEventListener("click", function () {
+    if (d.quiz) d.quiz.addEventListener("click", function () { genDrawerQuiz(); });
+    if (d.assign) d.assign.addEventListener("click", function () {
       var ctx = drawerContext();
       if (!ctx) return;
-      var codes = ctx.kind === "series"
-        ? ctx.bites.map(function (b) { return String(b.share_code || "").trim(); }).filter(Boolean)
-        : [String(ctx.lesson.share_code || "").trim()].filter(Boolean);
-      if (!codes.length) { setActionFeedback("No classroom code yet — publish first.", "error"); return; }
-      copyTextWithFallback(codes.join("\n")).then(function () {
-        setActionFeedback("Code copied.", "success");
-      }).catch(function () {
-        setActionFeedback("Unable to copy code automatically.", "error");
-      });
+      if (ctx.kind === "series") window.location.href = "professor-sections.html?seriesId=" + encodeURIComponent(ctx.series.id);
+      else window.location.href = "professor-sections.html?lessonId=" + encodeURIComponent(ctx.lesson.id);
     });
     if (d.archive) d.archive.addEventListener("click", async function () {
       var ctx = drawerContext();
@@ -1155,15 +1144,15 @@
       var alreadyArchived = (ctx.kind === "series" ? String(ctx.series.status || "") : String(ctx.lesson.status || "")).toLowerCase() === "archived";
       if (alreadyArchived) {
         if (!await confirmDialog({
-          title: "Permanently delete this " + (ctx.kind === "series" ? "topic and all its bites" : "lesson") + "?",
-          body: "This cannot be undone. Bites with student records will be kept (archived) instead.",
+          title: "Permanently delete this " + (ctx.kind === "series" ? "topic and all its lessons" : "lesson") + "?",
+          body: "This cannot be undone. Lessons with student records will be kept (archived) instead.",
           confirmText: "Delete",
           danger: true
         })) return;
         try {
           if (ctx.kind === "series") {
             var r = await deleteSeriesEverywhere(ctx.series.id, ctx.bites.map(function (b) { return b.id; }));
-            setActionFeedback(r.kept ? ("Deleted topic. Kept " + r.kept + " bite(s) with student records (archived).") : "Topic deleted.", "success");
+            setActionFeedback(r.kept ? ("Deleted topic. Kept " + r.kept + " lesson(s) with student records (archived).") : "Topic deleted.", "success");
           } else {
             try { await tryDeleteLesson(ctx.lesson.id); setActionFeedback("Lesson deleted.", "success"); }
             catch (e) {
@@ -1180,10 +1169,10 @@
         return;
       }
       if (!await confirmDialog({
-        title: "Archive this " + (ctx.kind === "series" ? "topic and all its bites" : "lesson") + "?",
+        title: "Archive this " + (ctx.kind === "series" ? "topic and all its lessons" : "lesson") + "?",
         body: "Find it anytime in the Archive tab. You can restore it from there.",
         confirmText: "Archive",
-        danger: false
+        danger: true
       })) return;
       try {
         if (ctx.kind === "series") {
@@ -1324,7 +1313,7 @@
     setTabCount("tabCountDraft", draftCount);
     setTabCount("tabCountArchived", archCount);
 
-    renderTopicTab(elements.draftLessonList, draftGroups, ungroupedDrafts, "No draft topics yet. Bite-size lessons live inside their topic.", "fa-regular fa-file-edit");
+    renderTopicTab(elements.draftLessonList, draftGroups, ungroupedDrafts, "No draft topics yet. Lessons live inside their topic.", "fa-regular fa-file-edit");
     renderTopicTab(elements.publishedLessonList, pubGroups, ungroupedPub, "No lessons yet. Publish a topic to see it here.", "fa-solid fa-rocket");
     renderTopicTab(elements.archivedLessonList, archGroups, ungroupedArch, "Nothing archived. Archived topics rest here.", "fa-solid fa-box-archive");
 
