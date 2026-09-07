@@ -247,7 +247,7 @@ function redirectUser(role, approved) {
         return;
     }
 
-window.location.href = "landingPage.html";
+window.location.href = "/";
 }
 
 /* ========================= */
@@ -268,7 +268,7 @@ function toggleLoginPassword() {
 async function logoutUser() {
     try {
         if (!window.AssemblyLabAuth) throw new Error("Authentication is unavailable.");
-        await window.AssemblyLabAuth.signOut({ redirectTo: "landingPage.html" });
+        await window.AssemblyLabAuth.signOut({ redirectTo: "/" });
     } catch (err) {
         console.error("Logout error:", err);
         alert("Logout failed. Your session is still active. Please try again.");

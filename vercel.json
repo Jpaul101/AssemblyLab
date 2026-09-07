@@ -6,17 +6,5 @@
       "source": "/run",
       "destination": "/api/run"
     }
-  ],
-  "redirects": [
-    {
-      "source": "/",
-      "destination": "/landingPage.html",
-      "permanent": false
-    },
-    {
-      "source": "/index.html",
-      "destination": "/landingPage.html",
-      "permanent": false
-    }
   ]
 }

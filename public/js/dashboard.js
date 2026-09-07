@@ -500,7 +500,7 @@ function logoutUser() {
     async function () {
       try {
         if (!window.AssemblyLabAuth) throw new Error("Authentication is unavailable.");
-        await window.AssemblyLabAuth.signOut({ redirectTo: "landingPage.html" });
+        await window.AssemblyLabAuth.signOut({ redirectTo: "/" });
       } catch (error) {
         console.error("Logout error:", error);
         alert("Logout failed. Your session is still active. Please try again.");

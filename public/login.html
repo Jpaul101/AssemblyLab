@@ -60,6 +60,10 @@ body{
 .sub{margin:7px 0 21px;color:#64748b;font-size:13px;}
 .reset-success{display:none;margin:-7px 0 16px;padding:10px 12px;border:1px solid #bbf7d0;border-radius:10px;background:#f0fdf4;color:#166534;font-size:12px;line-height:1.45;}
 .reset-success.show{display:block;}
+.auth-notice{display:none;margin:-7px 0 16px;padding:10px 12px;border:1px solid #fcd34d;border-radius:10px;background:#fffbeb;color:#92400e;font-size:12px;line-height:1.5;}
+.auth-notice.show{display:block;}
+.auth-notice a{color:#1d4ed8;font-weight:600;}
+.auth-notice a:focus-visible{outline:3px solid #bfdbfe;outline-offset:2px;border-radius:4px;}
 .input-group{position:relative;margin-bottom:14px;}
 .field-label{display:block;margin-bottom:6px;color:#334155;font-size:12px;font-weight:600;}
 .input-group input{
@@ -158,6 +162,8 @@ body.dark-mode .toggle-eye:hover{background:rgba(255,255,255,0.06);color:#93c5fd
 body.dark-mode .extra a{color:#93c5fd;}
 body.dark-mode .access-note{color:#6b7280;}
 body.dark-mode .reset-success{background:rgba(34,197,94,0.12);border-color:rgba(34,197,94,0.35);color:#86efac;}
+body.dark-mode .auth-notice{background:rgba(217,119,6,0.12);border-color:rgba(217,119,6,0.4);color:#fcd34d;}
+body.dark-mode .auth-notice a{color:#93c5fd;}
 /* The logo mark is dark navy — same light chip as the landing footer. */
 body.dark-mode .brand img{background:rgba(255,255,255,0.92);}
 
@@ -216,7 +222,7 @@ body.dark-mode .brand img{background:rgba(255,255,255,0.92);}
 </button>
 <main class="content">
   <section class="container" aria-labelledby="loginTitle">
-    <a class="back-btn" href="landingPage.html" aria-label="Back to home">&larr;</a>
+    <a class="back-btn" href="/" aria-label="Back to home">&larr;</a>
 
     <div class="login-card">
       <div class="brand">
@@ -226,6 +232,7 @@ body.dark-mode .brand img{background:rgba(255,255,255,0.92);}
 
       <h2 id="loginTitle">Welcome back</h2>
       <p class="sub">Sign in to your academic dashboard.</p>
+      <p id="authReason" class="auth-notice" role="alert" hidden></p>
       <p id="resetSuccess" class="reset-success" role="status">Your password was updated. You can now sign in with your new password.</p>
 
       <div class="input-group">
@@ -300,6 +307,27 @@ body.dark-mode .brand img{background:rgba(255,255,255,0.92);}
         document.body.classList.toggle('dark-mode', e.newValue === 'dark');
       }
     });
+  })();
+</script>
+<script>
+  /* Quiz-routing reasons (?reason=signin-required | no-profile): explain what
+     happened and how to recover. Institutional voice — no public sign-up. */
+  (function () {
+    try {
+      var params = new URLSearchParams(window.location.search);
+      var reason = params.get('reason');
+      if (!reason) return;
+      var el = document.getElementById('authReason');
+      if (!el) return;
+      var messages = {
+        'no-profile': 'We couldn\u2019t confirm your class enrollment. Sign in again \u2014 if it keeps happening, <a href="register.html#access">show this access guide to your instructor</a> so they can confirm your roster entry.',
+        'signin-required': 'Sign in to open quizzes. Your sign-in details come from your instructor \u2014 you can still <a href="emulator.html">try the emulator without an account</a>.'
+      };
+      if (!messages[reason]) return;
+      el.innerHTML = messages[reason];
+      el.hidden = false;
+      el.classList.add('show');
+    } catch (e) {}
   })();
 </script>
 </body>

@@ -81,7 +81,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const normalizedRole = String(profile.role || '').trim().toLowerCase();
   if (normalizedRole !== 'admin') {
     showToast('Access denied. Admins only.', 'error');
-    setTimeout(() => { window.location.href = 'landingPage.html'; }, 1500);
+    setTimeout(() => { window.location.href = '/'; }, 1500);
     return;
   }
 
@@ -2102,7 +2102,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       async () => {
         try {
           if (!window.AssemblyLabAuth) throw new Error('Authentication is unavailable.');
-          await window.AssemblyLabAuth.signOut({ redirectTo: 'landingPage.html' });
+          await window.AssemblyLabAuth.signOut({ redirectTo: '/' });
         } catch (err) {
           console.error('Sign out error:', err);
           showToast('Sign out failed. Your session is still active.', 'error');

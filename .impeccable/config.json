@@ -1,0 +1,47 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "public/index.html"
+        ],
+        "createdAt": "2026-09-06T12:28:03.366Z",
+        "reason": "DESIGN.md One Glow Rule: hero demo Machine glow is the single intentional glow"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "public/index.html"
+        ],
+        "createdAt": "2026-09-06T12:28:07.745Z",
+        "reason": "Agent: hero/how/cta carry 64-110px shell padding in landingpage.css, detector shell-padding false positive"
+      },
+      {
+        "rule": "codex-grid-background",
+        "value": "*",
+        "files": [
+          "public/index.html"
+        ],
+        "createdAt": "2026-09-06T12:28:13.562Z",
+        "reason": "DESIGN.md: hero grid masked radially at 0.015 opacity and hidden below 768px, documented intentional texture"
+      },
+      {
+        "rule": "design-system-color",
+        "value": "rgba(0, 0, 0, 0.55)",
+        "createdAt": "2026-09-06T12:28:19.224Z",
+        "reason": "Agent: standard mobile nav scrim behind drawer, not a palette color"
+      },
+      {
+        "rule": "overused-font",
+        "value": "plus jakarta sans",
+        "createdAt": "2026-09-06T12:28:28.933Z",
+        "reason": "DESIGN.md pinned brand face: Plus Jakarta Sans explains, JetBrains Mono proves"
+      }
+    ]
+  }
+}

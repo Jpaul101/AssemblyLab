@@ -49,7 +49,7 @@
 
     // Allow teacher_pending, professor, and teacher roles (belong on this page)
     if (role !== 'teacher' && role !== 'professor' && role !== 'teacher_pending') {
-      window.location.href = 'landingPage.html';
+      window.location.href = '/';
       return;
     }
 
@@ -144,7 +144,7 @@
       elements.signOutBtn.disabled = true;
       try {
         if (!window.AssemblyLabAuth) throw new Error('Authentication is unavailable.');
-        await window.AssemblyLabAuth.signOut({ redirectTo: 'landingPage.html' });
+        await window.AssemblyLabAuth.signOut({ redirectTo: '/' });
       } catch (error) {
         console.error('Sign out error:', error);
         setPendingMessage('Sign out failed. Your session is still active. Please try again.');

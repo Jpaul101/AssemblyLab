@@ -1,4 +1,4 @@
-    (function () {
+﻿    (function () {
   const elements = {
     createQuizBtn: document.getElementById("createQuizBtn"),
     createSampleQuizBtn: document.getElementById("createSampleQuizBtn"),
@@ -20,7 +20,20 @@
     manualReviewBody: document.getElementById("manualReviewBody"),
     manualReviewFeedback: document.getElementById("manualReviewFeedback"),
     manualReviewSaveBtn: document.getElementById("manualReviewSaveBtn"),
-    manualReviewCloseBtn: document.getElementById("manualReviewCloseBtn")
+    manualReviewCloseBtn: document.getElementById("manualReviewCloseBtn"),
+    rosterQuizSelect: document.getElementById("rosterQuizSelect"),
+    rosterRefreshBtn: document.getElementById("rosterRefreshBtn"),
+    rosterBody: document.getElementById("rosterBody"),
+    rosterEmpty: document.getElementById("rosterEmpty"),
+    rosterFeedback: document.getElementById("rosterFeedback"),
+    retakeModal: document.getElementById("retakeModal"),
+    retakeModalMeta: document.getElementById("retakeModalMeta"),
+    retakeModalDesc: document.getElementById("retakeModalDesc"),
+    retakeNoteInput: document.getElementById("retakeNoteInput"),
+    retakeModalFeedback: document.getElementById("retakeModalFeedback"),
+    retakeModalCloseBtn: document.getElementById("retakeModalCloseBtn"),
+    retakeModalCancelBtn: document.getElementById("retakeModalCancelBtn"),
+    retakeModalConfirmBtn: document.getElementById("retakeModalConfirmBtn")
   };
 
   const state = {
@@ -28,7 +41,10 @@
     quizzes: [],
     assignments: [],
     pendingReviews: [],
-    activeManualAttempt: null
+    activeManualAttempt: null,
+    rosterQuizId: "",
+    rosterToken: 0,
+    retakeTarget: null
   };
 
   state.sampleReady = null;
@@ -174,6 +190,247 @@
         + "</div>"
         + "</article>";
     }).join("");
+  }
+
+  // ── Live sessions roster + retake grants ───────────────────────────
+  function rosterSetFeedback(message, tone) {
+    if (!elements.rosterFeedback) return;
+    elements.rosterFeedback.textContent = message || "";
+    elements.rosterFeedback.style.color = tone === "error" ? "#b91c1c" : "#166534";
+  }
+
+  function rosterFmtDuration(ms) {
+    if (ms == null || !isFinite(ms) || ms < 0) return "—";
+    var totalSec = Math.floor(ms / 1000);
+    if (totalSec < 60) return totalSec + "s";
+    var mins = Math.floor(totalSec / 60);
+    if (mins < 60) return mins + "m";
+    return Math.floor(mins / 60) + "h " + (mins % 60) + "m";
+  }
+
+  function rosterStatusFor(row, durationMs, nowMs) {
+    var st = String(row.status || "").toLowerCase();
+    if (st === "submitted") return { key: "completed", label: "Completed" };
+    if (st === "pending_review") return { key: "review", label: "Pending review" };
+    if (st === "auto_submitted") return { key: "timeout", label: "Timed out" };
+    if (st === "in_progress") {
+      if (row.startedMs && durationMs > 0 && nowMs - row.startedMs >= durationMs) {
+        return { key: "timeout", label: "Unfinished (timed out)" };
+      }
+      return { key: "progress", label: "In progress" };
+    }
+    if (row.finishedMs) return { key: "completed", label: "Completed" };
+    return { key: "review", label: "Submitted" };
+  }
+
+  function rosterScoreLabel(row) {
+    if (typeof row.percent === "number" && row.percent != null) return row.percent + "%";
+    var auto = Number(row.autoGradablePoints || 0);
+    if (auto > 0) return Number(row.earnedPoints || 0) + "/" + auto;
+    return "—";
+  }
+
+  function populateRosterSelect() {
+    if (!elements.rosterQuizSelect) return;
+    var prev = state.rosterQuizId || elements.rosterQuizSelect.value || "";
+    var quizzes = state.quizzes || [];
+    elements.rosterQuizSelect.innerHTML = quizzes.map(function (q) {
+      return "<option value='" + escapeHtml(q.id) + "'>" + escapeHtml(q.title || "Untitled Quiz") + "</option>";
+    }).join("");
+    var keep = quizzes.some(function (q) { return String(q.id) === String(prev); }) ? prev : "";
+    if (!keep && quizzes.length) {
+      var ongoing = quizzes.filter(function (q) { return String(q.status || "").toLowerCase() === "published"; });
+      keep = String((ongoing[0] || quizzes[0]).id || "");
+    }
+    state.rosterQuizId = keep;
+    elements.rosterQuizSelect.value = keep;
+  }
+
+  async function loadRoster() {
+    if (!elements.rosterBody) return;
+    var quizId = state.rosterQuizId || (elements.rosterQuizSelect && elements.rosterQuizSelect.value) || "";
+    state.rosterQuizId = quizId;
+    if (!quizId) {
+      elements.rosterBody.innerHTML = "";
+      if (elements.rosterEmpty) elements.rosterEmpty.classList.remove("hidden");
+      return;
+    }
+    var token = ++state.rosterToken;
+    rosterSetFeedback("Loading roster…", "");
+    try {
+      var quiz = (state.quizzes || []).filter(function (q) { return String(q.id) === String(quizId); })[0] || {};
+      var durationMs = Math.max(60000, Math.floor((Number(quiz.durationMinutes) || 60) * 60000));
+
+      var camel = await window.supabase.from("quiz_attempts").select("*").eq("quizId", quizId).limit(200);
+      var snake = await window.supabase.from("quiz_attempts").select("*").eq("quiz_id", quizId).limit(200);
+      if (camel.error) throw camel.error;
+      if (snake.error) throw snake.error;
+      var seen = {};
+      var rows = (camel.data || []).concat(snake.data || []).filter(function (row) {
+        if (!row || !row.id || seen[row.id]) return false;
+        seen[row.id] = true;
+        return true;
+      }).map(function (row) {
+        var started = getTimeMs(row.started_at != null ? row.started_at : row.startedAt);
+        var finished = getTimeMs(row.finished_at != null ? row.finished_at : row.submittedAt);
+        var uid = String(row.user_id != null ? row.user_id : (row.userId || row.userEmail || ""));
+        return {
+          attemptId: String(row.id || ""),
+          userKey: uid,
+          studentName: String(row.studentName || row.userEmail || "Unknown student"),
+          status: String(row.status || "").trim().toLowerCase(),
+          startedMs: started != null ? started : 0,
+          finishedMs: finished != null ? finished : 0,
+          durationSeconds: Number(row.durationSeconds || 0) || 0,
+          earnedPoints: row.earnedPoints,
+          autoGradablePoints: row.autoGradablePoints,
+          percent: (typeof row.percent === "number") ? row.percent : null
+        };
+      });
+
+      var grantsByUser = {};
+      try {
+        var gres = await window.supabase.from("quiz_retakes").select("*").eq("quiz_id", quizId).limit(200);
+        if (gres.error) throw gres.error;
+        (gres.data || []).forEach(function (g) {
+          var key = String(g.user_id || "");
+          if (!key) return;
+          var t = new Date(g.granted_at).getTime();
+          if (isNaN(t)) return;
+          if (!grantsByUser[key]) grantsByUser[key] = [];
+          grantsByUser[key].push({ at: t, by: String(g.granted_by_email || ""), note: String(g.note || "") });
+        });
+      } catch (grantError) {
+        console.warn("Retake grants unavailable (apply migration 019):", grantError);
+      }
+
+      if (token !== state.rosterToken) return; // stale selection changed mid-flight
+      renderRoster(rows, grantsByUser, durationMs);
+      rosterSetFeedback("", "");
+    } catch (error) {
+      console.error("Unable to load roster:", error);
+      if (token !== state.rosterToken) return;
+      elements.rosterBody.innerHTML = "";
+      if (elements.rosterEmpty) elements.rosterEmpty.classList.remove("hidden");
+      rosterSetFeedback("Unable to load roster right now.", "error");
+    }
+  }
+
+  function renderRoster(rows, grantsByUser, durationMs) {
+    if (!elements.rosterBody) return;
+    var nowMs = Date.now();
+    var byUser = {};
+    rows.forEach(function (row) {
+      var key = row.userKey || row.attemptId;
+      if (!byUser[key] || (row.startedMs || 0) > (byUser[key].startedMs || 0)) {
+        byUser[key] = row;
+      }
+    });
+    var latest = Object.keys(byUser).map(function (key) { return byUser[key]; });
+    latest.sort(function (a, b) { return (b.startedMs || 0) - (a.startedMs || 0); });
+
+    if (elements.rosterEmpty) {
+      elements.rosterEmpty.classList.toggle("hidden", latest.length > 0);
+    }
+    if (!latest.length) {
+      elements.rosterBody.innerHTML = "";
+      return;
+    }
+
+    elements.rosterBody.innerHTML = latest.map(function (row) {
+      var info = rosterStatusFor(row, durationMs, nowMs);
+      var spentMs = row.finishedMs && row.startedMs
+        ? (row.finishedMs - row.startedMs)
+        : (row.durationSeconds > 0 ? row.durationSeconds * 1000 : (row.startedMs ? nowMs - row.startedMs : null));
+      var spent = rosterFmtDuration(spentMs) + (info.key === "progress" ? " (ongoing)" : "");
+      var grants = grantsByUser[row.userKey] || [];
+      var freshGrant = grants.some(function (g) { return g.at > (row.startedMs || 0); });
+      var blocked = (info.key === "timeout") && !freshGrant;
+      return ""
+        + "<tr>"
+        + "<td>" + escapeHtml(row.studentName) + "</td>"
+        + "<td>" + escapeHtml(rosterScoreLabel(row)) + "</td>"
+        + "<td><span class='roster-status " + escapeHtml(info.key) + "'>" + escapeHtml(info.label) + "</span></td>"
+        + "<td>" + escapeHtml(spent) + "</td>"
+        + "<td>" + grants.length + (blocked ? " (needs new)" : "") + "</td>"
+        + "<td><button class='ghost-btn retake-btn' type='button' data-uid='" + escapeHtml(row.userKey) + "' data-name='" + escapeHtml(row.studentName) + "'>Grant Retake</button></td>"
+        + "</tr>";
+    }).join("");
+  }
+
+  function closeRetakeModal() {
+    state.retakeTarget = null;
+    if (elements.retakeModal) elements.retakeModal.classList.remove("show");
+    if (elements.retakeModalFeedback) elements.retakeModalFeedback.textContent = "";
+  }
+
+  function openRetakeModal(uid, name) {
+    if (!elements.retakeModal) return;
+    state.retakeTarget = { uid: uid, name: name };
+    var quiz = (state.quizzes || []).filter(function (q) { return String(q.id) === String(state.rosterQuizId); })[0] || {};
+    if (elements.retakeModalMeta) {
+      elements.retakeModalMeta.textContent = name + " • " + (quiz.title || "Quiz");
+    }
+    if (elements.retakeModalDesc) {
+      elements.retakeModalDesc.textContent = "This grants " + name + " one more run, effective immediately. It only unlocks a new start if their latest attempt timed out.";
+    }
+    if (elements.retakeNoteInput) elements.retakeNoteInput.value = "";
+    if (elements.retakeModalFeedback) elements.retakeModalFeedback.textContent = "";
+    if (elements.retakeModalConfirmBtn) {
+      elements.retakeModalConfirmBtn.disabled = false;
+      elements.retakeModalConfirmBtn.innerHTML = "<i class='fa-solid fa-rotate-right' aria-hidden='true'></i> Grant Retake";
+    }
+    elements.retakeModal.classList.add("show");
+  }
+
+  async function confirmRetake() {
+    if (!state.retakeTarget || !state.rosterQuizId) return;
+    var feedback = elements.retakeModalFeedback;
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(state.retakeTarget.uid || ""))) {
+      if (feedback) {
+        feedback.textContent = "Cannot grant a retake: this row has no linked student account.";
+        feedback.style.color = "#b91c1c";
+      }
+      return;
+    }
+    var confirmBtn = elements.retakeModalConfirmBtn;
+    if (confirmBtn) {
+      confirmBtn.disabled = true;
+      confirmBtn.textContent = "Granting…";
+    }
+    if (feedback) {
+      feedback.textContent = "Granting retake…";
+      feedback.style.color = "#0f766e";
+    }
+    try {
+      var payload = {
+        quiz_id: state.rosterQuizId,
+        user_id: state.retakeTarget.uid,
+        granted_by: state.user.uid,
+        granted_by_email: state.user.email || "",
+        note: elements.retakeNoteInput ? String(elements.retakeNoteInput.value || "").slice(0, 140) : ""
+      };
+      var res = await window.supabase.from("quiz_retakes").insert(payload);
+      if (res.error) throw res.error;
+      closeRetakeModal();
+      await loadRoster();
+      rosterSetFeedback("Retake granted to " + state.retakeTarget.name + ".", "");
+      state.retakeTarget = null;
+    } catch (error) {
+      console.error("Unable to grant retake:", error);
+      var msg = String((error && (error.message || error.code)) || "");
+      if (feedback) {
+        feedback.textContent = (/42P01|does not exist|relation|schema cache/i.test(msg))
+          ? "Retake table not found. Ask an admin to apply migration 019_quiz_live_sessions.sql, then try again."
+          : "Unable to grant retake right now.";
+        feedback.style.color = "#b91c1c";
+      }
+    } finally {
+      if (elements.retakeModalConfirmBtn) {
+        elements.retakeModalConfirmBtn.disabled = false;
+        elements.retakeModalConfirmBtn.innerHTML = "<i class='fa-solid fa-rotate-right' aria-hidden='true'></i> Grant Retake";
+      }
+    }
   }
 
   function closeManualReviewModal() {
@@ -512,6 +769,7 @@
         title: data.title || "Untitled Quiz",
         type: data.type || "General",
         status: data.status || "draft",
+        durationMinutes: Math.max(1, Number(data.durationMinutes || data.duration_minutes || 60) || 60),
         questionCount: Array.isArray(data.questions) ? data.questions.length : 0,
         shareCode: String(data.share_code || data.shareCode || "").trim().toUpperCase(),
         dueAtMs: getTimeMs(data.dueAt || data.publishDueAt || data.deadline || null),
@@ -533,6 +791,8 @@
     renderCards(elements.closedList, groups.closed, "No deadline-completed quizzes yet.");
     renderCards(elements.allQuizList, groups.all, "No quizzes created yet.");
     renderPendingReviews();
+    populateRosterSelect();
+    loadRoster();
   }
 
   function attachEvents() {
@@ -563,6 +823,44 @@
     }
     if (elements.manualReviewSaveBtn) {
       elements.manualReviewSaveBtn.addEventListener("click", saveManualReview);
+    }
+
+    if (elements.rosterQuizSelect) {
+      elements.rosterQuizSelect.addEventListener("change", function () {
+        state.rosterQuizId = elements.rosterQuizSelect.value || "";
+        loadRoster();
+      });
+    }
+    if (elements.rosterRefreshBtn) {
+      elements.rosterRefreshBtn.addEventListener("click", function () { loadRoster(); });
+    }
+    if (elements.rosterBody) {
+      elements.rosterBody.addEventListener("click", function (event) {
+        var button = event.target.closest ? event.target.closest(".retake-btn") : null;
+        if (!button) return;
+        openRetakeModal(button.getAttribute("data-uid") || "", button.getAttribute("data-name") || "Student");
+      });
+    }
+    if (elements.retakeModalCloseBtn) {
+      elements.retakeModalCloseBtn.addEventListener("click", closeRetakeModal);
+    }
+    if (elements.retakeModalCancelBtn) {
+      elements.retakeModalCancelBtn.addEventListener("click", closeRetakeModal);
+    }
+    if (elements.retakeModal) {
+      elements.retakeModal.addEventListener("click", function (event) {
+        if (event.target === elements.retakeModal) {
+          closeRetakeModal();
+        }
+      });
+    }
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && elements.retakeModal && elements.retakeModal.classList.contains("show")) {
+        closeRetakeModal();
+      }
+    });
+    if (elements.retakeModalConfirmBtn) {
+      elements.retakeModalConfirmBtn.addEventListener("click", confirmRetake);
     }
   }
 
@@ -599,7 +897,7 @@
 
     var role = String(userData.role || "student").toLowerCase();
 if (role !== "teacher" && role !== "professor") {
-      window.location.href = role === "student" ? "student-dashboard.html" : "landingPage.html";
+      window.location.href = role === "student" ? "student-dashboard.html" : "/";
       return;
     }
 

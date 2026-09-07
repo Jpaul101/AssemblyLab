@@ -1,4 +1,4 @@
-(function () {
+﻿(function () {
   const state = {
     user: null,
     userData: null,
@@ -93,10 +93,11 @@
       style.textContent = ""
         + ".lesson-join-loading-overlay { position: fixed; inset: 0; z-index: 11800; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(15, 23, 42, 0.45); }"
         + ".lesson-join-loading-overlay.hidden { display: none !important; }"
-        + ".lesson-join-loading-card { min-width: 240px; max-width: 92vw; border-radius: 14px; border: 1px solid #cbd5e1; background: #ffffff; color: #0f172a; box-shadow: 0 18px 40px rgba(15, 23, 42, 0.22); padding: 14px 16px; display: flex; align-items: center; gap: 10px; }"
-        + ".lesson-join-loading-spinner { width: 18px; height: 18px; border-radius: 999px; border: 2px solid #cbd5e1; border-top-color: #2563eb; animation: lesson-join-spin 0.8s linear infinite; flex: 0 0 auto; }"
-        + ".lesson-join-loading-text { font-size: 13px; font-weight: 700; color: #334155; }"
-        + "@keyframes lesson-join-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }";
+        + ".lesson-join-loading-card { min-width: 240px; max-width: 92vw; border-radius: 14px; border: 1px solid var(--border, #cbd5e1); background: var(--surface, #ffffff); color: var(--ink, #0f172a); box-shadow: 0 18px 40px rgba(15, 23, 42, 0.22); padding: 14px 16px; display: flex; align-items: center; gap: 10px; }"
+        + ".lesson-join-loading-spinner { width: 18px; height: 18px; border-radius: 999px; border: 2px solid var(--border, #cbd5e1); border-top-color: var(--accent, #2563eb); animation: lesson-join-spin 0.8s linear infinite; flex: 0 0 auto; }"
+        + ".lesson-join-loading-text { font-size: 13px; font-weight: 700; color: var(--ink, #0f172a); }"
+        + "@keyframes lesson-join-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }"
+        + "@media (prefers-reduced-motion: reduce) { .lesson-join-loading-spinner { animation: none; } }";
       document.head.appendChild(style);
     }
 
@@ -154,13 +155,14 @@
       style.textContent = ""
         + ".lesson-join-error-overlay { position: fixed; inset: 0; z-index: 13000; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(15, 23, 42, 0.56); }"
         + ".lesson-join-error-overlay.hidden { display: none !important; }"
-        + ".lesson-join-error-card { width: min(460px, 100%); border-radius: 16px; border: 1px solid #fecaca; background: #ffffff; box-shadow: 0 20px 45px rgba(15, 23, 42, 0.24); overflow: hidden; }"
-        + ".lesson-join-error-head { display: flex; align-items: center; gap: 10px; padding: 14px 16px; background: #fff1f2; border-bottom: 1px solid #fecdd3; }"
+        + ".lesson-join-error-card { width: min(460px, 100%); border-radius: 16px; border: 1px solid #fecaca; background: var(--surface, #ffffff); color: var(--ink, #0f172a); box-shadow: 0 20px 45px rgba(15, 23, 42, 0.24); overflow: hidden; }"
+        + ".lesson-join-error-head { display: flex; align-items: center; gap: 10px; padding: 14px 16px; background: rgba(225, 29, 72, 0.08); border-bottom: 1px solid #fecdd3; }"
         + ".lesson-join-error-icon { width: 26px; height: 26px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-weight: 900; color: #ffffff; background: #e11d48; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; }"
-        + ".lesson-join-error-title { margin: 0; color: #9f1239; font-size: 15px; font-weight: 800; line-height: 1.2; }"
-        + ".lesson-join-error-body { padding: 14px 16px; color: #334155; font-size: 14px; line-height: 1.45; }"
+        + ".lesson-join-error-title { margin: 0; color: #e11d48; font-size: 15px; font-weight: 800; line-height: 1.2; }"
+        + ".lesson-join-error-body { padding: 14px 16px; color: var(--ink, #0f172a); font-size: 14px; line-height: 1.45; }"
         + ".lesson-join-error-actions { display: flex; justify-content: flex-end; padding: 0 16px 14px; }"
-        + ".lesson-join-error-btn { border: 1px solid #e11d48; background: #e11d48; color: #ffffff; border-radius: 10px; padding: 8px 14px; font-size: 13px; font-weight: 700; cursor: pointer; }";
+        + ".lesson-join-error-btn { border: 1px solid #e11d48; background: #e11d48; color: #ffffff; border-radius: 10px; padding: 12px 18px; min-height: 44px; font-size: 13px; font-weight: 700; cursor: pointer; }"
+        + ".lesson-join-error-btn:focus-visible { outline: 3px solid var(--accent, #2563eb); outline-offset: 2px; }";
       document.head.appendChild(style);
     }
 
@@ -276,11 +278,13 @@
     state.lastSaveToastAt = now;
 
     elements.saveProgressToast.classList.add("is-visible");
+    elements.saveProgressToast.removeAttribute("aria-hidden");
     if (state.saveToastTimer) {
       clearTimeout(state.saveToastTimer);
     }
     state.saveToastTimer = setTimeout(function () {
       elements.saveProgressToast.classList.remove("is-visible");
+      elements.saveProgressToast.setAttribute("aria-hidden", "true");
       state.saveToastTimer = null;
     }, 1400);
   }
@@ -456,40 +460,6 @@
     return null;
   }
 
-  function getNodePoint(index) {
-    const x = index % 2 === 0 ? 74 : 246;
-    const y = 48 + (index * 96);
-    return { x: x, y: y };
-  }
-
-  function buildRouteCanvas(sections, maxUnlockedIndex) {
-    if (!sections.length) return "";
-    const totalHeight = Math.max(120, 72 + (sections.length * 96));
-    const segments = [];
-
-    for (let i = 0; i < sections.length - 1; i += 1) {
-      const from = getNodePoint(i);
-      const to = getNodePoint(i + 1);
-      const midY = (from.y + to.y) / 2;
-      const d = "M " + from.x + " " + from.y
-        + " C " + from.x + " " + midY
-        + " " + to.x + " " + midY
-        + " " + to.x + " " + to.y;
-
-      segments.push("<path class='map-route-base' d='" + d + "'></path>");
-      segments.push("<path class='map-route-progress" + (i < maxUnlockedIndex ? " filled" : "") + "' d='" + d + "'></path>");
-    }
-
-    for (let i = 0; i < sections.length; i += 1) {
-      const solved = isSectionSolved(sections[i]);
-      const point = getNodePoint(i);
-      const dotClass = solved ? "map-dot done" : (i === state.currentSectionIndex ? "map-dot current" : (i <= maxUnlockedIndex ? "map-dot unlocked" : "map-dot"));
-      segments.push("<circle class='" + dotClass + "' cx='" + point.x + "' cy='" + point.y + "'></circle>");
-    }
-
-    return "<svg class='map-canvas' viewBox='0 0 320 " + totalHeight + "' preserveAspectRatio='none'>" + segments.join("") + "</svg>";
-  }
-
   function renderChallenge(section) {
     const interaction = (section && section.interaction) || { type: "none" };
     const type = String(interaction.type || "none");
@@ -541,6 +511,8 @@
           + "<span>" + esc(option) + "</span>"
           + "</label>";
       }).join("");
+      elements.challengeOptions.setAttribute("role", "radiogroup");
+      elements.challengeOptions.setAttribute("aria-label", "Answer choices");
       elements.challengeOptions.classList.remove("hidden");
       return;
     }
@@ -553,7 +525,7 @@
     }
   }
 
-  function renderLessonPath() {
+function renderLessonPath() {
     if (!elements.lessonPathList) return;
     const sections = (state.lesson && state.lesson.sections) || [];
     if (!sections.length) {
@@ -566,68 +538,30 @@
     state.justUnlockedIndex = (previousUnlocked >= 0 && maxUnlockedIndex > previousUnlocked) ? (previousUnlocked + 1) : -1;
     state.lastUnlockedIndex = maxUnlockedIndex;
 
-    const canvas = buildRouteCanvas(sections, maxUnlockedIndex);
     const cards = sections.map(function (section, index) {
       const solved = isSectionSolved(section);
       const isCurrent = index === state.currentSectionIndex;
       const isUnlocked = index <= maxUnlockedIndex;
-      const nodeClass = solved
-        ? "map-node done"
-        : (isCurrent ? "map-node current" : (isUnlocked ? "map-node unlocked" : "map-node locked"));
-      const unlockFx = state.justUnlockedIndex === index ? " unlock-pop" : "";
-      const sideClass = index % 2 === 0 ? "map-left" : "map-right";
-      const milestone = getMilestoneForIndex(index, sections.length);
+      let nodeClass = "map-node ";
+      if (solved) nodeClass += "done";
+      else if (isCurrent) nodeClass += "current";
+      else if (isUnlocked) nodeClass += "unlocked";
+      else nodeClass += "locked";
 
       return ""
-        + "<article class='map-step " + sideClass + "'>"
-        + "<button type='button' class='" + nodeClass + unlockFx + "' data-path-index='" + index + "' " + (isUnlocked ? "" : "disabled") + ">"
+        + "<div class='map-step'>"
+        + "<button type='button' class='" + nodeClass + "' data-path-index='" + index + "' " + (isUnlocked ? "" : "disabled") + ">"
         + "<span class='map-node-index'>" + (index + 1) + "</span>"
         + "<span class='map-node-text'>"
         + "<strong>" + esc(section.title || "Section") + "</strong>"
-        + "<small>Bloom: " + esc(String(section.bloomLevel || "remember").toUpperCase()) + "</small>"
-        + (milestone ? "<span class='map-milestone'><i class='fa-solid " + milestone.icon + "'></i> " + milestone.label + "</span>" : "")
         + "</span>"
-        + "<span class='map-node-state'>" + (solved ? "Solved" : (isCurrent ? "Current" : (isUnlocked ? "Unlocked" : "Locked"))) + "</span>"
         + "</button>"
-        + "</article>";
+        + "</div>";
     }).join("");
 
-    elements.lessonPathList.innerHTML = canvas + cards;
+    elements.lessonPathList.innerHTML = cards;
 
     state.justUnlockedIndex = -1;
-  }
-
-  function spawnUnlockSparkles(index) {
-    const node = elements.lessonPathList.querySelector("button[data-path-index='" + index + "']");
-    if (!node) return;
-
-    const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduceMotion) return;
-
-    const rect = node.getBoundingClientRect();
-    const centerX = rect.left + rect.width / 2;
-    const centerY = rect.top + rect.height / 2;
-    const count = 14;
-    const colors = ["#fde68a", "#f59e0b", "#34d399", "#60a5fa"];
-
-    for (let i = 0; i < count; i += 1) {
-      const sparkle = document.createElement("span");
-      sparkle.className = "unlock-sparkle";
-      sparkle.style.left = centerX + "px";
-      sparkle.style.top = centerY + "px";
-      const angle = (Math.PI * 2 * i) / count;
-      const distance = 16 + Math.random() * 24;
-      const dx = Math.cos(angle) * distance;
-      const dy = Math.sin(angle) * distance - (8 + Math.random() * 10);
-      sparkle.style.setProperty("--dx", dx.toFixed(2) + "px");
-      sparkle.style.setProperty("--dy", dy.toFixed(2) + "px");
-      sparkle.style.background = "radial-gradient(circle, " + colors[i % colors.length] + " 0%, #f59e0b 70%)";
-      sparkle.style.animationDelay = (Math.random() * 0.08).toFixed(2) + "s";
-      document.body.appendChild(sparkle);
-      window.setTimeout(function () {
-        sparkle.remove();
-      }, 820);
-    }
   }
 
   function evaluateChallenge(section) {
@@ -735,10 +669,10 @@
         + "<article class='library-card'>"
         + "<div class='library-top'>"
         + "<h4 class='library-title'>" + esc(title) + "</h4>"
-        + "<button type='button' class='ghost-btn' data-resume-lesson-id='" + String(item.lessonId || "") + "'>" + (completed ? "Review" : "Resume") + "</button>"
+        + "<button type='button' class='ghost-btn' data-resume-lesson-id='" + escapeHtml(String(item.lessonId || "")) + "'>" + (completed ? "Review" : "Resume") + "</button>"
         + "</div>"
         + "<p class='library-meta'>Progress: " + progress + "% • " + (completed ? "Completed" : "In progress") + "</p>"
-        + "<p class='library-meta'>Last opened: " + lastSeen + "</p>"
+        + "<p class='library-meta'>Last opened: " + escapeHtml(lastSeen) + "</p>"
         + "</article>";
     }).join("");
   }
@@ -995,7 +929,7 @@
       elements.currentLessonLabel.textContent = "Now taking: " + String(state.lesson.title || "Lesson");
     }
     elements.lessonTitleSide.textContent = state.lesson.title;
-    elements.lessonMeta.textContent = "Author: " + state.lesson.authorName + " • Bloom: " + String((state.lesson.bloomTaxonomy && state.lesson.bloomTaxonomy.primaryLevel) || "remember").toUpperCase();
+    elements.lessonMeta.textContent = "Author: " + state.lesson.authorName;
 
     const outcomes = Array.isArray(state.lesson.bloomTaxonomy && state.lesson.bloomTaxonomy.outcomes)
       ? state.lesson.bloomTaxonomy.outcomes
@@ -1024,7 +958,7 @@
     const section = sections[state.currentSectionIndex];
 
     elements.sectionTitle.textContent = section.title;
-    elements.sectionBloom.textContent = section.bloomLevel.charAt(0).toUpperCase() + section.bloomLevel.slice(1);
+    if (elements.sectionBloom) elements.sectionBloom.style.display = "none";
     elements.sectionPosition.textContent = "Section " + (state.currentSectionIndex + 1) + " of " + sections.length;
     elements.sectionBody.textContent = section.content;
     updateSessionIndicators(section, sections.length);
@@ -1032,6 +966,8 @@
     const progress = Math.round(((state.currentSectionIndex + 1) / sections.length) * 100);
     elements.lessonProgressFill.style.width = progress + "%";
     elements.lessonProgressText.textContent = progress + "% complete";
+    var progressBar = document.getElementById("lessonProgressBar");
+    if (progressBar) progressBar.setAttribute("aria-valuenow", String(progress));
 
     elements.prevSectionBtn.disabled = state.currentSectionIndex === 0;
     elements.nextSectionBtn.disabled = state.currentSectionIndex >= sections.length - 1;
@@ -1047,6 +983,10 @@
 
     renderChallenge(section);
     renderLessonPath();
+
+    if (elements.sectionTitle && typeof elements.sectionTitle.focus === "function") {
+      try { elements.sectionTitle.focus({ preventScroll: true }); } catch (e) {}
+    }
 
     saveProgress(false).catch(function () {
       // Ignore background save failures.
@@ -1078,7 +1018,7 @@
 
     renderLessonPath();
     if (solved && !wasSolved) {
-      spawnUnlockSparkles(state.currentSectionIndex);
+      // Step unlocked - simple state change only
     }
     await saveProgress(false);
 
@@ -1095,10 +1035,33 @@
     }
     setReflectionFeedback("", "");
     if (elements.lessonCompleteOverlay) {
+      elements.lessonCompleteOverlay._opener = document.activeElement;
       elements.lessonCompleteOverlay.classList.add("is-open");
     }
     if (elements.completeBackToHubBtn) {
       elements.completeBackToHubBtn.focus();
+    }
+  }
+
+  function trapCompleteModalKeys(event) {
+    if (!elements.lessonCompleteOverlay || !elements.lessonCompleteOverlay.classList.contains("is-open")) return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      closeLessonCompleteModal();
+      return;
+    }
+    if (event.key !== "Tab") return;
+    var focusables = elements.lessonCompleteOverlay.querySelectorAll("button, textarea, input, [href]");
+    var list = Array.prototype.filter.call(focusables, function (el) { return !el.disabled; });
+    if (!list.length) return;
+    var first = list[0];
+    var last = list[list.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
     }
   }
 
@@ -1192,10 +1155,20 @@
   function closeLessonCompleteModal() {
     if (elements.lessonCompleteOverlay) {
       elements.lessonCompleteOverlay.classList.remove("is-open");
+      var opener = elements.lessonCompleteOverlay._opener;
+      elements.lessonCompleteOverlay._opener = null;
+      if (opener && typeof opener.focus === "function") {
+        try { opener.focus(); } catch (e) {}
+      }
     }
   }
 
   function returnToLessonHub() {
+    try {
+      const q = new URLSearchParams(window.location.search);
+      const sid = (q.get("seriesId") || "").trim();
+      if (sid) { window.location.href = "series-take.html?seriesId=" + encodeURIComponent(sid); return; }
+    } catch (e) {}
     window.location.href = "studentLesson.html";
   }
 
@@ -1300,16 +1273,31 @@
     if (elements.focusModeBtn) {
       elements.focusModeBtn.textContent = isEnabled ? "Exit Focus" : "Focus Mode";
     }
+    if (isEnabled && elements.sectionTitle && typeof elements.sectionTitle.focus === "function") {
+      try { elements.sectionTitle.focus(); } catch (e) {}
+    }
   }
 
   function toggleShortcutPanel() {
     if (!elements.shortcutPanel) return;
     const open = elements.shortcutPanel.classList.toggle("is-open");
     elements.shortcutPanel.setAttribute("aria-hidden", open ? "false" : "true");
+    if (elements.shortcutHintBtn) {
+      elements.shortcutHintBtn.setAttribute("aria-expanded", open ? "true" : "false");
+    }
+  }
+
+  function shortcutsEnabled() {
+    try {
+      return localStorage.getItem("lessonShortcutsEnabled") !== "0";
+    } catch (e) {
+      return true;
+    }
   }
 
   function handleLessonShortcuts(event) {
     if (!state.lesson) return;
+    if (!shortcutsEnabled()) return;
 
     const tag = (event.target && event.target.tagName) ? event.target.tagName.toLowerCase() : "";
     const isTyping = tag === "input" || tag === "textarea" || tag === "select" || (event.target && event.target.isContentEditable);
@@ -1381,7 +1369,20 @@
     }
     if (elements.shortcutHintBtn) {
       elements.shortcutHintBtn.addEventListener("click", toggleShortcutPanel);
+      elements.shortcutHintBtn.setAttribute("aria-expanded", "false");
     }
+    var shortcutToggle = document.getElementById("shortcutToggle");
+    if (shortcutToggle) {
+      try {
+        shortcutToggle.checked = localStorage.getItem("lessonShortcutsEnabled") !== "0";
+      } catch (e) {}
+      shortcutToggle.addEventListener("change", function () {
+        try {
+          localStorage.setItem("lessonShortcutsEnabled", shortcutToggle.checked ? "1" : "0");
+        } catch (e) {}
+      });
+    }
+    document.addEventListener("keydown", trapCompleteModalKeys);
     if (elements.saveModalFeedbackBtn) {
       elements.saveModalFeedbackBtn.addEventListener("click", saveReflection);
     }
@@ -1465,7 +1466,7 @@
       return;
     }
     if (role !== "student" && role !== "teacher_pending" && !isApprovedTeacher) {
-      window.location.href = "landingPage.html";
+      window.location.href = "/";
       return;
     }
 

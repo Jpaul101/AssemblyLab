@@ -73,7 +73,13 @@
           regex: String(question.regex || "").trim()
         };
       }
-      if (question.type === "code-snippet") normalized.code = String(question.code || "").trim();
+      if (question.type === "code-output") {
+        normalized.code = String(question.code || question.starterCode || "").trim();
+        normalized.starterCode = normalized.code;
+        normalized.testCases = Array.isArray(question.testCases) ? question.testCases : [];
+        normalized.gradingRule = { mode: "testcases", passThreshold: 100 };
+        normalized.correctAnswer = "auto: " + normalized.testCases.length + " cases";
+      } else if (question.type === "code-snippet") normalized.code = String(question.code || "").trim();
       return normalized;
     }).filter(function (question) { return Boolean(question.prompt); });
   }
@@ -254,6 +260,7 @@
       createdByEmail: state.user.email || "",
       createdByName: state.userDisplayName || "",
       questions: normalizeQuestionsForSave(),
+      generated_via: "manual",
       dueAt: dueAt,
       publishDueAt: String(dueEl ? dueEl.value : "").trim(),
       updatedAt: new Date().toISOString(),
@@ -263,6 +270,11 @@
 
     if (!state.editQuizId) {
       payload.createdAt = new Date().toISOString();
+      try {
+        var src = sessionStorage.getItem('al_generated_source');
+        if (src) { payload.source_series_id = src; payload.generated_via = 'reuse'; sessionStorage.removeItem('al_generated_source'); }
+        else if (new URLSearchParams(window.location.search).get('fromLesson')) payload.generated_via = 'reuse';
+      } catch (e) {}
     }
 
     return payload;
@@ -539,7 +551,7 @@
 
     var role = String(userData.role || "student").toLowerCase();
     if (role !== "teacher" && role !== "professor") {
-      window.location.href = role === "student" ? "student-dashboard.html" : "landingPage.html";
+      window.location.href = role === "student" ? "student-dashboard.html" : "/";
       return;
     }
 

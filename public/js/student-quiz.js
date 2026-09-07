@@ -1,4 +1,4 @@
-(function () {
+﻿(function () {
   const state = {
     user: null,
     userData: null,
@@ -413,6 +413,9 @@
 
   function inferQuestionType(rawQuestion) {
     const declaredType = String(rawQuestion.type || rawQuestion.questionType || "").toLowerCase();
+    if (declaredType.includes("code-output") || declaredType.includes("testcase")) {
+      return "code-output";
+    }
     if (declaredType.includes("short") || declaredType.includes("text") || declaredType.includes("essay")) {
       return "short-answer";
     }
@@ -486,7 +489,9 @@
       prompt: String(rawQuestion.prompt || rawQuestion.question || rawQuestion.text || ("Question " + (index + 1))),
       points: Math.max(1, Number(rawQuestion.points || rawQuestion.weight || 1) || 1),
       options: options,
-      code: String(rawQuestion.code || rawQuestion.codeSnippet || rawQuestion.snippet || ""),
+      code: String(rawQuestion.code || rawQuestion.starterCode || rawQuestion.codeSnippet || rawQuestion.snippet || ""),
+      starterCode: String(rawQuestion.starterCode || rawQuestion.code || ""),
+      testCases: Array.isArray(rawQuestion.testCases) ? rawQuestion.testCases : [],
       correctIndex: correctIndex,
       correctValue: correctValue,
       gradingRule: normalizedRule
@@ -599,11 +604,15 @@
     };
   }
 
+  function getDraftKeyFor(uid, quizId) {
+    return "studentQuizDraft_" + uid + "_" + quizId;
+  }
+
   function getStorageKey() {
     if (!state.user || !state.currentQuiz) {
       return "studentQuizDraft";
     }
-    return "studentQuizDraft_" + state.user.uid + "_" + state.currentQuiz.id;
+    return getDraftKeyFor(state.user.uid, state.currentQuiz.id);
   }
 
   function saveDraftToStorage() {
@@ -611,11 +620,17 @@
       return;
     }
 
+    const source = state.currentQuiz.source || {};
     const payload = {
       quizId: state.currentQuiz.id,
       answers: state.answers,
       startedAtMs: state.startedAtMs,
-      currentQuestionIndex: state.currentQuestionIndex || 0
+      currentQuestionIndex: state.currentQuestionIndex || 0,
+      shareCode: source.joinCode || "",
+      quizTitle: state.currentQuiz.title || "",
+      durationMinutes: state.currentQuiz.durationMinutes || 60,
+      sessionRowId: state.sessionRowId || null,
+      savedAtMs: Date.now()
     };
 
     try {
@@ -643,6 +658,9 @@
 
       state.answers = payload.answers || {};
       state.startedAtMs = payload.startedAtMs || Date.now();
+      if (!state.sessionRowId && payload.sessionRowId) {
+        state.sessionRowId = payload.sessionRowId;
+      }
       // restore question index if present and valid
       if (typeof payload.currentQuestionIndex === 'number') {
         var idx = Number(payload.currentQuestionIndex) || 0;
@@ -665,6 +683,362 @@
     } catch (error) {
       console.warn("Unable to clear quiz draft:", error);
     }
+  }
+
+  // ══════════════════════════════════════════════════════════════════
+  // Live exam sessions: start/resume/expire across disconnects.
+  //
+  // Model (insert-only for students, works under stock RLS today):
+  //  * starting a run INSERTs a quiz_attempts row with status
+  //    "in_progress"; submitting INSERTs the final row (unchanged).
+  //  * "Latest row per (user, quiz)" decides state; stale in_progress
+  //    rows are ignored once a newer final row exists.
+  //  * With migration 019 applied, students additionally gain an
+  //    update-own policy (answer heartbeats, lazy auto-finalize) and a
+  //    quiz_retakes table for teacher grants. Every privileged call is
+  //    wrapped so a missing migration only degrades, never breaks.
+  // ══════════════════════════════════════════════════════════════════
+  var heartbeatTimeout = null;
+  var heartbeatInterval = null;
+
+  var SESSION_FINAL = { submitted: 1, pending_review: 1 };
+
+  function normalizeSessionRow(row) {
+    if (!row) return null;
+    var started = getTimeMs(row.started_at != null ? row.started_at : row.startedAt);
+    return {
+      id: String(row.id || ""),
+      status: String(row.status || "").trim().toLowerCase(),
+      startedMs: started != null ? started : 0,
+      finishedMs: getTimeMs(row.finished_at != null ? row.finished_at : row.submittedAt) || 0,
+      quizId: String(row.quiz_id != null ? row.quiz_id : (row.quizId || "")),
+      title: String(row.quizTitle || ""),
+      answers: (row.answers && typeof row.answers === "object") ? row.answers : null
+    };
+  }
+
+  function sessionDurationMs(quiz) {
+    return Math.max(60000, Math.floor((Number(quiz && quiz.durationMinutes) || 60) * 60000));
+  }
+
+  function sessionExpiresAtMs(sessionRow, quiz) {
+    if (!sessionRow || !sessionRow.startedMs) return 0;
+    return sessionRow.startedMs + sessionDurationMs(quiz);
+  }
+
+  function isSessionExpired(sessionRow, quiz) {
+    var exp = sessionExpiresAtMs(sessionRow, quiz);
+    return exp > 0 && Date.now() >= exp;
+  }
+
+  async function fetchUserSessions(quizId) {
+    try {
+      if (!state.user || !window.supabase) return [];
+      var query = window.supabase
+        .from("quiz_attempts")
+        .select("id,status,started_at,finished_at,startedAt,submittedAt,quiz_id,quizId,quizTitle,answers")
+        .limit(60);
+      if (state.user.email) {
+        query = query.or("user_id.eq." + state.user.uid + ",userEmail.eq." + state.user.email);
+      } else {
+        query = query.eq("user_id", state.user.uid);
+      }
+      var res = await query;
+      if (res.error || !res.data) return [];
+      var out = [];
+      res.data.forEach(function (row) {
+        var s = normalizeSessionRow(row);
+        if (!s || !s.id) return;
+        if (quizId && s.quizId !== String(quizId)) return;
+        out.push(s);
+      });
+      out.sort(function (a, b) { return (b.startedMs || 0) - (a.startedMs || 0); });
+      return out;
+    } catch (e) {
+      return [];
+    }
+  }
+
+  async function fetchUserGrants(quizId) {
+    // Returns { grants: [...ms...], unavailable: bool }. Unavailable means the
+    // quiz_retakes table (migration 019) does not exist yet — callers fail open.
+    try {
+      if (!state.user || !window.supabase || !quizId) return { grants: [], unavailable: true };
+      var res = await window.supabase
+        .from("quiz_retakes")
+        .select("granted_at")
+        .eq("quiz_id", quizId)
+        .eq("user_id", state.user.uid)
+        .order("granted_at", { ascending: false })
+        .limit(20);
+      if (res.error) {
+        var msg = String((res.error && (res.error.message || res.error.code)) || "");
+        if (/42P01|does not exist|relation|schema cache/i.test(msg)) {
+          return { grants: [], unavailable: true };
+        }
+        return { grants: [], unavailable: false };
+      }
+      return {
+        grants: (res.data || []).map(function (g) { return new Date(g.granted_at).getTime(); }).filter(function (t) { return !isNaN(t); }),
+        unavailable: false
+      };
+    } catch (e) {
+      return { grants: [], unavailable: true };
+    }
+  }
+
+  async function finalizeSessionRow(sessionRowId) {
+    // Best-effort lazy auto-finalize (needs migration 019 update_own policy).
+    try {
+      if (!sessionRowId || !window.supabase) return false;
+      var res = await window.supabase
+        .from("quiz_attempts")
+        .update({ status: "auto_submitted", finished_at: new Date().toISOString() })
+        .eq("id", sessionRowId);
+      return !res.error;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  async function insertSessionRow(quiz) {
+    try {
+      if (!state.user || !quiz || !window.supabase) return null;
+      var nowIso = new Date().toISOString();
+      var payload = {
+        user_id: state.user.uid,
+        quiz_id: quiz.id,
+        status: "in_progress",
+        started_at: nowIso,
+        answers: {},
+        quizId: quiz.id,
+        quizTitle: quiz.title || "",
+        userEmail: state.user.email || "",
+        studentName: getDisplayName(state.userData || {}, state.user),
+        startedAt: nowIso
+      };
+      var res = await window.supabase.from("quiz_attempts").insert(payload).select("id").maybeSingle();
+      if (res.error || !res.data) return null;
+      return String(res.data.id || "") || null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  async function saveSessionHeartbeat() {
+    heartbeatTimeout = null;
+    try {
+      if (!state.sessionRowId || !state.currentQuiz || state.submitting) return;
+      if (!window.supabase) return;
+      await window.supabase
+        .from("quiz_attempts")
+        .update({ answers: buildAnswerPayload() })
+        .eq("id", state.sessionRowId);
+    } catch (e) {
+      // update_own policy (migration 019) may not exist yet — local draft
+      // autosave above already preserved the answers on this device.
+    }
+  }
+
+  function scheduleSessionHeartbeat() {
+    if (!state.currentQuiz || state.submitting) return;
+    if (heartbeatTimeout) clearTimeout(heartbeatTimeout);
+    heartbeatTimeout = setTimeout(saveSessionHeartbeat, 10000);
+  }
+
+  function startHeartbeatLoop() {
+    stopHeartbeatLoop();
+    heartbeatInterval = setInterval(saveSessionHeartbeat, 45000);
+  }
+
+  function stopHeartbeatLoop() {
+    if (heartbeatTimeout) { clearTimeout(heartbeatTimeout); heartbeatTimeout = null; }
+    if (heartbeatInterval) { clearInterval(heartbeatInterval); heartbeatInterval = null; }
+  }
+
+  // Gate for starting (or resuming) a run. Fail-open: any unexpected error
+  // allows the start so students are never locked out by client bugs.
+  // Returns { allowed, reason, resumeRow }.
+  async function checkStartPermission(quiz) {
+    try {
+      if (!quiz) return { allowed: false, reason: "Quiz not found." };
+      var sessions = await fetchUserSessions(quiz.id);
+      var latest = sessions.length ? sessions[0] : null;
+      if (!latest) return { allowed: true };
+      if (SESSION_FINAL[latest.status]) return { allowed: true };
+      if (latest.status !== "in_progress" && latest.status !== "auto_submitted") {
+        return { allowed: true }; // legacy/unknown rows never block
+      }
+      if (latest.status === "in_progress" && !isSessionExpired(latest, quiz)) {
+        return { allowed: true, resume: true, resumeRow: latest };
+      }
+      // Blocking state: expired in_progress (lazy-finalize it) or auto_submitted.
+      if (latest.status === "in_progress") {
+        await finalizeSessionRow(latest.id);
+      }
+      var grantInfo = await fetchUserGrants(quiz.id);
+      if (grantInfo.unavailable) {
+        console.warn("Retake grants unavailable (apply migration 019 for teacher overrides). Allowing start.");
+        try {
+          if (window.StudentQuiz && typeof window.StudentQuiz.toast === "function") {
+            window.StudentQuiz.toast("Retake controls unavailable — starting anyway.");
+          }
+        } catch (e) {}
+        return { allowed: true };
+      }
+      var startedMs = latest.startedMs || 0;
+      var freshGrant = grantInfo.grants.some(function (g) { return g > startedMs; });
+      if (freshGrant) return { allowed: true };
+      return {
+        allowed: false,
+        reason: "This attempt timed out and was finalized. Ask your teacher to grant a retake."
+      };
+    } catch (e) {
+      console.warn("Start-permission check failed open:", e);
+      return { allowed: true };
+    }
+  }
+
+  // All own in_progress sessions (any quiz) + local drafts, merged newest-first.
+  // Used by the hub resume banner. Durations resolve hub-side via quiz data.
+  async function listActiveSessions() {
+    var out = [];
+    var seenQuiz = {};
+    try {
+      try {
+        for (var i = 0; i < localStorage.length; i++) {
+          var key = null;
+          try { key = localStorage.key(i); } catch (e) { key = null; }
+          if (!key || key.indexOf("studentQuizDraft_") !== 0) continue;
+          var payload = null;
+          try { payload = JSON.parse(localStorage.getItem(key)); } catch (e) { payload = null; }
+          if (!payload || !payload.quizId || !payload.startedAtMs) continue;
+          var qid = String(payload.quizId);
+          seenQuiz[qid] = true;
+          out.push({
+            source: "local",
+            key: key,
+            quizId: qid,
+            title: String(payload.quizTitle || ""),
+            shareCode: String(payload.shareCode || ""),
+            startedAtMs: Number(payload.startedAtMs) || 0,
+            durationMs: Math.max(0, Math.floor((Number(payload.durationMinutes) || 0) * 60000)),
+            sessionRowId: payload.sessionRowId || null,
+            answers: payload.answers || null,
+            questionIndex: (typeof payload.currentQuestionIndex === "number") ? payload.currentQuestionIndex : 0
+          });
+        }
+      } catch (e) {}
+      if (state.user && window.supabase) {
+        var q = window.supabase
+          .from("quiz_attempts")
+          .select("id,quiz_id,quizId,quizTitle,status,started_at,startedAt,answers")
+          .eq("status", "in_progress")
+          .limit(30);
+        q = state.user.email
+          ? q.or("user_id.eq." + state.user.uid + ",userEmail.eq." + state.user.email)
+          : q.eq("user_id", state.user.uid);
+        var res = await q;
+        (res.data || []).forEach(function (row) {
+          var s = normalizeSessionRow(row);
+          if (!s || !s.id || !s.quizId) return;
+          if (seenQuiz[s.quizId]) {
+            for (var k = 0; k < out.length; k++) {
+              if (out[k].quizId === s.quizId && !out[k].sessionRowId) out[k].sessionRowId = s.id;
+            }
+            return;
+          }
+          seenQuiz[s.quizId] = true;
+          out.push({
+            source: "server",
+            key: null,
+            quizId: s.quizId,
+            title: s.title,
+            shareCode: "",
+            startedAtMs: s.startedMs,
+            durationMs: 0,
+            sessionRowId: s.id,
+            answers: s.answers,
+            questionIndex: 0
+          });
+        });
+      }
+    } catch (e) {}
+    out.sort(function (a, b) { return (b.startedAtMs || 0) - (a.startedAtMs || 0); });
+    return out;
+  }
+
+  // ── Intentional-exit confirmation (own modal so it works on any page) ──
+  // Intentionally mirrors #confirmSubmitModal's card so both take-page
+  // dialogs look like one family (and inherit its theme handling).
+  function ensureExitQuizModal() {
+    var modal = document.getElementById("exitQuizModal");
+    if (modal) return modal;
+    modal = document.createElement("div");
+    modal.id = "exitQuizModal";
+    modal.className = "hidden fixed inset-0 flex items-center justify-center";
+    modal.style.zIndex = "1000";
+    modal.innerHTML = ""
+      + "<div class='absolute inset-0 bg-black/40' data-exit-backdrop='1' style='z-index:1000;'></div>"
+      + "<div class='bg-white rounded-xl p-6 max-w-lg w-full mx-4 modal-content' role='dialog' aria-modal='true' aria-labelledby='exitQuizModalTitle' style='z-index:1001; position:relative; background:var(--surface); color:var(--ink);'>"
+      + "<h3 id='exitQuizModalTitle' class='text-lg font-bold text-slate-900 mb-2'>Submit Quiz?</h3>"
+      + "<p id='exitQuizModalMessage' class='confirm-text text-slate-600 mb-4'></p>"
+      + "<div class='flex justify-end gap-3'>"
+      + "<button id='exitQuizKeepBtn' class='confirm-cancel px-4 py-2 rounded bg-slate-100 text-slate-700 font-semibold' type='button'>Keep Taking</button>"
+      + "<button id='exitQuizSubmitBtn' class='confirm-proceed px-4 py-2 rounded bg-rose-600 text-white font-semibold' type='button'>Submit &amp; Exit</button>"
+      + "</div>"
+      + "</div>";
+    document.body.appendChild(modal);
+    modal.addEventListener("click", function (event) {
+      var t = event.target;
+      if (t === modal || (t && t.getAttribute && t.getAttribute("data-exit-backdrop") === "1")) {
+        closeExitQuizModal();
+      }
+    });
+    return modal;
+  }
+
+  function closeExitQuizModal() {
+    var modal = document.getElementById("exitQuizModal");
+    if (!modal) return;
+    modal.classList.add("hidden");
+    modal.setAttribute("aria-hidden", "true");
+  }
+
+  function showExitQuizModal(unansweredCount, onSubmitExit) {
+    var modal = ensureExitQuizModal();
+    if (!modal) {
+      if (typeof onSubmitExit === "function") onSubmitExit();
+      return;
+    }
+    var message = modal.querySelector("#exitQuizModalMessage");
+    if (message) {
+      message.textContent = unansweredCount > 0
+        ? "Submit Quiz? You have " + unansweredCount + " unanswered item" + (unansweredCount === 1 ? "" : "s") + ". Leaving now will submit your current progress and finalize your attempt."
+        : "Submit Quiz? All questions are answered. Leaving now will submit your answers and finalize your attempt.";
+    }
+    var keepBtn = modal.querySelector("#exitQuizKeepBtn");
+    var submitBtn = modal.querySelector("#exitQuizSubmitBtn");
+    if (keepBtn) keepBtn.onclick = function () { closeExitQuizModal(); };
+    if (submitBtn) submitBtn.onclick = function () {
+      closeExitQuizModal();
+      try { if (typeof onSubmitExit === "function") onSubmitExit(); } catch (e) {}
+    };
+    modal.classList.remove("hidden");
+    modal.setAttribute("aria-hidden", "false");
+  }
+
+  function requestExitQuiz() {
+    if (!state.currentQuiz || state.submitting) {
+      window.location.href = "studentQuiz.html";
+      return;
+    }
+    var unanswered = 0;
+    try {
+      unanswered = Math.max(0, state.currentQuiz.questions.length - getAnsweredCount());
+    } catch (e) { unanswered = 0; }
+    showExitQuizModal(unanswered, function () { submitQuiz(); });
+    return;
   }
 
   function getAnsweredCount() {
@@ -762,6 +1136,7 @@
       console.warn('Auto-save failed', e);
       setAutoSaveFeedback('Save failed', 'error');
     }
+    scheduleSessionHeartbeat();
 
     refreshNavigatorClasses();
     updateProgressUI();
@@ -829,12 +1204,19 @@
       elements.questionCodeBlock.textContent = "";
     }
 
-    const usesTextAnswer = question.type === "short-answer" || question.type === "code-snippet";
+    const usesTextAnswer = question.type === "short-answer" || question.type === "code-snippet" || question.type === "code-output";
     elements.shortAnswerWrap.classList.toggle("hidden", !usesTextAnswer);
     elements.choiceOptions.classList.toggle("hidden", usesTextAnswer);
 
     if (usesTextAnswer) {
-      if (question.type === "code-snippet") {
+      if (question.type === "code-output") {
+        elements.shortAnswerInput.placeholder = "Write your 8086 code here (e.g. ADD AX, BX)...";
+        // Show starter + visible sample case in code block
+        var sample = (question.testCases || []).filter(function (t) { return t.visible; })[0] || (question.testCases || [])[0];
+        var info = (question.starterCode ? 'Starter:\n' + question.starterCode + '\n\n' : '') + (sample ? 'Sample: AX=' + ((sample.init||{}).AX) + ', BX=' + ((sample.init||{}).BX) + ' -> expect AX=' + ((sample.expected||{}).AX) + ' (+2 hidden cases)' : '3 test cases (1 sample + 2 hidden)');
+        elements.questionCodeBlock.textContent = info;
+        elements.questionCodeBlock.classList.remove("hidden");
+      } else if (question.type === "code-snippet") {
         elements.shortAnswerInput.placeholder = "Type your answer based on the code snippet…";
       } else {
         elements.shortAnswerInput.placeholder = "Type your answer here…";
@@ -870,6 +1252,15 @@
     refreshNavigatorClasses();
     updateProgressUI();
     lucide.createIcons();
+
+    // Keep the current question in view when navigating (prev/next/dots/start).
+    try {
+      var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      var card = document.querySelector('#quizWorkspace article');
+      if (card && typeof card.scrollIntoView === 'function') {
+        card.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+      }
+    } catch (e) { /* ignore */ }
   }
 
   function setAutoSaveFeedback(message, tone) {
@@ -899,6 +1290,9 @@
   }
 
   function hasScorableAnswer(question) {
+    if (question.type === "code-output") {
+      return Array.isArray(question.testCases) && question.testCases.length > 0;
+    }
     const mode = String((question.gradingRule && question.gradingRule.mode) || "manual").toLowerCase();
     if (mode === "manual") {
       return false;
@@ -926,6 +1320,17 @@
   function scoreQuestion(question, answerValue) {
     if (answerValue == null || String(answerValue).trim() === "") {
       return null;
+    }
+    // CodeChum-style: run 3 test cases via constrained runner, partial credit
+    if (question.type === "code-output") {
+      try {
+        if (!window.AssemblyLabCodeRunner || !Array.isArray(question.testCases) || !question.testCases.length) return null;
+        const maxPoints = Math.max(1, Number(question.points || 1) || 1);
+        const res = window.AssemblyLabCodeRunner.gradeQuestion({ starterCode: question.starterCode || '', testCases: question.testCases }, String(answerValue));
+        if (!res || !res.total) return null;
+        const pts = Math.round((maxPoints * res.passed / res.total) * 100) / 100;
+        return Math.max(0, Math.min(maxPoints, pts));
+      } catch (e) { return 0; }
     }
     const maxPoints = Math.max(1, Number(question.points || 1) || 1);
     const mode = String((question.gradingRule && question.gradingRule.mode) || (question.type === "multiple-choice" ? "exact" : "manual")).toLowerCase();
@@ -1182,10 +1587,11 @@
     } catch (e) { console.warn('launchConfetti error', e); }
   }
 
-  async function submitQuiz() {
+  async function submitQuiz(options) {
     if (!state.currentQuiz || state.submitting) {
       return;
     }
+    var timeoutSubmit = !!(options && options.timeout);
 
     state.submitting = true;
     elements.submitBtn.disabled = true;
@@ -1221,7 +1627,9 @@
         autoGradablePoints: result.autoGradablePoints,
         earnedPoints: result.earnedPoints,
         percent: result.percent,
-        status: result.manualReviewCount > 0 ? "pending_review" : "submitted",
+        status: (timeoutSubmit && (result.totalQuestions - result.answeredCount) > 0)
+          ? "auto_submitted"
+          : (result.manualReviewCount > 0 ? "pending_review" : "submitted"),
         quizType: state.currentQuiz.type,
         source: state.currentQuiz.source || { kind: "global" }
       };
@@ -1260,6 +1668,9 @@
         .insert(insertPayload);
       if (insertError) throw insertError;
       clearDraftFromStorage();
+      state.sessionRowId = null;
+      state.pendingResumeRowId = null;
+      stopHeartbeatLoop();
 
       const message = submissionData.status === "pending_review"
         ? "Quiz submitted. Auto-score: " + result.earnedPoints + "/" + result.autoGradablePoints + (result.percent == null ? "" : " (" + result.percent + "%)") + ". Waiting for teacher review on manual items."
@@ -1790,10 +2201,31 @@
     state.answers = {};
     state.startedAtMs = Date.now();
     state.submitting = false;
+    state.sessionRowId = null;
 
     const hasDraft = loadDraftFromStorage();
     if (!hasDraft) {
       saveDraftToStorage();
+    }
+    if (!state.sessionRowId && state.pendingResumeRowId) {
+      state.sessionRowId = state.pendingResumeRowId;
+    }
+    state.pendingResumeRowId = null;
+
+    if (state.sessionRowId) {
+      // Resumed run: keep heartbeating the existing session row.
+      startHeartbeatLoop();
+      scheduleSessionHeartbeat();
+    } else {
+      // Fresh run: record the session server-side (fire-and-forget).
+      insertSessionRow(quiz).then(function (rowId) {
+        if (rowId && state.currentQuiz && state.currentQuiz.id === quiz.id && !state.submitting) {
+          state.sessionRowId = rowId;
+          try { saveDraftToStorage(); } catch (e) {}
+          startHeartbeatLoop();
+          scheduleSessionHeartbeat();
+        }
+      });
     }
 
     setQuizStartedHeader(quiz);
@@ -1831,6 +2263,9 @@
     state.currentQuestionIndex = 0;
     state.answers = {};
     state.submitting = false;
+    state.sessionRowId = null;
+    state.pendingResumeRowId = null;
+    stopHeartbeatLoop();
     setView("join");
     setElementText(elements.quizTitle, "Student Quiz Hub");
     setElementText(elements.quizSubtitle, "Join with code or invite link to begin.");
@@ -1871,6 +2306,14 @@
       if (!availability.ok) {
         notifyJoinFailure(availability.reason);
         return;
+      }
+      const codeGate = await checkStartPermission(quiz);
+      if (!codeGate.allowed) {
+        notifyJoinFailure(codeGate.reason || "You cannot start this quiz right now.");
+        return;
+      }
+      if (codeGate.resumeRow) {
+        state.pendingResumeRowId = codeGate.resumeRow.id;
       }
       const isTakeMode = Boolean(window.__QUIZ_TAKE_MODE);
       // If not in take mode, open the take page instead of applying inline
@@ -1913,6 +2356,15 @@
       if (!availability.ok) {
         notifyJoinFailure(availability.reason);
         return;
+      }
+
+      const idGate = await checkStartPermission(quiz);
+      if (!idGate.allowed) {
+        notifyJoinFailure(idGate.reason || "You cannot start this quiz right now.");
+        return;
+      }
+      if (idGate.resumeRow) {
+        state.pendingResumeRowId = idGate.resumeRow.id;
       }
 
       if (!window.__QUIZ_TAKE_MODE) {
@@ -2076,13 +2528,35 @@
       });
     }
 
-    window.addEventListener("beforeunload", function () {
+    // Intercept the take-page Back link so leaving mid-quiz asks first.
+    try {
+      var backLinks = document.querySelectorAll(".cockpit-back");
+      backLinks.forEach(function (anchor) {
+        if (!anchor || anchor.dataset.exitBound === "1") return;
+        anchor.dataset.exitBound = "1";
+        anchor.addEventListener("click", function (event) {
+          if (window.__QUIZ_TAKE_MODE && state.currentQuiz && !state.submitting) {
+            event.preventDefault();
+            requestExitQuiz();
+          }
+        });
+      });
+    } catch (e) {}
+
+    window.addEventListener("beforeunload", function (event) {
       if (state.pastAttemptsRefreshTimer) {
         clearInterval(state.pastAttemptsRefreshTimer);
         state.pastAttemptsRefreshTimer = null;
       }
+      stopHeartbeatLoop();
       if (state.currentQuiz && !state.submitting) {
         saveDraftToStorage();
+        // Browsers only allow their generic leave-page prompt here (custom
+        // modals are impossible in beforeunload); still better than silence.
+        if (window.__QUIZ_TAKE_MODE) {
+          event.preventDefault();
+          event.returnValue = "";
+        }
       }
     });
   }
@@ -2142,7 +2616,7 @@
     }
 
     if (role !== "student" && role !== "teacher_pending" && !isApprovedTeacher) {
-      window.location.href = "landingPage.html";
+      window.location.href = "/";
       return;
     }
 
@@ -2150,6 +2624,11 @@
     updateStudentIdentity(userData, user);
     await loadEntryStateData();
     startPastAttemptsAutoRefresh();
+    try {
+      if (typeof window.__refreshSessionBanner === "function") {
+        window.__refreshSessionBanner();
+      }
+    } catch (e) {}
 
     const prefilled = readPreFilledInviteFromQuery();
     if (prefilled) {
@@ -2207,6 +2686,10 @@
     saveDraft: saveDraftToStorage,
     joinUsingCode: joinUsingCode,
     joinUsingLink: joinUsingLink,
+    requestExitQuiz: requestExitQuiz,
+    checkStartPermission: checkStartPermission,
+    finalizeSession: finalizeSessionRow,
+    listActiveSessions: listActiveSessions,
     goToQuestion: function (index) {
       if (!state.currentQuiz || !state.currentQuiz.questions.length) return;
       var i = Math.max(0, Math.min(Number(index) || 0, state.currentQuiz.questions.length - 1));

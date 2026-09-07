@@ -745,7 +745,7 @@
 
     const role = String(userData.role || "student").toLowerCase();
     if (role !== "teacher" && role !== "professor") {
-      window.location.href = role === "student" ? "student-dashboard.html" : "landingPage.html";
+      window.location.href = role === "student" ? "student-dashboard.html" : "/";
       return;
     }
 

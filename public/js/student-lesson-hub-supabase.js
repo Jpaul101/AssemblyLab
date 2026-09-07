@@ -1,4 +1,4 @@
-(function () {
+﻿(function () {
   const elements = {
     lessonCodeInput: document.getElementById("lessonCodeInput"),
     joinLessonBtn: document.getElementById("joinLessonBtn"),
@@ -195,7 +195,13 @@
     try {
       const date = new Date(ts);
       if (!(date instanceof Date) || Number.isNaN(date.getTime())) return "Recently";
-      return date.toLocaleString();
+      return date.toLocaleString([], {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit"
+      });
     } catch (e) {
       return "Recently";
     }
@@ -233,9 +239,10 @@
       return;
     }
     var shown = (typeof filteredCount === "number") ? filteredCount : total;
+    var unit = total === 1 ? " lesson" : " lessons";
     badge.textContent = shown === total
-      ? total + (total === 1 ? " lesson" : " lessons")
-      : shown + " of " + total;
+      ? total + unit
+      : shown + " of " + total + unit;
   }
 
   function lessonStatus(item, progress) {
@@ -248,6 +255,15 @@
     if (item.completed) return "Lesson completed — review anytime to reinforce your skills.";
     if ((Number(item.progressPercent || 0) || 0) > 0) return "Pick up right where you left off and keep building your skills.";
     return "Start this lesson to track progress and earn XP.";
+  }
+
+  function stableCoverIndex(key) {
+    const s = String(key || "");
+    let h = 0;
+    for (let i = 0; i < s.length; i += 1) {
+      h = ((h << 5) - h + s.charCodeAt(i)) | 0;
+    }
+    return Math.abs(h) % 4;
   }
 
   function renderLibrary(items) {
@@ -268,11 +284,11 @@
     }
 
     hideEmpty();
-    elements.assessmentLibraryList.innerHTML = items.map(function (item, index) {
+    elements.assessmentLibraryList.innerHTML = items.map(function (item) {
       const progress = Math.max(0, Math.min(100, Math.round(Number(item.progressPercent || 0) || 0)));
       const status = lessonStatus(item, progress);
       const xp = Number(item.xp || 0) || 0;
-      const cover = "cover-" + (index % 4);
+      const cover = "cover-" + stableCoverIndex(item.lessonId || item.lessonTitle);
       const cta = item.completed ? "Review Lesson" : (progress > 0 ? "Continue Lesson" : "Start Lesson");
       return ""
         + "<article class='library-card'>"
@@ -314,7 +330,7 @@
       const title = String(item.lessonTitle || "").toLowerCase();
       if (query && title.indexOf(query) === -1) return false;
       if (filter === "completed" && !item.completed) return false;
-      if (filter === "in-progress" && item.completed) return false;
+      if (filter === "in-progress" && (item.completed || (Number(item.progressPercent || 0) || 0) <= 0)) return false;
       return true;
     });
   }
@@ -527,6 +543,12 @@
     if (userError || !userData) {
       console.error("User profile not found:", userError);
       setJoinFeedback("User profile not found. Please contact administrator.", "error");
+      if (elements.assessmentLibraryList) {
+        elements.assessmentLibraryList.innerHTML = "";
+      }
+      setEmptyState("No Lessons Found", "User profile not found. Please contact administrator.");
+      showEmpty();
+      updateLibraryCount(0);
       return;
     }
 
@@ -540,7 +562,7 @@
       return;
     }
     if (role !== "student" && role !== "teacher_pending" && !isApprovedTeacher) {
-      window.location.href = "landingPage.html";
+      window.location.href = "/";
       return;
     }
 
