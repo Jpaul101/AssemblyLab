@@ -664,6 +664,12 @@
             <h4>Code Snippet</h4>
             <p>Evaluate or complete programming code.</p>
           </div>
+
+          <div class="type-card" data-type="code-output">
+            <div class="type-card-icon"><i class="fa-solid fa-terminal"></i></div>
+            <h4>Code Output (auto-graded)</h4>
+            <p>CodeChum-style: 3 test cases, run &amp; check registers.</p>
+          </div>
         </div>
 
         <!-- Added Questions Summary Section -->
@@ -769,6 +775,39 @@
               placeholder="Type correct answer keyword...">
           </div>
 
+          <!-- Code Output Editor (CodeChum-style, 3 cases) -->
+          <div id="codeOutEditorContainer" class="hidden">
+            <label style="display:block; font-size:12px; font-weight:800; text-transform:uppercase; color:var(--wg-text-muted); margin-bottom:8px;">Starter Code (shown to student)</label>
+            <textarea id="codeOutStarterInput" class="prompt-textarea" style="font-family:monospace; min-height:80px;" placeholder="MOV AX, 0"></textarea>
+            <div style="display:grid; gap:10px; margin-top:12px;">
+              <div style="border:1px solid var(--wg-border); border-radius:12px; padding:10px;">
+                <strong style="font-size:12px;">CASE 1 — sample (visible)</strong>
+                <div style="display:flex; gap:8px; margin-top:6px; flex-wrap:wrap;">
+                  <label style="font-size:11px;">AX<input id="co1ax" type="number" value="2" style="width:70px; margin-left:4px;"></label>
+                  <label style="font-size:11px;">BX<input id="co1bx" type="number" value="3" style="width:70px; margin-left:4px;"></label>
+                  <label style="font-size:11px;">EXP AX<input id="co1exp" type="number" value="5" style="width:70px; margin-left:4px;"></label>
+                </div>
+              </div>
+              <div style="border:1px solid var(--wg-border); border-radius:12px; padding:10px;">
+                <strong style="font-size:12px;">CASE 2 — hidden</strong>
+                <div style="display:flex; gap:8px; margin-top:6px; flex-wrap:wrap;">
+                  <label style="font-size:11px;">AX<input id="co2ax" type="number" value="10" style="width:70px; margin-left:4px;"></label>
+                  <label style="font-size:11px;">BX<input id="co2bx" type="number" value="7" style="width:70px; margin-left:4px;"></label>
+                  <label style="font-size:11px;">EXP AX<input id="co2exp" type="number" value="17" style="width:70px; margin-left:4px;"></label>
+                </div>
+              </div>
+              <div style="border:1px solid var(--wg-border); border-radius:12px; padding:10px;">
+                <strong style="font-size:12px;">CASE 3 — hidden</strong>
+                <div style="display:flex; gap:8px; margin-top:6px; flex-wrap:wrap;">
+                  <label style="font-size:11px;">AX<input id="co3ax" type="number" value="0" style="width:70px; margin-left:4px;"></label>
+                  <label style="font-size:11px;">BX<input id="co3bx" type="number" value="0" style="width:70px; margin-left:4px;"></label>
+                  <label style="font-size:11px;">EXP AX<input id="co3exp" type="number" value="0" style="width:70px; margin-left:4px;"></label>
+                </div>
+              </div>
+            </div>
+            <p class="status-note" style="font-size:11px; margin-top:8px;">Runner checks final AX only (constrained ADD/MOV/SUB model). Student code appended after starter.</p>
+          </div>
+
           <!-- Footer Actions -->
           <div
             style="display:flex; justify-content:flex-end; gap:12px; margin-top:24px; padding-top:16px; border-top:1px solid var(--wg-border);">
@@ -809,6 +848,8 @@
   <!-- Supabase Client -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.29.0/dist/umd/supabase.min.js"></script>
   <script src="supabase-config.js"></script>
+  <script src="js/generator.js"></script>
+  <script src="js/code-runner.js"></script>
 <script src="js/shared-sidebar.js"></script>
   <script src="js/dashboard.js"></script>
   <script src="js/teacher-quiz-create.js"></script>
@@ -859,6 +900,7 @@
       const mcEditor = document.getElementById('mcEditorContainer');
       const tfEditor = document.getElementById('tfEditorContainer');
       const saEditor = document.getElementById('saEditorContainer');
+      const codeOutEditor = document.getElementById('codeOutEditorContainer');
 
       // Click Card -> Open Editor
       document.querySelectorAll('.type-card').forEach(card => {
@@ -888,6 +930,7 @@
         if (type === 'multiple-choice') return 'Multiple Choice';
         if (type === 'true-false') return 'True / False';
         if (type === 'code-snippet') return 'Code Snippet';
+        if (type === 'code-output') return 'Code Output (auto-graded)';
         return 'Short Answer';
       }
 
@@ -902,11 +945,14 @@
         mcEditor.classList.add('hidden');
         tfEditor.classList.add('hidden');
         saEditor.classList.add('hidden');
+        if (codeOutEditor) codeOutEditor.classList.add('hidden');
 
         if (type === 'multiple-choice') {
           mcEditor.classList.remove('hidden');
         } else if (type === 'true-false') {
           tfEditor.classList.remove('hidden');
+        } else if (type === 'code-output') {
+          if (codeOutEditor) codeOutEditor.classList.remove('hidden');
         } else {
           saEditor.classList.remove('hidden');
         }
@@ -942,6 +988,16 @@
           selectedTfValue = String(q.answer || 'True').toLowerCase() === 'false' ? 'False' : 'True';
           tfTrueBtn.classList.toggle('active', selectedTfValue === 'True');
           tfFalseBtn.classList.toggle('active', selectedTfValue === 'False');
+        } else if (activeType === 'code-output') {
+          document.getElementById('codeOutStarterInput').value = q.code || q.starterCode || '';
+          const tcs = Array.isArray(q.testCases) ? q.testCases : [];
+          const ids = [['co1ax','co1bx','co1exp'],['co2ax','co2bx','co2exp'],['co3ax','co3bx','co3exp']];
+          ids.forEach((row, i) => {
+            const tc = tcs[i] || {};
+            document.getElementById(row[0]).value = (tc.init&&tc.init.AX!=null)?tc.init.AX:'';
+            document.getElementById(row[1]).value = (tc.init&&tc.init.BX!=null)?tc.init.BX:'';
+            document.getElementById(row[2]).value = (tc.expected&&tc.expected.AX!=null)?tc.expected.AX:'';
+          });
         } else {
           document.getElementById('saCorrectInput').value = q.answer || '';
         }
@@ -1000,6 +1056,19 @@
           itemData.options = ['True', 'False'];
           itemData.answer = selectedTfValue;
           itemData.correctIndex = selectedTfValue === 'False' ? 1 : 0;
+        } else if (activeType === 'code-output') {
+          const starter = document.getElementById('codeOutStarterInput').value || '';
+          const mk = (axId, bxId, expId, name, visible) => ({
+            name, visible: !!visible,
+            init: { AX: Number(document.getElementById(axId).value||0)||0, BX: Number(document.getElementById(bxId).value||0)||0 },
+            expected: { AX: Number(document.getElementById(expId).value||0)||0 }
+          });
+          itemData.code = starter;
+          itemData.starterCode = starter;
+          itemData.testCases = [mk('co1ax','co1bx','co1exp','Sample',true), mk('co2ax','co2bx','co2exp','Hidden 1',false), mk('co3ax','co3bx','co3exp','Hidden 2',false)];
+          itemData.answer = 'auto: 3 cases';
+          itemData.gradingMode = 'testcases';
+          itemData.gradingRule = { mode: 'testcases', passThreshold: 100 };
         } else {
           itemData.answer = document.getElementById('saCorrectInput').value;
         }
@@ -1113,6 +1182,26 @@
 
       // Expose render function to external database script for edit-mode loading
       window.renderBuilderQuestions = renderQuestionsList;
+
+      // Preload from lesson/series generator (?fromLesson=1 or ?fromSeries=1): sessionStorage.al_generated_quiz
+      try {
+        const qp = new URLSearchParams(window.location.search);
+        if ((qp.get('fromLesson') || qp.get('fromSeries')) && !qp.get('quizId')) {
+          const raw = sessionStorage.getItem('al_generated_quiz');
+          if (raw) {
+            const gen = JSON.parse(raw);
+            if (gen && Array.isArray(gen.questions) && gen.questions.length) {
+              createdQuestions.length = 0;
+              gen.questions.forEach(q => createdQuestions.push(q));
+              const titleEl = document.getElementById('quizTitleInput');
+              if (titleEl && !titleEl.value) titleEl.value = String(gen.title || 'Generated Quiz') + ' (from lesson)';
+              renderQuestionsList();
+              try { if (gen.source_series_id) sessionStorage.setItem('al_generated_source', gen.source_series_id); } catch (e) {}
+            }
+            sessionStorage.removeItem('al_generated_quiz');
+          }
+        }
+      } catch(e) { console.warn('fromLesson preload failed', e); }
     });
   </script>
 </body>

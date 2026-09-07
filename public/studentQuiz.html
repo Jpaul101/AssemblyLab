@@ -386,7 +386,7 @@
                             <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
                             <input id="quizSearchInput" type="search" name="quiz-search" placeholder="Search quizzes…" aria-label="Search quizzes" autocomplete="off">
                         </div>
-                        <div class="hero-code">
+                        <div class="hero-code" data-code-join>
                             <input id="quizCodeInput" type="text" name="quiz-code" placeholder="Code…" maxlength="12" aria-label="Quiz join code" autocomplete="off" autocapitalize="characters" spellcheck="false" />
                             <button id="heroJoinBtn" class="join-btn inactive" type="button">Join</button>
                         </div>
@@ -409,6 +409,31 @@
                 </article>
             </section>
 
+            <section id="activeSessionBanner" class="hidden reveal" aria-live="polite" aria-label="Active quiz session">
+                <article class="quiz-card resume-card" style="--d:0ms">
+                    <div class="resume-media">
+                        <div class="quiz-cover cover-0" id="resumeCover" aria-hidden="true"><i class="fa-solid fa-clipboard-list"></i><span class="cover-qs" id="resumeQs"></span></div>
+                        <span class="live-pill"><span class="live-dot" aria-hidden="true"></span>In progress</span>
+                        <button id="dismissSessionBtn" class="resume-dismiss" type="button" aria-label="Dismiss resume card"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+                    </div>
+                    <div class="quiz-body">
+                        <h3 id="activeSessionTitle">Quiz in progress</h3>
+                        <p class="quiz-author" id="resumeAuthorWrap">By <span id="resumeAuthor"></span></p>
+                        <p class="resume-started" id="activeSessionMeta">—</p>
+                        <div class="time-bar"><span id="resumeTimeFill"></span><b id="activeSessionMins">—</b></div>
+                        <button id="resumeSessionBtn" class="resume-btn" type="button">Resume Quiz <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button>
+                    </div>
+                </article>
+            </section>
+
+            <section class="quiz-library-section reveal delay-2" aria-label="My section">
+                <div class="quiz-list-meta dashboard-panel-head">
+                    <div><h2>My Section feed</h2><p class="status-note">Section: <strong id="mySectionLabel">Loading…</strong> • Prof: <strong id="myProfLabel">—</strong></p></div>
+                </div>
+                <div id="sectionFeedQuizzes"></div>
+                <div id="sectionFeedLessons" class="hidden"></div>
+            </section>
+
             <section class="quiz-library-section reveal delay-2" aria-labelledby="availableQuizzesTitle">
                 <div class="quiz-list-meta dashboard-panel-head">
                     <div><h2 id="availableQuizzesTitle">Recent Activity</h2></div>
@@ -421,7 +446,9 @@
 
                 <div class="quiz-carousel">
                     <div id="quizGridContainer" class="quiz-grid" tabindex="0" role="region" aria-label="Available quizzes carousel">
-                        <!-- Quiz cards rendered by JS -->
+                        <div class="skeleton-card" aria-hidden="true"><div class="skeleton-cover"></div><div class="skeleton-body"><div class="skeleton-line w-80"></div><div class="skeleton-line"></div><div class="skeleton-line w-55"></div></div></div>
+                        <div class="skeleton-card" aria-hidden="true"><div class="skeleton-cover"></div><div class="skeleton-body"><div class="skeleton-line w-80"></div><div class="skeleton-line"></div><div class="skeleton-line w-55"></div></div></div>
+                        <div class="skeleton-card" aria-hidden="true"><div class="skeleton-cover"></div><div class="skeleton-body"><div class="skeleton-line w-80"></div><div class="skeleton-line"></div><div class="skeleton-line w-55"></div></div></div>
                     </div>
                     <button id="quizCarouselPrev" class="carousel-arrow prev" type="button" aria-label="Scroll quizzes left"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button>
                     <button id="quizCarouselNext" class="carousel-arrow next" type="button" aria-label="Scroll quizzes right"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>
@@ -442,11 +469,13 @@
     <!-- Supabase Client -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.29.0/dist/umd/supabase.min.js"></script>
   <script src="supabase-config.js"></script>
+    <script src="js/sections.js"></script>
     <script src="js/shared-sidebar.js"></script>
     <script src="js/dashboard.js"></script>
     <script src="js/scroll-anim.js"></script>
     <script src="js/quiz-cards.js"></script>
     <script src="js/student-quiz.js"></script>
+    <script src="js/section-feed.js"></script>
     <script>
         // ── Live published quizzes from Supabase ──
         // Card markup, accuracy bar, and name derivation come from the shared
@@ -478,6 +507,106 @@
             }
 
             var lastAccSig = null;
+            var lastOrderSig = null;
+
+            // Latest attempt timestamp for a quiz (null = never attempted).
+            function lastAttemptMs(quizId) {
+                try {
+                    var st = (window.StudentQuiz && typeof window.StudentQuiz.getState === 'function')
+                        ? window.StudentQuiz.getState() : null;
+                    var attempts = (st && (st.pastAttemptsAll || st.pastResultsFiltered)) || [];
+                    var best = 0;
+                    attempts.forEach(function (a) {
+                        if (String(a.quizId || '') !== String(quizId)) return;
+                        var raw = a.submittedAt || a.finished_at || null;
+                        var t = raw ? new Date(raw).getTime() : 0;
+                        if (!isNaN(t) && t > best) best = t;
+                    });
+                    return best || null;
+                } catch (e) { return null; }
+            }
+
+            var ORDER_CACHE_KEY = 'quizAttemptOrder';
+            var ORDER_CACHE_TTL = 7 * 864e5;
+            var cachedAttempts = {};
+            var cachedUid = '';
+            var firstRenderDone = false;
+            var gateStart = Date.now();
+            var gateTimer = null;
+
+            // Last-visit attempt map so first paint is already arranged.
+            try {
+                var rawCache = localStorage.getItem(ORDER_CACHE_KEY);
+                if (rawCache) {
+                    var parsedCache = JSON.parse(rawCache);
+                    if (parsedCache && parsedCache.map && typeof parsedCache.map === 'object'
+                        && (!parsedCache.savedAt || (Date.now() - parsedCache.savedAt) < ORDER_CACHE_TTL)) {
+                        cachedAttempts = parsedCache.map;
+                        cachedUid = String(parsedCache.uid || '');
+                    }
+                }
+            } catch (e) { cachedAttempts = {}; }
+
+            function liveState() {
+                try {
+                    return (window.StudentQuiz && typeof window.StudentQuiz.getState === 'function')
+                        ? window.StudentQuiz.getState() : null;
+                } catch (e) { return null; }
+            }
+
+            function cacheUsable() {
+                if (!cachedUid) return true;
+                try {
+                    var cst = liveState();
+                    var uidNow = (cst && cst.user && (cst.user.uid || cst.user.id)) || '';
+                    if (uidNow && uidNow !== cachedUid) return false;
+                } catch (e) {}
+                return true;
+            }
+
+            function cachedEntry(quizId) {
+                if (!cacheUsable()) return null;
+                var e = cachedAttempts[String(quizId)];
+                return (e && typeof e.t === 'number') ? e : null;
+            }
+
+            // Effective values: live data wins, cache fills the gap before it loads.
+            function effLastMs(quizId) {
+                var live = null;
+                try { live = lastAttemptMs(quizId); } catch (e) {}
+                if (live) return live;
+                var e = cachedEntry(quizId);
+                return e ? e.t : 0;
+            }
+
+            function effAccuracy(quizId) {
+                var live = null;
+                try { live = quizAccuracy(quizId); } catch (e) {}
+                if (live != null) return live;
+                var e = cachedEntry(quizId);
+                return (e && typeof e.p === 'number') ? e.p : null;
+            }
+
+            function attemptsReady() {
+                var st = liveState();
+                return !!(st && st.pastAttemptsAll !== undefined);
+            }
+
+            function markRendered() {
+                firstRenderDone = true;
+                if (gateTimer) { clearInterval(gateTimer); gateTimer = null; }
+            }
+
+            // First paint waits for attempt history (or a timeout) so the row
+            // never flashes in the wrong order; later renders go straight through.
+            function requestRender() {
+                if (firstRenderDone) { renderQuizzes(); return; }
+                if (attemptsReady() || (Date.now() - gateStart) > 5000) {
+                    renderQuizzes();
+                    return;
+                }
+                if (!gateTimer) { gateTimer = setInterval(requestRender, 250); }
+            }
 
             const container = document.getElementById('quizGridContainer');
             const searchInput = document.getElementById('quizSearchInput');
@@ -502,7 +631,7 @@
                     if (!window.supabase) {
                         var unavailTop = document.getElementById('availableQuizStatDup');
                         if (unavailTop) unavailTop.textContent = 'Unavailable';
-                        renderQuizzes();
+                        requestRender();
                         return;
                     }
                     const { data, error } = await window.supabase
@@ -537,7 +666,8 @@
                     });
                     var dupTop = document.getElementById('availableQuizStatDup');
                     if (dupTop) dupTop.textContent = String(quizData.length);
-                    renderQuizzes();
+                    window.__quizData = quizData;
+                    requestRender();
                     syncHubStats();
                 } finally {
                     revealQuizPage();
@@ -545,6 +675,7 @@
             }
 
             function renderQuizzes() {
+                markRendered();
                 const search = (searchInput.value || '').toLowerCase();
 
                 const filtered = quizData.filter(q => {
@@ -572,8 +703,12 @@
 
                 emptyState.classList.add('hidden');
                 var keepScroll = container.scrollLeft || 0;
-                container.innerHTML = filtered.map(function(q, i) {
-                    return window.QuizCards.card(q, i, quizAccuracy(q.id));
+                // Most recently attempted first; never-attempted keep published order.
+                var ordered = filtered.slice().sort(function (a, b) {
+                    return effLastMs(b.id) - effLastMs(a.id);
+                });
+                container.innerHTML = ordered.map(function(q, i) {
+                    return window.QuizCards.card(q, i, effAccuracy(q.id));
                 }).join('');
                 container.scrollLeft = keepScroll;
 
@@ -606,14 +741,36 @@
                     set('avgScoreStatDup', avg == null ? '—' : avg + '%');
                     setTrend('trendCompleted', thisWeek > 0 ? '+' + thisWeek + ' this week' : 'No new attempts', thisWeek > 0);
                     setTrend('trendAvg', scored.length ? 'Across ' + scored.length + ' graded' : 'No graded attempts', false);
+                    // Persist last-known attempts so the next visit paints arranged instantly.
+                    try {
+                        var wstate = liveState();
+                        if (wstate && wstate.pastAttemptsAll !== undefined) {
+                            var wuid = (wstate.user && (wstate.user.uid || wstate.user.id)) || '';
+                            var wmap = {};
+                            attempts.forEach(function (a) {
+                                var key = String(a.quizId || '');
+                                if (!key) return;
+                                var araw = a.submittedAt || a.finished_at || null;
+                                var at = araw ? new Date(araw).getTime() : 0;
+                                if (isNaN(at)) at = 0;
+                                var ap = (typeof a.percent === 'number' && a.percent != null) ? Math.round(a.percent) : null;
+                                if (!wmap[key] || at > wmap[key].t) wmap[key] = { t: at, p: ap };
+                            });
+                            localStorage.setItem(ORDER_CACHE_KEY, JSON.stringify({ uid: wuid, savedAt: Date.now(), map: wmap }));
+                        }
+                    } catch (e) { /* cache is best-effort */ }
                     // Refresh cards when accuracies change (attempts load after quizzes).
                     var sig = quizData.map(function (qq) {
                         var a = quizAccuracy(qq.id);
                         return qq.id + ':' + (a == null ? '-' : a);
                     }).join('|');
-                    if (sig !== lastAccSig) {
+                    var osig = quizData.map(function (qq) {
+                        return qq.id + ':' + (lastAttemptMs(qq.id) || 0);
+                    }).join('|');
+                    if (sig !== lastAccSig || osig !== lastOrderSig) {
                         lastAccSig = sig;
-                        renderQuizzes();
+                        lastOrderSig = osig;
+                        requestRender();
                     }
                 } catch (e) { /* ignore */ }
             }
@@ -628,8 +785,150 @@
             document.getElementById('refreshQuizzesBtn').addEventListener('click', loadQuizzes);
 
             loadQuizzes();
-            window.__quizData = quizData;
         })();
+
+            // Active-session resume banner (disconnect/crash rejoin).
+            (function() {
+            var banner = document.getElementById('activeSessionBanner');
+            if (!banner) return;
+            var QC = window.QuizCards || {};
+            function qcClean(v) { try { return QC.cleanName ? QC.cleanName(v) : ''; } catch (e) { return ''; } }
+            function qcMail(v) { try { return QC.nameFromEmail ? QC.nameFromEmail(v) : ''; } catch (e) { return ''; } }
+            var titleEl = document.getElementById('activeSessionTitle');
+            var metaEl = document.getElementById('activeSessionMeta');
+            var minsEl = document.getElementById('activeSessionMins');
+            var resumeBtn = document.getElementById('resumeSessionBtn');
+            var dismissBtn = document.getElementById('dismissSessionBtn');
+            var current = null;
+            var metaCache = {};
+
+            function dismissKey(s) { return 'dismissedSession:' + s.quizId + ':' + s.startedAtMs; }
+            function isDismissed(s) {
+                try { return sessionStorage.getItem(dismissKey(s)) === '1'; } catch (e) { return false; }
+            }
+            function fmtMins(ms) {
+                var m = Math.max(1, Math.ceil(ms / 60000));
+                return m + (m === 1 ? ' min left' : ' mins left');
+            }
+            function timeAgo(ms) {
+                var d = Math.max(0, Date.now() - ms);
+                var mins = Math.floor(d / 60000);
+                if (mins < 1) return 'just now';
+                if (mins < 60) return mins + (mins === 1 ? ' min ago' : ' mins ago');
+                var hrs = Math.floor(mins / 60);
+                return hrs + (hrs === 1 ? ' hour ago' : ' hours ago');
+            }
+
+            function coverFor(id) {
+                var h = 0, s = String(id == null ? '' : id);
+                for (var i = 0; i < s.length; i++) { h = ((h << 5) - h + s.charCodeAt(i)) | 0; }
+                return 'cover-' + (Math.abs(h) % 4);
+            }
+
+            async function quizMeta(quizId) {
+                if (metaCache[quizId]) return metaCache[quizId];
+                var meta = { title: '', durationMs: 0, author: '', questions: 0 };
+                try {
+                    var local = ((window.__quizData || []).filter(function (q) {
+                        return String(q.id) === String(quizId);
+                    }))[0];
+                    if (local) {
+                        meta.title = local.title || '';
+                        meta.durationMs = Math.max(0, Math.floor((Number(local.timeMinutes) || 0) * 60000));
+                        meta.author = local.author || '';
+                        meta.questions = Number(local.questions) || 0;
+                    } else if (window.supabase) {
+                        var res = await window.supabase.from('quizzes')
+                            .select('id,title,durationMinutes,createdByName,createdByEmail,questions').eq('id', quizId).maybeSingle();
+                        if (res.data) {
+                            var row = res.data;
+                            meta.title = row.title || '';
+                            meta.durationMs = Math.max(0, Math.floor((Number(row.durationMinutes) || 0) * 60000));
+                            meta.author = qcClean(row.createdByName) || qcMail(row.createdByEmail) || '';
+                            meta.questions = Array.isArray(row.questions) ? row.questions.length : 0;
+                        }
+                    }
+                } catch (e) {}
+                metaCache[quizId] = meta;
+                return meta;
+            }
+
+            async function refreshBanner() {
+                try {
+                    if (!window.StudentQuiz || typeof window.StudentQuiz.listActiveSessions !== 'function') return;
+                    var sessions = await window.StudentQuiz.listActiveSessions();
+                    var now = Date.now();
+                    var best = null;
+                    for (var i = 0; i < sessions.length; i++) {
+                        var s = sessions[i];
+                        var meta = await quizMeta(s.quizId);
+                        var dur = s.durationMs > 0 ? s.durationMs : meta.durationMs;
+                        if (!(dur > 0)) dur = 60 * 60000;
+                        var remaining = dur - (now - s.startedAtMs);
+                        if (remaining <= 0) {
+                            try {
+                                if (s.sessionRowId && typeof window.StudentQuiz.finalizeSession === 'function') {
+                                    window.StudentQuiz.finalizeSession(s.sessionRowId);
+                                }
+                            } catch (e) {}
+                            try { if (s.key) localStorage.removeItem(s.key); } catch (e) {}
+                            continue;
+                        }
+                        if (isDismissed(s)) continue;
+                        best = {
+                            s: s,
+                            title: meta.title || s.title,
+                            author: meta.author || '',
+                            qs: meta.questions || 0,
+                            remaining: remaining,
+                            pct: Math.max(0, Math.min(100, Math.round(remaining / dur * 100)))
+                        };
+                        break;
+                    }
+                    current = best;
+                    if (!best) {
+                        banner.classList.add('hidden');
+                        return;
+                    }
+                    var coverEl = document.getElementById('resumeCover');
+                    var qsEl = document.getElementById('resumeQs');
+                    var authorEl = document.getElementById('resumeAuthor');
+                    var authorWrap = document.getElementById('resumeAuthorWrap');
+                    var timeFill = document.getElementById('resumeTimeFill');
+                    if (coverEl) coverEl.className = 'quiz-cover ' + coverFor(best.s.quizId);
+                    if (qsEl) {
+                        var qn = Number(best.qs) || 0;
+                        qsEl.textContent = qn === 1 ? '1 Q' : qn + ' Qs';
+                        qsEl.style.display = qn > 0 ? '' : 'none';
+                    }
+                    if (titleEl) titleEl.textContent = best.title || 'Untitled Quiz';
+                    if (authorEl) authorEl.textContent = best.author || '';
+                    if (authorWrap) authorWrap.style.display = best.author ? '' : 'none';
+                    if (metaEl) metaEl.textContent = 'Started ' + timeAgo(best.s.startedAtMs);
+                    if (timeFill) timeFill.style.width = best.pct + '%';
+                    if (minsEl) minsEl.textContent = fmtMins(best.remaining);
+                    banner.classList.remove('hidden');
+                } catch (e) {}
+            }
+
+            if (resumeBtn) resumeBtn.addEventListener('click', function () {
+                if (!current) return;
+                var target = current.s.shareCode
+                    ? 'quiz-take.html?code=' + encodeURIComponent(current.s.shareCode)
+                    : 'quiz-take.html?quiz=' + encodeURIComponent(current.s.quizId);
+                window.location.href = target;
+            });
+            if (dismissBtn) dismissBtn.addEventListener('click', function () {
+                try { if (current) sessionStorage.setItem(dismissKey(current.s), '1'); } catch (e) {}
+                current = null;
+                banner.classList.add('hidden');
+            });
+
+            window.__refreshSessionBanner = refreshBanner;
+            setTimeout(refreshBanner, 3000);
+            setTimeout(refreshBanner, 9000);
+            setInterval(refreshBanner, 30000);
+            })();
 
             // Join button logic
             (function() {

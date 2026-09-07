@@ -33,6 +33,9 @@
             <p class="eyebrow">Student workspace</p>
             <h1 id="welcomeName">Welcome back, Student</h1>
             <p id="welcomeLine" class="dashboard-subtitle">Pick up where you left off and keep building your 8086 skills.</p>
+            <p class="dashboard-subtitle" style="margin-top:6px;">Section: <strong id="mySectionLabel">Loading…</strong> • Prof: <strong id="myProfLabel">—</strong></p>
+            <div id="sectionFeedLessons" class="hidden"></div>
+            <div id="sectionFeedQuizzes" class="hidden"></div>
           </div>
           <span class="hero-pill"><i class="fa-solid fa-hourglass-half"></i> <span id="heroPill">Loading…</span></span>
         </section>
@@ -78,8 +81,10 @@
   <!-- Supabase Client -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.29.0/dist/umd/supabase.min.js"></script>
   <script src="supabase-config.js"></script>
+  <script src="js/sections.js"></script>
 <script src="js/shared-sidebar.js"></script>
   <script src="js/dashboard.js"></script>
+  <script src="js/section-feed.js"></script>
 </body>
 
 </html>

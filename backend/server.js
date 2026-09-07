@@ -227,6 +227,22 @@ app.post("/api/import-students", requireAdmin, async (req, res) => {
     }
 
     try {
+      const sectionTitle = String(values.section || '').trim();
+      if (sectionTitle) {
+        let classId = null;
+        const { data: existing } = await supabase.from('classes').select('id').ilike('title', sectionTitle).limit(1).maybeSingle();
+        if (existing && existing.id) classId = existing.id;
+        else {
+          const { data: created } = await supabase.from('classes')
+            .insert({ title: sectionTitle, program: values.program || '', year_level: values.year_level || '' })
+            .select('id').single();
+          if (created) classId = created.id;
+        }
+        if (classId) await supabase.from('class_students').upsert({ class_id: classId, student_id: userId }, { onConflict: 'class_id,student_id' });
+      }
+    } catch (enrollErr) { console.warn('auto-enroll failed (non-blocking):', enrollErr.message); }
+
+    try {
       await writeAudit({ user: req.adminUser, profile: req.adminProfile, supabase }, {
         action: "account.student_imported",
         targetType: "user",

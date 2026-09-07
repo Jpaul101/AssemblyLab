@@ -339,7 +339,7 @@
       }
       if (ipOut) ipOut.textContent = 'IP: ' + step.ip;
       if (statusOut) {
-        statusOut.innerHTML = step.halt ? 'halted &mdash; <b>7 steps</b>' : 'stepping&hellip;';
+        statusOut.innerHTML = step.halt ? 'halted: <b>7 steps</b>' : 'stepping&hellip;';
       }
     }
 

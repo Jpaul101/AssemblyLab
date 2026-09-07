@@ -97,6 +97,26 @@ module.exports = async (req, res) => {
       throw profileError;
     }
 
+    // Auto-enroll to section (reuse classes): upsert class by title, enroll student.
+    // professor_id stays null until a professor claims the section in professor-sections.
+    try {
+      const sectionTitle = String(values.section || '').trim();
+      if (sectionTitle) {
+        let classId = null;
+        const { data: existing } = await supabase.from('classes').select('id').ilike('title', sectionTitle).limit(1).maybeSingle();
+        if (existing && existing.id) classId = existing.id;
+        else {
+          const { data: created, error: cErr } = await supabase.from('classes')
+            .insert({ title: sectionTitle, program: values.program || '', year_level: values.year_level || '' })
+            .select('id').single();
+          if (!cErr && created) classId = created.id;
+        }
+        if (classId) {
+          await supabase.from('class_students').upsert({ class_id: classId, student_id: userId }, { onConflict: 'class_id,student_id' });
+        }
+      }
+    } catch (enrollErr) { console.warn('auto-enroll failed (non-blocking):', enrollErr.message); }
+
     try {
       await writeAudit(auth, {
         action: "account.student_imported",

@@ -17,9 +17,9 @@
       --lesson-purple: #8b5cf6;
       --lesson-card-border: #e2e8f0;
       --lesson-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.04);
-      --lesson-ease: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+      --lesson-ease: transform .2s ease, box-shadow .2s ease, background-color .2s ease, border-color .2s ease, filter .2s ease, opacity .2s ease, color .2s ease;
     }
-    * { font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif; }
+    body, button, input, select, textarea, h1, h2, h3, h4, p, a { font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif; }
 
     body.dashboard { background: #f8fafc; }
     .student-main.lesson-main {
@@ -367,12 +367,23 @@
               <button id="heroJoinCodeBtn" class="btn-hero-ghost" type="button"><i class="fa-solid fa-key" aria-hidden="true"></i> Join with code</button>
             </div>
           </div>
-          <span class="hero-pill"><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i> <span id="heroPill">Loading…</span></span>
+          <span class="hero-pill"><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i> <span id="heroPill" aria-live="polite">Loading…</span></span>
         </div>
       </section>
 
-      <!-- 2. Join -->
-      <section class="lesson-join-panel reveal delay-1" aria-label="Join a lesson">
+      <!-- 2. My Section feed (code join hidden, kept as fallback) -->
+      <section class="library-section reveal delay-1" aria-label="My section">
+        <div class="library-header">
+          <div>
+            <h3><i class="fa-solid fa-users"></i> My Section feed</h3>
+            <p class="library-sub">Section: <strong id="mySectionLabel">Loading…</strong> • Prof: <strong id="myProfLabel">—</strong></p>
+          </div>
+        </div>
+        <div id="sectionFeedLessons"></div>
+      </section>
+
+      <!-- 2b. Join (hidden by section-feed.js, direct ?code= links still work) -->
+      <section class="lesson-join-panel reveal delay-1" data-code-join aria-label="Join a lesson">
         <div class="join-left">
           <span class="key-badge" aria-hidden="true"><i class="fa-solid fa-key"></i></span>
           <div>
@@ -389,7 +400,7 @@
             <i class="fa-solid fa-arrow-right-to-bracket" aria-hidden="true"></i> Join Lesson
           </button>
         </div>
-        <p id="joinFeedback">Tip: paste a code and press Enter to join instantly.</p>
+        <p id="joinFeedback" role="status" aria-live="polite">Tip: paste a code and press Enter to join instantly.</p>
       </section>
 
       <!-- Pinned continue -->
@@ -439,7 +450,7 @@
         <div class="library-toolbar">
           <div class="search-wrap">
             <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-            <input id="librarySearchInput" type="search" placeholder="Search lesson title or topic..." aria-label="Search lessons by title or topic">
+            <input id="librarySearchInput" type="search" placeholder="Search lesson title..." aria-label="Search lessons by title">
           </div>
           <select id="libraryFilterSelect" aria-label="Filter lessons by status">
             <option value="all">All lessons</option>
@@ -464,10 +475,12 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.29.0/dist/umd/supabase.min.js"></script>
   <script src="supabase-config.js"></script>
+  <script src="js/sections.js"></script>
   <script src="js/shared-sidebar.js"></script>
   <script src="js/dashboard.js"></script>
   <script src="js/scroll-anim.js"></script>
   <script src="js/student-lesson-hub-supabase.js"></script>
+  <script src="js/section-feed.js"></script>
   <script>
     (function () {
       var browse = document.getElementById('browseLessonsBtn');

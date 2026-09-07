@@ -427,6 +427,57 @@
       padding: 24px;
     }
 
+    /* Live sessions roster */
+    .roster-select {
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border, #e2e8f0);
+      background: var(--surface, #ffffff);
+      color: var(--ink, #0f172a);
+      font-size: 13px;
+      font-weight: 600;
+      max-width: 260px;
+    }
+    .roster-table-wrap { overflow-x: auto; }
+    .roster-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .roster-table th,
+    .roster-table td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border, #f1f5f9);
+      vertical-align: middle;
+    }
+    .roster-table th {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      color: var(--muted, #64748b);
+      white-space: nowrap;
+    }
+    .roster-status {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+    .roster-status.completed { background: #dcfce7; color: #166534; }
+    .roster-status.review { background: #fef9c3; color: #854d0e; }
+    .roster-status.progress { background: #e0e7ff; color: #3730a3; }
+    .roster-status.timeout { background: #fee2e2; color: #991b1b; }
+    .roster-note-input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border, #e2e8f0);
+      background: var(--surface, #ffffff);
+      color: var(--ink, #0f172a);
+      font-size: 13px;
+      margin-top: 6px;
+      box-sizing: border-box;
+    }
+
     .manual-review-head {
       display: flex;
       align-items: center;
@@ -558,6 +609,33 @@
         </article>
       </section>
 
+      <!-- Live Exam Sessions Roster (Full Span) -->
+      <section class="quiz-home-grid reveal delay-2">
+        <article class="quiz-home-panel full-span">
+          <div class="panel-head">
+            <h3><i class="fa-solid fa-satellite-dish" style="color:var(--blue-primary);"></i> Live Exam Sessions</h3>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <label class="sr-only" for="rosterQuizSelect">Select quiz for roster</label>
+              <select id="rosterQuizSelect" class="roster-select" aria-label="Select quiz for roster"></select>
+              <button id="rosterRefreshBtn" class="ghost-btn" type="button" title="Reload roster" aria-label="Reload roster"><i class="fa-solid fa-rotate" aria-hidden="true"></i><span>Refresh</span></button>
+            </div>
+          </div>
+          <p id="rosterFeedback" class="status-note" aria-live="polite"></p>
+          <div class="roster-table-wrap">
+            <table class="roster-table" aria-label="Student submissions roster">
+              <thead>
+                <tr><th>Student</th><th>Score</th><th>Status</th><th>Time Spent</th><th>Retakes</th><th>Actions</th></tr>
+              </thead>
+              <tbody id="rosterBody"></tbody>
+            </table>
+          </div>
+          <div id="rosterEmpty" class="empty-illustration hidden">
+            <i class="fa-regular fa-folder-open" aria-hidden="true"></i>
+            <p class="status-note">No attempts for this quiz yet.</p>
+          </div>
+        </article>
+      </section>
+
       <!-- Draft & Ongoing Quizzes Grid -->
       <section class="quiz-home-grid reveal delay-3">
         <article class="quiz-home-panel">
@@ -620,6 +698,29 @@
       <p id="manualReviewFeedback" class="manual-review-feedback"></p>
       <div style="margin-top:16px; display:flex; justify-content:flex-end; gap:8px;">
         <button id="manualReviewSaveBtn" class="action-btn primary" type="button"><i class="fa-solid fa-floppy-disk"></i> Save Review</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Grant Retake Modal -->
+  <div id="retakeModal" class="manual-review-modal" role="dialog" aria-modal="true" aria-labelledby="retakeModalTitle">
+    <div class="manual-review-card" style="width:min(520px,100%);">
+      <div class="manual-review-head">
+        <div>
+          <h3 id="retakeModalTitle" style="margin:0; font-size:18px; font-weight:800;">Grant Retake</h3>
+          <p id="retakeModalMeta" class="status-note" style="margin-top:4px;">Student • Quiz</p>
+        </div>
+        <button id="retakeModalCloseBtn" class="ghost-btn" type="button">Close</button>
+      </div>
+      <div id="retakeModalBody">
+        <p class="status-note" id="retakeModalDesc">This grants the student one more run. It takes effect immediately.</p>
+        <label for="retakeNoteInput" class="status-note">Note (optional)</label>
+        <input id="retakeNoteInput" class="roster-note-input" type="text" maxlength="140" placeholder="e.g. disconnected during Q3" autocomplete="off">
+      </div>
+      <p id="retakeModalFeedback" class="manual-review-feedback"></p>
+      <div style="margin-top:16px; display:flex; justify-content:flex-end; gap:8px;">
+        <button id="retakeModalCancelBtn" class="ghost-btn" type="button">Cancel</button>
+        <button id="retakeModalConfirmBtn" class="action-btn primary" type="button"><i class="fa-solid fa-rotate-right" aria-hidden="true"></i> Grant Retake</button>
       </div>
     </div>
   </div>

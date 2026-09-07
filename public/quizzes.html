@@ -221,6 +221,22 @@
                         window.location.href = 'login.html';
                         return;
                     }
+                    // Pre-fill accuracies from last visit so bars paint correctly
+                    // on first paint; live data overwrites below.
+                    try {
+                        var rawLib = localStorage.getItem('quizAttemptOrder');
+                        if (rawLib) {
+                            var parsedLib = JSON.parse(rawLib);
+                            if (parsedLib && parsedLib.map && typeof parsedLib.map === 'object'
+                                && (!parsedLib.savedAt || (Date.now() - parsedLib.savedAt) < 7 * 864e5)
+                                && (!parsedLib.uid || String(parsedLib.uid) === String(user.id))) {
+                                Object.keys(parsedLib.map).forEach(function (key) {
+                                    var e = parsedLib.map[key];
+                                    if (e && typeof e.p === 'number') accByQuiz[key] = e.p;
+                                });
+                            }
+                        }
+                    } catch (e) {}
                     await loadQuizzes();
                     await loadAccuracies(user);
                     render();

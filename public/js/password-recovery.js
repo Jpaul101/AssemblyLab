@@ -157,6 +157,9 @@
       var confirmation = document.getElementById("confirmNewPassword");
       password.addEventListener("input", updateRequirements);
       confirmation.addEventListener("input", updateRequirements);
+      /* Shoelace sl-input emits sl-input rather than a native input event. */
+      password.addEventListener("sl-input", updateRequirements);
+      confirmation.addEventListener("sl-input", updateRequirements);
       updateRequirements();
 
       document.getElementById("passwordUpdateForm").addEventListener("submit", async function (event) {

@@ -577,6 +577,123 @@ body.quiz-page {
     }
 }
 
+/* Active-session resume card (disconnect/crash rejoin).
+   Same .quiz-card shell as finished-quiz cards; live differentiators:
+   emerald IN PROGRESS pill, indigo time-remaining bar, Resume CTA. */
+.quiz-page #activeSessionBanner.hidden { display: none !important; }
+.quiz-page .resume-card { width: min(240px, 100%); }
+.quiz-page .resume-media { position: relative; }
+.quiz-page .live-pill {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: #047857;
+    color: #fff;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    padding: 5px 10px;
+    border-radius: 999px;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, .25);
+}
+.quiz-page .live-pill .live-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #a7f3d0;
+    animation: live-pulse 1.8s ease-out infinite;
+}
+@keyframes live-pulse {
+    0% { box-shadow: 0 0 0 0 rgba(167, 243, 208, .7); }
+    70% { box-shadow: 0 0 0 7px rgba(167, 243, 208, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(167, 243, 208, 0); }
+}
+.quiz-page .resume-dismiss {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    width: 28px;
+    height: 28px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+    backdrop-filter: blur(6px);
+    color: var(--muted);
+    font-size: 12px;
+    cursor: pointer;
+    transition: color .16s ease, border-color .16s ease, transform .16s ease;
+}
+.quiz-page .resume-dismiss:hover {
+    color: var(--ink);
+    border-color: var(--accent);
+    transform: scale(1.06);
+}
+.quiz-page .resume-started {
+    margin: 0 0 10px;
+    font-size: 11.5px;
+    color: var(--muted);
+}
+.quiz-page .time-bar {
+    position: relative;
+    height: 22px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ink) 7%, transparent);
+    overflow: hidden;
+    margin-top: auto;
+}
+.quiz-page .time-bar > span {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 0;
+    border-radius: inherit;
+    background: linear-gradient(135deg, var(--accent), var(--accent-deep, #1d4ed8));
+    transition: width .5s ease;
+}
+.quiz-page .time-bar > b {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    height: 100%;
+    font-size: 10.5px;
+    font-weight: 500;
+    color: #fff;
+    text-shadow: 0 1px 2px rgba(15, 23, 42, .35);
+}
+.quiz-page .resume-btn {
+    width: 100%;
+    margin-top: 10px;
+    padding: 10px 14px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 13.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: filter .15s ease, transform .15s ease;
+}
+.quiz-page .resume-btn:hover { filter: brightness(1.07); transform: translateY(-1px); }
+@media (max-width: 620px) {
+    .quiz-page .resume-card { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .quiz-page .live-pill .live-dot { animation: none; }
+    .quiz-page .time-bar > span { transition: none; }
+}
+
 /* Smooth theme cross-fade (same pattern as landing page + dashboard.css):
    JS adds body.is-theming for ~400ms around a user-initiated switch. */
 @media (prefers-reduced-motion: no-preference) {

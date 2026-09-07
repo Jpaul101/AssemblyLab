@@ -505,65 +505,54 @@
         return hh + ":" + mm + ":" + ss;
       }
 
-      function startCountdown(durationMinutes) {
-        const totalSeconds = Math.max(60, Math.floor((Number(durationMinutes) || 60) * 60));
-        let remaining = totalSeconds;
-
+      // Single deadline-based ticker: remaining = duration - (now - startedAt).
+      // The clock never pauses (disconnects included) because every tick is
+      // recomputed from Date.now() against the fixed deadline, so background
+      // throttling and sleep self-correct on the next paint.
+      function beginCountdown(deadlineMs) {
         if (timerBar) timerBar.classList.remove("hidden");
-        if (countdownEl) countdownEl.textContent = formatRemaining(remaining);
-
         if (timerId) {
           clearInterval(timerId);
           timerId = null;
         }
-
-        timerId = setInterval(function () {
-          remaining -= 1;
+        const paint = function () {
+          const remaining = Math.max(0, Math.ceil((deadlineMs - Date.now()) / 1000));
           if (countdownEl) countdownEl.textContent = formatRemaining(remaining);
-
-          if (remaining <= 0) {
+          return remaining;
+        };
+        if (paint() <= 0) {
+          timeUp();
+          return;
+        }
+        timerId = setInterval(function () {
+          if (paint() <= 0) {
             clearInterval(timerId);
             timerId = null;
-            if (window.StudentQuiz && typeof window.StudentQuiz.submit === "function") {
-              window.StudentQuiz.submit();
-            }
+            timeUp();
           }
         }, 1000);
       }
 
+      function timeUp() {
+        if (window.StudentQuiz && typeof window.StudentQuiz.submit === "function") {
+          try {
+            window.StudentQuiz.submit({ timeout: true });
+          } catch (e) {
+            window.StudentQuiz.submit();
+          }
+        }
+      }
+
+      function startCountdown(durationMinutes) {
+        const totalMs = Math.max(60000, Math.floor((Number(durationMinutes) || 60) * 60000));
+        beginCountdown(Date.now() + totalMs);
+      }
+
       function resumeCountdownFrom(startedAtMsValue, durationMinutes) {
         try {
-          const totalSeconds = Math.max(60, Math.floor((Number(durationMinutes) || 60) * 60));
-          const elapsed = Math.max(0, Math.floor((Date.now() - (Number(startedAtMsValue) || Date.now())) / 1000));
-          let remaining = Math.max(0, totalSeconds - elapsed);
-
-          if (timerBar) timerBar.classList.remove('hidden');
-          if (countdownEl) countdownEl.textContent = (function formatRemainingLocal(sec) {
-            const hh = String(Math.floor(sec / 3600)).padStart(2, '0');
-            const mm = String(Math.floor((sec % 3600) / 60)).padStart(2, '0');
-            const ss = String(sec % 60).padStart(2, '0');
-            return hh + ':' + mm + ':' + ss;
-          })(remaining);
-
-          if (timerId) { clearInterval(timerId); timerId = null; }
-
-          timerId = setInterval(function () {
-            remaining -= 1;
-            if (countdownEl) countdownEl.textContent = (function formatRemainingLocal(sec) {
-              const hh = String(Math.floor(sec / 3600)).padStart(2, '0');
-              const mm = String(Math.floor((sec % 3600) / 60)).padStart(2, '0');
-              const ss = String(sec % 60).padStart(2, '0');
-              return hh + ':' + mm + ':' + ss;
-            })(Math.max(0, remaining));
-
-            if (remaining <= 0) {
-              clearInterval(timerId);
-              timerId = null;
-              if (window.StudentQuiz && typeof window.StudentQuiz.submit === 'function') {
-                window.StudentQuiz.submit();
-              }
-            }
-          }, 1000);
+          const totalMs = Math.max(60000, Math.floor((Number(durationMinutes) || 60) * 60000));
+          const startedAt = Number(startedAtMsValue) || Date.now();
+          beginCountdown(startedAt + totalMs);
         } catch (e) { console.warn('resumeCountdownFrom error', e); }
       }
 
@@ -995,6 +984,7 @@
   </style>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.29.0/dist/umd/supabase.min.js"></script>
   <script src="supabase-config.js"></script>
+  <script src="js/code-runner.js"></script>
   <script src="js/student-quiz.js"></script>
 </body>
 </html>

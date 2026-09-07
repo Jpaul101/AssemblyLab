@@ -35,8 +35,13 @@
   }
 
   // One quiz card. q: {id,title,questions,shareCode,author}; acc: number|null.
+  // Cover is hashed from the quiz id (not the row index) so re-sorting the
+  // row never reshuffles artwork; i is only the entrance-stagger order.
   function card(q, i, acc) {
-    var cover = 'cover-' + (i % 4);
+    var hid = 0;
+    var hs = String(q && q.id == null ? '' : q.id);
+    for (var hi = 0; hi < hs.length; hi++) { hid = ((hid << 5) - hid + hs.charCodeAt(hi)) | 0; }
+    var cover = 'cover-' + (Math.abs(hid) % 4);
     var qsLabel = q.questions === 1 ? '1 Q' : q.questions + ' Qs';
     var startHref = q.shareCode ? 'quiz-take.html?code=' + encodeURIComponent(q.shareCode) : '';
     return ''
