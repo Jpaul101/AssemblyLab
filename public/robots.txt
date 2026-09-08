@@ -1,0 +1,30 @@
+User-agent: *
+Allow: /
+
+# Block API and auth-gated dashboards from indexing
+Disallow: /api/
+Disallow: /student-dashboard.html
+Disallow: /studentQuiz.html
+Disallow: /studentLesson.html
+Disallow: /professor-dashboard.html
+Disallow: /professor-sections.html
+Disallow: /teacherQuiz.html
+Disallow: /teacherLesson.html
+Disallow: /teacherLesson-create.html
+Disallow: /teacherLesson-progress.html
+Disallow: /teacherQuiz-create.html
+Disallow: /teacher-pending.html
+Disallow: /teacherSeries-build.html
+Disallow: /admin-dashboard.html
+Disallow: /home.html
+Disallow: /quizzes.html
+Disallow: /quiz-take.html
+Disallow: /quizFocus.html
+Disallow: /lesson-take.html
+Disallow: /series-take.html
+Disallow: /pastResults.html
+
+# Legacy prototype - canonical is emulator.html
+Disallow: /simulator.html
+
+Sitemap: https://assembly-lab.vercel.app/sitemap.xml
