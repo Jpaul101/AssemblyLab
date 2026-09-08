@@ -369,7 +369,7 @@
                 <input id="searchInput" class="queue-search" type="search" placeholder="Search by name or email  ( / )"
                   aria-label="Search requests by name or email" />
               </div>
-              <select id="sortSelect" class="queue-sort">
+              <select id="sortSelect" class="queue-sort" aria-label="Sort teacher requests">
                 <option value="newest">Newest first</option>
                 <option value="oldest">Oldest first</option>
                 <option value="name">Name A-Z</option>
@@ -424,6 +424,7 @@
 
             <p class="import-help">Upload an Excel (.xlsx) or CSV file containing student details. Credential emails
               are sent when the email option below is enabled.</p>
+            <p class="import-help" style="margin-top:8px;border:1px solid #fcd34d;background:#fffbeb;border-radius:8px;padding:8px 10px;font-size:12px;line-height:1.55;color:#92400e;" role="note"><strong>Data privacy:</strong> import only the official class roster under your school's Data Sharing Agreement. The file contains personal data (email, names, birthday, student ID) — do not share it outside the admin team. Temporary passwords are single-use; students must change them on first login. See <a href="privacy.html" style="font-weight:700;">Privacy Notice</a>.</p>
 
             <div class="import-format-box">
               <small>Required columns:</small>
@@ -447,7 +448,7 @@
             <div class="file-selected hidden" id="fileSelectedInfo">
               <i class="fas fa-file"></i>
               <span id="fileName" class="file-name">No file selected</span>
-              <button id="clearFileBtn" class="ghost-btn" style="border:none;"><i class="fas fa-times"></i></button>
+              <button id="clearFileBtn" class="ghost-btn" style="border:none;" type="button" aria-label="Clear selected file" title="Clear selected file"><i class="fas fa-times" aria-hidden="true"></i></button>
             </div>
 
             <!-- Import preview -->
@@ -470,7 +471,7 @@
 
             <label class="import-check">
               <input type="checkbox" id="sendEmailCheckbox" checked>
-              <span>Send temporary password via email</span>
+              <span>Send temporary password via email (single-use — student must change on first login)</span>
             </label>
 
             <div id="importProgress" class="import-progress-box hidden">
@@ -522,7 +523,7 @@
                 <option value="section">Section</option>
                 <option value="year_level">Year level</option>
               </select>
-              <input id="studentBulkValue" class="queue-search bulk-value-input" placeholder="New value" maxlength="120">
+              <input id="studentBulkValue" class="queue-search bulk-value-input" placeholder="New value" maxlength="120" aria-label="New value for selected students">
               <button id="applyStudentBulkBtn" class="btn btn-approve" type="button" disabled>Apply</button>
             </div>
 
@@ -575,7 +576,7 @@
 
   <!-- Supabase Client -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.29.0/dist/umd/supabase.min.js"></script>
-  <script src="supabase-config.js"></script>
+  <script src="supabase-config.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <!-- Chart.js for the Overview analytics charts -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
