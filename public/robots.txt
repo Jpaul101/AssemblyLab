@@ -27,4 +27,7 @@ Disallow: /pastResults.html
 # Legacy prototype - canonical is emulator.html
 Disallow: /simulator.html
 
+# Internal demo script - not for indexing (false signup flow)
+Disallow: /demo-script.html
+
 Sitemap: https://assembly-lab.vercel.app/sitemap.xml

@@ -5,10 +5,34 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Lesson Management | AssemblyLab</title>
   <link rel="stylesheet" href="css/dashboard.css">
+  <link rel="stylesheet" href="css/shared-sidebar.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+  <!-- Sidebar preload: restore cached sidebar before first paint to prevent FOUC/CLS -->
+  <script>
+  (function(){
+    try{
+      var role=(localStorage.getItem('userRole')||'professor').toLowerCase();
+      var ws=localStorage.getItem('assemblyLabActiveWorkspace');
+      if(role==='professor'||role==='teacher') role=ws==='student'?'student':'professor';
+      var key='cachedSharedSidebar_'+role;
+      var html=localStorage.getItem(key);
+      if(!html) return;
+      var inject=function(){
+        var m=document.getElementById('sharedSidebarMount');
+        if(m && !m.innerHTML.trim()){ m.innerHTML=html; }
+      };
+      if(document.readyState==='loading'){
+        document.addEventListener('DOMContentLoaded', inject);
+        var obs=new MutationObserver(function(){ var m=document.getElementById('sharedSidebarMount'); if(m && !m.innerHTML.trim()) inject(); });
+        obs.observe(document.documentElement,{childList:true,subtree:true});
+        setTimeout(function(){ try{obs.disconnect();}catch(e){} },3000);
+      } else { inject(); }
+    }catch(e){}
+  })();
+  </script>
   <style>
     :root {
       --paper: #f8fafc;
@@ -29,17 +53,22 @@
       font-family: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
     }
     ::selection { background: #dbeafe; color: #0f172a; }
-    .student-main {
+    /* Fill: stretch short content to the viewport (flex column, never grid
+       rows — hidden toggled sections must not leave phantom tracks). */
+    body.dashboard main.student-main {
       width: 100%;
       max-width: none;
       margin: 0;
       padding: 24px 36px 48px !important;
       gap: 16px;
-      display: grid;
-      align-content: start;
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+      min-height: 100dvh;
       box-sizing: border-box;
       overflow-x: clip;
     }
+    body.dashboard main.student-main > section.tabbed-manager-card { flex: 1 0 auto; min-height: 0; }
     :focus-visible {
       outline: 2px solid var(--blue);
       outline-offset: 2px;
@@ -1105,7 +1134,7 @@
 
   <!-- Supabase Client -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.29.0/dist/umd/supabase.min.js"></script>
-  <script src="supabase-config.js"></script>
+  <script src="supabase-config.min.js"></script>
   <script src="js/generator.js"></script>
   <script src="js/sections.js"></script>
   <script src="js/series.js"></script>

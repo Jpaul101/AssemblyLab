@@ -6,6 +6,29 @@
   <title>My Sections | AssemblyLab</title>
   <link rel="stylesheet" href="css/dashboard.css">
   <link rel="stylesheet" href="css/shared-sidebar.css">
+  <!-- Sidebar preload: restore cached sidebar before first paint to prevent FOUC/CLS -->
+  <script>
+  (function(){
+    try{
+      var r=(localStorage.getItem('userRole')||'student').toLowerCase();
+      var ws=localStorage.getItem('assemblyLabActiveWorkspace');
+      if(r==='professor'||r==='teacher') r=ws==='student'?'student':'professor';
+      var key='cachedSharedSidebar_'+r;
+      var html=localStorage.getItem(key);
+      if(!html) return;
+      var inject=function(){
+        var m=document.getElementById('sharedSidebarMount');
+        if(m && !m.innerHTML.trim()){ m.innerHTML=html; }
+      };
+      if(document.readyState==='loading'){
+        document.addEventListener('DOMContentLoaded', inject);
+        var obs=new MutationObserver(function(){ var m=document.getElementById('sharedSidebarMount'); if(m && !m.innerHTML.trim()) inject(); });
+        obs.observe(document.documentElement,{childList:true,subtree:true});
+        setTimeout(function(){ try{obs.disconnect();}catch(e){} },3000);
+      } else { inject(); }
+    }catch(e){}
+  })();
+  </script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
 </head>
 <body class="dashboard student-theme professor-theme" data-role="professor">
@@ -42,22 +65,26 @@
               </div>
               <p id="copyRosterFeedback" class="status-note" aria-live="polite"></p>
               <div style="display:flex; gap:6px; margin-bottom:8px;">
-                <input id="enrollEmailInput" placeholder="student@email" style="flex:1; padding:8px; border:1px solid #e2e8f0; border-radius:8px;">
-                <button id="enrollBtn" class="solid-btn primary" type="button">Add</button>
+                <label class="visually-hidden" for="enrollEmailInput" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);">Student school email to enroll</label>
+                <input id="enrollEmailInput" type="email" placeholder="student@email" autocomplete="off" aria-describedby="enrollPrivacyNote" style="flex:1; padding:8px; border:1px solid #e2e8f0; border-radius:8px;">
+                <button id="enrollBtn" class="solid-btn primary" type="button">Add student</button>
               </div>
+              <p id="enrollPrivacyNote" style="font-size:11px;color:#475569;margin:0 0 8px;line-height:1.5;">Enroll only students on your official roster. Their data is handled per the <a href="privacy.html" style="font-weight:600;">Privacy Notice</a>.</p>
               <ul id="secRoster" style="list-style:none; padding:0; margin:0; display:grid; gap:4px;"></ul>
             </div>
             <div>
               <h4>Post lesson / series</h4>
               <div style="display:flex; gap:6px; margin-bottom:8px;">
-                <select id="assignLessonSel" style="flex:1; padding:8px; border:1px solid #e2e8f0; border-radius:8px;"></select>
-                <button id="assignLessonBtn" class="solid-btn primary" type="button">Post</button>
+                <label class="visually-hidden" for="assignLessonSel" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);">Choose lesson to post</label>
+                <select id="assignLessonSel" aria-label="Choose lesson to post to this section" style="flex:1; padding:8px; border:1px solid #e2e8f0; border-radius:8px;"></select>
+                <button id="assignLessonBtn" class="solid-btn primary" type="button">Post lesson</button>
               </div>
               <ul id="secAssignedLessons" style="list-style:none; padding:0; display:grid; gap:4px;"></ul>
               <h4 style="margin-top:12px;">Post quiz</h4>
               <div style="display:flex; gap:6px; margin-bottom:8px;">
-                <select id="assignQuizSel" style="flex:1; padding:8px; border:1px solid #e2e8f0; border-radius:8px;"></select>
-                <button id="assignQuizBtn" class="solid-btn primary" type="button">Post</button>
+                <label class="visually-hidden" for="assignQuizSel" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);">Choose quiz to post</label>
+                <select id="assignQuizSel" aria-label="Choose quiz to post to this section" style="flex:1; padding:8px; border:1px solid #e2e8f0; border-radius:8px;"></select>
+                <button id="assignQuizBtn" class="solid-btn primary" type="button">Post quiz</button>
               </div>
               <ul id="secAssignedQuizzes" style="list-style:none; padding:0; display:grid; gap:4px;"></ul>
             </div>
@@ -67,7 +94,7 @@
     </main>
   </div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.29.0/dist/umd/supabase.min.js"></script>
-  <script src="supabase-config.js"></script>
+  <script src="supabase-config.min.js"></script>
   <script src="js/sections.js"></script>
   <script src="js/shared-sidebar.js"></script>
   <script src="js/dashboard.js"></script>

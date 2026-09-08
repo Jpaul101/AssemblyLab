@@ -5,7 +5,31 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Quiz Home | AssemblyLab</title>
   <link rel="stylesheet" href="css/dashboard.css">
+  <link rel="stylesheet" href="css/shared-sidebar.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <!-- Sidebar preload: restore cached sidebar before first paint to prevent FOUC/CLS -->
+  <script>
+  (function(){
+    try{
+      var role=(localStorage.getItem('userRole')||'student').toLowerCase();
+      var ws=localStorage.getItem('assemblyLabActiveWorkspace');
+      if(role==='professor'||role==='teacher') role=ws==='student'?'student':'professor';
+      var key='cachedSharedSidebar_'+role;
+      var html=localStorage.getItem(key);
+      if(!html) return;
+      var inject=function(){
+        var m=document.getElementById('sharedSidebarMount');
+        if(m && !m.innerHTML.trim()){ m.innerHTML=html; }
+      };
+      if(document.readyState==='loading'){
+        document.addEventListener('DOMContentLoaded', inject);
+        var obs=new MutationObserver(function(){ var m=document.getElementById('sharedSidebarMount'); if(m && !m.innerHTML.trim()) inject(); });
+        obs.observe(document.documentElement,{childList:true,subtree:true});
+        setTimeout(function(){ try{obs.disconnect();}catch(e){} },3000);
+      } else { inject(); }
+    }catch(e){}
+  })();
+  </script>
   <style>
     :root {
       --blue-primary: #2563eb;
@@ -23,13 +47,20 @@
       --status-pending: #8b5cf6;
     }
 
-   .student-main {
+   /* Fill: stretch short content to the viewport (flex column, never grid
+      rows — hidden toggled sections must not leave phantom tracks). */
+   body.dashboard main.student-main {
       padding: 24px 32px 60px;
       overflow-y: auto;
       box-sizing: border-box;
       width: 100%;
       min-width: 0;
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+      min-height: 100dvh;
     }
+    body.dashboard main.student-main > section.quiz-home-panel { flex: 1 0 auto; min-height: 0; }
 
    .hero-panel {
       display: flex;
@@ -420,7 +451,7 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.29.0/dist/umd/supabase.min.js"></script>
-  <script src="supabase-config.js"></script>
+  <script src="supabase-config.min.js"></script>
   <script src="js/shared-sidebar.js"></script>
   <script src="js/dashboard.js"></script>
   <script src="js/teacher-quiz-home.js"></script>

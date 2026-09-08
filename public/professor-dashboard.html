@@ -6,6 +6,29 @@
   <title>Teacher Dashboard | AssemblyLab</title>
   <link rel="stylesheet" href="css/dashboard.css">
   <link rel="stylesheet" href="css/shared-sidebar.css">
+  <!-- Sidebar preload: restore cached sidebar before first paint to prevent FOUC/CLS -->
+  <script>
+  (function(){
+    try{
+      var r=(localStorage.getItem('userRole')||'student').toLowerCase();
+      var ws=localStorage.getItem('assemblyLabActiveWorkspace');
+      if(r==='professor'||r==='teacher') r=ws==='student'?'student':'professor';
+      var key='cachedSharedSidebar_'+r;
+      var html=localStorage.getItem(key);
+      if(!html) return;
+      var inject=function(){
+        var m=document.getElementById('sharedSidebarMount');
+        if(m && !m.innerHTML.trim()){ m.innerHTML=html; }
+      };
+      if(document.readyState==='loading'){
+        document.addEventListener('DOMContentLoaded', inject);
+        var obs=new MutationObserver(function(){ var m=document.getElementById('sharedSidebarMount'); if(m && !m.innerHTML.trim()) inject(); });
+        obs.observe(document.documentElement,{childList:true,subtree:true});
+        setTimeout(function(){ try{obs.disconnect();}catch(e){} },3000);
+      } else { inject(); }
+    }catch(e){}
+  })();
+  </script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
   <style>
     .dash-skeleton-stack { display: grid; gap: 8px; margin-top: 8px; }
@@ -25,6 +48,10 @@
     .dash-skeleton-line.w-80 { width: 80%; }
     .dash-skeleton-line.w-55 { width: 55%; }
     .dash-skeleton-line.w-40 { width: 40%; }
+    /* Fill: stretch short content to the viewport (flex column, never grid
+       rows — hidden toggled sections must not leave phantom tracks). */
+    main.dashboard-main.professor-dashboard-main { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
+    main.dashboard-main.professor-dashboard-main > section:last-child { flex: 1 0 auto; min-height: 0; align-items: stretch; align-content: stretch; }
     @keyframes dashShimmer {
       0% { background-position: 120% 0; }
       100% { background-position: -120% 0; }
@@ -97,7 +124,7 @@
 
   <!-- Supabase Client -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.29.0/dist/umd/supabase.min.js"></script>
-  <script src="supabase-config.js"></script>
+  <script src="supabase-config.min.js"></script>
 <script>
     // Prevent unapproved professors from accessing the dashboard using Supabase
     (async function checkProfessorApproval() {

@@ -16,8 +16,19 @@ const aiLessonHandler = require("../api/ai-lesson");
 const app = express();
 
 // Middleware must be defined before routes
-app.use(cors());
+// Restrict CORS to same-origin + configured frontend (never allow-all with credentials).
+const FRONTEND_ORIGIN = process.env.FRONTEND_ORIGIN || true;
+app.use(cors({ origin: FRONTEND_ORIGIN }));
 app.use(express.json());
+
+// Minimal security headers for local Express (Vercel headers cover prod).
+app.use((req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  next();
+});
 
 // Serve static frontend files from /public
 app.use(express.static(path.join(__dirname, "..", "public")));

@@ -1,4 +1,4 @@
-Ôªø<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8"/>
@@ -13,9 +13,33 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/addon/edit/matchbrackets.min.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/addon/lint/lint.min.css">
 <link rel="stylesheet" href="css/dashboard.css">
+<link rel="stylesheet" href="css/shared-sidebar.css">
+<!-- Sidebar preload: restore cached sidebar before first paint to prevent FOUC/CLS -->
+<script>
+(function(){
+  try{
+    var role=(localStorage.getItem('userRole')||'student').toLowerCase();
+    var ws=localStorage.getItem('assemblyLabActiveWorkspace');
+    if(role==='professor'||role==='teacher') role=ws==='student'?'student':'professor';
+    var key='cachedSharedSidebar_'+role;
+    var html=localStorage.getItem(key);
+    if(!html) return;
+    var inject=function(){
+      var m=document.getElementById('sharedSidebarMount');
+      if(m && !m.innerHTML.trim()){ m.innerHTML=html; }
+    };
+    if(document.readyState==='loading'){
+      document.addEventListener('DOMContentLoaded', inject);
+      var obs=new MutationObserver(function(){ var m=document.getElementById('sharedSidebarMount'); if(m && !m.innerHTML.trim()) inject(); });
+      obs.observe(document.documentElement,{childList:true,subtree:true});
+      setTimeout(function(){ try{obs.disconnect();}catch(e){} },3000);
+    } else { inject(); }
+  }catch(e){}
+})();
+</script>
 <style>
   /* Design tokens: one set drives both themes (dark remaps values below).
-     Surfaces stay flat ‚Äî no gradient washes ‚Äî so panels read as one calm
+     Surfaces stay flat ó no gradient washes ó so panels read as one calm
      workspace instead of competing decorations. */
   :root {
     --brand-purple: #2563eb;
@@ -471,7 +495,7 @@
   .layout.hide-left { grid-template-columns: 44px minmax(0, 1fr) 340px; }
   .layout.hide-right { grid-template-columns: 300px minmax(0, 1fr) 44px; }
   .layout.hide-left.hide-right { grid-template-columns: 44px minmax(0, 1fr) 44px; }
-  /* Rail collapsing is desktop/tablet only ‚Äî phones use the bottom tab bar,
+  /* Rail collapsing is desktop/tablet only ó phones use the bottom tab bar,
      where hiding content would strand the active view. */
   @media (min-width: 769px) {
     .layout.hide-left > .panel-cpu .panel-header,
@@ -582,7 +606,7 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* Changed-value highlight (toggled per step/step ‚Äî previously unstyled). */
+  /* Changed-value highlight (toggled per step/step ó previously unstyled). */
   .reg-row.changed {
     background: color-mix(in srgb, var(--brand-purple) 12%, transparent);
     border-left-color: var(--brand-purple);
@@ -646,7 +670,7 @@
     font-size: 12px;
   }
 
-  /* Editor panel ‚Äî same flat surface as every panel; the code itself
+  /* Editor panel ó same flat surface as every panel; the code itself
      carries the emphasis, not a tinted backdrop. */
   .panel-editor {
     background: var(--bg-surface);
@@ -1204,7 +1228,7 @@
     font-style: italic;
     padding: 6px 2px;
   }
-  /* Step count badge on the side tabs ‚Äî glanceable progress without
+  /* Step count badge on the side tabs ó glanceable progress without
      reading the statusbar. */
   .tab-badge {
     display: inline-block;
@@ -1465,7 +1489,7 @@
     }
     #tutor-send:disabled { opacity: 0.5; cursor: default; }
 
-    /* Floating AI Tutor ‚Äî FAB + chat panel, removed from the side tabs so the
+    /* Floating AI Tutor ó FAB + chat panel, removed from the side tabs so the
        whole emulator screen stays readable. */
     .fab-tutor {
       position: fixed;
@@ -1575,7 +1599,7 @@
       }
     }
 
-    /* Floating Examples panel ‚Äî same visual family as the AI Tutor panel,
+    /* Floating Examples panel ó same visual family as the AI Tutor panel,
        launched from the book icon in the editor header. */
     .examples-panel {
       position: fixed;
@@ -1822,7 +1846,7 @@
       border-color: var(--panel-border);
     }
 
-    /* Hardcoded pastel fills wash out in dark mode ‚Äî remap to tokens. */
+    /* Hardcoded pastel fills wash out in dark mode ó remap to tokens. */
     body.dark-mode .inst-highlight { background: rgba(96, 165, 250, 0.16); color: #93c5fd; }
     body.dark-mode .reg-highlight { background: rgba(251, 191, 36, 0.14); color: #fbbf24; }
     body.dark-mode .num-highlight { background: rgba(52, 211, 153, 0.14); color: #34d399; }
@@ -1973,7 +1997,7 @@
       .btn-row .btn-group .btn { flex: 1; }
       .btn-row .btn-group-end { margin-left: 0; }
       .statusbar { flex-wrap: wrap; height: auto; min-height: 30px; row-gap: 2px; padding: 4px 12px; }
-      /* On phones the editor comes first ‚Äî CPU state and steps follow. */
+      /* On phones the editor comes first ó CPU state and steps follow. */
       .layout > .panel:nth-child(2) { order: -1; }
     }
 
@@ -1986,8 +2010,8 @@
     /* Bottom tab bar exists only on phones (desktop/tablet use rails). */
     .m-viewbar { display: none; }
 
-    /* Phones (‚â§768px): bottom-tab app layout. One view on screen ‚Äî
-       Code (editor+output), CPU state, or Steps ‚Äî instead of an endless
+    /* Phones (=768px): bottom-tab app layout. One view on screen ó
+       Code (editor+output), CPU state, or Steps ó instead of an endless
        stack. The rail-collapse system is desktop/tablet only down here. */
     @media (max-width: 768px) {
       .layout { display: block; }
@@ -2083,9 +2107,10 @@
     <h3 style="margin: 0 0 12px 0; color: var(--text-dark);">Enter Input</h3>
     <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 12px;" id="input-prompt">enter a number:</div>
     <div id="input-line-state" style="font-size: 12px; font-weight: 600; color: var(--text-dark); margin-bottom: 12px; font-family: var(--mono);"></div>
-    <input type="text" id="input-field" value="" autocomplete="off" spellcheck="false" style="width: 100%; padding: 8px 12px; border: 1px solid var(--panel-border); border-radius: 4px; font-size: 12px; margin-bottom: 12px;"/>
+    <label for="input-field" id="input-field-label" style="display:block;font-size:12px;font-weight:600;color:var(--text-dark);margin-bottom:6px;">Program input value</label>
+    <input type="text" id="input-field" value="" autocomplete="off" spellcheck="false" aria-describedby="input-prompt" style="width: 100%; padding: 8px 12px; border: 1px solid var(--panel-border); border-radius: 4px; font-size: 12px; margin-bottom: 12px;"/>
     <div style="display: flex; gap: 8px; justify-content: flex-end;">
-      <button id="input-ok" onclick="resolveInput()" class="btn primary" style="flex: 0 1 auto; padding: 8px 16px;" title="Send the Enter key">‚èé Enter</button>
+      <button id="input-ok" onclick="resolveInput()" class="btn primary" style="flex: 0 1 auto; padding: 8px 16px;" title="Send the Enter key">? Enter</button>
     </div>
   </div>
 </div>
@@ -2150,7 +2175,7 @@
         </span>
         <span class="btn-group">
           <button class="btn" id="btn-play" onclick="togglePlay()" title="Auto-play steps" aria-pressed="false"><i class="fa-solid fa-play"></i> Play</button>
-          <button class="btn" id="btn-speed" onclick="cyclePlaySpeed()" title="Playback speed" aria-label="Playback speed">2√ó</button>
+          <button class="btn" id="btn-speed" onclick="cyclePlaySpeed()" title="Playback speed" aria-label="Playback speed">2◊</button>
           <button class="btn" id="btn-back" onclick="gotoStep(stepCount-1)" title="Step back to the previous instruction"><i class="fa-solid fa-backward-step"></i> Back</button>
         </span>
         <span class="btn-group btn-group-end">
@@ -2171,10 +2196,10 @@
         <button type="button" class="otab otab-toggle" id="btn-out-collapse" data-otab="" onclick="toggleOutPanes()" title="Collapse output panel" aria-label="Collapse output panel" aria-pressed="false"><i class="fa-solid fa-chevron-up"></i></button>
       </div>
       <div class="out-pane" id="out-output" role="tabpanel">
-        <div class="terminal-label" id="terminal-caption">‚ñ∂ Program Output</div>
+        <div class="terminal-label" id="terminal-caption">? Program Output</div>
         <div class="terminal" id="terminal" tabindex="0" aria-label="Program output"><span style="color: var(--text-muted);">-- output will appear here --</span></div>
         <div id="vga-wrap" style="display:none">
-          <div class="terminal-label">‚ñ¶ Video Screen (80√ó25 text)</div>
+          <div class="terminal-label">? Video Screen (80◊25 text)</div>
           <div class="vga-screen" id="vga-screen"></div>
         </div>
       </div>
@@ -2196,7 +2221,7 @@
   <button type="button" data-mview-btn="side" aria-selected="false" onclick="setEmuMobileView('side')"><i class="fa-solid fa-list-check"></i><span>Steps</span></button>
 </nav>
 <div class="statusbar reveal delay-2">
-  <div><span class="mach-state" id="mach-state" data-state="ready">READY</span>8086 Emulator ‚Äî Assembly Lab</div>
+  <div><span class="mach-state" id="mach-state" data-state="ready">READY</span>8086 Emulator ó Assembly Lab</div>
   <div>IP: <span id="sb-ip">0100h</span></div>
   <div>Steps: <span id="sb-steps">0</span></div>
   <div>Memory Writes: <span id="sb-mem">0</span></div>
@@ -2216,9 +2241,10 @@
     <button class="tutor-chip" type="button" onclick="tutorQuick('program')">Explain my whole program</button>
   </div>
   <div class="tutor-inputrow">
-    <input id="tutor-input" type="text" placeholder="Ask the AI tutor‚Ä¶" aria-label="Ask the AI tutor" onkeydown="if(event.key==='Enter'){event.preventDefault();sendTutorMessage();}">
+    <input id="tutor-input" type="text" placeholder="Ask the AI tutorÖ" aria-label="Ask the AI tutor" onkeydown="if(event.key==='Enter'){event.preventDefault();sendTutorMessage();}">
     <button id="tutor-send" type="button" onclick="sendTutorMessage()">Send</button>
   </div>
+  <p class="tutor-disclaimer" style="font-size:11px;color:var(--text-muted);margin:8px 0 0;line-height:1.5;">AI tutor answers can be wrong ó verify against your lesson. Do not paste passwords or personal data.</p>
 </section>
 
 <button id="fab-tutor" type="button" class="fab-tutor" onclick="toggleTutorPanel()" aria-expanded="false" aria-controls="tutor-panel" aria-label="Open AI Tutor">
@@ -2258,7 +2284,7 @@
     const definedLabels = new Set();
     // Set inside the loop below: nothing after `end` is compiled.
     // Opcode tables come straight from the assembler core (window.EMU_TABLES,
-    // exposed by 8086-emulator.js which loads before this script) ‚Äî one
+    // exposed by 8086-emulator.js which loads before this script) ó one
     // source of truth, no drift-prone copies here.
     const validInstructions = window.EMU_TABLES.validInstructions;
     const twoOp = window.EMU_TABLES.twoOp;
@@ -2273,7 +2299,7 @@
       if (!trimmed) return;
       // Like emu8086, nothing after the `end` directive is compiled
       // (hello.asm ships prose explanations down there). The regex can't
-      // match endp/ends/endm ‚Äî no word boundary after `end` in those.
+      // match endp/ends/endm ó no word boundary after `end` in those.
       if (/^end(\s|$)/i.test(trimmed)) {
         pastEnd = true;
         return;
@@ -2363,7 +2389,7 @@
         if (m) { operandText = operandText.slice(m[0].length); stripped = true; }
       }
       // Quote- and bracket-aware comma split (mirrors the assembler's
-      // splitArgs): a char literal like ',' is data, not a separator ‚Äî
+      // splitArgs): a char literal like ',' is data, not a separator ó
       // a naive split(',') made `mov [0ch], ','` falsely report 3 operands.
       const operands = operandText ? splitArgs(operandText) : [];
       const operandCount = operands.length;
@@ -2450,7 +2476,7 @@
             const name = match[2].toLowerCase();
             if (validRegisters.test(name)) continue;
             if (['byte', 'word', 'dword', 'qword', 'ptr', 'offset', 'short', 'near', 'far'].includes(name)) continue;
-            // Segment constants (@data/@code) resolve in the core ‚Äî not labels.
+            // Segment constants (@data/@code) resolve in the core ó not labels.
             if (match[1] === '@') continue;
             usedLabels.add(name);
           }
@@ -2556,7 +2582,7 @@
       const badgeHtml = isRuleIssue ? '<span class="error-badge rule">Rule</span>' : '';
 
       return `
-      <div class="error-item ${err.severity}" onclick="focusErrorLine(${line})">
+      <div class="error-item ${err.severity}" onclick="focusErrorLine(${line})" tabindex="0" role="button" aria-label="Go to line ${line + 1}: ${escH(cleanMessage).replace(/"/g, '')}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();focusErrorLine(${line});}">
         <div class="error-msg">${badgeHtml}<span class="error-text">${escH(cleanMessage)}</span></div>
         <div class="error-line">Line ${line + 1}</div>
       </div>
@@ -2711,7 +2737,7 @@
     currentExecLine = lineNum;
     cmEditor.addLineClass(lineNum, 'background', 'cm-executing-line');
     cmEditor.addLineClass(lineNum, 'gutter', 'cm-executing-gutter');
-    // Scrolling follows manual stepping only ‚Äî runs and autoplay pass false
+    // Scrolling follows manual stepping only ó runs and autoplay pass false
     // so reading code mid-run is never yanked away.
     if (scroll !== false) cmEditor.scrollIntoView({ line: lineNum, ch: 0 }, 80);
   }
@@ -2777,7 +2803,7 @@
 
   <!-- Supabase Client -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.29.0/dist/umd/supabase.min.js"></script>
-  <script src="supabase-config.js"></script>
+  <script src="supabase-config.min.js"></script>
   <script src="js/shared-sidebar.js"></script>
   <script src="js/dashboard.js"></script>
 </body>

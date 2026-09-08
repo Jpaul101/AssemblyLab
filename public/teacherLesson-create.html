@@ -5,7 +5,31 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Create Lesson | AssemblyLab</title>
   <link rel="stylesheet" href="css/dashboard.css">
+  <link rel="stylesheet" href="css/shared-sidebar.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <!-- Sidebar preload: restore cached sidebar before first paint to prevent FOUC/CLS -->
+  <script>
+  (function(){
+    try{
+      var role=(localStorage.getItem('userRole')||'professor').toLowerCase();
+      var ws=localStorage.getItem('assemblyLabActiveWorkspace');
+      if(role==='professor'||role==='teacher') role=ws==='student'?'student':'professor';
+      var key='cachedSharedSidebar_'+role;
+      var html=localStorage.getItem(key);
+      if(!html) return;
+      var inject=function(){
+        var m=document.getElementById('sharedSidebarMount');
+        if(m && !m.innerHTML.trim()){ m.innerHTML=html; }
+      };
+      if(document.readyState==='loading'){
+        document.addEventListener('DOMContentLoaded', inject);
+        var obs=new MutationObserver(function(){ var m=document.getElementById('sharedSidebarMount'); if(m && !m.innerHTML.trim()) inject(); });
+        obs.observe(document.documentElement,{childList:true,subtree:true});
+        setTimeout(function(){ try{obs.disconnect();}catch(e){} },3000);
+      } else { inject(); }
+    }catch(e){}
+  })();
+  </script>
   <style>
     :root {
       --primary: #3b82f6;
@@ -49,20 +73,23 @@
       box-sizing: border-box;
     }
 
-    .student-main {
+    /* Fill: stretch short content to the viewport (flex column, never grid
+       rows — hidden toggled sections must not leave phantom tracks). */
+    body.dashboard main.student-main {
       min-width: 0;
       width: 100%;
       max-width: none;
       min-height: 100vh;
+      min-height: 100dvh;
       margin: 0;
       padding: 24px 36px 48px;
       box-sizing: border-box;
-      display: grid;
-      align-content: start;
-      justify-items: stretch;
+      display: flex;
+      flex-direction: column;
       gap: 16px;
       overflow-x: clip;
     }
+    body.dashboard main.student-main > section.editor-layout-grid { flex: 1 0 auto; min-height: 0; align-items: stretch; align-content: stretch; }
     .form-input, .form-textarea { caret-color: #2563eb; }
     #previewSlideCounter { font-variant-numeric: tabular-nums; }
 
@@ -553,8 +580,8 @@
 
           <!-- Bloom removed per series-only spec (kept hidden for compat, defaults to remember) -->
           <div class="form-group hidden" style="display:none;" aria-hidden="true">
-            <label>Bloom's Skill Category</label>
-            <select id="bloomTagSelect" class="form-select" tabindex="-1">
+            <label for="bloomTagSelect">Bloom's Skill Category</label>
+            <select id="bloomTagSelect" class="form-select" tabindex="-1" aria-hidden="true">
               <option value="Remember">Remember (Recall facts)</option>
               <option value="Understand">Understand (Explain concepts)</option>
               <option value="Apply">Apply (Execute instructions)</option>
@@ -606,7 +633,7 @@
 
   <!-- Supabase Client -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.29.0/dist/umd/supabase.min.js"></script>
-  <script src="supabase-config.js"></script>
+  <script src="supabase-config.min.js"></script>
   <script src="js/generator.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="js/lesson-import.js"></script>

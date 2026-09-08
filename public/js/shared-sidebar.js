@@ -10,6 +10,15 @@
       link.href = href;
       document.head.appendChild(link);
     }
+    // Critical grid must exist before first paint even if external CSS is
+    // still fetching. Inline fallback prevents the "sidebar gone then back"
+    // CLS and the button jumping from far-right to center.
+    if (!document.getElementById('sidebar-grid-fallback')) {
+      var style = document.createElement('style');
+      style.id = 'sidebar-grid-fallback';
+      style.textContent = '@media(min-width:769px){.student-app,.professor-app,.emulator-app{display:grid!important;grid-template-columns:76px minmax(0,1fr)!important} .student-app.sidebar-expanded,.professor-app.sidebar-expanded,.emulator-app.sidebar-expanded{grid-template-columns:280px minmax(0,1fr)!important}} #sharedSidebarMount{display:contents}';
+      document.head.appendChild(style);
+    }
   }
   ensureSharedSidebarCSS();
   // Ensure shared profile behavior is available as early as possible.
@@ -296,20 +305,29 @@ const isProfessor = role === "professor" || role === "teacher";
       // ignore storage errors
     }
 
-    // If we previously cached the sidebar HTML for this role, inject it
-    // immediately to reduce flicker on full-page navigation. We'll update
-    // with fresh markup afterwards to keep it current.
-    try {
-      if (cachedSidebar) {
-        mount.innerHTML = cachedSidebar;
+    // If an inline preload script already injected the cached HTML (head
+    // executes before first paint), don't overwrite it with the same value —
+    // keep the pre-painted sidebar to avoid a second layout.
+    var hasPreload = mount.innerHTML && mount.innerHTML.trim().length > 0;
+    if (!hasPreload) {
+      try {
+        if (cachedSidebar) {
+          mount.innerHTML = cachedSidebar;
+        }
+      } catch (e) {
+        // ignore storage errors
       }
-    } catch (e) {
-      // ignore storage errors
+    } else {
+      // Preload already painted; treat it as the cached value.
+      cachedSidebar = mount.innerHTML;
     }
 
-    // Build fresh markup and replace (also update cache)
+    // Build fresh markup and replace only if it differs (prevents repaint
+    // when the cached version is already current). Also update cache.
     const fresh = buildSidebarMarkup();
-    mount.innerHTML = fresh;
+    if (fresh !== mount.innerHTML) {
+      mount.innerHTML = fresh;
+    }
     try { localStorage.setItem(cacheKey, fresh); } catch (e) {}
     // Fixed 40px square chip in every state (collapsed AND expanded) so the
     // logo never renders as a stretched bar. Geometry lives here because

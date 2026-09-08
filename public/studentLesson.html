@@ -6,6 +6,29 @@
   <title>Student Lessons | AssemblyLab</title>
   <link rel="stylesheet" href="css/dashboard.css">
   <link rel="stylesheet" href="css/shared-sidebar.css">
+  <!-- Sidebar preload: restore cached sidebar before first paint to prevent FOUC/CLS -->
+  <script>
+  (function(){
+    try{
+      var r=(localStorage.getItem('userRole')||'student').toLowerCase();
+      var ws=localStorage.getItem('assemblyLabActiveWorkspace');
+      if(r==='professor'||r==='teacher') r=ws==='student'?'student':'professor';
+      var key='cachedSharedSidebar_'+r;
+      var html=localStorage.getItem(key);
+      if(!html) return;
+      var inject=function(){
+        var m=document.getElementById('sharedSidebarMount');
+        if(m && !m.innerHTML.trim()){ m.innerHTML=html; }
+      };
+      if(document.readyState==='loading'){
+        document.addEventListener('DOMContentLoaded', inject);
+        var obs=new MutationObserver(function(){ var m=document.getElementById('sharedSidebarMount'); if(m && !m.innerHTML.trim()) inject(); });
+        obs.observe(document.documentElement,{childList:true,subtree:true});
+        setTimeout(function(){ try{obs.disconnect();}catch(e){} },3000);
+      } else { inject(); }
+    }catch(e){}
+  })();
+  </script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
@@ -22,14 +45,19 @@
     body, button, input, select, textarea, h1, h2, h3, h4, p, a { font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif; }
 
     body.dashboard { background: #f8fafc; }
-    .student-main.lesson-main {
+    /* Fill: stretch short content to the viewport (flex column, never grid
+       rows — hidden toggled sections must not leave phantom tracks). */
+    body.dashboard main.student-main.lesson-main {
       width: min(1220px, 100%);
       margin: 0 auto;
       padding: 28px 28px 52px;
-      display: grid;
+      display: flex;
+      flex-direction: column;
       gap: 18px;
-      align-content: start;
+      min-height: 100vh;
+      min-height: 100dvh;
     }
+    body.dashboard main.student-main.lesson-main > section:last-of-type { flex: 1 0 auto; min-height: 0; }
 
     /* ── 1. Hero ─────────────────────────────── */
     .modern-hero {
@@ -474,7 +502,7 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.29.0/dist/umd/supabase.min.js"></script>
-  <script src="supabase-config.js"></script>
+  <script src="supabase-config.min.js"></script>
   <script src="js/sections.js"></script>
   <script src="js/shared-sidebar.js"></script>
   <script src="js/dashboard.js"></script>

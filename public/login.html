@@ -76,7 +76,7 @@ body{
   font-size:14px;
   transition:border-color 0.2s ease,box-shadow 0.2s ease;
 }
-.input-group input::placeholder{color:#94a3b8;}
+.input-group input::placeholder{color:#64748b;}
 .input-group input:focus{outline:none;border-color:#2563eb;box-shadow:0 0 0 3px #dbeafe;}
 .password-wrapper input{padding-right:48px;}
 .toggle-eye{
@@ -115,7 +115,7 @@ body{
 .login-btn:hover{filter:brightness(1.05);transform:translateY(-1px);}
 .login-btn:hover::after{opacity:1;}
 .login-btn:focus-visible,.back-btn:focus-visible,.toggle-eye:focus-visible{outline:3px solid #bfdbfe;outline-offset:2px;}
-.access-note{margin-top:15px;color:#94a3b8;text-align:center;font-size:11px;line-height:1.5;}
+.access-note{margin-top:15px;color:#475569;text-align:center;font-size:11px;line-height:1.5;}
 
 /* Floating theme toggle (same dashboardTheme key + body.dark-mode
    contract as the rest of the app). */
@@ -254,13 +254,13 @@ body.dark-mode .brand img{background:rgba(255,255,255,0.92);}
       <div class="extra"><a href="forgot-password.html">Forgot password?</a></div>
       <button id="loginBtn" onclick="loginUser()" class="login-btn">Sign In</button>
 
-      <p class="access-note">Accounts are provisioned by your administrator. Contact them if you need access.</p>
+      <p class="access-note">Accounts are provisioned by your administrator. Contact them if you need access.<br>By signing in you acknowledge the <a href="privacy.html" style="color:#1d4ed8;font-weight:600;">Privacy Notice</a> and <a href="terms.html" style="color:#1d4ed8;font-weight:600;">Terms of Use</a>. No advertising cookies are used — see <a href="cookies.html" style="color:#1d4ed8;font-weight:600;">Cookies &amp; Storage</a>.</p>
     </div>
   </section>
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.29.0/dist/umd/supabase.min.js"></script>
-<script src="supabase-config.js"></script>
+<script src="supabase-config.min.js"></script>
 <script src="js/auth.js"></script>
 <script src="js/page-transitions.js"></script>
 <script>

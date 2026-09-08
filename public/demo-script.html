@@ -3,7 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>AssemblyLab Demo Script</title>
+  <meta name="robots" content="noindex, nofollow">
+  <title>AssemblyLab Demo Script (Internal)</title>
   <style>
     body{font-family:Arial,Helvetica,sans-serif;color:#0f172a;margin:24px}
     h1{font-size:20px;margin-bottom:6px}
@@ -23,13 +24,13 @@
   <h2>How to use this script</h2>
   <p class="small">Each capability below has two parts: <strong>Teacher</strong> (what teachers can do) and <strong>Student</strong> (what students can do). Presenter reads the relevant explanation, says "I'll show it now," then performs the demo steps listed.</p>
 
-  <h2>Capability: Authentication</h2>
+  <h2>Capability: Authentication (INTERNAL NOTE: public self-signup is DISABLED — accounts are provisioned by admin import; do not present register.html as a signup form)</h2>
   <div class="role">
-    <p class="explain">Teacher: "Teachers can sign up or sign in. New teacher accounts show as 'pending' until an admin approves them, then they can use teacher tools."</p>
-    <p class="demo">Demo line: "I'll show that now." Action (teacher): open <strong>register.html</strong>, select Teacher, submit; then show the pending item in the admin view.</p>
+    <p class="explain">Teacher: "Teachers sign in. Eligible staff request elevation to teacher; new requests show as 'pending' until an admin approves them, then they can use teacher tools."</p>
+    <p class="demo">Demo line: "I'll show that now." Action (teacher): sign in on <strong>login.html</strong>, submit a teacher-role request from the profile menu; then show the pending item in the admin view.</p>
     <hr>
-    <p class="explain">Student: "Students sign up, then log in to access their dashboard with lessons and quizzes."</p>
-    <p class="demo">Demo line: "I'll show that now." Action (student): open <strong>register.html</strong>, select Student and submit; then sign in on <strong>login.html</strong> to reach the student dashboard.</p>
+    <p class="explain">Student: "Students sign in with credentials provisioned from the class roster to access their dashboard with lessons and quizzes."</p>
+    <p class="demo">Demo line: "I'll show that now." Action (student): sign in on <strong>login.html</strong> (pre-provisioned account) to reach the student dashboard. <strong>register.html</strong> is an access guide only, not a signup form.</p>
   </div>
 
   <h2>Capability: Admin Panel</h2>

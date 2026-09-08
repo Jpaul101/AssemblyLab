@@ -6,6 +6,29 @@
   <title>Take Lesson | AssemblyLab</title>
   <link rel="stylesheet" href="css/dashboard.css">
   <link rel="stylesheet" href="css/shared-sidebar.css">
+  <!-- Sidebar preload: restore cached sidebar before first paint to prevent FOUC/CLS -->
+  <script>
+  (function(){
+    try{
+      var r=(localStorage.getItem('userRole')||'student').toLowerCase();
+      var ws=localStorage.getItem('assemblyLabActiveWorkspace');
+      if(r==='professor'||r==='teacher') r=ws==='student'?'student':'professor';
+      var key='cachedSharedSidebar_'+r;
+      var html=localStorage.getItem(key);
+      if(!html) return;
+      var inject=function(){
+        var m=document.getElementById('sharedSidebarMount');
+        if(m && !m.innerHTML.trim()){ m.innerHTML=html; }
+      };
+      if(document.readyState==='loading'){
+        document.addEventListener('DOMContentLoaded', inject);
+        var obs=new MutationObserver(function(){ var m=document.getElementById('sharedSidebarMount'); if(m && !m.innerHTML.trim()) inject(); });
+        obs.observe(document.documentElement,{childList:true,subtree:true});
+        setTimeout(function(){ try{obs.disconnect();}catch(e){} },3000);
+      } else { inject(); }
+    }catch(e){}
+  })();
+  </script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
   <style>
     /* Skeleton loader for lesson takeover to avoid layout flash */
@@ -16,7 +39,12 @@
     .skeleton-title { width: 55%; height: 20px; }
     .skeleton-sub { width: 30%; height: 12px; }
     .skeleton-block { height: 120px; }
-    .student-main { padding: 12px 14px 14px; gap: 10px; }
+    /* Fill: stretch short content to the viewport (flex column, never grid
+       rows — hidden toggled sections must not leave phantom tracks). Both the
+       toolbar card and the workspace share free space; hidden ones drop out. */
+    body.dashboard main.student-main { padding: 12px 14px 14px; gap: 10px; display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
+    body.dashboard main.student-main > section.panel-card,
+    body.dashboard main.student-main > section#lessonWorkspace { flex: 1 0 auto; min-height: 0; }
     .hero-panel {
       background: radial-gradient(circle at 8% 10%, #dbeafe 0%, #eff6ff 35%, #f8fafc 100%);
       border: 1px solid #bfdbfe;
@@ -273,7 +301,8 @@
               <h4 id="challengeTitle">Micro Challenge</h4>
               <p id="challengePrompt" class="status-note"></p>
               <pre id="challengeTemplate" class="hidden" style="margin-top:8px;"></pre>
-              <input id="challengeAnswerInput" class="hidden" type="text" placeholder="Type your answer" style="margin-top:8px;width:100%;border:1px solid var(--border);border-radius:10px;padding:10px 12px;background:color-mix(in srgb, var(--surface) 96%, var(--accent));color:var(--ink);">
+              <label class="visually-hidden" for="challengeAnswerInput" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);">Your answer to the micro challenge</label>
+              <input id="challengeAnswerInput" class="hidden" type="text" placeholder="Type your answer" aria-label="Your answer to the micro challenge" style="margin-top:8px;width:100%;border:1px solid var(--border);border-radius:10px;padding:10px 12px;background:color-mix(in srgb, var(--surface) 96%, var(--accent));color:var(--ink);">
               <div id="challengeOptions" class="challenge-options hidden"></div>
               <div id="flagGrid" class="flag-grid hidden">
                 <label class="flag-chip"><input type="checkbox" id="flagZfInput"> ZF</label>
@@ -297,7 +326,8 @@
           <p class="eyebrow" style="margin:0;">Lesson Milestone</p>
           <h2 id="lessonCompleteTitle" class="lesson-complete-title">Lesson Complete</h2>
           <p id="lessonCompleteCopy" class="lesson-complete-copy">You finished this lesson. Choose your next move.</p>
-          <textarea id="modalReflectionInput" class="lesson-complete-feedback" placeholder="Optional: What did you learn from this lesson?"></textarea>
+          <label class="visually-hidden" for="modalReflectionInput" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);">Optional reflection on what you learned</label>
+          <textarea id="modalReflectionInput" class="lesson-complete-feedback" aria-label="Optional reflection on what you learned" placeholder="Optional: What did you learn from this lesson?"></textarea>
           <div class="modal-feedback-row">
             <button id="saveModalFeedbackBtn" class="ghost-btn" type="button">Save Feedback</button>
             <p id="modalReflectionFeedback" class="modal-feedback-status" role="status" aria-live="polite"></p>
@@ -315,7 +345,7 @@
 
   <!-- Supabase Client -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.29.0/dist/umd/supabase.min.js"></script>
-  <script src="supabase-config.js"></script>
+  <script src="supabase-config.min.js"></script>
   <script src="js/shared-sidebar.js"></script>
   <script src="js/dashboard.js"></script>
   <script src="js/student-lesson.js"></script>

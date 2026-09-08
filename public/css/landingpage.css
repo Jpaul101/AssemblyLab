@@ -496,7 +496,7 @@ footer {
   background: #070b13; color: #94a3b8;
 }
 .footer-grid {
-  display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr);
+  display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
   gap: 36px;
 }
 .footer-brand {

@@ -6,6 +6,29 @@
   <title>Build Lesson Series | AssemblyLab</title>
   <link rel="stylesheet" href="css/dashboard.css">
   <link rel="stylesheet" href="css/shared-sidebar.css">
+  <!-- Sidebar preload: restore cached sidebar before first paint to prevent FOUC/CLS -->
+  <script>
+  (function(){
+    try{
+      var r=(localStorage.getItem('userRole')||'professor').toLowerCase();
+      var ws=localStorage.getItem('assemblyLabActiveWorkspace');
+      if(r==='professor'||r==='teacher') r=ws==='student'?'student':'professor';
+      var key='cachedSharedSidebar_'+r;
+      var html=localStorage.getItem(key);
+      if(!html) return;
+      var inject=function(){
+        var m=document.getElementById('sharedSidebarMount');
+        if(m && !m.innerHTML.trim()){ m.innerHTML=html; }
+      };
+      if(document.readyState==='loading'){
+        document.addEventListener('DOMContentLoaded', inject);
+        var obs=new MutationObserver(function(){ var m=document.getElementById('sharedSidebarMount'); if(m && !m.innerHTML.trim()) inject(); });
+        obs.observe(document.documentElement,{childList:true,subtree:true});
+        setTimeout(function(){ try{obs.disconnect();}catch(e){} },3000);
+      } else { inject(); }
+    }catch(e){}
+  })();
+  </script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
   <style>
     :root {
@@ -13,27 +36,48 @@
       --primary-hover: #2563eb;
       --primary-wash: #eff6ff;
       --primary-ring: rgba(59, 130, 246, 0.22);
+      --ink: #0f172a;
+      --ink2: #334155;
+      --muted: #64748b;
+      --paper: #f8fafc;
+      --surface: #ffffff;
+      --wash: #f1f5f9;
+      --hairline: #e2e8f0;
+      --strong: #cbd5e1;
+      --pass: #16a34a;
+      --pass-bg: #dcfce7;
+      --pass-ink: #166534;
+      --fail: #dc2626;
+      --warn: #d97706;
+      --amber-bg: #ffedd5;
+      --amber-ink: #9a3412;
+      --lift: 0 22px 50px rgba(15, 23, 42, 0.08);
     }
     ::selection { background: #dbeafe; color: #0f172a; }
-    .build-wrap { width: 100%; max-width: none; margin: 0; padding: 24px 36px 48px; display: grid; gap: 16px; align-content: start; box-sizing: border-box; }
-    .topic-card, .map-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; box-shadow: 0 22px 50px rgba(15,23,42,.08); padding: 20px; }
+    /* Flex column (NOT grid rows): a display:none toast must not leave a phantom
+       track behind. min-height uses dvh so it matches the visible area exactly. */
+    main.student-main.build-wrap { width: 100%; max-width: none; margin: 0; padding: 24px 24px 56px; display: flex; flex-direction: column; gap: 16px; box-sizing: border-box; min-height: 100vh; min-height: 100dvh; }
+    .topic-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; box-shadow: 0 22px 50px rgba(15,23,42,.08); padding: 20px; }
+    .map-card { background: transparent; border: none; box-shadow: none; padding: 0; }
     /* Top Action Bar — lives here at series level so lessons stay clean.
        Sticky full-width card: back + topic title + status + lifecycle actions. */
     .top-action-bar {
       position: sticky;
-      top: 16px;
+      top: 12px;
       z-index: 100;
-      background: #ffffff;
+      background: rgba(255, 255, 255, 0.92);
+      -webkit-backdrop-filter: blur(7px);
+      backdrop-filter: blur(7px);
       border: 1px solid #e2e8f0;
       border-radius: 16px;
-      padding: 14px 20px;
+      padding: 12px 16px;
       width: 100%;
       box-sizing: border-box;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
-      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.04);
+      gap: 12px 16px;
+      box-shadow: 0 22px 50px rgba(15,23,42,.08);
     }
     .bar-left { display: flex; align-items: center; gap: 14px; min-width: 0; flex: 1 1 auto; flex-wrap: wrap; }
     .back-link {
@@ -50,10 +94,10 @@
     .back-link:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; border-radius: 6px; }
     .topic-title-header { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1 1 auto; flex-wrap: wrap; }
     .topic-title-input {
-      font-size: 18px;
+      font-size: 20px;
       font-weight: 800;
-      line-height: 1.35;
-      letter-spacing: -0.01em;
+      line-height: 1.3;
+      letter-spacing: -0.02em;
       border: 1px solid transparent;
       background: transparent;
       padding: 4px 8px;
@@ -77,11 +121,11 @@
     .field-label { display: block; font-size: 12px; font-weight: 800; color: #0f172a; margin: 10px 0 0; }
     .field-hint { font-size: 12px; font-weight: 600; color: #64748b; }
     .topic-card input[type="text"], .topic-card input:not([type]), .topic-card textarea,
-    .ai-panel textarea, .ai-panel select { border: 1px solid #e6ebf2; transition: border-color .15s ease, background .15s ease, box-shadow .15s ease; }
+    .modal-card textarea, .modal-card select { border: 1px solid #e6ebf2; transition: border-color .15s ease, background .15s ease, box-shadow .15s ease; }
     .topic-card input:hover, .topic-card textarea:hover,
-    .ai-panel textarea:hover, .ai-panel select:hover { border-color: #cbd5e1; background: #f8fafc; }
+    .modal-card textarea:hover, .modal-card select:hover { border-color: #cbd5e1; background: #f8fafc; }
     .topic-card input:focus, .topic-card textarea:focus,
-    .ai-panel textarea:focus, .ai-panel select:focus { outline: none; border-color: #3b82f6; background: #fff; box-shadow: 0 0 0 3px rgba(59,130,246,.15); }
+    .modal-card textarea:focus, .modal-card select:focus { outline: none; border-color: #3b82f6; background: #fff; box-shadow: 0 0 0 3px rgba(59,130,246,.15); }
     /* Buttons: primary / secondary / tertiary — now owned by the top bar */
     .btn-primary { background: #3b82f6; color: #fff; border: 1px solid #3b82f6; border-radius: 8px; padding: 10px 16px; min-height: 44px; font-weight: 800; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; font-family: inherit; }
     .btn-primary:hover { background: #2563eb; border-color: #2563eb; }
@@ -98,16 +142,18 @@
     .toast.ok { background: #f0fdf4; border-color: #bbf7d0; color: #166534; }
     .toast.err { background: #fef2f2; border-color: #fecaca; color: #dc2626; }
     /* Journey header + stats */
-    /* AI panel: plain card, hairline + lift (collapsed by default) */
-    .ai-panel { margin: 12px 0 4px; border-radius: 12px; background: #fff; border: 1px solid #e2e8f0; box-shadow: 0 22px 50px rgba(15,23,42,.08); }
-    .ai-panel > summary { cursor: pointer; font-weight: 800; font-size: 14px; padding: 14px 16px; list-style: none; display: flex; align-items: center; gap: 8px; color: #0f172a; border-radius: 12px; }
-    .ai-panel > summary::-webkit-details-marker { display: none; }
-    .ai-panel > summary:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; }
-    .ai-panel .ai-body { padding: 0 16px 16px; display: grid; gap: 10px; }
-    .ai-panel > summary { cursor: pointer; font-weight: 800; font-size: 14px; padding: 14px 16px; list-style: none; display: flex; align-items: center; gap: 8px; color: #0f172a; border-radius: 12px; }
-    .ai-panel > summary::-webkit-details-marker { display: none; }
-    .ai-panel > summary:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; }
-    .ai-panel .ai-body { padding: 0 16px 16px; display: grid; gap: 10px; }
+    /* Upload modal — file/material intake in a focused dialog */
+    .modal-backdrop[hidden] { display: none; }
+    .modal-backdrop { position: fixed; inset: 0; z-index: 1500; background: rgba(15,23,42,.45); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); display: flex; align-items: center; justify-content: center; padding: 20px; box-sizing: border-box; animation: modal-fade .16s ease; }
+    .modal-card { width: min(540px, 100%); max-height: 760px; max-height: min(88dvh, 760px); overflow-y: auto; background: #fff; border: 1px solid #e2e8f0; border-radius: 18px; box-shadow: 0 30px 70px rgba(15,23,42,.3); padding: 20px; box-sizing: border-box; animation: modal-rise .18s cubic-bezier(.22, 1, .36, 1); }
+    .modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+    .modal-head h2 { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -0.01em; color: #0f172a; }
+    .modal-head p { margin: 4px 0 0; font-size: 12.5px; font-weight: 600; color: #64748b; }
+    .modal-card .ai-body { display: grid; gap: 10px; }
+    @keyframes modal-fade { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes modal-rise { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
+    body.modal-open.student-theme .emulator-app .student-main { overflow: hidden; }
+    body.modal-open { overflow: hidden; }
     .dropzone { display: flex; align-items: center; justify-content: center; text-align: center; gap: 10px; flex-wrap: wrap; margin-top: 6px; background: #fff; border: 1.5px dashed #93c5fd; border-radius: 10px; padding: 20px 12px; min-height: 76px; cursor: pointer; font-size: 13px; font-weight: 700; color: #1d4ed8; transition: border-color .15s ease, background .15s ease; }
     .dropzone:hover { border-color: #3b82f6; background: #f8fafc; }
     .dropzone.dragover { border-color: #2563eb; background: #dbeafe; }
@@ -116,55 +162,109 @@
     .dropzone .file-name { font-weight: 600; color: #475569; }
     .ai-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: end; }
     .helper { font-size: 12px; font-weight: 600; color: #475569; display: inline-flex; align-items: center; gap: 6px; }
-    /* Lesson journey map — circles only, details in click popup (no boxes) */
-    .journey { position: relative; margin-top: 12px; }
-    #buildMap { position: relative; max-width: 480px; margin: 0 auto; padding: 30px 0 10px; display: block; }
+    /* Lesson path — winding route with popup inspector (overlay, no layout shift) */
+    .journey { position: relative; margin-top: 8px; overflow-x: clip; overflow-y: auto; overscroll-behavior: contain; flex: 1 0 auto; display: flex; flex-direction: column; max-height: clamp(420px, 68vh, 900px); scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
+    .journey::-webkit-scrollbar { width: 8px; }
+    .journey::-webkit-scrollbar-track { background: transparent; }
+    .journey::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+    #buildMap { position: relative; max-width: none; margin: 0; padding: 26px 6px 10px; display: flex; flex-direction: column; flex: 1 0 auto; overflow: visible; }
     .map-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; overflow: visible; }
-    .map-route-base { fill: none; stroke: #cbd5e1; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1 14; opacity: .95; }
-    .map-step { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; margin-bottom: 26px; transform: translateX(var(--ox, 0px)); }
-    .map-step:last-child { margin-bottom: 6px; }
+    .map-route-base { fill: none; stroke: #cbd5e1; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1 14; opacity: .95; }
+    .map-step { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; margin-bottom: 16px; transform: translateX(var(--ox, 0px)); }
+    /* NOTE: no :last-child margin exception here on purpose. The drop indicator
+       is a <div> appended to #buildMap mid-drag; any last-child rule would stop
+       matching at that instant, grow the box 10px, and stretch the frozen route. */
     .map-step.pop-open { z-index: 3; }
     /* Split studio layout: sticky tools left, path canvas right */
-    .studio-grid { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 16px; margin-top: 12px; align-items: start; }
-    .studio-side { position: sticky; top: 100px; display: grid; gap: 12px; align-content: start; }
-    .control-station { background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 20px; display: grid; gap: 14px; box-shadow: 0 22px 50px rgba(15,23,42,.08); }
-    .cs-section { display: grid; gap: 8px; }
-    .cs-label { margin: 0; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #64748b; }
-    .cs-title { display: block; font-size: 16px; line-height: 1.35; color: #0f172a; overflow: hidden; text-overflow: ellipsis; }
-    .cs-meta { margin: 0; font-size: 12px; font-weight: 700; color: #475569; font-variant-numeric: tabular-nums; }
+    .studio-grid { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 20px; margin-top: 4px; align-items: stretch; flex: 1 0 auto; min-height: 0; }
+    .studio-side { display: flex; flex-direction: column; min-height: 0; }
+    .control-station { background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 16px; flex: 1 1 auto; min-height: 0; box-sizing: border-box; box-shadow: 0 22px 50px rgba(15,23,42,.08); }
+    .control-station > .cs-section:last-child { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+    .control-station > .cs-section:last-child .quick-nav { flex: 1 1 auto; min-height: 0; max-height: none; }
+    .cs-section { display: grid; gap: 10px; }
+    .cs-label { margin: 16px 0 0; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #64748b; }
+    .cs-section:first-child .cs-label { margin-top: 0; }
+    .cs-title { display: block; font-size: 18px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.3; color: #0f172a; overflow: hidden; text-overflow: ellipsis; }
+    .cs-meta { margin: 0; font-size: 12.5px; font-weight: 600; color: #475569; font-variant-numeric: tabular-nums; }
     .cs-divider { height: 1px; background: #e2e8f0; }
-    .control-station .ai-panel { margin: 0; border: none; box-shadow: none; background: transparent; }
-    .control-station .ai-panel > summary { display: none; }
-    .control-station .ai-panel .ai-body { padding: 4px 0 0; }
-    .ai-panel[hidden] { display: none; }
-    .quick-nav { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; max-height: 260px; overflow: auto; }
-    .quick-nav button { width: 100%; display: flex; gap: 8px; align-items: baseline; background: transparent; border: 1px solid transparent; border-radius: 8px; padding: 7px 8px; font: inherit; font-size: 12.5px; color: #334155; cursor: pointer; text-align: left; }
+    .readiness-track { height: 8px; border-radius: 999px; background: #f1f5f9; overflow: hidden; }
+    .readiness-fill { display: block; height: 100%; width: 0%; border-radius: inherit; background: #3b82f6; transition: width .5s cubic-bezier(.22, 1, .36, 1); }
+    .readiness-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+    .readiness-list li { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; color: #475569; }
+    .readiness-list li i { width: 18px; height: 18px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; flex: none; background: #f1f5f9; color: #94a3b8; border: 1px solid #e2e8f0; }
+    .readiness-list li.done { color: #166534; }
+    .readiness-list li.done i { background: #dcfce7; border-color: #bbf7d0; color: #166534; }
+    .quick-nav { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; max-height: 280px; overflow: auto; scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
+    .quick-nav::-webkit-scrollbar { width: 8px; }
+    .quick-nav::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+    .quick-nav button { width: 100%; display: flex; gap: 8px; align-items: baseline; background: transparent; border: 1px solid transparent; border-radius: 8px; padding: 8px; font: inherit; font-size: 12.5px; font-weight: 600; color: #334155; cursor: pointer; text-align: left; }
     .quick-nav button:hover { background: #f1f5f9; }
     .quick-nav button:focus-visible { outline: 2px solid #3b82f6; outline-offset: 1px; }
-    .quick-nav .qn-num { font-family: 'JetBrains Mono', ui-monospace, monospace; font-weight: 800; color: #2563eb; flex: none; }
+    .quick-nav button[aria-current="true"] { background: #eff6ff; border-color: #dbeafe; color: #1d4ed8; }
+    .quick-nav .qn-num { font-family: 'JetBrains Mono', ui-monospace, monospace; font-weight: 800; color: #2563eb; flex: none; font-variant-numeric: tabular-nums; }
     .quick-nav .qn-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .btn-block { width: 100%; justify-content: center; }
-    .studio-canvas { min-width: 0; }
-    /* Gamified 3D circle nodes — circle only, no side cards */
-    .duo-circle { position: relative; width: 56px; height: 56px; border-radius: 50%; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font-family: 'JetBrains Mono', ui-monospace, monospace; cursor: pointer; border: 3px solid transparent; transition: transform .15s ease, box-shadow .15s ease, filter .15s ease; }
-    .duo-circle .node-ico { font-size: 11px; line-height: 1; }
-    .duo-circle .node-num { font-size: 16px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
-    .duo-circle.published { border-color: #10b981; background: #f0fdf4; color: #15803d; box-shadow: 0 4px 0 #cbd5e1; }
-    .duo-circle.draft { border-color: #f59e0b; background: #fffbeb; color: #b45309; box-shadow: 0 4px 0 #cbd5e1; }
+    .btn-small { min-height: 36px; padding: 6px 12px; font-size: 12.5px; }
+    .btn-primary:disabled { opacity: .55; cursor: not-allowed; }
+    .btn-tertiary:disabled { opacity: .45; cursor: not-allowed; }
+    /* Reorder mode — drag circles into a new sequence, then Save or Discard */
+    .canvas-tools { display: inline-flex; align-items: center; gap: 8px; }
+    #reorderModeBtn[aria-pressed="true"] { border-color: #3b82f6; color: #2563eb; background: #eff6ff; }
+    #buildMap.reordering { user-select: none; -webkit-user-select: none; }
+    #buildMap.reordering .map-step { touch-action: none; }
+    #buildMap.reordering .duo-circle { cursor: grab; touch-action: none; outline: 2px dashed #93c5fd; outline-offset: 4px; }
+    #buildMap.reordering .duo-circle:active { cursor: grabbing; transform: none; box-shadow: 0 5px 0 #cbd5e1; }
+    #buildMap.reordering .duo-circle:hover { filter: none; }
+    #buildMap.reordering .duo-circle::after { display: none; }
+    #buildMap.reordering .duo-circle.drag-src { opacity: .35; }
+    .drag-ghost { position: fixed; z-index: 2000; pointer-events: none; width: 68px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+    .drag-ghost .duo-circle { margin: 0; box-shadow: 0 18px 40px rgba(15,23,42,.28); }
+    .drag-title { background: #0f172a; color: #fff; font-size: 12px; font-weight: 700; line-height: 1.4; padding: 6px 10px; border-radius: 8px; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    /* Drop indicator: deliberately distinct from the dotted route — a slim,
+       lane-confined line with a label, fading in instead of snapping. */
+    .drop-line { position: absolute; left: 50%; transform: translateX(-50%); width: min(340px, 72%); height: 2px; border-radius: 999px; background: #93c5fd; z-index: 4; pointer-events: none; opacity: 0; transition: opacity .12s ease; }
+    .drop-line.show { opacity: 1; }
+    .drop-line::after { content: 'Drop here'; position: absolute; left: 50%; top: -9px; transform: translate(-50%, -50%); background: #eff6ff; border: 1px solid #bfdbfe; color: #1d4ed8; font-size: 10px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+    .quick-nav button:disabled { opacity: .5; cursor: not-allowed; }
+    .reorder-bar[hidden] { display: none; }
+    .reorder-bar { position: sticky; bottom: 12px; z-index: 50; margin-top: 12px; background: rgba(255,255,255,.96); -webkit-backdrop-filter: blur(7px); backdrop-filter: blur(7px); border: 1px solid #e2e8f0; border-radius: 14px; box-shadow: 0 22px 50px rgba(15,23,42,.14); padding: 10px 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .reorder-count { font-size: 13px; font-weight: 700; color: #475569; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1 1 auto; min-width: 0; }
+    .reorder-actions { display: flex; gap: 8px; }
+    .studio-canvas { min-width: 0; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; box-shadow: 0 22px 50px rgba(15,23,42,.08); padding: 22px 22px 28px; display: flex; flex-direction: column; box-sizing: border-box; }
+    .canvas-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 0 4px 4px; }
+    .canvas-head h2 { margin: 0; font-size: 16px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.35; color: #0f172a; }
+    .canvas-head p { margin: 4px 0 0; font-size: 12.5px; font-weight: 600; color: #64748b; }
+    .canvas-count { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; font-weight: 700; color: #2563eb; background: #eff6ff; border: 1px solid #dbeafe; border-radius: 999px; padding: 3px 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    /* Path nodes — pressable instrument keys on the route */
+    .duo-circle { position: relative; width: 68px; height: 68px; border-radius: 50%; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-family: 'JetBrains Mono', ui-monospace, monospace; cursor: pointer; border: 3px solid transparent; transition: transform .15s ease, box-shadow .15s ease, filter .15s ease; font-variant-numeric: tabular-nums; }
+    .duo-circle .node-ico { font-size: 12px; line-height: 1; }
+    .duo-circle .node-num { font-size: 18px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+    .duo-circle.published { border-color: #16a34a; background: #f0fdf4; color: #15803d; box-shadow: 0 5px 0 #cbd5e1; }
+    .duo-circle.draft { border-color: #d97706; background: #fffbeb; color: #b45309; box-shadow: 0 5px 0 #cbd5e1; }
     .duo-circle:hover { filter: brightness(.97); }
     .duo-circle:active { transform: translateY(4px); box-shadow: 0 0 0 transparent; }
     .duo-circle:focus-visible { outline: 2px solid #3b82f6; outline-offset: 3px; }
     .duo-circle[aria-expanded="true"] { outline: 2px solid #3b82f6; outline-offset: 3px; }
     .duo-circle[aria-expanded="true"]::after { display: none; }
     .duo-circle.drag-over { outline: 2px solid #2563eb; outline-offset: 3px; }
+    /* Stable identity under each node: the lesson title travels with the lesson,
+       the number in the circle is the sequence position. Fixed 2-line height keeps
+       every row the same size so the measured route stays valid in any order. */
+    .node-caption { margin-top: 6px; min-height: 1.35em; max-width: 150px; font-size: 12px; font-weight: 700; line-height: 1.35; color: #334155; text-align: center; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
     /* Hover tooltip above the node */
     .duo-circle::after { content: attr(data-tip); position: absolute; bottom: calc(100% + 10px); left: 50%; transform: translateX(-50%); width: max-content; max-width: 220px; white-space: normal; background: #0f172a; color: #fff; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; font-size: 12px; font-weight: 600; line-height: 1.45; text-align: center; padding: 8px 10px; border-radius: 8px; box-shadow: 0 12px 26px rgba(15,23,42,.25); opacity: 0; pointer-events: none; transition: opacity .15s ease; z-index: 6; }
     .duo-circle:hover::after, .duo-circle:focus-visible::after { opacity: 1; }
-    .duo-pop { position: absolute; bottom: calc(100% + 12px); left: 50%; transform: translateX(-50%); width: max-content; max-width: min(260px, 78vw); min-width: 200px; background: transparent; border: none; padding: 4px 8px; z-index: 2; text-align: center; animation: duo-fade .15s ease; box-sizing: border-box; }
+    /* First node sits at the top edge of the scrollable map, so above/below
+       both collide (container edge above, node 2 below). Dock its tooltip to
+       the open canvas space at the side instead. (first-of-type because the
+       route <svg> is the first child of #buildMap.) */
+    .map-step:first-of-type .duo-circle::after { bottom: auto; top: 50%; left: calc(100% + 14px); transform: translateY(-50%); }
+    .duo-pop { position: absolute; left: calc(50% + var(--ox, 0px)); transform: translateX(-50%); bottom: calc(100% + 12px); width: max-content; min-width: 240px; max-width: min(300px, 84vw); background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; box-shadow: 0 22px 50px rgba(15,23,42,.18); padding: 14px 14px 12px; z-index: 5; text-align: left; animation: duo-rise .18s cubic-bezier(.22, 1, .36, 1); box-sizing: border-box; }
     .duo-pop.below { bottom: auto; top: calc(100% + 12px); }
-    .duo-pop[hidden] { display: none; }
-    .pop-head { display: flex; align-items: flex-start; justify-content: center; gap: 6px; }
-    .pop-head strong { display: block; flex: 1 1 auto; min-width: 0; font-size: 13px; color: #0f172a; line-height: 1.35; }
+    .duo-pop[hidden] { display: none !important; }
+    .map-step:not(.pop-open) .duo-pop { display: none; }
+    .pop-head { display: flex; align-items: flex-start; justify-content: flex-start; gap: 6px; }
+    .pop-head strong { display: block; flex: 1 1 auto; min-width: 0; font-size: 14px; font-weight: 800; letter-spacing: -0.01em; color: #0f172a; line-height: 1.4; }
     .pop-grip { width: 32px; height: 32px; min-width: 32px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid transparent; background: transparent; border-radius: 8px; cursor: grab; color: #94a3b8; font-size: 12px; touch-action: none; }
     .pop-grip:hover { color: #2563eb; background: #eff6ff; border-color: #dbeafe; }
     .pop-grip:active { cursor: grabbing; }
@@ -172,12 +272,12 @@
     .pop-x { width: 32px; height: 32px; min-width: 32px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid transparent; background: transparent; border-radius: 8px; cursor: pointer; color: #94a3b8; font-size: 14px; }
     .pop-x:hover { color: #0f172a; background: #f1f5f9; }
     .pop-x:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; }
-    .pop-sub { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; font-size: 12px; color: #64748b; font-variant-numeric: tabular-nums; }
-    .pop-actions { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 10px; }
-    .pop-edit { flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 36px; padding: 0 12px; border-radius: 8px; background: #3b82f6; color: #fff; font-size: 12px; font-weight: 800; text-decoration: none; }
+    .pop-sub { display: flex; align-items: center; justify-content: flex-start; gap: 8px; flex-wrap: wrap; margin-top: 8px; font-size: 12.5px; font-weight: 600; color: #475569; font-variant-numeric: tabular-nums; }
+    .pop-actions { display: flex; align-items: center; justify-content: flex-start; gap: 8px; margin-top: 12px; }
+    .pop-edit { flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 8px; background: #3b82f6; color: #fff; font-size: 13px; font-weight: 800; text-decoration: none; }
     .pop-edit:hover { background: #2563eb; color: #fff; }
     .pop-edit:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; }
-    .pop-move, .pop-del { width: 36px; height: 36px; min-width: 36px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid transparent; background: transparent; border-radius: 8px; cursor: pointer; font-size: 13px; color: #475569; }
+    .pop-move, .pop-del { width: 40px; height: 40px; min-width: 40px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #e2e8f0; background: #fff; border-radius: 8px; cursor: pointer; font-size: 13px; color: #475569; }
     .pop-move:hover { color: #2563eb; background: #eff6ff; }
     .pop-move:focus-visible, .pop-del:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; }
     .pop-del { color: #94a3b8; }
@@ -185,23 +285,29 @@
     .mini-chip { font-size: 12px; font-weight: 800; border-radius: 999px; padding: 2px 8px; border: 1px solid #e2e8f0; background: #f1f5f9; color: #475569; }
     .mini-chip.published { background: #dcfce7; color: #166534; border-color: #bbf7d0; }
     .mini-chip.draft { background: #ffedd5; color: #9a3412; border-color: #fed7aa; }
-    @keyframes duo-fade { from { opacity: 0; } to { opacity: 1; } }
-    /* Lesson sequence sits on the page ground — no outer box */
-    section.map-card { background: transparent; border: none; box-shadow: none; padding: 4px 8px 24px; }
-    .empty-state { text-align: center; padding: 26px 16px; color: #64748b; }
-    .empty-state i { font-size: 26px; color: #93c5fd; }
-    .empty-state p { margin: 8px 0 0; font-size: 13px; font-weight: 600; }
+    @keyframes duo-rise { from { opacity: 0; transform: translateX(-50%) translateY(6px); } to { opacity: 1; transform: translateX(-50%) translateY(0); } }
+    /* Lesson sequence sits inside the canvas panel */
+    section.map-card { background: transparent; border: none; box-shadow: none; padding: 0; display: flex; flex-direction: column; min-height: 0; flex: 1 0 auto; }
+    .empty-state { flex: 1 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 40px 20px; color: #475569; border: 1.5px dashed #cbd5e1; border-radius: 16px; background: #f8fafc; }
+    .empty-state i { font-size: 28px; color: #3b82f6; }
+    .empty-state p { margin: 10px auto 0; max-width: 44ch; font-size: 13.5px; font-weight: 600; line-height: 1.6; }
     .mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
-    @media (max-width: 900px) {
+    @media (max-width: 1024px) {
       .studio-grid { grid-template-columns: 1fr; }
       .studio-side { position: static; }
+      .control-station > .cs-section:last-child .quick-nav { max-height: 280px; }
+      .studio-canvas { order: 2; }
+      .map-step { transform: translateX(calc(var(--ox, 0px) * 0.35)); }
     }
     @media (max-width: 560px) {
-      #buildMap { max-width: 340px; }
-      .duo-pop { min-width: 200px; }
+      #buildMap { max-width: 100%; padding: 20px 0 8px; }
+      .map-step { align-items: center; text-align: center; transform: none; margin-bottom: 16px; }
+      .duo-pop { min-width: 200px; max-width: 78vw; text-align: left; left: 50%; }
+      .map-step:first-of-type .duo-circle::after { left: 50%; transform: translateX(-50%); top: calc(100% + 10px); bottom: auto; max-width: 60vw; }
+      .studio-canvas { padding: 16px 14px 22px; }
     }
     @media (max-width: 768px) {
-      .build-wrap { padding: 16px 12px 40px; }
+      main.student-main.build-wrap { padding: 16px 12px 40px; }
       .top-action-bar { flex-wrap: wrap; justify-content: center; padding: 12px 14px; top: 8px; }
       .bar-left { justify-content: center; width: 100%; }
       .topic-title-header { justify-content: center; width: 100%; }
@@ -214,13 +320,13 @@
   </style>
 </head>
 <body class="dashboard student-theme professor-theme" data-role="professor">
-  <div class="student-app sidebar-collapsed professor-app">
+  <div class="student-app emulator-app sidebar-collapsed professor-app">
     <div id="sharedSidebarMount" data-active-page="lesson" style="display: contents;"></div>
     <main class="student-main build-wrap">
       <!-- Top Action Bar — series level owns topic identity + lifecycle so lessons stay clean -->
       <header class="top-action-bar" aria-label="Topic actions">
         <div class="bar-left">
-          <a href="teacherLesson.html" class="back-link">← Lessons</a>
+          <a href="teacherLesson.html" class="back-link"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>Lessons</a>
           <div class="topic-title-header">
             <input id="topicTitleInput" class="topic-title-input" placeholder="e.g. Assembly Introduction" aria-label="Topic title" autocomplete="off">
             <span class="topic-status draft" id="topicStatusChip">Draft<span id="dirtyDot" class="hidden" aria-hidden="true"> •</span></span>
@@ -242,37 +348,18 @@
                 <p class="cs-label">Lesson overview</p>
                 <strong class="cs-title" id="overviewTitle">Untitled</strong>
                 <p class="cs-meta" id="overviewMeta" aria-live="polite">0 Lessons • 0 Questions • 0% Published</p>
+                <div class="readiness-track" role="progressbar" aria-label="Publish readiness" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="readinessTrack"><span class="readiness-fill" id="readinessFill"></span></div>
+                <ul class="readiness-list" id="readinessList" aria-live="polite">
+                  <li data-check="lessons"><i class="fa-solid fa-check" aria-hidden="true"></i><span>At least one lesson</span></li>
+                  <li data-check="questions"><i class="fa-solid fa-check" aria-hidden="true"></i><span>5+ questions per lesson</span></li>
+                  <li data-check="published"><i class="fa-solid fa-check" aria-hidden="true"></i><span>All lessons published</span></li>
+                </ul>
               </div>
               <div class="cs-divider" aria-hidden="true"></div>
               <div class="cs-section">
                 <p class="cs-label">Primary actions</p>
                 <button id="addBiteBtn" class="btn-primary btn-block" type="button"><i class="fa-solid fa-plus" aria-hidden="true"></i>Add lesson</button>
-                <button id="aiToggleBtn" class="btn-secondary btn-block" type="button" aria-expanded="false" aria-controls="aiDetails"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>AI Material Generator</button>
-                <details class="ai-panel" id="aiDetails" hidden aria-label="AI generator">
-              <summary><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>AI generator: upload material → draft lessons</summary>
-              <div class="ai-body">
-              <label class="dropzone" id="aiDropzone" for="aiUploadInput"><i class="fa-solid fa-cloud-arrow-up fa-lg" aria-hidden="true"></i><span>Drag and drop or choose file</span><span class="file-name" id="aiFileName">PDF / TXT / MD · PPT (convert to PDF first)</span>
-                <input id="aiUploadInput" type="file" accept=".pdf,.txt,.md">
-              </label>
-              <label class="field-label" for="aiPasteInput">Or paste material text</label>
-              <textarea id="aiPasteInput" style="width:100%; min-height:64px; padding:10px 12px; border-radius:10px; font-family:inherit; box-sizing:border-box;" placeholder="Paste lesson text here..."></textarea>
-              <div class="ai-row">
-                <label class="field-label" for="aiBiteCount" style="margin:0;">Lessons
-                  <select id="aiBiteCount" style="display:block; padding:10px 12px; border-radius:10px; margin-top:6px; min-height:44px; font-family:inherit; font-weight:700; background:#fff;">
-                    <option value="auto" selected>Automatic (system decides)</option>
-                    <option value="1">1</option>
-                    <option value="2">2</option>
-                    <option value="3">3</option>
-                    <option value="4">4</option>
-                    <option value="5">5</option>
-                    <option value="6">6</option>
-                  </select>
-                </label>
-                <button id="aiGenBitesBtn" class="btn-primary" type="button"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>Generate lessons</button>
-                <span class="helper"><i class="fa-solid fa-circle-info" aria-hidden="true"></i>PPT: Save as PDF first. Drafts editable.</span>
-              </div>
-              </div>
-            </details>
+                <button id="aiToggleBtn" class="btn-secondary btn-block" type="button" aria-expanded="false" aria-controls="aiModal" aria-haspopup="dialog"><i class="fa-solid fa-upload" aria-hidden="true"></i>Upload file</button>
               <div class="cs-divider" aria-hidden="true"></div>
               <div class="cs-section">
                 <p class="cs-label">Quick lesson navigator</p>
@@ -281,14 +368,52 @@
             </div>
           </aside>
           <div class="studio-canvas">
-            <div class="journey"><div id="buildMap" style="margin-top:12px;"></div></div>
+            <div class="canvas-head">
+              <div>
+                <h2>Lesson sequence</h2>
+                <p id="canvasHint">Select a node to inspect · drag the grip or use ↑ ↓ to reorder</p>
+              </div>
+              <span class="canvas-tools">
+                <button id="reorderModeBtn" class="btn-tertiary btn-small" type="button" aria-pressed="false"><i class="fa-solid fa-arrows-up-down" aria-hidden="true"></i>Reorder</button>
+                <span class="canvas-count" id="canvasCount" aria-live="polite">0 lessons</span>
+              </span>
+            </div>
+            <div class="journey"><div id="buildMap"></div></div>
+            <div class="reorder-bar" id="reorderBar" hidden>
+              <span class="reorder-count" id="reorderCount" role="status" aria-live="polite">No changes yet</span>
+              <span class="reorder-actions">
+                <button id="discardOrderBtn" class="btn-tertiary btn-small" type="button">Discard</button>
+                <button id="saveOrderBtn" class="btn-primary btn-small" type="button"><i class="fa-solid fa-check" aria-hidden="true"></i>Save order</button>
+              </span>
+            </div>
           </div>
         </div>
       </section>
     </main>
   </div>
+  <div class="modal-backdrop" id="aiModal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="aiModalTitle">
+      <div class="modal-head">
+        <div>
+          <h2 id="aiModalTitle">Upload file</h2>
+          <p>PDF / TXT / DOCX · AI drafts editable lessons from it.</p>
+        </div>
+        <button class="pop-x" id="aiModalClose" type="button" aria-label="Close upload dialog"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+      </div>
+      <div class="ai-body">
+        <p class="cs-label" style="margin:0;">Source material</p>
+        <label class="dropzone" id="aiDropzone" for="aiUploadInput"><i class="fa-solid fa-cloud-arrow-up fa-lg" aria-hidden="true"></i><span>Drag and drop or choose file</span><span class="file-name" id="aiFileName">PDF / TXT / DOCX</span>
+          <input id="aiUploadInput" type="file" accept=".pdf,.txt,.docx">
+        </label>
+              <div class="ai-row">
+                <button id="aiGenBitesBtn" class="btn-primary" type="button"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>Generate lessons</button>
+                <span class="helper"><i class="fa-solid fa-circle-info" aria-hidden="true"></i>Drafts are editable.</span>
+              </div>
+      </div>
+    </div>
+  </div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.29.0/dist/umd/supabase.min.js"></script>
-  <script src="supabase-config.js"></script>
+  <script src="supabase-config.min.js"></script>
   <script src="js/generator.js"></script>
   <script src="js/lesson-import.js"></script>
   <script src="js/ai-client.js"></script>
@@ -299,7 +424,31 @@
   <script>
     (function () {
       const el = (id) => document.getElementById(id);
-      const state = { user: null, seriesId: null, series: null, lessons: [], dirty: false };
+      const state = { user: null, seriesId: null, series: null, lessons: [], dirty: false, reordering: false, staged: null, counts: {}, kinds: {} };
+      // Drag debugger (?debugdrag=1): logs box/svg/scroll geometry around every
+      // drag event so a pasted console log shows exactly which quantity moves.
+      // Zero behavior change when the param is absent.
+      const DRAG_DEBUG = /[?&]debugdrag=1/.test(window.location.search);
+      function dlog(ev, extra) {
+        if (!DRAG_DEBUG) return;
+        try {
+          const box = el('buildMap');
+          const svg = box && box.querySelector('svg.map-canvas');
+          const d = svg && svg.querySelector('path');
+          const dots = box ? box.querySelectorAll('.duo-circle') : [];
+          const ctr = (c) => { const r = c.getBoundingClientRect(), br = box.getBoundingClientRect(); return [Math.round(r.left - br.left), Math.round(r.top - br.top)]; };
+          const row = Object.assign({ ev: ev, t: Math.round(performance.now()),
+            scrollX: Math.round(window.scrollX), scrollY: Math.round(window.scrollY),
+            boxW: box && box.clientWidth, boxH: box && box.scrollHeight,
+            vb: svg && svg.getAttribute('viewBox'),
+            dLen: d && d.getAttribute('d') && d.getAttribute('d').length,
+            c0: dots.length ? ctr(dots[0]) : null,
+            cN: dots.length ? ctr(dots[dots.length - 1]) : null }, extra || {});
+          (window.__dragLog = window.__dragLog || []).push(row);
+          if (window.__dragLog.length > 800) window.__dragLog.shift();
+          console.log('[dragdbg] ' + JSON.stringify(row));
+        } catch (err) {}
+      }
       function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
       function escA(s) { return esc(s).replace(/"/g, '&quot;'); }
       function fb(m, e) { const n = el('buildFeedback'); if (!n) return; n.textContent = m || ''; n.classList.toggle('ok', !!m && !e); n.classList.toggle('err', !!e); }
@@ -357,11 +506,12 @@
           el('overviewTitle').textContent = el('topicTitleInput').value.trim() || 'Untitled';
         });
         el('aiToggleBtn').addEventListener('click', () => {
-          const panel = el('aiDetails');
-          const btn = el('aiToggleBtn');
-          panel.hidden = !panel.hidden;
-          if (!panel.hidden) panel.open = true;
-          btn.setAttribute('aria-expanded', String(!panel.hidden));
+          if (aiModalOpen()) closeAiModal();
+          else openAiModal();
+        });
+        el('aiModalClose').addEventListener('click', closeAiModal);
+        el('aiModal').addEventListener('click', (e) => {
+          if (e.target === el('aiModal')) closeAiModal();
         });
         el('addBiteBtn').addEventListener('click', () => {
           window.location.href = 'teacherLesson-create.html?seriesId=' + encodeURIComponent(state.seriesId) + '&lessonId=new';
@@ -369,9 +519,19 @@
         el('genQuizSeriesBtn').addEventListener('click', genQuiz);
         el('postSeriesBtn').addEventListener('click', () => { window.location.href = 'professor-sections.html?seriesId=' + encodeURIComponent(state.seriesId); });
         el('aiGenBitesBtn').addEventListener('click', genBites);
+        el('reorderModeBtn').addEventListener('click', () => {
+          if (state.reordering) discardReorder();
+          else enterReorderMode();
+        });
+        el('saveOrderBtn').addEventListener('click', saveReorder);
+        el('discardOrderBtn').addEventListener('click', discardReorder);
+        if (DRAG_DEBUG && !window.__dragScrollBound) {
+          window.__dragScrollBound = true;
+          document.addEventListener('scroll', () => { if (state.reordering) dlog('scroll'); }, true);
+        }
         el('aiUploadInput').addEventListener('change', () => {
           const f = (el('aiUploadInput').files || [])[0];
-          el('aiFileName').textContent = f ? f.name : 'PDF / TXT / MD · PPT (convert to PDF first)';
+          el('aiFileName').textContent = f ? f.name : 'PDF / TXT / DOCX';
         });
         const dz = el('aiDropzone');
         if (dz) {
@@ -388,8 +548,8 @@
         refreshTopicButtons();
         await reload();
       }
-      // PDF engine loads lazily on first PDF use (keeps initial page light).
-      let pdfLoading = null;
+      // PDF + DOCX engines load lazily on first use (keeps initial page light).
+      let pdfLoading = null, docxLoading = null;
       function ensurePdfJs() {
         if (window.pdfjsLib) return Promise.resolve();
         if (pdfLoading) return pdfLoading;
@@ -397,10 +557,22 @@
           const s = document.createElement('script');
           s.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
           s.onload = () => resolve();
-          s.onerror = () => reject(new Error('PDF engine failed to load — paste the text instead.'));
+          s.onerror = () => reject(new Error('PDF engine failed to load — try a TXT or MD file instead.'));
           document.head.appendChild(s);
         });
         return pdfLoading;
+      }
+      function ensureMammoth() {
+        if (window.mammoth && typeof window.mammoth.extractRawText === 'function') return Promise.resolve();
+        if (docxLoading) return docxLoading;
+        docxLoading = new Promise((resolve, reject) => {
+          const s = document.createElement('script');
+          s.src = 'https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.12.2/mammoth.browser.min.js';
+          s.onload = () => resolve();
+          s.onerror = () => reject(new Error('DOCX engine failed to load — try a PDF or TXT file instead.'));
+          document.head.appendChild(s);
+        });
+        return docxLoading;
       }
       // AI: uploaded material -> N lessons (content + 5+ questions each).
       // "Automatic" lets splitSections decide the count from headings/length.
@@ -409,22 +581,28 @@
         try {
           btn.disabled = true;
           fb('Reading material...');
-          let text = String((el('aiPasteInput') || {}).value || '');
+          let text = '';
           const file = (el('aiUploadInput') || {}).files && el('aiUploadInput').files[0];
-          if ((!text.trim()) && file) {
-            if (/\.(pptx?|odp)$/i.test(file.name)) { fb('PowerPoint can’t be read directly — please Save as PDF first, then upload.', true); return; }
-            if (/pdf$/i.test(file.type) || /\.pdf$/i.test(file.name)) {
+          if (!file) { fb('Choose a PDF, TXT, or DOCX file first.', true); return; }
+          if (!/\.(pdf|txt|text|docx)$/i.test(file.name || '')) { fb('Please choose a PDF, TXT, or DOCX file.', true); return; }
+          if (/pdf$/i.test(file.type) || /\.pdf$/i.test(file.name)) {
               try {
                 await ensurePdfJs();
                 window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
                 text = await window.AssemblyLabImport.extractPdf(file);
-              } catch (e) { fb(e.message || 'PDF read failed — paste the text instead.', true); return; }
+              } catch (e) { fb(e.message || 'PDF read failed — try a different file.', true); return; }
+            } else if (/\.docx$/i.test(file.name || '')) {
+              try {
+                await ensureMammoth();
+                const buf = await file.arrayBuffer();
+                const out = await window.mammoth.extractRawText({ arrayBuffer: buf });
+                text = String((out && out.value) || '');
+              } catch (e) { fb(e.message || 'DOCX read failed — try a different file.', true); return; }
             } else {
               text = await file.text();
             }
-          }
           text = window.AssemblyLabImport.cleanText(text);
-          if (text.length < 200) { fb('Upload a PDF or paste at least a few paragraphs first.', true); return; }
+          if (text.length < 200) { fb('Could not find enough readable text — try a longer file.', true); return; }
           const choice = (el('aiBiteCount') || {}).value || 'auto';
           const maxBites = choice === 'auto' ? 8 : Math.max(1, Math.min(6, Number(choice) || 3));
           // AI first: simplified bites + questions in a single call
@@ -474,9 +652,8 @@
               const { error } = await window.supabase.from('lessons').insert(rows);
               if (error) throw error;
               fb(`AI drafted ${rows.length} simplified bite-size lesson${rows.length === 1 ? '' : 's'} — click a node to review.`);
-              el('aiPasteInput').value = '';
               el('aiUploadInput').value = '';
-              el('aiFileName').textContent = 'PDF / TXT / MD · PPT (convert to PDF first)';
+              el('aiFileName').textContent = 'PDF / TXT / DOCX';
               await reload();
               return;
             }
@@ -484,7 +661,7 @@
           const sections = choice === 'auto'
             ? window.AssemblyLabImport.splitSections(text, 8)
             : window.AssemblyLabImport.splitSections(text, Math.max(1, Math.min(6, Number(choice) || 3)));
-          if (!sections.length) { fb('Could not split the material — try pasting text.', true); return; }
+          if (!sections.length) { fb('Could not split the material — try a different file.', true); return; }
           fb(`Drafting ${sections.length} lesson${sections.length === 1 ? '' : 's'}...`);
           const rows = sections.map((sec, i) => {
             const qs = window.AssemblyLabImport.expandQuestions(sec.content, '', 5, i * 3);
@@ -522,12 +699,11 @@
           const { error } = await window.supabase.from('lessons').insert(rows);
           if (error) throw error;
           fb(`Drafted ${rows.length} lesson${rows.length === 1 ? '' : 's'} with 5+ questions each — click a node to review.`);
-          el('aiPasteInput').value = '';
           el('aiUploadInput').value = '';
-          el('aiFileName').textContent = 'PDF / TXT / MD · PPT (convert to PDF first)';
+          el('aiFileName').textContent = 'PDF / TXT / DOCX';
           await reload();
         } catch (e) { console.error(e); fb('Could not draft lessons: ' + (e.message || 'try again'), true); }
-        finally { btn.disabled = false; }
+        finally { btn.disabled = false; closeAiModal(); }
       }
       // --- Presentation sync (additive; data logic untouched) ---
       function syncTopicChip() {
@@ -550,10 +726,211 @@
         const pct = total ? Math.round((published / total) * 100) : 0;
         label.textContent = `${total} Lesson${total === 1 ? '' : 's'} • ${questions} Question${questions === 1 ? '' : 's'} • ${pct}% Published`;
       }
+      // ---- Reorder mode: staged drag-to-sequence with Save / Discard ----
+      // (IIFE level so reload() can enter/exit the mode around refetches.)
+      function closeAllLive() {
+        const bx = el('buildMap');
+        if (!bx) return;
+        bx.querySelectorAll('.map-step').forEach((st) => {
+          const pop = st.querySelector('.duo-pop');
+          const btn = st.querySelector('.duo-circle');
+          if (!pop || pop.hidden) return;
+          pop.hidden = true;
+          st.classList.remove('pop-open');
+          if (btn) btn.setAttribute('aria-expanded', 'false');
+        });
+      }
+      function stagedMoved() {
+        if (!state.reordering || !state.staged) return 0;
+        const pos = new Map(state.lessons.map((l, k) => [l.id, k]));
+        return state.staged.filter((l, k) => pos.get(l.id) !== k).length;
+      }
+      function syncReorderUI() {
+        const bar = el('reorderBar'), count = el('reorderCount'), save = el('saveOrderBtn');
+        const btn = el('reorderModeBtn'), hint = el('canvasHint');
+        if (!bar) return;
+        bar.hidden = !state.reordering;
+        if (btn) btn.setAttribute('aria-pressed', String(!!state.reordering));
+          if (hint) hint.textContent = state.reordering
+            ? 'Drag circles to reorder · Save or Discard'
+            : 'Select a node to inspect · drag the grip or use ↑ ↓ to reorder';
+        if (!state.reordering) return;
+        const moved = stagedMoved();
+        if (count) count.textContent = moved ? `${moved} lesson${moved === 1 ? '' : 's'} moved — unsaved` : 'No changes yet — drag a circle';
+        if (save) save.disabled = !moved;
+      }
+      function enterReorderMode() {
+        if (state.reordering || state.lessons.length < 2) return;
+        closeAllLive();
+        state.reordering = true;
+        state.staged = state.lessons.slice();
+          el('buildMap').classList.add('reordering');
+          renderMap(state.staged, false);
+          syncReorderUI();
+        }
+      function exitReorderMode() {
+        state.reordering = false;
+        state.staged = null;
+        const bx = el('buildMap');
+        if (bx) bx.classList.remove('reordering');
+        syncReorderUI();
+      }
+      async function saveReorder() {
+        if (!state.reordering) return;
+          if (!stagedMoved()) { exitReorderMode(); renderMap(state.lessons, false); return; }
+        const ids = state.staged.map((l) => l.id);
+        exitReorderMode();
+        fb('Saving new order…');
+        try {
+          for (let k = 0; k < ids.length; k++) await window.AssemblyLabSeries.setLessonSeries(ids[k], state.seriesId, k + 1);
+          await reload();
+          fb('Lesson order saved.');
+        } catch (e) { fb('Could not save the new order: ' + (e && e.message ? e.message : e), true); }
+      }
+        function discardReorder() {
+          if (!state.reordering) return;
+          exitReorderMode();
+          renderMap(state.lessons, false);
+        }
+      // Pointer-based circle drag (one path for mouse + touch).
+      function startCircleDrag(circle, e) {
+        const mapBox = el('buildMap');
+        if (!mapBox) return;
+        dlog('down', { id: circle.dataset.id });
+        const id = circle.dataset.id;
+        const src = circle.getBoundingClientRect();
+        const stagedLesson = ((state.reordering && state.staged) || state.lessons).find((x) => x.id === id);
+        const startX = e.clientX, startY = e.clientY;
+        const grabDX = startX - src.left, grabDY = startY - src.top;
+        const pid = e.pointerId;
+        let ghost = null, line = null, begun = false, lastGap = -2;
+          let idx = null, raf = 0, lastX = startX, lastY = startY;
+        try { circle.setPointerCapture(pid); } catch (err) {}
+        const rows = () => Array.from(mapBox.querySelectorAll('.map-step'));
+        function begin() {
+          begun = true;
+          dlog('begin');
+          ghost = document.createElement('div');
+          ghost.className = 'drag-ghost';
+          ghost.setAttribute('aria-hidden', 'true');
+          const gCircle = circle.cloneNode(true);
+          gCircle.removeAttribute('id');
+          gCircle.tabIndex = -1;
+          try { gCircle.disabled = true; } catch (err) {}
+          const gTitle = document.createElement('div');
+          gTitle.className = 'drag-title';
+          gTitle.textContent = (stagedLesson && stagedLesson.title) || 'Untitled';
+          ghost.appendChild(gCircle);
+          ghost.appendChild(gTitle);
+          ghost.style.left = src.left + 'px';
+          ghost.style.top = src.top + 'px';
+          document.body.appendChild(ghost);
+          circle.classList.add('drag-src');
+          line = document.createElement('div');
+          line.className = 'drop-line';
+          line.hidden = true;
+          mapBox.appendChild(line);
+        }
+        function indexFromY(y) {
+          const rs = rows();
+          for (let k = 0; k < rs.length; k++) {
+            const rr = rs[k].getBoundingClientRect();
+            if (y < rr.top + rr.height / 2) return k;
+          }
+          return rs.length;
+        }
+        function placeLine(k) {
+          const rs = rows(), br = mapBox.getBoundingClientRect();
+          let top;
+          if (k >= rs.length) {
+            const last = rs[rs.length - 1].getBoundingClientRect();
+            top = last.bottom - br.top + 13;
+          } else {
+            const rr = rs[k].getBoundingClientRect();
+            top = rr.top - br.top - 13;
+          }
+          line.style.top = top + 'px';
+          if (line.hidden) {
+            line.hidden = false;
+            requestAnimationFrame(() => line.classList.add('show'));
+          }
+        }
+        // Persistent drag loop: recomputes the drop gap from the live pointer
+        // every frame, so the indicator never detaches.
+        // NOTE: no programmatic scrolling here on purpose. The held ghost is
+        // viewport-fixed while the route scrolls with the page, so any
+        // machine-driven scroll slides the dots out from under the circle.
+        // Teachers scroll deliberately instead (wheel, gaps, second finger).
+        function frame() {
+          raf = requestAnimationFrame(frame);
+          idx = indexFromY(lastY);
+          placeLine(idx);
+          if (idx !== lastGap) { lastGap = idx; dlog('gap', { idx: idx }); }
+        }
+        function onMove(ev) {
+          if (ev.pointerId !== pid) return;
+          lastX = ev.clientX; lastY = ev.clientY;
+          // Below the movement threshold this is still just a selection — show nothing.
+          if (!begun) {
+            if (Math.hypot(lastX - startX, lastY - startY) < 6) return;
+            begin();
+            raf = requestAnimationFrame(frame);
+          }
+          ghost.style.left = (lastX - grabDX) + 'px';
+          ghost.style.top = (lastY - grabDY) + 'px';
+        }
+        function end(ev) {
+          if (ev && ev.pointerId !== pid) return;
+          circle.removeEventListener('pointermove', onMove);
+          circle.removeEventListener('pointerup', end);
+          circle.removeEventListener('pointercancel', end);
+          if (raf) cancelAnimationFrame(raf);
+          if (begun) { ghost.remove(); line.remove(); }
+          circle.classList.remove('drag-src');
+          dlog('up', { began: begun, gap: idx });
+          if (idx == null) return;
+          const arr = state.staged || [];
+          const cur = arr.findIndex((x) => x.id === id);
+          if (cur < 0) return;
+          let to = Math.max(0, Math.min(idx, arr.length));
+          if (to > cur) to -= 1;
+          if (to === cur) return;
+          const movedItem = arr.splice(cur, 1)[0];
+          arr.splice(to, 0, movedItem);
+          dlog('dropped', { from: cur, to: to });
+          renderMap(arr, false);
+          syncReorderUI();
+        }
+        circle.addEventListener('pointermove', onMove);
+        circle.addEventListener('pointerup', end);
+        circle.addEventListener('pointercancel', end);
+      }
+      // ---- Upload modal: focused file/material intake dialog ----
+      function openAiModal() {
+        const m = el('aiModal');
+        if (!m || !m.hidden) return;
+        m.hidden = false;
+        document.body.classList.add('modal-open');
+        el('aiToggleBtn').setAttribute('aria-expanded', 'true');
+        const x = el('aiModalClose');
+        if (x) x.focus();
+      }
+      function closeAiModal() {
+        const m = el('aiModal');
+        if (!m || m.hidden) return;
+        m.hidden = true;
+        document.body.classList.remove('modal-open');
+        el('aiToggleBtn').setAttribute('aria-expanded', 'false');
+        el('aiToggleBtn').focus();
+      }
+      function aiModalOpen() {
+        const m = el('aiModal');
+        return !!m && !m.hidden;
+      }
       async function reload() {
         state.lessons = await window.AssemblyLabSeries.seriesLessons(state.seriesId, false);
         const box = el('buildMap');
-        if (!state.lessons.length) { box.innerHTML = '<div class="empty-state"><i class="fa-solid fa-route" aria-hidden="true"></i><p>No lessons yet.<br>Add one from the sidebar, or generate drafts with AI.</p><button class="btn-secondary" id="emptyAddBtn" type="button" style="margin-top:12px;"><i class="fa-solid fa-plus" aria-hidden="true"></i>Add lesson</button></div>'; renderJourneyStats([], {}); state.counts = {}; const nv = el('quickNav'); if (nv) nv.innerHTML = ''; const eb = el('emptyAddBtn'); if (eb) eb.addEventListener('click', () => el('addBiteBtn').click()); return; }
+        if (!state.lessons.length) { if (state.reordering) exitReorderMode(); box.innerHTML = '<div class="empty-state"><i class="fa-solid fa-route" aria-hidden="true"></i><p>No lessons yet.<br>Add one from the sidebar, or generate drafts with AI.</p><button class="btn-secondary" id="emptyAddBtn" type="button" style="margin-top:12px;"><i class="fa-solid fa-plus" aria-hidden="true"></i>Add lesson</button></div>'; renderJourneyStats([], {}); state.counts = {}; state.kinds = {}; const nv = el('quickNav'); if (nv) nv.innerHTML = ''; const eb = el('emptyAddBtn'); if (eb) eb.addEventListener('click', () => el('addBiteBtn').click()); return; }
         // Question counts + content kind per lesson (5+ needed to publish)
         let counts = {};
         const kinds = {};
@@ -568,20 +945,40 @@
               : (counts[id] > 0 ? 'quiz' : 'read');
           });
         } catch (e) {}
-        const xOff = (idx) => Math.round(80 * Math.sin(idx * 0.85));
-        const nodePt = (idx) => ({ x: 160 + xOff(idx) * 0.62, y: 70 + idx * 104 });
-        let canvas = '';
-        if (state.lessons.length) {
-          const totalH = 110 + state.lessons.length * 104;
-          const pts = state.lessons.map((_, k) => nodePt(k));
-          let d = 'M ' + pts[0].x + ' ' + pts[0].y;
-          for (let k = 0; k < pts.length - 1; k += 1) {
-            const a = pts[k], b = pts[k + 1], midY = (a.y + b.y) / 2;
-            d += ' C ' + a.x + ' ' + midY + ' ' + b.x + ' ' + midY + ' ' + b.x + ' ' + b.y;
-          }
-          canvas = "<svg class='map-canvas' viewBox='0 0 320 " + totalH + "' preserveAspectRatio='xMidYMin meet' aria-hidden='true'><path class='map-route-base' d='" + d + "'></path></svg>";
+        state.counts = counts;
+        state.kinds = kinds;
+        if (state.reordering) {
+          // An outside change (e.g. fresh AI drafts) landed mid-reorder: stay
+          // in the mode, drop staged lessons that vanished, append new ones.
+          const fresh = new Map(state.lessons.map((l) => [l.id, l]));
+          state.staged = (state.staged || []).filter((l) => fresh.has(l.id)).map((l) => fresh.get(l.id));
+          state.lessons.forEach((l) => { if (!state.staged.some((s) => s.id === l.id)) state.staged.push(l); });
+          renderMap(state.staged);
+          syncReorderUI();
+        } else {
+          renderMap(state.lessons);
         }
-        box.innerHTML = canvas + state.lessons.map((l, i) => {
+      }
+      // Render the node map for a given lesson order without refetching counts.
+      // Normal mode passes state.lessons; reorder mode passes state.staged.
+      // redrawRoute=false freezes the dotted path: node geometry is fully
+      // index-determined (fixed winding + fixed-height rows), so the path is
+      // identical in any order and re-measuring would only add jitter.
+      function renderMap(ordered, redrawRoute) {
+        const box = el('buildMap');
+        const counts = state.counts || {};
+        const kinds = state.kinds || {};
+        const xOff = (idx) => Math.round(80 * Math.sin(idx * 0.85));
+        // Route is drawn from measured node centers (drawRoute below) so the
+        // dotted path always passes through the circles at any container width.
+        // --ox only sets the winding offset consumed by .map-step CSS.
+        // Frozen renders (redrawRoute=false) reuse the existing SVG element:
+        // node geometry is order-invariant, so the old path stays exact and
+        // innerHTML must not destroy it.
+        const keepSvg = redrawRoute === false ? box.querySelector('svg.map-canvas') : null;
+        if (keepSvg) keepSvg.remove();
+        dlog('render-pre');
+        box.innerHTML = ordered.map((l, i) => {
           const nq = counts[l.id] || 0;
           const ok = nq >= 5;
           const published = String(l.status || '').toLowerCase() === 'published';
@@ -590,13 +987,14 @@
           const below = i === 0 ? ' below' : '';
           const statusCls = published ? 'published' : 'draft';
           const statusWord = published ? 'Published' : 'Draft';
-          const isFinal = i === state.lessons.length - 1;
+          const isFinal = i === ordered.length - 1;
           const kind = isFinal ? 'final' : (kinds[l.id] || 'read');
           const kindIcon = kind === 'final' ? 'fa-star' : (kind === 'code' ? 'fa-code' : (kind === 'quiz' ? 'fa-circle-question' : 'fa-book-open'));
           const tip = 'Lesson ' + (i + 1) + ': ' + (l.title || 'Untitled') + ' • ' + nq + ' question' + (nq === 1 ? '' : 's') + ' • ' + statusWord;
           const editHref = 'teacherLesson-create.html?seriesId=' + encodeURIComponent(state.seriesId) + '&lessonId=' + encodeURIComponent(l.id);
           return `<div class="map-step" style="--ox:${ox}px">`
           + `<button class="duo-circle ${statusCls}" data-id="${esc(l.id)}" data-tip="${escA(tip)}" aria-label="Lesson ${i + 1}: ${esc(l.title)} (${statusWord.toLowerCase()})" aria-expanded="false" aria-controls="${popId}"><i class="fa-solid ${kindIcon} node-ico" aria-hidden="true"></i><span class="node-num" aria-hidden="true">${i + 1}</span></button>`
+          + `<span class="node-caption" aria-hidden="true">${esc(l.title || 'Untitled')}</span>`
           + `<div class="duo-pop${below}" id="${popId}" role="dialog" aria-labelledby="${popId}-t" hidden>`
           + `<div class="pop-head"><button class="pop-grip" data-drag="${esc(l.id)}" title="Drag circle to reorder" aria-label="Reorder lesson ${i + 1}: drag circle, or use arrow buttons"><i class="fa-solid fa-grip-vertical" aria-hidden="true"></i></button>`
           + `<strong id="${popId}-t">Lesson ${i + 1} · ${esc(l.title)}</strong>`
@@ -609,8 +1007,14 @@
           + `<button class="pop-del" data-rm="${esc(l.id)}" title="Delete lesson" aria-label="Delete lesson ${i + 1} from series"><i class="fa-solid fa-trash" aria-hidden="true"></i></button></div>`
           + `</div></div>`;
         }).join('');
+        if (keepSvg) box.prepend(keepSvg);
+        else if (redrawRoute === false) redrawRoute = true; // No SVG to reuse — draw fresh.
         renderJourneyStats(state.lessons, counts);
-        state.counts = counts;
+        const rmBtn = el('reorderModeBtn');
+        if (rmBtn && !state.reordering) {
+          rmBtn.disabled = ordered.length < 2;
+          rmBtn.title = ordered.length < 2 ? 'Add at least two lessons to reorder' : 'Drag circles into a new order, then save or discard';
+        }
         const steps = Array.from(box.querySelectorAll('.map-step'));
         function closeAll(except) {
           steps.forEach((st, k) => {
@@ -653,6 +1057,7 @@
         box.querySelectorAll('.duo-circle[data-id]').forEach((c) => {
           c.addEventListener('click', (e) => {
             e.stopPropagation();
+            if (state.reordering) return;
             const st = c.closest('.map-step');
             const idx = steps.indexOf(st);
             const pop = st ? st.querySelector('.duo-pop') : null;
@@ -663,7 +1068,27 @@
             if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
             e.preventDefault();
             e.stopPropagation();
+            if (state.reordering) {
+              const arr = state.staged || [];
+              const i = arr.findIndex((x) => x.id === c.dataset.id);
+              const j = i + (e.key === 'ArrowUp' ? -1 : 1);
+              if (i < 0 || j < 0 || j >= arr.length) return;
+              const t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+              renderMap(arr, false);
+              syncReorderUI();
+              const btns = box.querySelectorAll('.duo-circle[data-id]');
+              if (btns[j]) btns[j].focus();
+              return;
+            }
             await moveBite(c.dataset.id, e.key === 'ArrowUp' ? -1 : 1);
+          });
+          // Reorder-mode drag (pointer path: mouse + touch). Normal mode keeps HTML5 DnD below.
+          c.addEventListener('pointerdown', (e) => {
+            if (!state.reordering) return;
+            if (e.pointerType === 'mouse' && e.button !== 0) return;
+            e.preventDefault();
+            e.stopPropagation();
+            startCircleDrag(c, e);
           });
           // Reorder by dragging one circle onto another.
           c.addEventListener('dragstart', (e) => {
@@ -724,19 +1149,23 @@
         }));
         if (!box.dataset.popBound) {
           box.dataset.popBound = '1';
-          document.addEventListener('click', (e) => { if (!box.contains(e.target)) closeAll(); });
+          document.addEventListener('click', (e) => { const bx = el('buildMap'); if (bx && !bx.contains(e.target)) closeAllLive(); });
           document.addEventListener('keydown', (e) => {
             if (e.key !== 'Escape') return;
-            const openIdx = steps.findIndex((st) => { const p = st.querySelector('.duo-pop'); return p && !p.hidden; });
-            closeAll();
-            if (openIdx >= 0 && steps[openIdx]) { const btn = steps[openIdx].querySelector('.duo-circle'); if (btn) btn.focus(); }
+            if (aiModalOpen()) { closeAiModal(); return; }
+            if (state.reordering) { discardReorder(); return; }
+            const bx = el('buildMap');
+            const live = bx ? Array.from(bx.querySelectorAll('.map-step')) : [];
+            const openIdx = live.findIndex((st) => { const p = st.querySelector('.duo-pop'); return p && !p.hidden; });
+            closeAllLive();
+            if (openIdx >= 0 && live[openIdx]) { const btn = live[openIdx].querySelector('.duo-circle'); if (btn) btn.focus(); }
           });
         }
         // Quick lesson navigator: one click scrolls to the node and opens it.
         const nav = el('quickNav');
         if (nav) {
           const smooth = !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-          nav.innerHTML = state.lessons.map((l, i) => `<li><button type="button" data-nav="${i}"><span class="qn-num">${i + 1}.</span><span class="qn-title">${esc(l.title || 'Untitled')}</span></button></li>`).join('');
+          nav.innerHTML = state.lessons.map((l, i) => `<li><button type="button" data-nav="${i}"${state.reordering ? ' disabled title="Exit reorder mode to navigate"' : ''}><span class="qn-num">${i + 1}.</span><span class="qn-title">${esc(l.title || 'Untitled')}</span></button></li>`).join('');
           nav.querySelectorAll('button[data-nav]').forEach(b => b.addEventListener('click', () => {
             const idx = Number(b.dataset.nav);
             const st = steps[idx];
@@ -744,6 +1173,50 @@
             st.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'center' });
             openAt(idx);
           }));
+        }
+        // Measured route: pass the dotted path through live node centers.
+        // Overlay popups never move nodes, so one draw per render + resize is enough.
+        function drawRoute() {
+          const circles = Array.from(box.querySelectorAll('.duo-circle'));
+          let svg = box.querySelector('svg.map-canvas');
+          if (!circles.length) { if (svg) svg.remove(); return; }
+          const br = box.getBoundingClientRect();
+          const pts = circles.map((c) => {
+            const r = c.getBoundingClientRect();
+            return { x: r.left - br.left + r.width / 2, y: r.top - br.top + r.height / 2 };
+          });
+          const W = Math.max(1, Math.round(box.clientWidth));
+          const H = Math.max(1, Math.round(box.scrollHeight));
+          let d = 'M ' + pts[0].x.toFixed(1) + ' ' + pts[0].y.toFixed(1);
+          for (let k = 0; k < pts.length - 1; k += 1) {
+            const a = pts[k], b = pts[k + 1], midY = ((a.y + b.y) / 2).toFixed(1);
+            d += ' C ' + a.x.toFixed(1) + ' ' + midY + ' ' + b.x.toFixed(1) + ' ' + midY + ' ' + b.x.toFixed(1) + ' ' + b.y.toFixed(1);
+          }
+          if (!svg) {
+            svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            svg.setAttribute('class', 'map-canvas');
+            svg.setAttribute('aria-hidden', 'true');
+            box.prepend(svg);
+          }
+          svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+          svg.setAttribute('preserveAspectRatio', 'none');
+          let path = svg.querySelector('path');
+          if (!path) {
+            path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            path.setAttribute('class', 'map-route-base');
+            svg.appendChild(path);
+          }
+          path.setAttribute('d', d);
+        }
+        if (redrawRoute !== false) { drawRoute(); requestAnimationFrame(drawRoute); }
+        dlog('render-post');
+        if (!box.dataset.routeBound) {
+          box.dataset.routeBound = '1';
+          let rzT = null;
+          const reroute = () => { clearTimeout(rzT); rzT = setTimeout(drawRoute, 120); };
+          window.addEventListener('resize', reroute);
+          if ('ResizeObserver' in window) new ResizeObserver(reroute).observe(box);
+          if (document.fonts && document.fonts.ready) document.fonts.ready.then(drawRoute).catch(() => {});
         }
       }
       async function saveTopic(status) {
@@ -780,6 +1253,68 @@
         } catch (e) { fb('Quiz draft failed.', true); }
       }
       document.addEventListener('DOMContentLoaded', init);
+    })();
+  </script>
+  <script>
+    /* Presentation sync (additive): readiness rail + canvas count + navigator state.
+       Reads the existing #overviewMeta text the core script already renders;
+       never touches Supabase logic or publish gating. */
+    (function () {
+      function parseMeta(text) {
+        var lessons = 0, questions = 0, pct = 0, m;
+        m = /(\d+)\s+Lesson/i.exec(text || ''); if (m) lessons = Number(m[1]) || 0;
+        m = /(\d+)\s+Question/i.exec(text || ''); if (m) questions = Number(m[1]) || 0;
+        m = /(\d+)\s*%\s*Published/i.exec(text || ''); if (m) pct = Math.max(0, Math.min(100, Number(m[1]) || 0));
+        return { lessons: lessons, questions: questions, pct: pct };
+      }
+      function sync() {
+        var meta = document.getElementById('overviewMeta');
+        var fill = document.getElementById('readinessFill');
+        var track = document.getElementById('readinessTrack');
+        var list = document.getElementById('readinessList');
+        var count = document.getElementById('canvasCount');
+        if (!meta) return;
+        var s = parseMeta(meta.textContent);
+        if (fill) fill.style.width = s.pct + '%';
+        if (track) track.setAttribute('aria-valuenow', String(s.pct));
+        if (count) count.textContent = s.lessons + (s.lessons === 1 ? ' lesson' : ' lessons');
+        if (list) {
+          var hasLessons = s.lessons > 0;
+          var enoughQ = hasLessons && s.questions >= s.lessons * 5;
+          var allPub = hasLessons && s.pct >= 100;
+          list.querySelectorAll('li[data-check]').forEach(function (li) {
+            var k = li.getAttribute('data-check');
+            var done = k === 'lessons' ? hasLessons : (k === 'questions' ? enoughQ : allPub);
+            li.classList.toggle('done', !!done);
+          });
+        }
+      }
+      function markNav(idx) {
+        var nav = document.getElementById('quickNav');
+        if (!nav) return;
+        nav.querySelectorAll('button[data-nav]').forEach(function (b) {
+          if (Number(b.getAttribute('data-nav')) === idx) b.setAttribute('aria-current', 'true');
+          else b.removeAttribute('aria-current');
+        });
+      }
+      document.addEventListener('click', function (e) {
+        var navBtn = e.target && e.target.closest ? e.target.closest('#quickNav button[data-nav]') : null;
+        if (navBtn) { markNav(Number(navBtn.getAttribute('data-nav'))); return; }
+        var node = e.target && e.target.closest ? e.target.closest('.duo-circle[data-id]') : null;
+        if (node) {
+          var step = node.closest('.map-step');
+          var map = document.getElementById('buildMap');
+          var steps = map ? Array.prototype.slice.call(map.querySelectorAll('.map-step')) : [];
+          markNav(steps.indexOf(step));
+        }
+      });
+      window.addEventListener('DOMContentLoaded', function () {
+        var meta = document.getElementById('overviewMeta');
+        sync();
+        if (meta && 'MutationObserver' in window) {
+          new MutationObserver(sync).observe(meta, { childList: true, characterData: true, subtree: true });
+        }
+      });
     })();
   </script>
 </body>
