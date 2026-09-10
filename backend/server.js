@@ -12,6 +12,7 @@ const adminGovernanceHandler = require("../api/admin-governance");
 const adminAnalyticsHandler = require("../api/admin-analytics");
 const { writeAudit } = require("../api/_admin-governance");
 const aiLessonHandler = require("../api/ai-lesson");
+const tutorHandler = require("../api/tutor");
 
 const app = express();
 
@@ -406,5 +407,10 @@ app.options("/api/ai-lesson", cors());
 // POST endpoint for teacher AI drafting (simplified bites + questions).
 // Requires AI_PROVIDER/AI_API_KEY in .env; returns 501 when not configured.
 app.post("/api/ai-lesson", aiLessonHandler);
+
+// POST endpoint for the emulator's AI tutor proxy (same-origin). The browser
+// never handles the provider key — it lives in .env / Vercel env only.
+app.options("/api/tutor", cors());
+app.post("/api/tutor", tutorHandler);
 
 app.listen(3000, () => console.log("Server running on port 3000"));

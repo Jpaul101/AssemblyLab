@@ -1719,6 +1719,12 @@ async function execOne(inst){
             // Keystroke line editing with live echo, exactly like a console:
             // characters accumulate visibly, Backspace erases, Enter ends.
             let line='';
+            // Replay-log base: a cancel mid-line discards the whole line, so
+            // truncate the chars this line already logged — otherwise resume
+            // re-logs them and time-travel replay would diverge. Type-ahead
+            // and the open line belong to the discarded line too.
+            const inputLogBase=inputLog.length;
+            try{
             while(line.length<limit){
               const key = await readConsoleChar(lastDosTextPrompt || 'DOS AH=0Ah input');
               if(key==='\r') break;
@@ -1728,6 +1734,14 @@ async function execOne(inst){
               }
               line+=key;
               output+=key;
+            }
+            }catch(lineErr){
+              if(typeof isInputCancelled==='function'&&isInputCancelled(lineErr)){
+                try{inputLog.length=inputLogBase;}catch(_){}
+                consoleTypeahead='';
+                consoleLine='';
+              }
+              throw lineErr;
             }
             output+='\r\n';
             // Anything typed past the limit is discarded (DOS ignores it),
@@ -1898,6 +1912,11 @@ async function readConsoleChar(promptLabel){
     // until the read resolves.
     try{updateUI([]);}catch(e){}
     const val=await getInput(promptLabel);
+    // Cancel (button/Esc) unwinds without delivering input: the run/step
+    // catch blocks rewind IP to the waiting instruction and pause. This
+    // throw happens BEFORE the inputLog push and consoleLine update below,
+    // so replay stays deterministic and no phantom input is recorded.
+    if(val===INPUT_CANCELLED) throw makeInputCancelled();
     if(!val) ch='\r';
     else if(val.length===1) ch=val;
     else { consoleTypeahead+=val.slice(1); ch=val.charAt(0); }
@@ -1929,6 +1948,50 @@ function refreshInputLineState(){
 // which also removes the phantom-Enter problem of submit-based dialogs.
 let inputSession=0;
 let inputHideTimer=null;
+// Cancellation sentinel: resolving the pending input promise with this value
+// (via cancelPendingInput, the Cancel button, or Esc) aborts the wait WITHOUT
+// delivering input. readConsoleChar turns it into a cancellation throw;
+// the run/step catch blocks rewind IP to the waiting instruction and pause.
+// Registers, flags, memory, stepCount and the input replay log are untouched,
+// so cancellation pauses the program and never corrupts machine state.
+// A Symbol can never collide with pasted text; the string is a fallback.
+const INPUT_CANCELLED=(typeof Symbol==='function')?Symbol('emu-input-cancelled'):'__emu_input_cancelled__';
+function isInputWaiting(){return typeof inputResolve!=='undefined'&&!!inputResolve;}
+function isInputCancelled(e){return !!e&&(e===INPUT_CANCELLED||e.__emuInputCancelled===true);}
+function makeInputCancelled(){const e=new Error('input cancelled');e.__emuInputCancelled=true;return e;}
+// Screen-reader announcements for the input-wait lifecycle (waiting, paused).
+// The terminal caption is visual-only; this live region carries the message.
+function announceInputWait(msg){
+  try{
+    const el=document.getElementById('input-wait-status');
+    if(!el)return;
+    el.textContent='';
+    const text=String(msg||'');
+    // Clear-then-set so repeated cancels re-announce instead of coalescing.
+    setTimeout(function(){try{el.textContent=text;}catch(_){}},30);
+  }catch(e){}
+}
+// Focus return for input-wait cancellation: the editor owns focus again so
+// keyboard users land back in their program, not in a dead terminal.
+function focusEmuEditorAfterCancel(){
+  try{
+    if(typeof window.focusEmuEditor==='function'){window.focusEmuEditor();return;}
+    if(typeof cmEditor!=='undefined'&&cmEditor&&typeof cmEditor.focus==='function'){cmEditor.focus();return;}
+  }catch(e){}
+  try{const b=document.getElementById('btn-step');if(b)b.focus();}catch(_){}
+}
+// Escape hatch for a program blocked on input (unexpected INPUT/INT 21h wait):
+// pause at the waiting instruction with machine state intact. Returns true
+// when a pending wait was actually released.
+function cancelPendingInput(){
+  if(!isInputWaiting())return false;
+  // Autoplay would otherwise re-step straight back into the same wait.
+  try{if(typeof stopPlayback==='function')stopPlayback();}catch(e){}
+  try{settleInputResolve(INPUT_CANCELLED);}catch(e){return false;}
+  // The awaiting run/step continuation unwinds on a microtask and finishes
+  // the pause (IP rewind, announce, editor focus) in its cancel branch.
+  return true;
+}
 function getInput(prompt, opts={}){
   // Silent replay feeding time travel: serve recorded console inputs in
   // order, with no dialog, no waiting chrome, no logging.
@@ -1957,12 +2020,26 @@ function setTermWaitingUI(on){
       }
       if(cap)cap.dataset.waiting='1';
       refreshInputLineState();
+      // Escape hatch visibility: show once per wait (multi-key line reads
+      // re-enter this function per keystroke — only announce the transition
+      // so screen readers are not spammed).
+      try{
+        const row=document.getElementById('input-wait-actions');
+        if(row&&row.hasAttribute('hidden')){
+          row.removeAttribute('hidden');
+          announceInputWait('Program is waiting for input. Type in the output console, or press Cancel or Escape to pause — the program stays paused with no state lost.');
+        }
+      }catch(_){}
     } else {
       if(term){
         term.classList.remove('term-waiting');
         term.setAttribute('aria-label','Program output');
       }
       if(cap){delete cap.dataset.waiting;cap.textContent='▶ Program Output';}
+      try{
+        const row=document.getElementById('input-wait-actions');
+        if(row&&!row.hasAttribute('hidden'))row.setAttribute('hidden','');
+      }catch(_){}
     }
   }catch(e){}
 }
@@ -1988,6 +2065,9 @@ function bindConsoleTerm(){
   term.addEventListener('keydown',(e)=>{
     if(!inputResolve)return;
     if(e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return;
+    // Documented exit for an unexpected wait: Esc pauses at the waiting
+    // instruction with registers/IP intact (never delivered as input).
+    if(e.key==='Escape'||e.key==='Esc'){e.preventDefault();cancelPendingInput();return;}
     if(e.key==='Enter'){e.preventDefault();settleInputResolve('\r');}
     else if(e.key==='Backspace'){e.preventDefault();settleInputResolve('\x08');}
     else if(e.key&&e.key.length===1){e.preventDefault();settleInputResolve(e.key);}
@@ -2023,10 +2103,11 @@ function resolveInputEnter(){
 function switchOutTab(name,el){
   const target=(name==='log')?name:'output';
   try{
-    document.querySelectorAll('.otab').forEach(function(t){
+    document.querySelectorAll('.out-tabs [role="tab"]').forEach(function(t){
       const on=t.dataset.otab===target;
       t.classList.toggle('active',on);
       t.setAttribute('aria-selected',on?'true':'false');
+      t.tabIndex=on?0:-1;
     });
     ['output','log'].forEach(function(k){
       const p=document.getElementById('out-'+k);
@@ -2036,6 +2117,31 @@ function switchOutTab(name,el){
     });
   }catch(e){}
 }
+try{
+  const outBar=document.querySelector('.out-tabs');
+  if(outBar&&!outBar.dataset.tabsBound){
+    outBar.dataset.tabsBound='true';
+    outBar.addEventListener('keydown',function(e){
+      const tabs=Array.from(this.querySelectorAll('[role="tab"]'));
+      if(!tabs.length)return;
+      const cur=tabs.indexOf(document.activeElement);
+      if(cur<0)return;
+      let nxt=null;
+      if(e.key==='ArrowRight'||e.key==='ArrowDown')nxt=(cur+1)%tabs.length;
+      else if(e.key==='ArrowLeft'||e.key==='ArrowUp')nxt=(cur-1+tabs.length)%tabs.length;
+      else if(e.key==='Home')nxt=0;
+      else if(e.key==='End')nxt=tabs.length-1;
+      else return;
+      e.preventDefault();
+      const target=tabs[nxt];
+      if(target){
+        try{target.focus();}catch(_e){}
+        const nm=target.getAttribute('data-otab');
+        if(nm)switchOutTab(nm);
+      }
+    });
+  }
+}catch(e){}
 // Collapsible output console: hides the panes and gives the room back to
 // the editor. Pure view state — execution and logging continue underneath.
 function toggleOutPanes(){
@@ -2072,7 +2178,7 @@ function updateUI(changed=[]){
   const allMk=Object.keys(memWrites);
   const mk=allMk.filter(k=>+k<0x8000);
   const md=document.getElementById('mem-view');
-  if(!mk.length){md.innerHTML='<div class="mem-empty">no writes yet</div>';}
+  if(!mk.length){md.innerHTML='<div class="empty-teach"><div class="empty-teach-title"><i class="fa-solid fa-microchip"></i> No memory writes yet</div><div class="empty-teach-body">Stores appear here after a store runs. Press Step (F10) - watch AX and ZF update first.</div></div>';}
   else{
     let h='<table class="mem-table"><tr><th>addr</th><th>hex</th><th>dec</th></tr>';
     mk.sort((a,b)=>+a-+b).slice(0,20).forEach(k=>{const v=memWrites[k];h+=`<tr class="used"><td>${(+k).toString(16).toUpperCase().padStart(4,'0')}h</td><td>${toH2(v)}</td><td>${v}</td></tr>`;});
@@ -2115,8 +2221,10 @@ function renderVgaScreen(){
     if(!blank){lastRow=r;break;}
   }
   let h='';
+  const textLines=[];
   for(let r=0;r<=lastRow;r++){
-    h+='<div class="vga-row">';
+    let plain='';
+    h+='<div class="vga-row" aria-hidden="true">';
     for(let c=0;c<VGA_COLS;c++){
       const cell=vgaCell(r,c);
       const fg=VGA_PALETTE[cell.attr&0x0F]||'#aaaaaa';
@@ -2125,10 +2233,24 @@ function renderVgaScreen(){
       // here, so show a middle dot rather than nothing.
       const ch=cell.ch===0x00?' ':(cell.ch<32||cell.ch>126?'&#183;':escH(String.fromCharCode(cell.ch)));
       h+='<span style="color:'+fg+';background:'+bg+'">'+ch+'</span>';
+      const code=cell.ch===0x00?0x20:cell.ch;
+      plain+=(code>=32&&code<=126)?String.fromCharCode(code):' ';
     }
     h+='</div>';
+    textLines.push(plain.replace(/\s+$/,''));
   }
-  el.innerHTML=h||'<div class="mem-empty">screen empty</div>';
+  el.innerHTML=h||'<div class="mem-empty" aria-hidden="true">screen empty</div>';
+  try{
+    const nonBlank=textLines.filter(function(l){return l.trim().length>0;});
+    let summary='Video screen empty';
+    if(nonBlank.length){
+      let preview=nonBlank.slice(0,3).map(function(l){return l.trim().slice(0,60);}).join(' / ');
+      if(preview.length>160) preview=preview.slice(0,157)+'...';
+      summary='Video screen: '+preview;
+      if(nonBlank.length>3) summary+=' (+'+(nonBlank.length-3)+' more lines)';
+    }
+    el.setAttribute('aria-label',summary);
+  }catch(e){}
 }
 function logLine(msg,cls=''){const b=document.getElementById('log');const d=document.createElement('div');d.className='log-line '+cls;d.textContent=msg;b.appendChild(d);b.scrollTop=b.scrollHeight;}
 function logClear(){document.getElementById('log').innerHTML='';}
@@ -2180,6 +2302,10 @@ function termNewline(){
   termTrimNodes(el);
 }
 function termWrite(text, cls='t-out', newline=false){
+  try{
+    var termEl=document.getElementById('terminal');
+    if(termEl&&termEl.querySelector('.empty-teach')){termEl.innerHTML='';termBuffer='';termLive=null;}
+  }catch(e){}
   text=String(text==null?'':text).replace(/\x07/g,'').replace(/\r\n?/g,'\n');
   if(!termTypewriterOn){
     if(cls!==termCls){ termLive=null; termBuffer=''; termCls=cls; }
@@ -2240,7 +2366,7 @@ function termAppend(text,cls='t-out'){ termWrite(text,cls,false); }
 function termClear(){
   termQueue=[];
   if(termPumpTimer){clearInterval(termPumpTimer);termPumpTimer=null;}
-  document.getElementById('terminal').innerHTML='';
+  document.getElementById('terminal').innerHTML='<div class="empty-teach"><div class="empty-teach-title"><i class="fa-solid fa-terminal"></i> No output yet</div><div class="empty-teach-body">Program output appears here. Run the sample, then press Step (F10) to watch it work.</div></div>';
   termBuffer='';
   termLive=null;
 }
@@ -2344,7 +2470,16 @@ function revealEmuOutput(){
 // program waits for console input (keystrokes belong to the program then).
 document.addEventListener('keydown',e=>{
   try{
-    if(typeof inputResolve!=='undefined'&&inputResolve) return;
+    if(typeof inputResolve!=='undefined'&&inputResolve){
+      // Esc is the documented exit from an unexpected input wait even when
+      // focus has moved off the terminal (e.g. tabbed to Cancel). IME-safe:
+      // composition Escape must keep its editing behavior.
+      if((e.key==='Escape'||e.key==='Esc')&&!e.isComposing&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
+        e.preventDefault();
+        if(typeof cancelPendingInput==='function')cancelPendingInput();
+      }
+      return;
+    }
     const mod=e.ctrlKey||e.metaKey;
     if(mod&&(e.key==='Enter'||e.key==='Return')){e.preventDefault();if(typeof runFull==='function')runFull();}
     else if(e.key==='F10'){e.preventDefault();if(typeof stepOnce==='function')stepOnce();}
@@ -2508,7 +2643,7 @@ async function gotoStep(k){
   if(replaying)return;
   if(isPlaying())stopPlayback();
   if(typeof running!=='undefined'&&running)return;
-  if(typeof inputResolve!=='undefined'&&inputResolve){logLine('answer the pending input first','info');return;}
+  if(typeof inputResolve!=='undefined'&&inputResolve){logLine('program is waiting for input — press Esc or Cancel below the output to pause first','info');return;}
   if(k===stepCount&&stepRecords.length)return;
   if(!lastAssembledSrc){logLine('nothing to rewind to yet','info');return;}
   // Same cooperative pattern as runFull: Reset sets runCancel as its
@@ -2571,96 +2706,37 @@ function renderTimeTravelState(){
 // AI EXPLANATIONS
 // ═══════════════════════════════════════════════
 
-function getApiKey(){return localStorage.getItem('8086_wkey')||'';}
-
-// ── Multi-provider adapter ────────────────────────────────────────────────────
-// Auto-detects key type so you can mix Cloudflare Workers + Groq keys.
-//   Groq key:         gsk_xxxxxxxx...
-//   Cloudflare URL:   https://xxx.yourname.workers.dev
-function _detectProvider(k){
-  if(/^gsk_[A-Za-z0-9]{20,}/.test(k.trim()))return 'groq';
-  return 'cloudflare';
+// ── Server proxy ─────────────────────────────────────────────────────────────
+// The AI tutor is a same-origin proxy: POST /api/tutor (also mounted on the
+// local Express backend at backend/server.js). The provider API key lives ONLY
+// in the server environment (AI_PROVIDER / AI_API_KEY / AI_MODEL), so it never
+// appears in DevTools — not in Network headers, not in localStorage — and every
+// signed-in visitor uses the same shared server key, exactly like /api/ai-lesson.
+function tutorApiUrl(){
+  return ((window.SUPABASE_CONFIG&&window.SUPABASE_CONFIG.apiBase)||'')+'/api/tutor';
 }
-// Build provider-specific URL, headers, and body. opts: {maxTokens, jsonMode}
-// (jsonMode asks Groq for guaranteed-valid JSON; the Cloudflare worker keeps
-// its plain systemPrompt/userMsg contract and relies on lenient parsing).
-function _buildRequest(provider,sys,userMsg,opts){
-  opts=opts||{};
-  const maxTokens=opts.maxTokens||800;
-  // Resolve the CURRENT key (rotation-aware) — getApiKey() would return the
-  // whole comma-joined list in multi-key setups.
-  const key=getCurrentKey();
-  if(provider==='groq'){
-    const body={model:'llama-3.3-70b-versatile',messages:[{role:'system',content:sys},{role:'user',content:userMsg}],max_tokens:maxTokens};
-    if(opts.jsonMode)body.response_format={type:'json_object'};
-    return {
-      url:'https://api.groq.com/openai/v1/chat/completions',
-      headers:{'Authorization':'Bearer '+key,'Content-Type':'application/json'},
-      body:body
-    };
-  }
-  // Cloudflare Workers AI
-  return {
-    url:key,
-    headers:{'Content-Type':'application/json'},
-    body:{systemPrompt:sys,userMsg:userMsg,maxTokens:maxTokens}
-  };
-}
-// Extract the assistant reply text from a parsed JSON response.
-function _extractReply(provider,data){
-  if(provider==='groq'){
-    // OpenAI-style: {choices:[{message:{content:"..."}}]}
-    const ch=data&&data.choices&&data.choices[0]&&data.choices[0].message&&data.choices[0].message.content;
-    return ch!==undefined&&ch!==null?ch:data;
-  }
-  // Cloudflare: {data:"..."} or {result:"..."}
-  if(data&&typeof data==='object'){
-    if(typeof data.data==='string')return data.data;
-    if(typeof data.result==='string')return data.result;
-  }
-  return data;
+// Send the signed-in user's Supabase JWT so /api/tutor can authorize and
+// per-user rate-limit the request. Signed-out guests get a clear "sign in"
+// bubble from the server's 401 instead of an opaque failure.
+async function tutorAuthToken(){
+  try{
+    if(window.supabase&&window.supabase.auth&&typeof window.supabase.auth.getSession==='function'){
+      const r=await window.supabase.auth.getSession();
+      const s=r&&r.data&&r.data.session;
+      return s?s.access_token:null;
+    }
+  }catch(e){}
+  return null;
 }
 
-// ── Key rotation for multi-key setup ─────────────────────────────────────────
-// Store multiple API endpoints separated by commas in the 8086_wkey field.
-// On 429 (rate limit) the tutor auto-rotates to the next key and retries.
-let _keyRotationState={index:0, exhausted:new Set(), lastRotate:0};
-function _resetKeyRotation(){_keyRotationState={index:0, exhausted:new Set(), lastRotate:Date.now()};}
-function getKeyList(){
-  const raw=getApiKey();
-  return raw.split(',').map(function(k){return k.trim();}).filter(Boolean);
-}
-function getCurrentKey(){
-  const keys=getKeyList();
-  if(keys.length===0)return '';
-  // Skip exhausted keys automatically
-  let attempts=0;
-  while(attempts<keys.length&&_keyRotationState.exhausted.has(_keyRotationState.index)){
-    _keyRotationState.index=(_keyRotationState.index+1)%keys.length;
-    attempts++;
-  }
-  return keys[_keyRotationState.index]||'';
-}
-function rotateKey(){
-  const keys=getKeyList();
-  if(keys.length<=1)return false;
-  // Mark current as exhausted
-  _keyRotationState.exhausted.add(_keyRotationState.index);
-  _keyRotationState.lastRotate=Date.now();
-  // Advance to next
-  _keyRotationState.index=(_keyRotationState.index+1)%keys.length;
-  return true;
-}
-function allKeysExhausted(){
-  const keys=getKeyList();
-  return keys.length>0&&_keyRotationState.exhausted.size>=keys.length;
-}
-function maybeUnexhaustKeys(){
-  if(_keyRotationState.exhausted.size===0)return;
-  if(Date.now()-_keyRotationState.lastRotate>60000){
-    _keyRotationState.exhausted.clear();
-    _keyRotationState.lastRotate=Date.now();
-  }
+// Localhost diagnostic: Live Server pages (port 5500+) reach the Express
+// backend on :3000. If that backend isn't running, fetch throws
+// "TypeError: Failed to fetch" — surface the fix instead of a cryptic error.
+function tutorIsLocalhost(){
+  try{
+    const h=String(window.location&&window.location.hostname||'').toLowerCase();
+    return h==='localhost'||h==='127.0.0.1';
+  }catch(e){return false;}
 }
 
 function normalizeExplainText(text){
@@ -3614,11 +3690,12 @@ function tutorCacheSet(k,r){
 }
 function clearTutorCache(){try{localStorage.removeItem(TUTOR_CACHE_KEY);}catch(e){}}
 function refreshTutorKeyState(){
-  const hasKey=!!getApiKey();
+  // Chat is always available: the provider API key lives on the server
+  // (POST /api/tutor), so there is no per-browser key to gate the input on.
   const input=document.getElementById('tutor-input');
   const send=document.getElementById('tutor-send');
-  if(input){input.disabled=!hasKey;input.placeholder=hasKey?'Ask the AI tutor…':'Set an API key to unlock the AI tutor';}
-  if(send)send.disabled=!hasKey;
+  if(input){input.disabled=false;input.placeholder='Ask the AI tutor…';}
+  if(send)send.disabled=false;
 }
 // Append one bubble. Follow-state is captured BEFORE mutating so reading an
 // earlier bubble is never yanked to the bottom by a new one.
@@ -3635,8 +3712,7 @@ function addTutorBubble(html,cls){
   return d;
 }
 function addTutorWelcome(){
-  const hasKey=!!getApiKey();
-  addTutorBubble('<small>AI Tutor</small><h3>Welcome!</h3><p>Tap the ? on any step in the Steps panel for an instant explanation.'+(hasKey?' Ask me anything below — registers, flags, jumps, or the whole program.':' Set an API key to unlock chat — the built-in step explanations still work without one.')+'</p>','tutor-note');
+  addTutorBubble('<small>AI Tutor</small><h3>Welcome!</h3><p>Tap the ? on any step in the Steps panel for an instant explanation, or ask me anything below — registers, flags, jumps, or the whole program.</p>','tutor-note');
 }
 function resetTutorThread(note){
   const el=tutorThreadEl();
@@ -3717,10 +3793,10 @@ function parseAiPayload(payload){
   if(typeof payload==='string') return tryParseExplainJson(payload);
   return null;
 }
-function renderTutorResting(bubble){
+function renderTutorResting(bubble,message){
   if(bubble){
     bubble.classList.add('tutor-error');
-    bubble.innerHTML='<p><strong>The AI tutor is resting until midnight UTC</strong> (free-tier limit reached). Built-in step explanations keep working — try again tomorrow.</p>';
+    bubble.innerHTML='<p><strong>'+(message?escH(message):'The AI tutor is resting until midnight UTC (free-tier limit reached).')+'</strong> Built-in step explanations keep working — try again later.</p>';
   }
 }
 // Shared renderer for {title,summary,steps,concepts} program cards, used by
@@ -3747,17 +3823,14 @@ function renderTutorReply(bubble,raw){
   if(bubble)bubble.innerHTML=html;
   tutorHistory.push({role:'ai',text:String(text||'').slice(0,800)});
 }
-// Shared request core: cache check → fetch with 20s timeout + 429 key-rotation →
+// Shared request core: cache check → same-origin POST /api/tutor (20s timeout) →
 // renderer. Returns true when a reply was rendered into the thread.
-// Multi-provider: auto-detects Grok (gsk_) vs Cloudflare (workers.dev) keys.
-// Multi-key: on 429, auto-rotates to next key and retries once. No per-user limits.
+// The server owns the provider API key, auth, and rate limits; the browser
+// only sends the question (plus the session token when signed in).
 // opts: {maxTokens, jsonMode, validate(raw)} — validate gates caching so a
 // truncated/garbled structured reply is never replayed from the 24h cache.
 async function tutorRequest(sys,userMsg,renderFn,opts){
   opts=opts||{};
-  maybeUnexhaustKeys();
-  let key=getCurrentKey();
-  let provider=_detectProvider(key);
   const send=document.getElementById('tutor-send');
   tutorBusy=true;
   if(send){send.disabled=true;send.textContent='…';}
@@ -3771,32 +3844,40 @@ async function tutorRequest(sys,userMsg,renderFn,opts){
     let raw;
     if(cached!==null){raw=cached;}
     else{
-      // Build provider-specific request (url + headers + body)
-      let req=_buildRequest(provider,sys,userMsg,opts);
-      // Attempt 1; on 429 rotate to next key and retry once.
-      let resp=await fetch(req.url,{method:'POST',headers:req.headers,body:JSON.stringify(req.body),signal:tutorController?tutorController.signal:undefined});
+      const headers={'Content-Type':'application/json'};
+      const token=await tutorAuthToken();
+      if(token)headers['Authorization']='Bearer '+token;
+      let resp=await fetch(tutorApiUrl(),{
+        method:'POST',
+        headers:headers,
+        body:JSON.stringify({sys:sys,userMsg:userMsg,maxTokens:opts.maxTokens||800,jsonMode:!!opts.jsonMode}),
+        signal:tutorController?tutorController.signal:undefined
+      });
       if(resp.status===429){
-        if(allKeysExhausted()||!rotateKey()){
-          renderTutorResting(bubble);
-          return false;
+        let data=null;
+        try{data=await resp.json();}catch(e){}
+        renderTutorResting(bubble,data&&data.error?data.error:null);
+        return false;
+      }
+      if(resp.status===401){
+        if(bubble){
+          bubble.classList.add('tutor-error');
+          bubble.innerHTML='<p><strong>Sign in to use the AI tutor.</strong> The tutor uses your class account — the API key stays on the server. Built-in step explanations still work without signing in.</p>';
         }
-        key=getCurrentKey();
-        provider=_detectProvider(key);
-        if(bubble)bubble.innerHTML='<p class="tutor-thinking">Thinking… <span class="tutor-rotating">(switching to backup tutor)</span></p>';
-        req=_buildRequest(provider,sys,userMsg,opts);
-        resp=await fetch(req.url,{method:'POST',headers:req.headers,body:JSON.stringify(req.body),signal:tutorController?tutorController.signal:undefined});
-        if(resp.status===429){
-          renderTutorResting(bubble);
-          return false;
-        }
+        return false;
       }
       const env=await readAiEnvelope(resp);
-      raw=_extractReply(provider,env.data);
-      if(raw===undefined||raw===null||String(raw).trim()==='')raw=env.data;
-      // Groq reports finish_reason 'length' when max_tokens cut the reply off
-      // mid-JSON — don't cache it; the caller's fallback handles the rest.
-      const truncated=!!(env.data&&env.data.choices&&env.data.choices[0]&&env.data.choices[0].finish_reason==='length');
-      if(!truncated&&(!opts.validate||opts.validate(raw)===true)){
+      const data=(env&&env.data)||{};
+      if(resp.status===501||!resp.ok||data.success!==true){
+        const err=new Error(String(data.error||('AI tutor request failed ('+resp.status+')')).slice(0,300));
+        if(data.code==='not_configured')err.code='not_configured';
+        throw err;
+      }
+      raw=data.reply;
+      if(raw===undefined||raw===null||String(raw).trim()===''){
+        throw new Error('AI tutor returned an empty reply.');
+      }
+      if(!opts.validate||opts.validate(raw)===true){
         tutorCacheSet(cacheKey,typeof raw==='string'?raw:JSON.stringify(raw));
       }
     }
@@ -3806,7 +3887,17 @@ async function tutorRequest(sys,userMsg,renderFn,opts){
     const aborted=e&&e.name==='AbortError';
     if(bubble){
       bubble.classList.add('tutor-error');
-      bubble.innerHTML='<p>'+(aborted?'The AI tutor took too long to reply — try again.':'AI tutor unavailable right now ('+escH(String((e&&e.message)||'error'))+'). Built-in step explanations still work.')+'</p>';
+      if(e&&e.code==='not_configured'){
+        bubble.innerHTML='<p><strong>The AI tutor is not configured on the server yet.</strong> Built-in step explanations still work — ask a teacher to add AI_PROVIDER + AI_API_KEY to the server environment.</p>';
+      }else if(aborted){
+        bubble.innerHTML='<p>The AI tutor took too long to reply — try again.</p>';
+      }else if(/failed? to fetch|unable to fetch|load failed/i.test(String((e&&e.message)||''))){
+        bubble.innerHTML=tutorIsLocalhost()
+          ? '<p><strong>Can\'t reach the local tutor server.</strong> Make sure <code>npm run dev</code> is running (localhost:3000), then try again. Built-in step explanations still work without it.</p>'
+          : '<p>The AI tutor could not be reached — check your internet connection and try again.</p>';
+      }else{
+        bubble.innerHTML='<p>AI tutor unavailable right now ('+escH(String((e&&e.message)||'error'))+'). Built-in step explanations still work.</p>';
+      }
     }
   }finally{
     clearTimeout(timeout);tutorController=null;tutorBusy=false;
@@ -3842,11 +3933,6 @@ async function sendTutorMessage(presetText,opts){
   if(input)input.value='';
   addTutorBubble('<strong>You</strong><p>'+highlightExplainText(text)+'</p>','tutor-user');
   tutorHistory.push({role:'user',text:text});
-  if(!getApiKey()){
-    addTutorBubble('<p><strong>The AI tutor is not connected.</strong> Set an API key to unlock chat — built-in step explanations still work.</p>','tutor-note');
-    tutorHistory.pop();
-    return;
-  }
   // Chat-bot behavior: greetings/thanks get a warm local reply — instant,
   // zero AI quota, and no machine-context noise.
   if(isGreeting(text)){
@@ -3918,11 +4004,6 @@ async function tutorProgramExplain(){
   if(!code)return;
   addTutorBubble('<strong>You</strong><p>Explain my whole program.</p>','tutor-user');
   tutorHistory.push({role:'user',text:'Explain my whole program.'});
-  if(!getApiKey()){
-    addTutorBubble('<p><strong>The AI tutor is not connected.</strong> Set an API key to unlock chat — built-in step explanations in the Steps panel still work.</p>','tutor-note');
-    tutorHistory.pop();
-    return;
-  }
   const run=summarizeRun();
   const runBlock=runSummaryBlock(run);
   const sys='You are a friendly 8086 assembly tutor. Explain what this program does in beginner-friendly terms. Return RAW JSON ONLY, no markdown fences, no commentary, double quotes only: {"title":"short program title (6 words max)","summary":"2-sentence plain English explanation of what this program does","steps":["3 to 5 short steps, 15 words or fewer each, in execution order"],"concepts":["2 to 4 assembly concepts this program demonstrates"]}. If Execution results are provided, use those actual values (for example final register contents) in the summary — never invent values.';
@@ -4015,7 +4096,7 @@ async function runFull(){
   setMachState('running');
   if(typeof window.clearExecutionLineHighlight==='function')window.clearExecutionLineHighlight();
   stepHistory=[];document.getElementById('step-list').innerHTML='';
-  let runFailed=false, runCapped=false;
+  let runFailed=false, runCapped=false, pendingInst=null;
   try{
     const precheck=analyzeRuleIssues(src);
     if(!reportRuleIssues(precheck)){
@@ -4041,6 +4122,8 @@ async function runFull(){
       // and each CodeMirror line-class change forces an editor re-render.
       const before={...regs};
       const beforeFlags={...flags};
+      // Tracked so an input-wait cancel can rewind IP to this instruction.
+      pendingInst=inst;
       regs.IP=u16(regs.IP+1);
       const {jumped,output}=await execOne(inst);
       if(!jumped){/* IP already advanced */}
@@ -4070,6 +4153,7 @@ async function runFull(){
         changedRegs:changed,beforeRegs:before,afterRegs:{...regs},
         changedFlags:changedFlagKeys,beforeFlags,afterFlags:{...flags},output:output||''});
       stepCount++;
+      pendingInst=null;
       if(safety%RUN_YIELD_EVERY===0){
         // Let the browser paint + handle input so the tab never goes
         // "unresponsive"; keep the progress number alive while running.
@@ -4103,7 +4187,28 @@ async function runFull(){
     // Only now is the run actually complete (blocked runs and mid-run resets
     // return above), so the walkthrough invitation belongs here.
     addTutorBubble('<small>AI Tutor</small><p>Run complete. Tap <strong>Explain my whole program</strong> below for a full walkthrough, or ask anything about the run.</p>','tutor-note');
-  }catch(e){logLine('✗ '+e.message,'err');setMachState('error');runFailed=true;}
+  }catch(e){
+    // Input-wait cancel: pause at the waiting instruction, never corrupt.
+    // IP was advanced before execOne awaited input, and input INTs only
+    // mutate AX/memory AFTER the await resolves — so rewinding IP to the
+    // waiting instruction restores the exact pre-instruction machine state.
+    // No step was recorded and no input was logged (the throw precedes both).
+    if(typeof isInputCancelled==='function'&&isInputCancelled(e)&&pendingInst){
+      const addr=pendingInst.addr, raw=pendingInst.raw;
+      pendingInst=null;
+      regs.IP=u16(addr);
+      running=false;setButtons(false);
+      try{if(typeof stopPlayback==='function')stopPlayback();}catch(_){}
+      try{setTermWaitingUI(false);}catch(_){}
+      try{updateUI([]);}catch(_){}
+      setMachState('ready');
+      try{termFlush();}catch(_){}
+      logLine('Input cancelled — paused at '+raw+' (IP '+toH4(addr)+'). Registers, flags and memory unchanged; Step retries the input, Run continues.','info');
+      try{announceInputWait('Input cancelled. Program stays paused at '+raw+'. No state lost.');}catch(_){}
+      try{focusEmuEditorAfterCancel();}catch(_){}
+      return;
+    }
+    logLine('✗ '+e.message,'err');setMachState('error');runFailed=true;}
   // A reset mid-run already rebuilt the UI (ready state, clear log):
   // never paint halted/error over it from the dying run — buttons,
   // however, must always be released.
@@ -4150,6 +4255,9 @@ async function stepOnce(opts){
     return;
   }
   running=true;setButtons(true);
+  // Tracked so an input-wait cancel can rewind IP to this instruction.
+  // (Declared outside try: catch cannot see try-block bindings.)
+  let waitInst=null;
   try{
     const inst=instAtIP();
     if(!inst){
@@ -4165,6 +4273,7 @@ async function stepOnce(opts){
     logLine('▶ '+inst.raw,'step');
     const before={...regs};
     const beforeFlags={...flags};
+    waitInst=inst;
     regs.IP=u16(regs.IP+1);
     const {jumped,output}=await execOne(inst);
     if(output){
@@ -4191,7 +4300,28 @@ async function stepOnce(opts){
       logLine('— end of program —','dim');
       endedNoticeShown=true;
     }
-  }catch(e){logLine('✗ '+e.message,'err');setMachState('error');}
+  }catch(e){
+    // Input-wait cancel: pause at the waiting instruction, never corrupt.
+    // IP was advanced before execOne awaited input, and input INTs only
+    // mutate AX/memory AFTER the await resolves — so rewinding IP restores
+    // the exact pre-instruction machine state. No step recorded, no input
+    // logged, stepCount untouched.
+    if(typeof isInputCancelled==='function'&&isInputCancelled(e)&&waitInst){
+      const addr=waitInst.addr, raw=waitInst.raw;
+      waitInst=null;
+      regs.IP=u16(addr);
+      running=false;setButtons(false);
+      try{if(typeof stopPlayback==='function')stopPlayback();}catch(_){}
+      try{setTermWaitingUI(false);}catch(_){}
+      try{updateUI([]);}catch(_){}
+      setMachState('ready');
+      try{termFlush();}catch(_){}
+      logLine('Input cancelled — paused at '+raw+' (IP '+toH4(addr)+'). Registers, flags and memory unchanged; Step retries the input.','info');
+      try{announceInputWait('Input cancelled. Program stays paused at '+raw+'. No state lost.');}catch(_){}
+      try{focusEmuEditorAfterCancel();}catch(_){}
+      return;
+    }
+    logLine('✗ '+e.message,'err');setMachState('error');}
   running=false;setButtons(false);
   if(halted&&haltStep===null)haltStep=stepCount;
   setMachState(halted?'halted':'ready');
@@ -4219,7 +4349,7 @@ function resetAll(){
   instructions=[];labels={};dataVars={};
   updateUI([]);logClear();termClear();
   setMachState('ready');
-  document.getElementById('step-list').innerHTML='no execution yet.';
+  document.getElementById('step-list').innerHTML='<div class="empty-teach"><div class="empty-teach-title"><i class="fa-solid fa-list-check"></i> No steps yet</div><div class="empty-teach-body">Each Step runs one instruction and explains it here. Start with the sample MOV/ADD program.</div></div>';
   tutorHistory=[];resetTutorThread('');
   try{
     const rs=getPanelScroller('step-list','tab-steps');
@@ -4288,13 +4418,40 @@ function setEmuMobileView(view){
   try{document.body.dataset.mview=v;}catch(e){}
   try{
     document.querySelectorAll('.m-viewbar [data-mview-btn]').forEach(function(b){
-      b.setAttribute('aria-selected',b.dataset.mviewBtn===v?'true':'false');
+      const on=b.dataset.mviewBtn===v;
+      b.setAttribute('aria-selected',on?'true':'false');
+      b.tabIndex=on?0:-1;
     });
   }catch(e){}
   try{localStorage.setItem(EMU_MVIEW_KEY,v);}catch(e){}
   if(v==='code'){refreshEmuEditor();setTimeout(refreshEmuEditor,120);}
   return v;
 }
+try{
+  const mviewBar=document.querySelector('.m-viewbar');
+  if(mviewBar&&!mviewBar.dataset.tabsBound){
+    mviewBar.dataset.tabsBound='true';
+    mviewBar.addEventListener('keydown',function(e){
+      const tabs=Array.from(this.querySelectorAll('[role="tab"]'));
+      if(!tabs.length)return;
+      const cur=tabs.indexOf(document.activeElement);
+      if(cur<0)return;
+      let nxt=null;
+      if(e.key==='ArrowRight'||e.key==='ArrowDown')nxt=(cur+1)%tabs.length;
+      else if(e.key==='ArrowLeft'||e.key==='ArrowUp')nxt=(cur-1+tabs.length)%tabs.length;
+      else if(e.key==='Home')nxt=0;
+      else if(e.key==='End')nxt=tabs.length-1;
+      else return;
+      e.preventDefault();
+      const target=tabs[nxt];
+      if(target){
+        try{target.focus();}catch(_e){}
+        const mv=target.getAttribute('data-mview-btn');
+        if(mv)setEmuMobileView(mv);
+      }
+    });
+  }
+}catch(e){}
 (function initEmuMobileView(){
   let v='code';
   try{v=localStorage.getItem(EMU_MVIEW_KEY)||'code';}catch(e){}

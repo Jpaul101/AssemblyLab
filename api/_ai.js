@@ -1,15 +1,19 @@
 // Shared helper module for AI (LLM) text generation.
 // Provider-agnostic — configured via .env:
-//   AI_PROVIDER  one of: gemini | openai | groq | openrouter  (default: gemini)
+//   AI_PROVIDER  one of: gemini | openai | groq | openrouter | cloudflare  (default: gemini)
 //   AI_API_KEY   the provider API key
 //   AI_MODEL     optional model override (provider default used otherwise)
-// Uses plain fetch (Node 18+), no SDKs. Consumed by /api/ai-lesson.
+//   CLOUDFLARE_ACCOUNT_ID  required when AI_PROVIDER=cloudflare (Workers AI)
+// Uses plain fetch (Node 18+), no SDKs. Consumed by /api/ai-lesson and /api/tutor.
 
 const PROVIDERS = {
   gemini:     { defaultModel: "gemini-2.0-flash",        baseUrl: "https://generativelanguage.googleapis.com/v1beta" },
   openai:     { defaultModel: "gpt-4o-mini",             baseUrl: "https://api.openai.com/v1" },
   groq:       { defaultModel: "llama-3.3-70b-versatile", baseUrl: "https://api.groq.com/openai/v1" },
   openrouter: { defaultModel: "openrouter/auto",         baseUrl: "https://openrouter.ai/api/v1" },
+  // Cloudflare Workers AI is OpenAI-compatible but its URL embeds the
+  // account id, so baseUrl is built per-request from CLOUDFLARE_ACCOUNT_ID.
+  cloudflare: { defaultModel: "@cf/meta/llama-3.3-70b-instruct-fp8-fast" },
 };
 
 function resolveProvider() {
@@ -23,7 +27,21 @@ function resolveModel() {
 }
 
 function aiConfigured() {
-  return Boolean(String(process.env.AI_API_KEY || "").trim() && resolveProvider());
+  const p = resolveProvider();
+  if (!p) return false;
+  if (!String(process.env.AI_API_KEY || "").trim()) return false;
+  if (p === "cloudflare" && !String(process.env.CLOUDFLARE_ACCOUNT_ID || "").trim()) return false;
+  return true;
+}
+
+// OpenAI-compatible endpoint for cloudflare (account-scoped), or the static
+// baseUrl for openai | groq | openrouter.
+function chatCompletionsUrl(provider) {
+  if (provider === "cloudflare") {
+    const accountId = encodeURIComponent(String(process.env.CLOUDFLARE_ACCOUNT_ID || "").trim());
+    return "https://api.cloudflare.com/client/v4/accounts/" + accountId + "/ai/v1/chat/completions";
+  }
+  return PROVIDERS[provider].baseUrl + "/chat/completions";
 }
 
 async function getFetch() {
@@ -88,25 +106,32 @@ async function askAI(opts) {
     return parts.map((p) => p.text || "").join("").trim();
   }
 
-  // OpenAI-compatible: openai | groq | openrouter
-  const url = cfg.baseUrl + "/chat/completions";
+  // OpenAI-compatible: openai | groq | openrouter | cloudflare (Workers AI)
+  const url = chatCompletionsUrl(provider);
   const headers = { "Content-Type": "application/json", Authorization: "Bearer " + key };
   if (provider === "openrouter") {
     headers["HTTP-Referer"] = "https://assemblylab.local";
     headers["X-Title"] = "AssemblyLab";
   }
+  // jsonMode asks for provider-native JSON output (OpenAI-style
+  // response_format json_object) so structured replies are never truncated
+  // or wrapped in markdown fences. Prompts must contain the word "JSON" for
+  // some providers (Groq enforces this) — every async system prompt already
+  // does. ai-lesson calls without jsonMode keep today's unchanged behavior.
+  const payload = {
+    model: model,
+    messages: [
+      { role: "system", content: system },
+      { role: "user", content: user },
+    ],
+    temperature: temperature,
+    max_tokens: maxTokens,
+  };
+  if (o.jsonMode) payload.response_format = { type: "json_object" };
   const json = await fetchJson(url, {
     method: "POST",
     headers: headers,
-    body: JSON.stringify({
-      model: model,
-      messages: [
-        { role: "system", content: system },
-        { role: "user", content: user },
-      ],
-      temperature: temperature,
-      max_tokens: maxTokens,
-    }),
+    body: JSON.stringify(payload),
   }, o.timeoutMs);
   const choices = json && Array.isArray(json.choices) ? json.choices : [];
   const message = (choices[0] || {}).message || {};

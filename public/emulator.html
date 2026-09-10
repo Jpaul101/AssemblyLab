@@ -39,7 +39,7 @@
 </script>
 <style>
   /* Design tokens: one set drives both themes (dark remaps values below).
-     Surfaces stay flat — no gradient washes — so panels read as one calm
+     Surfaces stay flat -- no gradient washes -- so panels read as one calm
      workspace instead of competing decorations. */
   :root {
     --brand-purple: #2563eb;
@@ -468,8 +468,8 @@
   .panel-tools { display: inline-flex; gap: 6px; }
   .tool-btn,
   .rail-expand {
-    width: 30px;
-    height: 30px;
+    width: 32px;
+    height: 32px;
     display: inline-grid;
     place-items: center;
     border: 1px solid var(--panel-border);
@@ -495,7 +495,7 @@
   .layout.hide-left { grid-template-columns: 44px minmax(0, 1fr) 340px; }
   .layout.hide-right { grid-template-columns: 300px minmax(0, 1fr) 44px; }
   .layout.hide-left.hide-right { grid-template-columns: 44px minmax(0, 1fr) 44px; }
-  /* Rail collapsing is desktop/tablet only — phones use the bottom tab bar,
+  /* Rail collapsing is desktop/tablet only -- phones use the bottom tab bar,
      where hiding content would strand the active view. */
   @media (min-width: 769px) {
     .layout.hide-left > .panel-cpu .panel-header,
@@ -606,7 +606,7 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* Changed-value highlight (toggled per step/step — previously unstyled). */
+  /* Changed-value highlight (toggled per step/step -- previously unstyled). */
   .reg-row.changed {
     background: color-mix(in srgb, var(--brand-purple) 12%, transparent);
     border-left-color: var(--brand-purple);
@@ -619,7 +619,7 @@
 
   .reg-sub {
     color: var(--text-muted);
-    font-size: 10px;
+    font-size: 11px;
   }
 
   /* Flags Grid */
@@ -645,7 +645,7 @@
   }
 
   .flag-name {
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 700;
     color: var(--text-muted);
     text-transform: uppercase;
@@ -670,7 +670,61 @@
     font-size: 12px;
   }
 
-  /* Editor panel — same flat surface as every panel; the code itself
+  /* First-run teaching empty states (Operate onboard): CPU, Steps, Output
+     wells teach the next action instead of sitting blank. Flat workspace
+     tokens only; no new palette. ASCII copy only. */
+  .empty-teach {
+    border: 1px dashed var(--panel-border);
+    border-radius: 8px;
+    padding: 12px;
+    background: transparent;
+  }
+  .empty-teach-title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: 'Inter', 'Segoe UI', sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-dark);
+    margin-bottom: 6px;
+  }
+  .empty-teach-title i {
+    color: var(--brand-purple);
+    font-size: 12px;
+  }
+  .empty-teach-body {
+    font-family: 'Inter', 'Segoe UI', sans-serif;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+  }
+  .empty-teach-actions {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .empty-teach-actions .btn {
+    flex: 1 1 auto;
+    white-space: nowrap;
+  }
+  /* Terminal is always dark, so teaching copy there uses fixed light
+     tokens from the allowlist (white title, pale body, green icon). */
+  .terminal .empty-teach {
+    border-style: dashed;
+  }
+  .terminal .empty-teach-title {
+    color: #ffffff;
+  }
+  .terminal .empty-teach-title i {
+    color: #34d399;
+  }
+  .terminal .empty-teach-body {
+    color: #cbd5e1;
+  }
+
+  /* Editor panel -- same flat surface as every panel; the code itself
      carries the emphasis, not a tinted backdrop. */
   .panel-editor {
     background: var(--bg-surface);
@@ -885,7 +939,8 @@
     background: rgba(220, 38, 38, 0.05);
     max-height: 0;
     overflow: hidden;
-    transition: max-height 200ms ease;
+    opacity: 0;
+    transition: opacity 180ms ease;
     display: flex;
     flex-direction: column;
   }
@@ -893,11 +948,15 @@
   .editor-errors.show {
     max-height: 148px;
     border-top: 1px solid var(--panel-border);
+    opacity: 1;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .editor-errors { transition: none; }
   }
 
   .error-header {
     padding: 8px 12px;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 700;
     color: #dc2626;
     text-transform: uppercase;
@@ -918,7 +977,7 @@
     flex: 1;
     overflow-y: auto;
     font-family: var(--mono);
-    font-size: 11px;
+    font-size: 12px;
   }
 
   .error-item {
@@ -937,6 +996,11 @@
   .error-item:hover {
     background: rgba(148, 163, 184, 0.10);
   }
+
+  /* Keyboard parity for the div[role=button] rows: same 2px blue ring
+     as every workspace control; inset offset keeps the 3px severity
+     border and row geometry unchanged. */
+  .error-item:focus-visible { outline: 2px solid #93c5fd; outline-offset: -2px; }
 
   .error-item::before {
     font-family: "Font Awesome 6 Free";
@@ -988,7 +1052,7 @@
     justify-content: center;
     padding: 2px 7px;
     border-radius: 999px;
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 700;
     letter-spacing: 0.2px;
     border: 1px solid transparent;
@@ -1007,6 +1071,44 @@
     border-color: rgba(96, 165, 250, 0.5);
   }
 
+  /* Severity text parity: severity is readable as text, not color/shape alone.
+     Flat chip tokens only (pass/fail/pending family); no new palette. */
+  .error-badge.sev-error {
+    color: #b91c1c;
+    background: #fee2e2;
+    border-color: #fecaca;
+  }
+
+  .error-badge.sev-warning {
+    color: #9a3412;
+    background: #fff7ed;
+    border-color: #fdba74;
+  }
+
+  .error-badge.sev-info {
+    color: #4338ca;
+    background: #eef2ff;
+    border-color: #c7d2fe;
+  }
+
+  body.dark-mode .error-badge.sev-error {
+    color: #fecaca;
+    background: rgba(220, 38, 38, 0.22);
+    border-color: rgba(248, 113, 113, 0.5);
+  }
+
+  body.dark-mode .error-badge.sev-warning {
+    color: #fbbf24;
+    background: rgba(217, 119, 6, 0.2);
+    border-color: rgba(251, 191, 36, 0.45);
+  }
+
+  body.dark-mode .error-badge.sev-info {
+    color: #93c5fd;
+    background: rgba(96, 165, 250, 0.14);
+    border-color: rgba(96, 165, 250, 0.4);
+  }
+
   .error-text {
     min-width: 0;
     overflow-wrap: anywhere;
@@ -1014,7 +1116,7 @@
 
   .error-line {
     flex: none;
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     color: var(--text-muted);
@@ -1083,6 +1185,11 @@
   .btn:disabled { opacity: 0.45; cursor: default; }
   .btn:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
 
+  /* Execution controls share one 38px compact floor (phones raise to
+     44px below) so Undo/Redo/Reset/Play/Speed/Back never sit shorter
+     than Run/Step. */
+  .btn-row .btn { min-height: 38px; }
+
   .btn.primary {
     background: var(--brand-purple);
     color: white;
@@ -1094,9 +1201,24 @@
     border-color: #1d4ed8;
   }
 
-  /* Run hierarchy: Run is the primary action, Step secondary, playback
-     grouped, Reset parked at the end. Groups wrap as units on narrow
-     screens so related controls never split apart. */
+  /* Dark-mode fills keep the light-brand fill so white text stays >=4.5:1
+     (brand #60a5fa as a fill with white text is 2.5:1). Text accents still
+     use the lighter brand via the token. */
+  body.dark-mode .btn.primary,
+  body.dark-mode .fab-tutor,
+  body.dark-mode #tutor-send,
+  body.dark-mode .tutor-user {
+    background: #2563eb;
+    border-color: #2563eb;
+  }
+  body.dark-mode .btn.primary:hover,
+  body.dark-mode .fab-tutor:hover,
+  body.dark-mode #tutor-send:hover { background: #1d4ed8; border-color: #1d4ed8; }
+
+  /* Run hierarchy: Run stays the primary action first, Step pairs with
+     Back as the stepping cluster, playback grouped, Reset parked at the
+     end. Groups wrap as units on narrow screens so related controls
+     never split apart. */
   #btn-run {
     min-height: 38px;
     padding: 8px 20px;
@@ -1114,6 +1236,22 @@
   .btn-group .btn { flex: 1 1 auto; white-space: nowrap; }
   .btn-group-end { margin-left: auto; }
   #btn-speed { font-variant-numeric: tabular-nums; }
+  /* Recommended-path cue: quiet order-adjacent lead into the stepping
+     cluster. Text-only so Run stays the sole filled primary. Flat
+     workspace tokens only; 12px matches the Steps legend so neither
+     reads as fine print; wraps onto its own line when the toolbar
+     wraps on narrow screens. */
+  .step-cue {
+    display: inline-flex;
+    align-items: center;
+    align-self: center;
+    font-family: 'Inter', 'Segoe UI', sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+    white-space: nowrap;
+    padding: 0 2px;
+  }
 
   .editor-label {
     font-size: 11px;
@@ -1129,13 +1267,17 @@
     border-radius: 8px;
     padding: 10px;
     font-family: var(--mono);
-    font-size: 11px;
+    font-size: 12px;
     background: rgba(15, 23, 42, 0.04);
     margin-bottom: 10px;
     overflow-y: auto;
     transition: background-color 220ms ease, color 220ms ease, border-color 220ms ease;
   }
   .log-wrap { max-height: 120px; }
+  body.dark-mode .log-wrap {
+    background: rgba(148, 163, 184, 0.08);
+    color: var(--text-dark);
+  }
 
   .terminal { background: #1a1c1f;
     color: #34d399;
@@ -1162,6 +1304,51 @@
     .terminal.term-waiting::after { animation: none; }
   }
 
+  /* Input-wait escape hatch: visible only while the program waits for input.
+     Plain secondary-button language; wraps instead of overflowing. */
+  .input-wait-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 10px;
+  }
+  .input-wait-actions[hidden] { display: none; }
+  #btn-cancel-input {
+    flex: 0 1 auto;
+    min-height: 38px;
+    padding: 8px 16px;
+    white-space: nowrap;
+  }
+  .input-wait-note {
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--text-muted);
+  }
+  .input-wait-note kbd {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+    background: var(--bg-main);
+    border: 1px solid var(--panel-border);
+    border-bottom-width: 2px;
+    border-radius: 4px;
+    padding: 1px 6px;
+    white-space: nowrap;
+  }
+  /* Visually-hidden live region for input-wait announcements. */
+  .input-wait-status-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
   .vga-screen {
     background: #000;
     border: 1px solid var(--panel-border);
@@ -1171,7 +1358,7 @@
     overflow: auto;
     max-height: 220px;
     font-family: var(--mono);
-    font-size: 11px;
+    font-size: 12px;
     line-height: 1.3;
   }
   .vga-row { white-space: pre; }
@@ -1196,6 +1383,7 @@
   }
   .otab {
     padding: 9px 14px;
+    min-height: 38px;
     border: none;
     border-bottom: 2px solid transparent;
     margin-bottom: -1px;
@@ -1228,7 +1416,7 @@
     font-style: italic;
     padding: 6px 2px;
   }
-  /* Step count badge on the side tabs — glanceable progress without
+  /* Step count badge on the side tabs -- glanceable progress without
      reading the statusbar. */
   .tab-badge {
     display: inline-block;
@@ -1238,13 +1426,39 @@
     border-radius: 999px;
     background: var(--accent-soft);
     color: var(--brand-purple);
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     vertical-align: 1px;
   }
   body.dark-mode .tab-badge { color: #93c5fd; }
   .tab-badge[hidden] { display: none; }
+  /* Steps legend: one-line quiet mapping for first-timers (clarify).
+     Amber = about to run, blue = just changed. Flat tokens only. */
+  .steps-legend {
+    font-size: 12px;
+    font-weight: 500;
+    text-transform: none;
+    letter-spacing: 0;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+  }
+  /* Narrow phones: let the legend wrap to 2 lines instead of ellipsizing. */
+  @media (max-width: 420px) {
+    .steps-legend {
+      white-space: normal;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      text-overflow: clip;
+      line-height: 1.4;
+      text-align: right;
+    }
+  }
 
   /* Collapsible output: the toggle parks at the end of the output tabs;
      collapsed hides the panes and gives the room back to the editor. */
@@ -1310,6 +1524,16 @@
     border-radius: 4px;
     font-size: 12px;
     font-family: var(--mono);
+    background: var(--bg-surface);
+    color: var(--text-dark);
+  }
+  #input-field {
+    background: var(--bg-surface);
+    color: var(--text-dark);
+  }
+  #input-field:focus-visible, .settings-input:focus-visible {
+    outline: 2px solid #93c5fd;
+    outline-offset: 1px;
   }
 
   .settings-note {
@@ -1355,13 +1579,16 @@
     height: 30px;
     background: var(--bg-surface);
     border-top: 1px solid var(--panel-border);
-    font-size: 11px;
+    font-size: 12px;
     color: var(--text-muted);
     font-family: var(--mono);
     transition: background-color 220ms ease, border-color 220ms ease, color 220ms ease;
   }
 
-  /* Live machine state pill: READY / RUNNING / WAITING / HALTED / ERROR. */
+  /* Live machine state pill: READY / RUNNING / WAITING / HALTED / ERROR.
+     P3 pill-contrast final: 12px + one-step-darker text (green past
+     #15803d to chip-green #166534, amber to gutter-amber #92400e).
+     Both targets already live in the blessed fork allowlist. */
   .mach-state {
     display: inline-flex;
     align-items: center;
@@ -1369,7 +1596,7 @@
     margin-right: 10px;
     padding: 2px 10px;
     border-radius: 999px;
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 800;
     letter-spacing: 0.08em;
     background: rgba(148, 163, 184, 0.14);
@@ -1382,16 +1609,28 @@
     border-radius: 50%;
     background: currentColor;
   }
-  .mach-state[data-state="running"] { background: rgba(34, 197, 94, 0.14); color: #16a34a; }
+  .mach-state[data-state="running"] { background: rgba(34, 197, 94, 0.14); color: #166534; }
   .mach-state[data-state="running"]::before { animation: mach-pulse 1.1s ease-in-out infinite; }
-  .mach-state[data-state="waiting"] { background: rgba(234, 179, 8, 0.16); color: #b45309; }
+  .mach-state[data-state="waiting"] { background: rgba(234, 179, 8, 0.16); color: #92400e; }
   .mach-state[data-state="waiting"]::before { animation: mach-pulse 1.1s ease-in-out infinite; }
   .mach-state[data-state="halted"] { background: rgba(148, 163, 184, 0.16); color: var(--text-muted); }
   .mach-state[data-state="error"] { background: rgba(239, 68, 68, 0.14); color: #dc2626; }
+  /* Dark-mode pill text uses the existing light-on-dark status tokens
+     (same hues as --success/--warning/--danger) so contrast holds on
+     the gray #1f2225 statusbar. Backgrounds unchanged -- no new palette. */
+  body.dark-mode .mach-state[data-state="running"] { color: #4ade80; }
+  body.dark-mode .mach-state[data-state="waiting"] { color: #fbbf24; }
+  body.dark-mode .mach-state[data-state="error"] { color: #f87171; }
   @keyframes mach-pulse { 50% { opacity: 0.35; } }
   @media (prefers-reduced-motion: reduce) {
     .mach-state[data-state="running"]::before,
     .mach-state[data-state="waiting"]::before { animation: none; }
+    /* Polish motion guards: no transform/positional animation under reduce. */
+    .fab-tutor, .fab-tutor:hover { transform: none; transition: none; }
+    .theme-icon, .theme-toggle.animating .theme-icon { transform: none; transition: none; }
+    .out-tabs .otab-toggle i { transition: none; }
+    body .mobile-nav-toggle { transition: none !important; }
+    body.student-theme .emulator-app .student-sidebar { transition: none !important; }
   }
 
   .theme-icon {
@@ -1439,7 +1678,7 @@
       display: block;
       color: var(--brand-purple);
       font-weight: 700;
-      font-size: 10px;
+      font-size: 11px;
       text-transform: uppercase;
       letter-spacing: 0.5px;
       margin-bottom: 4px;
@@ -1457,7 +1696,8 @@
       background: var(--accent-soft);
       color: var(--brand-purple);
       font-size: 11px;
-      padding: 4px 9px;
+      padding: 7px 12px;
+      min-height: 32px;
       border-radius: 999px;
       cursor: pointer;
       transition: background-color 0.15s ease, border-color 0.15s ease;
@@ -1469,27 +1709,31 @@
     #tutor-input {
       flex: 1;
       min-width: 0;
+      min-height: 38px;
+      box-sizing: border-box;
       border: 1px solid var(--panel-border);
       border-radius: 8px;
       padding: 8px 10px;
       font-size: 12px;
       font-family: inherit;
-      background: #fff;
+      background: var(--bg-surface);
+      color: var(--text-dark);
     }
     #tutor-input:focus-visible { outline: 2px solid #93c5fd; }
     #tutor-input:disabled { background: var(--panel-soft); color: var(--text-muted); }
     #tutor-send {
-      border: none;
+      border: 1px solid transparent;
       background: var(--brand-purple);
       color: #fff;
       border-radius: 8px;
       padding: 8px 14px;
+      min-height: 38px;
       cursor: pointer;
       font-weight: 700;
     }
     #tutor-send:disabled { opacity: 0.5; cursor: default; }
 
-    /* Floating AI Tutor — FAB + chat panel, removed from the side tabs so the
+    /* Floating AI Tutor -- FAB + chat panel, removed from the side tabs so the
        whole emulator screen stays readable. */
     .fab-tutor {
       position: fixed;
@@ -1556,18 +1800,20 @@
       background: transparent;
       color: var(--text-muted);
       border-radius: 8px;
-      padding: 5px 9px;
+      padding: 7px 11px;
+      min-height: 32px;
       font-size: 11px;
       font-family: inherit;
       cursor: pointer;
       transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
     }
     #tutor-clear:hover { color: #ef4444; border-color: #ef4444; background: rgba(239, 68, 68, 0.08); }
+    #tutor-clear:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
     #tutor-close {
       display: inline-grid;
       place-items: center;
-      width: 28px;
-      height: 28px;
+      width: 32px;
+      height: 32px;
       border: 1px solid var(--panel-border);
       background: transparent;
       color: var(--text-muted);
@@ -1577,6 +1823,7 @@
       transition: color 0.15s ease, border-color 0.15s ease;
     }
     #tutor-close:hover { color: var(--brand-purple); border-color: var(--brand-purple); }
+    #tutor-close:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
     /* The thread is the scrollable area (flex-fills), as before. */
     #tutor-panel #tutor-thread {
       flex: 1 1 auto;
@@ -1599,7 +1846,7 @@
       }
     }
 
-    /* Floating Examples panel — same visual family as the AI Tutor panel,
+    /* Floating Examples panel -- same visual family as the AI Tutor panel,
        launched from the book icon in the editor header. */
     .examples-panel {
       position: fixed;
@@ -1626,8 +1873,8 @@
     #examples-close {
       display: inline-grid;
       place-items: center;
-      width: 28px;
-      height: 28px;
+      width: 32px;
+      height: 32px;
       border: 1px solid var(--panel-border);
       background: transparent;
       color: var(--text-muted);
@@ -1637,6 +1884,7 @@
       transition: color 0.15s ease, border-color 0.15s ease;
     }
     #examples-close:hover { color: var(--brand-purple); border-color: var(--brand-purple); }
+    #examples-close:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
     @media (max-width: 768px) {
       .examples-panel {
         right: 10px;
@@ -1676,8 +1924,8 @@
     }
         .step-explain {
       color: var(--text-muted);
-      font-size: 11px;
-      line-height: 1.45;
+      font-size: 12px;
+      line-height: 1.5;
       margin-top: 4px;
     }
 
@@ -1694,7 +1942,12 @@
     }
     .step-explain-btn {
       flex-shrink: 0;
-      padding: 2px 6px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 32px;
+      min-height: 32px;
+      padding: 4px 8px;
       border: 1px solid transparent;
       border-radius: 6px;
       background: transparent;
@@ -1704,11 +1957,14 @@
       transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
     }
     .step-explain-btn:hover,
-    .step-explain-btn:focus {
+    .step-explain-btn:focus-visible {
       border-color: var(--brand-purple);
       color: var(--brand-purple);
       background: color-mix(in srgb, var(--brand-purple) 10%, transparent);
     }
+    /* Visible keyboard ring parity with every workspace control: the
+       border tint alone is too subtle for the 32px icon button. */
+    .step-explain-btn:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
     .step-entry.current .step-explain-btn {
       color: var(--brand-purple);
     }
@@ -1738,6 +1994,11 @@
       color: var(--syntax-hex);
       background: rgba(217, 119, 6, 0.06);
     }
+    .example-btn:focus-visible {
+      outline: 2px solid #93c5fd;
+      outline-offset: 2px;
+      border-color: var(--syntax-hex);
+    }
 
     body.dark-mode .example-btn {
       background: rgba(35, 38, 41, 0.62);
@@ -1758,20 +2019,71 @@
 
     .example-desc {
       color: var(--text-muted);
-      font-size: 10px;
+      font-size: 11px;
+    }
+
+    /* Examples quick-ref (Operate onboard): compact mnemonics reference
+       pinned above the example list. Flat workspace tokens only; 12px bold
+       label / 12px copy in normal case so the 40-char Core-12 scope line
+       never reads as all-caps body; ASCII copy only. */
+    .examples-quickref {
+      flex: none;
+      padding: 10px 12px 11px;
+      border-bottom: 1px solid var(--panel-border);
+      background: var(--bg-surface);
+    }
+    .qr-label {
+      font-family: 'Inter', 'Segoe UI', sans-serif;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+    .qr-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px 10px;
+    }
+    .qr-item {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      min-width: 0;
+      font-family: 'Inter', 'Segoe UI', sans-serif;
+      font-size: 12px;
+      line-height: 1.5;
+      color: var(--text-muted);
+    }
+    .qr-item code {
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-dark);
+      background: var(--panel-soft);
+      border: 1px solid var(--panel-border);
+      border-radius: 3px;
+      padding: 0 4px;
+      white-space: nowrap;
+    }
+    .qr-item span {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
     .explain-hint {
       margin: 12px 0 0;
       color: var(--text-muted);
-      font-size: 11px;
+      font-size: 12px;
     }
     .explain-raw {
       margin-top: 10px;
-      font-size: 11px;
+      font-size: 12px;
       color: var(--text-muted);
     }
     .explain-raw summary { cursor: pointer; font-weight: 700; }
+    .explain-raw summary:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
     .explain-raw pre {
       margin: 6px 0 0;
       padding: 8px 10px;
@@ -1780,7 +2092,7 @@
       background: rgba(148, 163, 184, 0.08);
       white-space: pre-wrap;
       word-break: break-word;
-      font-size: 11px;
+      font-size: 12px;
       max-height: 160px;
       overflow: auto;
     }
@@ -1846,7 +2158,7 @@
       border-color: var(--panel-border);
     }
 
-    /* Hardcoded pastel fills wash out in dark mode — remap to tokens. */
+    /* Hardcoded pastel fills wash out in dark mode -- remap to tokens. */
     body.dark-mode .inst-highlight { background: rgba(96, 165, 250, 0.16); color: #93c5fd; }
     body.dark-mode .reg-highlight { background: rgba(251, 191, 36, 0.14); color: #fbbf24; }
     body.dark-mode .num-highlight { background: rgba(52, 211, 153, 0.14); color: #34d399; }
@@ -1996,8 +2308,11 @@
       .btn-row .btn-group { flex: 1 1 100%; }
       .btn-row .btn-group .btn { flex: 1; }
       .btn-row .btn-group-end { margin-left: 0; }
+      /* Narrow toolbar: the Step cue takes its own centered line so the
+         Run group and stepping cluster never squeeze it into overflow. */
+      .step-cue { flex: 1 1 100%; justify-content: center; white-space: normal; text-align: center; }
       .statusbar { flex-wrap: wrap; height: auto; min-height: 30px; row-gap: 2px; padding: 4px 12px; }
-      /* On phones the editor comes first — CPU state and steps follow. */
+      /* On phones the editor comes first -- CPU state and steps follow. */
       .layout > .panel:nth-child(2) { order: -1; }
     }
 
@@ -2010,8 +2325,8 @@
     /* Bottom tab bar exists only on phones (desktop/tablet use rails). */
     .m-viewbar { display: none; }
 
-    /* Phones (=768px): bottom-tab app layout. One view on screen —
-       Code (editor+output), CPU state, or Steps — instead of an endless
+    /* Phones (=768px): bottom-tab app layout. One view on screen --
+       Code (editor+output), CPU state, or Steps -- instead of an endless
        stack. The rail-collapse system is desktop/tablet only down here. */
     @media (max-width: 768px) {
       .layout { display: block; }
@@ -2067,12 +2382,18 @@
         padding: 8px 0;
       }
       .panel-editor .btn-row .btn { min-height: 44px; font-size: 13px; }
+      /* Output tabs match the 44px thumb floor on phones (38px desktop). */
+      .out-tabs .otab { min-height: 44px; }
+      /* Cancel-input escape hatch: full-width thumb target on phones. */
+      #btn-cancel-input { flex: 1 1 100%; min-height: 44px; font-size: 13px; }
       .panel-editor .btn-row .btn-group { flex: 1 1 100%; }
       .panel-editor .btn-row .btn-group-end { margin-left: 0; }
       /* Compact CPU state: two-column registers, byte splits hidden. */
       .panel-cpu .reg-list { display: grid; grid-template-columns: 1fr 1fr; }
       .panel-cpu .reg-sub { display: none; }
       .panel-cpu .reg-section { margin-bottom: 14px; }
+      /* Steps explain buttons meet the 44px thumb floor on phones (32px desktop). */
+      .step-explain-btn { min-width: 44px; min-height: 44px; }
       /* Taller console for small screens. */
       .terminal { min-height: 200px; }
     }
@@ -2095,7 +2416,7 @@
     <p id="modalBody" class="modal-body">Are you sure you want to sign out?</p>
     <div class="modal-actions">
       <button id="modalCancelBtn" class="ghost-btn" type="button">Cancel</button>
-      <button id="modalConfirmBtn" class="solid-btn" type="button" style="background:linear-gradient(120deg,#ef4444,#dc2626);">Sign Out</button>
+      <button id="modalConfirmBtn" class="solid-btn" type="button" style="background:linear-gradient(120deg,#dc2626,#b91c1c);">Sign Out</button>
     </div>
   </div>
 </div>
@@ -2110,13 +2431,13 @@
     <label for="input-field" id="input-field-label" style="display:block;font-size:12px;font-weight:600;color:var(--text-dark);margin-bottom:6px;">Program input value</label>
     <input type="text" id="input-field" value="" autocomplete="off" spellcheck="false" aria-describedby="input-prompt" style="width: 100%; padding: 8px 12px; border: 1px solid var(--panel-border); border-radius: 4px; font-size: 12px; margin-bottom: 12px;"/>
     <div style="display: flex; gap: 8px; justify-content: flex-end;">
-      <button id="input-ok" onclick="resolveInput()" class="btn primary" style="flex: 0 1 auto; padding: 8px 16px;" title="Send the Enter key">? Enter</button>
+      <button id="input-ok" onclick="resolveInput()" class="btn primary" style="flex: 0 1 auto; padding: 8px 16px;" title="Send the Enter key">Enter</button>
     </div>
   </div>
 </div>
 
 <div class="layout" id="emuLayout">
-  <div class="panel panel-cpu reveal delay-1">
+  <div class="panel panel-cpu reveal delay-1" id="panel-cpu" role="tabpanel" aria-labelledby="mview-tab-cpu" tabindex="0">
     <div class="panel-header"><span>CPU State</span><span style="color: var(--brand-purple);" id="ip-display">IP: 0100h</span></div>
     <div class="panel-body">
       <div class="reg-section">
@@ -2160,25 +2481,30 @@
       </div>
       <div class="reg-section">
         <div class="reg-section-title">Memory</div>
-        <div id="mem-view"><div class="mem-empty">no writes yet</div></div>
+        <div id="mem-view"><div class="empty-teach"><div class="empty-teach-title"><i class="fa-solid fa-microchip"></i> No memory writes yet</div><div class="empty-teach-body">Stores appear here after a store runs. Press Step (F10) - watch AX and ZF update first.</div></div></div>
       </div>
     </div>
     <button class="rail-expand" id="rail-left" onclick="toggleEmuPanel('left')" title="Show CPU state" aria-label="Show CPU state panel"><i class="fa-solid fa-angles-right"></i></button>
   </div>
-  <div class="panel panel-editor reveal delay-2">
+  <div class="panel panel-editor reveal delay-2" id="panel-code" role="tabpanel" aria-labelledby="mview-tab-code" tabindex="0">
     <div class="panel-header"><span>Assembly Editor</span><span style="color: var(--text-muted);">emu8086 syntax</span><span class="panel-tools"><button class="tool-btn" id="toggle-left" onclick="toggleEmuPanel('left')" title="Toggle CPU state panel" aria-label="Toggle CPU state panel" aria-pressed="true"><i class="fa-solid fa-microchip"></i></button><button class="tool-btn" id="toggle-right" onclick="toggleEmuPanel('right')" title="Toggle steps panel" aria-label="Toggle steps panel" aria-pressed="true"><i class="fa-solid fa-table-columns"></i></button></span><span class="panel-tools-always"><button class="tool-btn" id="toggle-examples" onclick="toggleExamplesPanel()" title="Browse examples" aria-label="Browse example programs" aria-expanded="false" aria-controls="examples-panel"><i class="fa-solid fa-book-open"></i></button></span></div>
     <div class="editor-wrap">
       <div class="btn-row" role="toolbar" aria-label="Execution controls">
         <span class="btn-group">
           <button class="btn primary" id="btn-run" onclick="runFull()" title="Run (Ctrl+Enter)"><i class="fa-solid fa-play"></i> Run</button>
-          <button class="btn" id="btn-step" onclick="stepOnce()" title="Step (F10)"><i class="fa-solid fa-forward-step"></i> Step</button>
+        </span>
+        <span class="step-cue" id="step-cue">Start here: Step (F10)</span>
+        <span class="btn-group" aria-label="Stepping controls">
+          <button class="btn" id="btn-step" onclick="stepOnce()" title="Step (F10)" aria-describedby="step-cue"><i class="fa-solid fa-forward-step"></i> Step</button>
+          <button class="btn" id="btn-back" onclick="gotoStep(stepCount-1)" title="Step back to the previous instruction"><i class="fa-solid fa-backward-step"></i> Back</button>
         </span>
         <span class="btn-group">
           <button class="btn" id="btn-play" onclick="togglePlay()" title="Auto-play steps" aria-pressed="false"><i class="fa-solid fa-play"></i> Play</button>
-          <button class="btn" id="btn-speed" onclick="cyclePlaySpeed()" title="Playback speed" aria-label="Playback speed">2×</button>
-          <button class="btn" id="btn-back" onclick="gotoStep(stepCount-1)" title="Step back to the previous instruction"><i class="fa-solid fa-backward-step"></i> Back</button>
+          <button class="btn" id="btn-speed" onclick="cyclePlaySpeed()" title="Playback speed" aria-label="Playback speed">2x</button>
         </span>
         <span class="btn-group btn-group-end">
+          <button class="btn" id="btn-undo" onclick="undoEditor()" title="Undo last edit (Ctrl+Z)" aria-label="Undo last edit"><i class="fa-solid fa-rotate-left"></i> Undo</button>
+          <button class="btn" id="btn-redo" onclick="redoEditor()" title="Redo last edit (Ctrl+Y)" aria-label="Redo last edit"><i class="fa-solid fa-repeat"></i> Redo</button>
           <button class="btn" id="btn-reset" onclick="resetAll()"><i class="fa-solid fa-rotate-right"></i> Reset</button>
         </span>
       </div>
@@ -2191,16 +2517,21 @@
         <div class="error-list" id="error-list"></div>
       </div>
       <div class="out-tabs" role="tablist" aria-label="Program output views">
-        <button type="button" class="otab active" data-otab="output" onclick="switchOutTab('output',this)" role="tab" aria-selected="true">Output</button>
-        <button type="button" class="otab" data-otab="log" onclick="switchOutTab('log',this)" role="tab" aria-selected="false">Log</button>
+        <button type="button" class="otab active" data-otab="output" onclick="switchOutTab('output',this)" role="tab" aria-selected="true" tabindex="0">Output</button>
+        <button type="button" class="otab" data-otab="log" onclick="switchOutTab('log',this)" role="tab" aria-selected="false" tabindex="-1">Log</button>
         <button type="button" class="otab otab-toggle" id="btn-out-collapse" data-otab="" onclick="toggleOutPanes()" title="Collapse output panel" aria-label="Collapse output panel" aria-pressed="false"><i class="fa-solid fa-chevron-up"></i></button>
       </div>
       <div class="out-pane" id="out-output" role="tabpanel">
-        <div class="terminal-label" id="terminal-caption">? Program Output</div>
-        <div class="terminal" id="terminal" tabindex="0" aria-label="Program output"><span style="color: var(--text-muted);">-- output will appear here --</span></div>
+        <div class="terminal-label" id="terminal-caption">Program Output</div>
+        <div class="terminal" id="terminal" tabindex="0" aria-label="Program output"><div class="empty-teach"><div class="empty-teach-title"><i class="fa-solid fa-terminal"></i> No output yet</div><div class="empty-teach-body">Program output appears here. Run the sample, then press Step (F10) to watch it work.</div></div></div>
+        <div class="input-wait-actions" id="input-wait-actions" hidden>
+          <button type="button" class="btn" id="btn-cancel-input" onclick="cancelPendingInput()" title="Cancel input wait (Esc)">Cancel input</button>
+          <span class="input-wait-note">Program stays paused - no state lost. Press <kbd>Esc</kbd> to cancel.</span>
+        </div>
+        <div id="input-wait-status" class="input-wait-status-sr" role="status" aria-live="polite"></div>
         <div id="vga-wrap" style="display:none">
-          <div class="terminal-label">? Video Screen (80×25 text)</div>
-          <div class="vga-screen" id="vga-screen"></div>
+          <div class="terminal-label" id="vga-caption">Video Screen (80x25 text)</div>
+          <div class="vga-screen" id="vga-screen" role="img" aria-label="Video screen empty"></div>
         </div>
       </div>
       <div class="out-pane" id="out-log" role="tabpanel" hidden>
@@ -2209,19 +2540,19 @@
       </div>
     </div>
   </div>
-  <div class="panel panel-side reveal delay-3">
-    <div class="panel-header"><span>Steps</span><span class="tab-badge" id="tab-badge-steps" hidden></span></div>
-    <div class="right-content" id="tab-steps"><div id="step-list" style="color: var(--text-muted); font-family: var(--mono); font-size: 11px;">no execution yet.</div></div>
+  <div class="panel panel-side reveal delay-3" id="panel-side" role="tabpanel" aria-labelledby="mview-tab-side" tabindex="0">
+    <div class="panel-header"><span>Steps</span><span class="steps-legend">Amber = about to run, blue = just changed</span><span class="tab-badge" id="tab-badge-steps" hidden></span></div>
+    <div class="right-content" id="tab-steps"><div id="step-list" style="color: var(--text-muted); font-family: var(--mono); font-size: 12px;"><div class="empty-teach"><div class="empty-teach-title"><i class="fa-solid fa-list-check"></i> No steps yet</div><div class="empty-teach-body">Each Step runs one instruction and explains it here. Start with the sample MOV/ADD program.</div></div></div></div>
     <button class="rail-expand" id="rail-right" onclick="toggleEmuPanel('right')" title="Show side panel" aria-label="Show side panel"><i class="fa-solid fa-angles-left"></i></button>
   </div>
 </div>
-<nav class="m-viewbar" aria-label="Emulator views">
-  <button type="button" data-mview-btn="code" aria-selected="true" onclick="setEmuMobileView('code')"><i class="fa-solid fa-code"></i><span>Code</span></button>
-  <button type="button" data-mview-btn="cpu" aria-selected="false" onclick="setEmuMobileView('cpu')"><i class="fa-solid fa-microchip"></i><span>CPU</span></button>
-  <button type="button" data-mview-btn="side" aria-selected="false" onclick="setEmuMobileView('side')"><i class="fa-solid fa-list-check"></i><span>Steps</span></button>
-</nav>
+<div class="m-viewbar" role="tablist" aria-label="Emulator views">
+  <button type="button" id="mview-tab-code" role="tab" aria-selected="true" aria-controls="panel-code" tabindex="0" data-mview-btn="code" onclick="setEmuMobileView('code')"><i class="fa-solid fa-code" aria-hidden="true"></i><span>Code</span></button>
+  <button type="button" id="mview-tab-cpu" role="tab" aria-selected="false" aria-controls="panel-cpu" tabindex="-1" data-mview-btn="cpu" onclick="setEmuMobileView('cpu')"><i class="fa-solid fa-microchip" aria-hidden="true"></i><span>CPU</span></button>
+  <button type="button" id="mview-tab-side" role="tab" aria-selected="false" aria-controls="panel-side" tabindex="-1" data-mview-btn="side" onclick="setEmuMobileView('side')"><i class="fa-solid fa-list-check" aria-hidden="true"></i><span>Steps</span></button>
+</div>
 <div class="statusbar reveal delay-2">
-  <div><span class="mach-state" id="mach-state" data-state="ready">READY</span>8086 Emulator — Assembly Lab</div>
+  <div><span class="mach-state" id="mach-state" data-state="ready">READY</span>8086 Emulator - Assembly Lab</div>
   <div>IP: <span id="sb-ip">0100h</span></div>
   <div>Steps: <span id="sb-steps">0</span></div>
   <div>Memory Writes: <span id="sb-mem">0</span></div>
@@ -2241,10 +2572,10 @@
     <button class="tutor-chip" type="button" onclick="tutorQuick('program')">Explain my whole program</button>
   </div>
   <div class="tutor-inputrow">
-    <input id="tutor-input" type="text" placeholder="Ask the AI tutor…" aria-label="Ask the AI tutor" onkeydown="if(event.key==='Enter'){event.preventDefault();sendTutorMessage();}">
+    <input id="tutor-input" type="text" placeholder="Ask the AI tutor..." aria-label="Ask the AI tutor" onkeydown="if(event.key==='Enter'){event.preventDefault();sendTutorMessage();}">
     <button id="tutor-send" type="button" onclick="sendTutorMessage()">Send</button>
   </div>
-  <p class="tutor-disclaimer" style="font-size:11px;color:var(--text-muted);margin:8px 0 0;line-height:1.5;">AI tutor answers can be wrong — verify against your lesson. Do not paste passwords or personal data.</p>
+  <p class="tutor-disclaimer" style="font-size:10px;color:var(--text-muted);margin:8px 0 0;line-height:1.5;">AI tutor answers can be wrong -- verify against your lesson. Do not paste passwords or personal data.</p>
 </section>
 
 <button id="fab-tutor" type="button" class="fab-tutor" onclick="toggleTutorPanel()" aria-expanded="false" aria-controls="tutor-panel" aria-label="Open AI Tutor">
@@ -2258,6 +2589,23 @@
       <button id="examples-close" type="button" onclick="toggleExamplesPanel(false)" title="Close examples" aria-label="Close examples"><i class="fa-solid fa-xmark"></i></button>
     </span>
   </header>
+  <div class="examples-quickref" id="examples-quickref">
+    <div class="qr-label">Instruction quick list - Core 12, week 1</div>
+    <div class="qr-grid">
+      <div class="qr-item"><code>MOV</code><span>copy, flags unchanged</span></div>
+      <div class="qr-item"><code>ADD</code><span>add, updates flags</span></div>
+      <div class="qr-item"><code>SUB</code><span>subtract, updates flags</span></div>
+      <div class="qr-item"><code>CMP</code><span>compare, flags only</span></div>
+      <div class="qr-item"><code>JMP</code><span>jump always</span></div>
+      <div class="qr-item"><code>JE</code><span>jump if equal</span></div>
+      <div class="qr-item"><code>JNE</code><span>jump if not equal</span></div>
+      <div class="qr-item"><code>LOOP</code><span>repeat while CX != 0</span></div>
+      <div class="qr-item"><code>PUSH</code><span>save to stack</span></div>
+      <div class="qr-item"><code>POP</code><span>restore from stack</span></div>
+      <div class="qr-item"><code>INT</code><span>OS service call</span></div>
+      <div class="qr-item"><code>HLT</code><span>stop program</span></div>
+    </div>
+  </div>
   <div class="example-list" id="example-list"></div>
 </section>
 </div>
@@ -2270,7 +2618,7 @@
 <!-- Emulator core loads BEFORE the inline linter below: the linter consumes
      its globals (splitArgs and the window.EMU_TABLES opcode tables) instead
      of keeping drift-prone copies. -->
-<script src="js/8086-emulator.js?v=20260405-4"></script>
+<script src="js/8086-emulator.js?v=20260911-1"></script>
 
 <script>
   // Assembly syntax validator for real-time error detection
@@ -2284,7 +2632,7 @@
     const definedLabels = new Set();
     // Set inside the loop below: nothing after `end` is compiled.
     // Opcode tables come straight from the assembler core (window.EMU_TABLES,
-    // exposed by 8086-emulator.js which loads before this script) — one
+    // exposed by 8086-emulator.js which loads before this script) -- one
     // source of truth, no drift-prone copies here.
     const validInstructions = window.EMU_TABLES.validInstructions;
     const twoOp = window.EMU_TABLES.twoOp;
@@ -2299,7 +2647,7 @@
       if (!trimmed) return;
       // Like emu8086, nothing after the `end` directive is compiled
       // (hello.asm ships prose explanations down there). The regex can't
-      // match endp/ends/endm — no word boundary after `end` in those.
+      // match endp/ends/endm -- no word boundary after `end` in those.
       if (/^end(\s|$)/i.test(trimmed)) {
         pastEnd = true;
         return;
@@ -2389,7 +2737,7 @@
         if (m) { operandText = operandText.slice(m[0].length); stripped = true; }
       }
       // Quote- and bracket-aware comma split (mirrors the assembler's
-      // splitArgs): a char literal like ',' is data, not a separator —
+      // splitArgs): a char literal like ',' is data, not a separator --
       // a naive split(',') made `mov [0ch], ','` falsely report 3 operands.
       const operands = operandText ? splitArgs(operandText) : [];
       const operandCount = operands.length;
@@ -2476,7 +2824,7 @@
             const name = match[2].toLowerCase();
             if (validRegisters.test(name)) continue;
             if (['byte', 'word', 'dword', 'qword', 'ptr', 'offset', 'short', 'near', 'far'].includes(name)) continue;
-            // Segment constants (@data/@code) resolve in the core — not labels.
+            // Segment constants (@data/@code) resolve in the core -- not labels.
             if (match[1] === '@') continue;
             usedLabels.add(name);
           }
@@ -2580,10 +2928,14 @@
         ? String(err.message || '').replace(/^\s*\[rule\]\s*/i, '')
         : String(err.message || '');
       const badgeHtml = isRuleIssue ? '<span class="error-badge rule">Rule</span>' : '';
+      const sev = err.severity === 'warning' ? 'warning' : (err.severity === 'info' ? 'info' : 'error');
+      const sevLabel = sev === 'warning' ? 'Warning' : (sev === 'info' ? 'Info' : 'Error');
+      const sevClass = sev === 'warning' ? 'sev-warning' : (sev === 'info' ? 'sev-info' : 'sev-error');
+      const sevHtml = '<span class="error-badge ' + sevClass + '">' + sevLabel + '</span>';
 
       return `
-      <div class="error-item ${err.severity}" onclick="focusErrorLine(${line})" tabindex="0" role="button" aria-label="Go to line ${line + 1}: ${escH(cleanMessage).replace(/"/g, '')}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();focusErrorLine(${line});}">
-        <div class="error-msg">${badgeHtml}<span class="error-text">${escH(cleanMessage)}</span></div>
+      <div class="error-item ${err.severity}" onclick="focusErrorLine(${line})" tabindex="0" role="button" aria-label="${sevLabel} on line ${line + 1}: ${escH(cleanMessage).replace(/"/g, '')}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();focusErrorLine(${line});}">
+        <div class="error-msg">${sevHtml}${badgeHtml}<span class="error-text">${escH(cleanMessage)}</span></div>
         <div class="error-line">Line ${line + 1}</div>
       </div>
     `;
@@ -2701,12 +3053,16 @@
         const code = cmEditor.getValue();
         const errors = validateAssemblySyntax(code);
         updateErrorConsole(errors);
+        try { updateUndoButton(); } catch (e) {}
+        try { updateRedoButton(); } catch (e) {}
       });
 
       // Initial validation
       const initialCode = cmEditor.getValue();
       const initialErrors = validateAssemblySyntax(initialCode);
       updateErrorConsole(initialErrors);
+      try { updateUndoButton(); } catch (e) {}
+      try { updateRedoButton(); } catch (e) {}
 
       // Apply dark mode if it's already active
       const isDarkMode = document.body.classList.contains('dark-mode');
@@ -2724,6 +3080,65 @@
     return cmEditor ? cmEditor.getValue() : '';
   }
 
+  // Undo uses the editor's existing history only -- no new primitives.
+  // Verified: CodeMirror 5 exposes undo() and historySize() on the instance.
+  function updateUndoButton() {
+    try {
+      var b = document.getElementById('btn-undo');
+      if (!b) return;
+      if (typeof cmEditor === 'undefined' || !cmEditor || typeof cmEditor.historySize !== 'function') { b.disabled = false; return; }
+      var s = cmEditor.historySize();
+      b.disabled = !(s && s.undo > 0);
+    } catch (e) {}
+  }
+
+  // Redo mirrors Undo -- existing history only, no new primitives.
+  // Verified: CodeMirror 5 exposes redo() and historySize().redo on the instance.
+  function updateRedoButton() {
+    try {
+      var b = document.getElementById('btn-redo');
+      if (!b) return;
+      if (typeof cmEditor === 'undefined' || !cmEditor || typeof cmEditor.historySize !== 'function') { b.disabled = false; return; }
+      var s = cmEditor.historySize();
+      b.disabled = !(s && s.redo > 0);
+    } catch (e) {}
+  }
+
+  function undoEditor() {
+    try {
+      if (typeof cmEditor !== 'undefined' && cmEditor && typeof cmEditor.undo === 'function') {
+        cmEditor.undo();
+        try { cmEditor.focus(); } catch (_e) {}
+      }
+    } catch (e) {}
+    try { updateUndoButton(); } catch (e) {}
+    try { updateRedoButton(); } catch (e) {}
+  }
+
+  function redoEditor() {
+    try {
+      if (typeof cmEditor !== 'undefined' && cmEditor && typeof cmEditor.redo === 'function') {
+        cmEditor.redo();
+        try { cmEditor.focus(); } catch (_e) {}
+      }
+    } catch (e) {}
+    try { updateUndoButton(); } catch (e) {}
+    try { updateRedoButton(); } catch (e) {}
+  }
+
+  // Focus return for input-wait cancellation: the editor owns focus again.
+  // Exposed for 8086-emulator.js (cancelPendingInput pause path).
+  window.focusEmuEditor = function() {
+    try {
+      if (cmEditor && typeof cmEditor.focus === 'function') { cmEditor.focus(); return true; }
+    } catch (e) {}
+    try {
+      const b = document.getElementById('btn-step');
+      if (b) { b.focus(); return true; }
+    } catch (e) {}
+    return false;
+  };
+
   function clearExecutionLineHighlight() {
     if (!cmEditor || currentExecLine === null) return;
     cmEditor.removeLineClass(currentExecLine, 'background', 'cm-executing-line');
@@ -2737,7 +3152,7 @@
     currentExecLine = lineNum;
     cmEditor.addLineClass(lineNum, 'background', 'cm-executing-line');
     cmEditor.addLineClass(lineNum, 'gutter', 'cm-executing-gutter');
-    // Scrolling follows manual stepping only — runs and autoplay pass false
+    // Scrolling follows manual stepping only -- runs and autoplay pass false
     // so reading code mid-run is never yanked away.
     if (scroll !== false) cmEditor.scrollIntoView({ line: lineNum, ch: 0 }, 80);
   }
