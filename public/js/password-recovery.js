@@ -78,11 +78,8 @@
   }
 
   function displayUserEmail(email) {
-    var emailElement = document.getElementById("resetEmailDisplay") || document.getElementById("resetEmail");
+    var emailElement = document.getElementById("resetEmailDisplay");
     if (emailElement && email) {
-      /* On forgot-password.html #resetEmail is an sl-input — never clobber it. */
-      var tag = (emailElement.tagName || "").toUpperCase();
-      if (tag === "INPUT" || tag.indexOf("SL-") === 0) return;
       emailElement.textContent = email;
     }
   }
@@ -92,6 +89,47 @@
     if (loading) loading.hidden = true;
   }
 
+  function getBackendResetEndpoint() {
+    try {
+      return ((window.SUPABASE_CONFIG && window.SUPABASE_CONFIG.apiBase) || "") + "/api/request-reset";
+    } catch (error) {
+      return "/api/request-reset";
+    }
+  }
+
+  /* Backend-first reset: the app server generates the recovery link and mails
+     it via Gmail (Supabase's own SMTP is unreliable on this project).
+     Returns "sent" | "invalid" | "limited" | "failed" | "fallback".
+     "fallback" means the backend is unreachable/missing — only then does the
+     caller try Supabase directly. */
+  async function tryBackendReset(email) {
+    if (typeof fetch !== "function") return "fallback";
+    var controller = null;
+    var timer = null;
+    try {
+      var fetchOptions = {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email, redirectTo: getRecoveryRedirectUrl() })
+      };
+      if (typeof AbortController !== "undefined") {
+        controller = new AbortController();
+        fetchOptions.signal = controller.signal;
+        timer = window.setTimeout(function () { try { controller.abort(); } catch (abortError) {} }, 15000);
+      }
+      var response = await fetch(getBackendResetEndpoint(), fetchOptions);
+      if (response.ok) return "sent";
+      if (response.status === 400) return "invalid";
+      if (response.status === 429) return "limited";
+      if (response.status === 404 || response.status === 501) return "fallback";
+      return "failed";
+    } catch (error) {
+      return "fallback";
+    } finally {
+      if (timer) window.clearTimeout(timer);
+    }
+  }
+
   function initRequestPage() {
     var form = document.getElementById("resetRequestForm");
     if (!form) return;
@@ -99,6 +137,7 @@
     var emailField = document.getElementById("resetEmail");
     var button = document.getElementById("resetRequestBtn");
     var message = document.getElementById("resetRequestMessage");
+    if (!emailField || !button) return;
 
     form.addEventListener("submit", async function (event) {
       event.preventDefault();
@@ -114,16 +153,35 @@
         return;
       }
 
-      if (typeof supabase === "undefined" || !supabase || !supabase.auth) {
-        showMessage(message, "Password reset is unavailable right now. Check your connection and try again.", "error");
-        return;
-      }
-
       button.disabled = true;
       button.textContent = "Sending...";
       message.className = "message";
 
       try {
+        var backendResult = await tryBackendReset(email);
+        if (backendResult === "sent") {
+          showMessage(message, "If an account exists for this email, a secure reset link has been sent. Check your inbox and spam folder.", "success");
+          try { form.reset(); } catch (resetError) {}
+          try { emailField.value = ""; } catch (clearError) {}
+          return;
+        }
+        if (backendResult === "invalid") {
+          showMessage(message, "Enter a valid email address.", "error");
+          return;
+        }
+        if (backendResult === "limited") {
+          showMessage(message, "Too many reset attempts. Please wait a few minutes and try again.", "error");
+          return;
+        }
+        if (backendResult === "failed") {
+          showMessage(message, "We could not send the reset email right now. Please try again in a moment.", "error");
+          return;
+        }
+        /* "fallback": backend unreachable — try Supabase directly. */
+        if (typeof supabase === "undefined" || !supabase || !supabase.auth) {
+          showMessage(message, "Password reset is unavailable right now. Check your connection and try again.", "error");
+          return;
+        }
         var result = await supabase.auth.resetPasswordForEmail(email, { redirectTo: getRecoveryRedirectUrl() });
         if (result.error) throw result.error;
         showMessage(message, "If an account exists for this email, a secure reset link has been sent. Check your inbox and spam folder.", "success");
@@ -165,9 +223,12 @@
   }
 
   function setupPasswordToggles() {
-    document.querySelectorAll("[data-password-toggle]").forEach(function (button) {
+    document.querySelectorAll("[data-toggle-password]").forEach(function (button) {
+      if (button.dataset.toggleWired) return;
+      button.dataset.toggleWired = "true";
       button.addEventListener("click", function () {
-        var field = document.getElementById(button.getAttribute("data-password-toggle"));
+        var field = document.getElementById(button.getAttribute("data-toggle-password"));
+        if (!field) return;
         var showing = field.type === "password";
         field.type = showing ? "text" : "password";
         button.setAttribute("aria-label", showing ? "Hide password" : "Show password");
@@ -202,9 +263,6 @@
     password.dataset.recoveryWired = "true";
     password.addEventListener("input", updateRequirements);
     confirmation.addEventListener("input", updateRequirements);
-    /* Shoelace sl-input emits sl-input rather than a native input event. */
-    password.addEventListener("sl-input", updateRequirements);
-    confirmation.addEventListener("sl-input", updateRequirements);
     updateRequirements();
 
     document.getElementById("passwordUpdateForm").addEventListener("submit", async function (event) {

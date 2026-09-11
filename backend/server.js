@@ -411,4 +411,26 @@ app.post("/api/ai-lesson", aiLessonHandler);
 app.options("/api/tutor", cors());
 app.post("/api/tutor", tutorHandler);
 
+// POST endpoint for password resets (public, rate-limited inside the shared
+// handler). Generates the recovery link with the service-role key and mails
+// it via the app's Gmail sender, bypassing Supabase's own SMTP entirely.
+app.options("/api/request-reset", cors());
+app.post("/api/request-reset", async (req, res) => {
+  const { handlePasswordResetRequest } = require("../api/_password-reset");
+  const { sendPasswordReset } = require("../api/_email");
+  try {
+    const result = await handlePasswordResetRequest({
+      body: req.body,
+      headers: req.headers || {},
+      ip: req.ip,
+      supabase,
+      sendMail: sendPasswordReset
+    });
+    return res.status(result.status).json(result.json);
+  } catch (err) {
+    console.error("Request reset error:", err);
+    return res.status(500).json({ error: "We could not send the reset email right now. Please try again in a moment." });
+  }
+});
+
 app.listen(3000, () => console.log("Server running on port 3000"));
