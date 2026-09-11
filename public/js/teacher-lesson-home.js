@@ -21,36 +21,6 @@
     selecting: false
   };
 
-  // --- Simple cache for instant first paint (stale-while-revalidate) ---
-  const CACHE_KEY = "al_teacher_lesson_cache_v1";
-  const CACHE_MAX_AGE = 1000 * 60 * 5; // 5 minutes
-
-  function saveCache() {
-    try {
-      const payload = {
-        lessons: state.lessons,
-        series: state.series,
-        pendingProgress: state.pendingProgress,
-        savedAt: Date.now()
-      };
-      localStorage.setItem(CACHE_KEY, JSON.stringify(payload));
-    } catch (e) { /* ignore quota/private mode */ }
-  }
-
-  function restoreCacheAndRender() {
-    try {
-      const raw = localStorage.getItem(CACHE_KEY);
-      if (!raw) return;
-      const data = JSON.parse(raw);
-      if (!data || !data.savedAt) return;
-      if (Date.now() - data.savedAt > CACHE_MAX_AGE) return;
-      if (Array.isArray(data.lessons)) state.lessons = data.lessons;
-      if (Array.isArray(data.series)) state.series = data.series;
-      if (Array.isArray(data.pendingProgress)) state.pendingProgress = data.pendingProgress;
-      renderLessonHome(); // instant paint from cache
-    } catch (e) { /* ignore corrupt cache */ }
-  }
-
   function escapeHtml(value) {
     var amp = "&" + "amp;";
     var lt = "&" + "lt;";
@@ -184,7 +154,7 @@
       const s = await window.AssemblyLabSeries.createSeries(session.user.id, {
         title: "Untitled Topic", description: "", status: "draft", email: session.user.email || ""
       });
-      window.location.href = "teacherSeries-build.html?seriesId=" + encodeURIComponent(s.id);
+      window.location.href = "teacherSeries-build.html?seriesId=" + encodeURIComponent(s.id) + "&new=1";
     } catch (e) {
       console.error(e);
       setActionFeedback("Unable to create lesson topic right now.", "error");
@@ -1290,8 +1260,6 @@ title: "Archive lesson?",
     }
     const grouped = groupLessons();
 
-    // Persist cache after successful render with fresh data
-    saveCache();
     const byStatus = function (list, s) {
       return list.filter(function (x) { return String((x.status) || "draft").toLowerCase() === s; });
     };
@@ -1410,10 +1378,15 @@ title: "Archive lesson?",
     bindDrawerChrome();
     bindSelectChrome();
 
-    // Try to restore cached data instantly for snappy feel
-    restoreCacheAndRender();
+    // Skeleton-first: never paint cached cards as real content (stale cache
+    // flashed false cards on refresh). Skeletons show until fresh data renders.
+    [elements.draftLessonList, elements.publishedLessonList, elements.archivedLessonList, elements.pendingProgressList].forEach(box => {
+      if (box && (!box.innerHTML.trim() || box.querySelector('.empty-illustration'))) {
+        box.innerHTML = '<div class="skel-row" style="display:flex;align-items:center;gap:11px;padding:11px 0;"><span class="skel skel-ic" style="width:32px;height:32px;flex:0 0 32px;border-radius:8px;display:block;" aria-hidden="true"></span><span class="skel skel-ln" style="height:12px;flex:1;display:block;" aria-hidden="true"></span></div>'.repeat(2);
+      }
+    });
 
-    // Then fetch fresh data in parallel
+    // Then fetch fresh data in parallel (was already parallel, now with skeleton)
     await Promise.all([
       loadLessons(),
       loadSeries(),

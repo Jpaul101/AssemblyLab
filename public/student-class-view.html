@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <script>try{if(localStorage.getItem('dashboardTheme')==='dark')document.documentElement.classList.add('dark-mode')}catch(e){}</script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Class | AssemblyLab</title>
+  <link rel="stylesheet" href="css/dashboard.css">
+  <link rel="stylesheet" href="css/shared-sidebar.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+  <script>
+  (function(){
+    try{
+      var r=(localStorage.getItem('userRole')||'student').toLowerCase();
+      var ws=localStorage.getItem('assemblyLabActiveWorkspace');
+      if(r==='professor'||r==='teacher') r=ws==='student'?'student':'professor';
+      var key='cachedSharedSidebar_'+r;
+      var html=localStorage.getItem(key);
+      if(!html) return;
+      var inject=function(){
+        var m=document.getElementById('sharedSidebarMount');
+        if(m && !m.innerHTML.trim()){ m.innerHTML=html; }
+      };
+      if(document.readyState==='loading'){
+        document.addEventListener('DOMContentLoaded', inject);
+        var obs=new MutationObserver(function(){ var m=document.getElementById('sharedSidebarMount'); if(m && !m.innerHTML.trim()) inject(); });
+        obs.observe(document.documentElement,{childList:true,subtree:true});
+        setTimeout(function(){ try{obs.disconnect();}catch(e){} },3000);
+      } else { inject(); }
+    }catch(e){}
+  })();
+  </script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <style>
+    :root {
+      --paper: #f8fafc;
+      --card: #ffffff;
+      --card-border: #e2e8f0;
+      --card-radius: 20px;
+      --card-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.04);
+      --ink: #0f172a;
+      --ink-2: #334155;
+      --muted: #64748b;
+      --blue: #3b82f6;
+      --blue-deep: #2563eb;
+    }
+    body.dashboard {
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+      background: var(--paper);
+    }
+    body.dashboard main.student-main {
+      width: 100%;
+      max-width: none;
+      margin: 0;
+      padding: 24px 36px 48px !important;
+      gap: 16px;
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+      min-height: 100dvh;
+      box-sizing: border-box;
+      overflow-x: clip;
+    }
+    :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 8px; }
+    .page-header {
+      display: flex; align-items: flex-end; justify-content: space-between;
+      gap: 16px; flex-wrap: wrap; padding: 6px 2px 0;
+    }
+    .page-head-left h1 {
+      margin: 0; font-size: clamp(22px, 2.4vw, 28px); font-weight: 800;
+      letter-spacing: -0.02em; color: var(--ink);
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    }
+    .page-title-icon {
+      width: 38px; height: 38px; border-radius: 11px; flex: none;
+      display: inline-flex; align-items: center; justify-content: center;
+      background: #eff6ff; color: #2563eb; border: 1px solid #dbeafe; font-size: 16px;
+    }
+    .page-sub { margin: 6px 0 0; color: var(--muted); font-size: 13.5px; }
+    .count-badge {
+      font-size: 12px; font-weight: 800; color: var(--blue-deep);
+      background: #eff6ff; border: 1px solid #dbeafe;
+      border-radius: 999px; padding: 4px 12px; white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+    .page-head-actions { display: flex; gap: 8px; }
+    .btn-hero-primary {
+      border: 1px solid transparent; border-radius: 10px; padding: 11px 18px; min-height: 44px;
+      font-weight: 800; font-size: 14px; color: #fff;
+      background: linear-gradient(135deg, #3b82f6, #2563eb);
+      cursor: pointer; display: inline-flex; align-items: center; gap: 8px;
+      box-shadow: 0 8px 20px -6px rgba(59,130,246,0.55);
+      transition: transform 180ms ease, filter 180ms ease;
+      text-decoration: none;
+    }
+    .btn-hero-primary:hover { transform: translateY(-1px); filter: brightness(1.06); }
+    .lesson-toolbar {
+      padding: 12px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+      box-sizing: border-box; width: 100%;
+      background: var(--card); border: 1px solid var(--card-border);
+      border-radius: 20px; box-shadow: var(--card-shadow);
+    }
+    .toolbar-search {
+      flex: 1; display: flex; align-items: center; gap: 10px;
+      border: 1px solid var(--card-border); border-radius: 12px;
+      padding: 0 12px; background: #fff; min-height: 46px; min-width: 0;
+    }
+    .toolbar-search i { color: var(--muted); font-size: 14px; flex: none; }
+    .toolbar-search input {
+      width: 100%; border: 0; outline: none; background: transparent;
+      color: var(--ink); font-size: 14px; font-weight: 600;
+      min-height: 44px; font-family: inherit;
+    }
+    .tabbed-manager-card {
+      background: var(--card); border: 1px solid var(--card-border);
+      border-radius: var(--card-radius); box-shadow: var(--card-shadow);
+      overflow: visible;
+    }
+    .tab-bar {
+      display: flex; gap: 8px; padding: 14px 16px 0;
+      overflow-x: auto; scrollbar-width: thin;
+    }
+    .tab-btn {
+      flex: none; border: 1px solid var(--card-border); background: #fff;
+      border-radius: 999px; padding: 9px 14px; min-height: 40px;
+      font-size: 13px; font-weight: 800; color: var(--muted);
+      cursor: pointer; display: inline-flex; align-items: center; gap: 8px;
+      font-family: inherit; transition: all 160ms ease;
+    }
+    .tab-btn:hover { border-color: var(--blue); color: var(--blue-deep); }
+    .tab-btn.is-active {
+      background: linear-gradient(135deg, #3b82f6, #2563eb);
+      border-color: transparent; color: #fff;
+      box-shadow: 0 8px 18px -8px rgba(59,130,246,0.6);
+    }
+    .tab-count {
+      font-size: 11px; font-weight: 800; font-variant-numeric: tabular-nums;
+      background: rgba(100,116,139,0.14); color: inherit;
+      border-radius: 999px; padding: 2px 8px; min-width: 26px; text-align: center;
+    }
+    .tab-btn.is-active .tab-count { background: rgba(255,255,255,0.22); color: #fff; }
+    .tab-panels { padding: 16px 16px 2rem; overflow: visible; }
+    .back-link {
+      display: inline-flex; align-items: center; gap: 7px;
+      color: var(--muted); font-size: 13px; font-weight: 700; text-decoration: none;
+      padding: 6px 2px; width: fit-content;
+    }
+    .back-link:hover { color: var(--blue-deep); }
+    .status-note { color: var(--muted); font-size: 13px; }
+    .myclass-work { display: grid; gap: 8px; }
+    .work-row {
+      display: flex; align-items: center; gap: 12px;
+      background: #ffffff; border: 1px solid #e2e8f0; border-left: 2px solid transparent;
+      border-radius: 12px; padding: 10px 12px;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .work-row:hover { background: #f8fafc; border-color: #e2e8f0; border-left-color: #3b82f6; }
+    .work-row[data-href] { cursor: pointer; }
+    .work-row .work-copy { flex: 1; min-width: 0; display: grid; gap: 2px; }
+    .work-row strong {
+      font-size: 13.5px; color: #0f172a;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .work-row small { font-size: 12px; color: #64748b; }
+    .work-kind {
+      color: #2563eb; background: #eff6ff; border: 1px solid #dbeafe;
+      border-radius: 999px; padding: 5px; white-space: nowrap; flex: none;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .work-kind svg { display: block; }
+    .class-foot {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; margin-top: 16px; padding-top: 12px;
+      border-top: 1px solid #e2e8f0;
+    }
+    .sr-only {
+      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+    }
+    .link-danger {
+      color: #ef4444; border: none; background: none; cursor: pointer;
+      font: inherit; font-size: 12px; font-weight: 700; padding: 4px 2px;
+      white-space: nowrap;
+    }
+    .link-danger:hover { color: #dc2626; }
+    /* Full-page panel with inner scroll (desktop) — compact cards */
+    @media (min-width: 769px) {
+      body.dashboard main.student-main {
+        height: 100vh;
+        height: 100dvh;
+        overflow: hidden !important;
+      }
+      main.student-main > article.dashboard-panel {
+        flex: 1 1 auto !important;
+        min-height: 0 !important;
+        display: flex !important;
+        flex-direction: column !important;
+        overflow: hidden !important;
+      }
+      #classWorkList {
+        flex: 1 1 auto !important;
+        min-height: 0 !important;
+        overflow-y: auto !important;
+        -webkit-overflow-scrolling: touch;
+        padding-right: 4px;
+        display: grid !important;
+        gap: 8px !important;
+        align-content: start !important;
+      }
+      #classWorkList .work-row {
+        min-height: 56px !important;
+        height: auto !important;
+        flex: none !important;
+        align-self: start !important;
+      }
+      .page-header, .back-link { flex: none !important; }
+    }
+    @media (max-width: 900px) {
+      body.dashboard main.student-main { padding: 20px 16px 40px !important; }
+    }
+    html.dark-mode body.dashboard .lesson-toolbar,
+    html.dark-mode body.dashboard .tabbed-manager-card { background: #232629; border-color: #36393e; }
+    html.dark-mode body.dashboard .toolbar-search { background: #1a1c1f; border-color: #36393e; }
+    html.dark-mode body.dashboard .toolbar-search input { color: #e5e6e8; }
+    html.dark-mode body.dashboard .tab-btn { background: #1a1c1f; border-color: #36393e; color: #9aa1a8; }
+    html.dark-mode body.dashboard .tab-btn.is-active { background: #3b82f6; border-color: #3b82f6; color: #fff; }
+    html.dark-mode body.dashboard .work-row { background: #232629; border-color: #36393e; }
+    html.dark-mode body.dashboard .work-row:hover { background: #2a2d33; }
+  </style>
+</head>
+<body class="dashboard student-theme" data-role="student">
+  <div class="student-app emulator-app sidebar-collapsed">
+    <div id="sharedSidebarMount" data-active-page="class" style="display: contents;"></div>
+    <main class="student-main">
+      <a href="my-class.html" class="back-link"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>Back to My classes</a>
+      <section class="page-header" aria-label="Class detail">
+        <div class="page-head-left">
+          <h1 id="classViewTitle"><span class="page-title-icon"><i class="fa-solid fa-user-group" aria-hidden="true"></i></span><span id="classTitleText">Loading…</span> <span class="count-badge" id="classCountBadge">—</span></h1>
+          <p class="page-sub" id="classTeacherMeta"></p>
+          <p class="page-sub" id="classMeta"></p>
+        </div>
+        <div class="page-head-actions">
+          <button id="leaveClassBtn" type="button" class="ghost-btn" style="display:none;">Leave class</button>
+        </div>
+      </section>
+      <p id="classViewFeedback" class="status-note" style="font-weight:700;" role="status" aria-live="polite"></p>
+      <section class="lesson-toolbar" aria-label="Search class work">
+        <label class="toolbar-search" for="classWorkSearchInput">
+          <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+          <input id="classWorkSearchInput" type="search" placeholder="Search lessons and quizzes" autocomplete="off">
+        </label>
+      </section>
+      <section class="tabbed-manager-card" aria-label="Class content manager">
+        <div class="tab-bar" role="tablist" aria-label="Filter class work">
+          <button class="tab-btn is-active" type="button" role="tab" aria-selected="true" data-filter="all">All <span class="tab-count" id="tabCountAll">0</span></button>
+          <button class="tab-btn" type="button" role="tab" aria-selected="false" data-filter="lesson">Lessons <span class="tab-count" id="tabCountLessons">0</span></button>
+          <button class="tab-btn" type="button" role="tab" aria-selected="false" data-filter="quiz">Quizzes <span class="tab-count" id="tabCountQuizzes">0</span></button>
+        </div>
+        <div class="tab-panels">
+          <div class="tab-panel" role="tabpanel" aria-label="Class work" style="display:block;">
+            <div id="classWorkList" class="myclass-work" aria-live="polite"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <div id="leaveClassModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="leaveClassTitle">
+    <div class="modal-box">
+      <h3 id="leaveClassTitle" class="modal-title">Leave this class?</h3>
+      <p class="modal-body" id="leaveClassBody">You will lose access to its lessons and quizzes.</p>
+      <div class="modal-actions">
+        <button id="leaveClassCancelBtn" class="ghost-btn" type="button">Cancel</button>
+        <button id="leaveClassConfirmBtn" class="solid-btn primary" type="button">Leave class</button>
+      </div>
+    </div>
+  </div>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.29.0/dist/umd/supabase.min.js"></script>
+  <script src="supabase-config.min.js"></script>
+  <script src="js/sections.js"></script>
+  <script src="js/shared-sidebar.js"></script>
+  <script src="js/dashboard.js"></script>
+  <script src="js/student-class-view.js"></script>
+  <script>
+    (function () {
+      var activeFilter = 'all';
+      var searchEl = document.getElementById('classWorkSearchInput');
+      var box = document.getElementById('classWorkList');
+      function kindOf(row) {
+        var t = (row.textContent || '').toLowerCase();
+        var sr = row.querySelector('.sr-only');
+        var s = sr ? sr.textContent.toLowerCase() : '';
+        if (s.indexOf('quiz') !== -1) return 'quiz';
+        if (s.indexOf('lesson') !== -1) return 'lesson';
+        return t.indexOf('quiz') !== -1 && t.indexOf('lesson') === -1 ? 'quiz' : 'lesson';
+      }
+      function applyFilter() {
+        if (!box) return;
+        var q = searchEl ? (searchEl.value || '').toLowerCase().trim() : '';
+        var counts = { all: 0, lesson: 0, quiz: 0 };
+        box.querySelectorAll('.work-row').forEach(function (r) {
+          var k = kindOf(r);
+          counts[k] = (counts[k] || 0) + 1;
+          counts.all++;
+          var okKind = activeFilter === 'all' || k === activeFilter;
+          var okText = !q || r.textContent.toLowerCase().indexOf(q) !== -1;
+          r.style.display = okKind && okText ? '' : 'none';
+        });
+        var set = function (id, v) { var n = document.getElementById(id); if (n) n.textContent = String(v); };
+        set('tabCountAll', counts.all); set('tabCountLessons', counts.lesson); set('tabCountQuizzes', counts.quiz);
+      }
+      document.querySelectorAll('.tab-btn[data-filter]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          activeFilter = btn.getAttribute('data-filter');
+          document.querySelectorAll('.tab-btn[data-filter]').forEach(function (b) {
+            var on = b === btn;
+            b.classList.toggle('is-active', on);
+            b.setAttribute('aria-selected', on ? 'true' : 'false');
+          });
+          applyFilter();
+        });
+      });
+      if (searchEl) searchEl.addEventListener('input', applyFilter);
+      if (box && 'MutationObserver' in window) new MutationObserver(applyFilter).observe(box, { childList: true, subtree: true });
+    })();
+  </script>
+</body>
+</html>

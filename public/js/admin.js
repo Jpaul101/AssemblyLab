@@ -21,7 +21,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const themeToggle = document.getElementById('themeToggle');
   function applyAdminTheme(theme) {
     const dark = theme === 'dark';
-    document.body.classList.toggle('dark-mode', dark);
+    document.documentElement.classList.toggle('dark-mode', dark);
     if (themeToggle) {
       themeToggle.innerHTML = dark ? '<i class="fas fa-sun"></i>' : '<i class="fas fa-moon"></i>';
       themeToggle.setAttribute('aria-label', dark ? 'Switch to light mode' : 'Switch to dark mode');
@@ -32,7 +32,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   try { savedTheme = localStorage.getItem('dashboardTheme') || 'light'; } catch (e) { /* storage unavailable */ }
   applyAdminTheme(savedTheme);
   themeToggle?.addEventListener('click', () => {
-    const next = document.body.classList.contains('dark-mode') ? 'light' : 'dark';
+    const next = document.documentElement.classList.contains('dark-mode') ? 'light' : 'dark';
     try { localStorage.setItem('dashboardTheme', next); } catch (e) { /* ignore */ }
     applyAdminTheme(next);
   });
@@ -711,7 +711,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         const note = u.decision_note ? escapeHtml(u.decision_note) : '';
         el.innerHTML = `
         <div class="queue-left">
-          <div class="queue-avatar" aria-hidden="true">${escapeHtml(displayName[0].toUpperCase())}</div>
+          ${userAvatarHtml(u)}
           <div class="queue-info">
             <p class="queue-name">${safeName}</p>
             <p class="queue-email">${escapeHtml(u.email || '')}</p>
@@ -895,9 +895,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     last_name: 'lastname',
     studentid: 'student_id',
     student_number: 'student_id',
-    yearlevel: 'year_level',
-    birth_date: 'birthday',
-    date_of_birth: 'birthday'
+    yearlevel: 'year_level'
   };
 
   function normalizeImportHeader(header) {
@@ -1010,10 +1008,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
 
       const birthday = String(student.birthday || '').trim();
-      if (!birthday) {
-        errors.push('Missing birthday');
-      } else if (!isValidImportDate(birthday)) {
-        errors.push('Invalid birthday');
+      if (birthday) {
+        errors.push('Birthday column is no longer imported and must be removed from the file');
       }
 
       const sid = String(student.student_id || '').trim();
@@ -1027,27 +1023,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (email && !seenEmails.has(email)) seenEmails.add(email);
       return { student, errors };
     });
-  }
-
-  function isValidImportDate(value) {
-    const match = String(value || '').trim().match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$|^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
-    if (!match) return false;
-    let year;
-    let month;
-    let day;
-    if (match[1]) {
-      year = Number(match[1]);
-      const first = Number(match[2]);
-      const second = Number(match[3]);
-      [month, day] = first > 12 && second <= 12 ? [second, first] : [first, second];
-    } else {
-      year = Number(match[6]);
-      const first = Number(match[4]);
-      const second = Number(match[5]);
-      [month, day] = first > 12 && second <= 12 ? [second, first] : [first, second];
-    }
-    const date = new Date(Date.UTC(year, month - 1, day));
-    return date.getUTCFullYear() === year && date.getUTCMonth() + 1 === month && date.getUTCDate() === day;
   }
 
   // Drag events
@@ -1347,7 +1322,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         program: student.program || '',
         section: student.section || '',
         year_level: student.year_level ? parseInt(student.year_level) : null,
-        birthday: student.birthday || '',
         student_id: student.student_id || student.studentid || '',
         sendEmail: sendEmail
       })
@@ -1534,7 +1508,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // === Sample CSV template download ===
   document.getElementById('downloadTemplateBtn')?.addEventListener('click', () => {
-    const headers = ['email', 'firstname', 'lastname', 'program', 'section', 'year_level', 'birthday', 'student_id'];
+    const headers = ['email', 'firstname', 'lastname', 'program', 'section', 'year_level', 'student_id'];
     const sampleRows = [
       ['juan.delacruz@example.com', 'Juan', 'Dela Cruz', 'BSIT', '3-1', '3', '2004-05-14', '2021-00123'],
       ['maria.santos@example.com', 'Maria', 'Santos', 'BSCS', '2-2', '2', '2005-08-22', '2022-00456'],
@@ -1696,6 +1670,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   const usersSearchInput = document.getElementById('usersSearchInput');
   const usersRoleFilter = document.getElementById('usersRoleFilter');
   const usersStatusFilter = document.getElementById('usersStatusFilter');
+  const usersProgramFilter = document.getElementById('usersProgramFilter');
+  const usersSectionFilter = document.getElementById('usersSectionFilter');
+  const usersYearFilter = document.getElementById('usersYearFilter');
   const usersListEl = document.getElementById('usersList');
   const usersPaginationBar = document.getElementById('usersPaginationBar');
   const usersPrevPageBtn = document.getElementById('usersPrevPageBtn');
@@ -1729,18 +1706,47 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     allUsersCache = users || [];
     if (usersTotalTag) usersTotalTag.textContent = allUsersCache.length + ' accounts';
+    syncDirectoryAttributeFilters();
     renderUsers();
+  }
+
+  function distinctAttributeValues(key) {
+    const seen = new Map();
+    allUsersCache.forEach(u => {
+      const raw = String(u[key] ?? '').trim();
+      if (!raw) return;
+      const lower = raw.toLowerCase();
+      if (!seen.has(lower)) seen.set(lower, raw);
+    });
+    return [...seen.values()].sort((a, b) => a.localeCompare(b));
+  }
+
+  function syncDirectoryAttributeFilters() {
+    [[usersProgramFilter, 'program'], [usersSectionFilter, 'section']].forEach(([select, key]) => {
+      if (!select) return;
+      const current = select.value || 'all';
+      const values = distinctAttributeValues(key);
+      select.innerHTML = '<option value="all">All ' + (key === 'program' ? 'programs' : 'sections') + '</option>'
+        + values.map(v => '<option value="' + escapeHtml(v.toLowerCase()) + '">' + escapeHtml(v) + '</option>').join('');
+      select.value = values.some(v => v.toLowerCase() === current) ? current : 'all';
+    });
   }
 
   function getFilteredUsers() {
     const keyword = String(usersSearchInput && usersSearchInput.value ? usersSearchInput.value : '').trim().toLowerCase();
     const roleFilter = String(usersRoleFilter && usersRoleFilter.value ? usersRoleFilter.value : 'all');
+    const programFilter = String(usersProgramFilter && usersProgramFilter.value ? usersProgramFilter.value : 'all');
+    const sectionFilter = String(usersSectionFilter && usersSectionFilter.value ? usersSectionFilter.value : 'all');
+    const yearFilter = String(usersYearFilter && usersYearFilter.value ? usersYearFilter.value : 'all');
     return allUsersCache.filter(u => {
       const role = String(u.role || 'student').toLowerCase();
       const status = String(u.account_status || 'active').toLowerCase();
       if (roleFilter === 'educator' && !['teacher', 'professor'].includes(role)) return false;
       if (roleFilter !== 'all' && roleFilter !== 'educator' && role !== roleFilter) return false;
       if (usersStatusFilter?.value && usersStatusFilter.value !== 'all' && status !== usersStatusFilter.value) return false;
+      if (programFilter !== 'all' && String(u.program || '').trim().toLowerCase() !== programFilter) return false;
+      if (sectionFilter !== 'all' && String(u.section || '').trim().toLowerCase() !== sectionFilter) return false;
+      if (yearFilter !== 'all' && String(u.year_level ?? '').trim() !== yearFilter) return false;
       if (!keyword) return true;
       const fullName = ((u.firstname || '') + ' ' + (u.lastname || '')).toLowerCase();
       return fullName.includes(keyword)
@@ -1782,6 +1788,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     return '<div class="user-detail-row"><dt>' + escapeHtml(label) + '</dt><dd>' + escapeHtml(displayValue) + '</dd></div>';
   }
 
+  // Unified avatar: real profile photo when the user uploaded one, otherwise
+  // the same neutral user-icon placeholder as the sidebar (never initials).
+  function userAvatarHtml(u, extraClass) {
+    const cls = 'queue-avatar' + (extraClass ? ' ' + extraClass : '');
+    const photo = (u && (u.profilePhotoUrl || u.profilePhotoDataUrl)) || '';
+    if (photo) return '<img class="' + cls + '" src="' + escapeHtml(photo) + '" alt="" loading="lazy">';
+    return '<div class="' + cls + '" data-has-photo="false" aria-hidden="true"><i class="fas fa-user" aria-hidden="true"></i></div>';
+  }
+
   function closeUserDetails() {
     if (!userDetailsModal) return;
     userDetailsModal.classList.add('hidden');
@@ -1804,11 +1819,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     const roleName = String(user.role || 'student').toLowerCase();
     const roleLabel = roleName.replace(/_/g, ' ');
     const displayName = ((user.firstname || '') + ' ' + (user.lastname || '')).trim() || 'Unnamed user';
-    const initials = displayName.split(/\s+/).slice(0, 2).map(part => part[0] || '').join('').toUpperCase();
 
     userDetailsContent.innerHTML = `
       <div class="user-details-summary">
-        <div class="queue-avatar user-details-avatar" aria-hidden="true">${escapeHtml(initials || 'U')}</div>
+        ${userAvatarHtml(user, 'user-details-avatar')}
         <div class="user-details-identity">
           <p class="queue-name">${escapeHtml(displayName)}</p>
           <p class="queue-email">${escapeHtml(user.email || 'No email address')}</p>
@@ -1821,7 +1835,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         ${detailRow('Program', user.program)}
         ${detailRow('Section', user.section)}
         ${detailRow('Year level', user.year_level)}
-        ${detailRow('Birthday', user.birthday)}
         ${detailRow('Account status', user.account_status === 'suspended' ? 'Suspended — ' + (user.suspension_reason || 'No reason provided') : 'Active')}
         ${detailRow('Teacher approval', getApprovalLabel(user))}
         ${detailRow('Joined', formatAccountDate(user.created_at))}
@@ -1896,7 +1909,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       el.innerHTML = `
         <div class="queue-left">
           ${roleName === 'student' ? '<input type="checkbox" class="student-checkbox queue-checkbox" data-student-id="' + escapeHtml(String(u.id)) + '" aria-label="Select ' + escapeHtml(displayName) + '" ' + (selectedStudentIds.has(String(u.id)) ? 'checked' : '') + '>' : ''}
-          <div class="queue-avatar" aria-hidden="true">${escapeHtml(displayName[0].toUpperCase())}</div>
+          ${userAvatarHtml(u)}
           <div class="queue-info">
             <p class="queue-name">${escapeHtml(displayName)}</p>
             <p class="queue-email">${escapeHtml(u.email || '')}</p>
@@ -1947,6 +1960,18 @@ document.addEventListener('DOMContentLoaded', async () => {
     usersCurrentPage = 1;
     renderUsers();
   });
+  usersProgramFilter?.addEventListener('change', () => {
+    usersCurrentPage = 1;
+    renderUsers();
+  });
+  usersSectionFilter?.addEventListener('change', () => {
+    usersCurrentPage = 1;
+    renderUsers();
+  });
+  usersYearFilter?.addEventListener('change', () => {
+    usersCurrentPage = 1;
+    renderUsers();
+  });
   usersPrevPageBtn?.addEventListener('click', () => {
     if (usersCurrentPage > 1) {
       usersCurrentPage--;
@@ -1994,7 +2019,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('studentEditProgram').value = user.program || '';
     document.getElementById('studentEditSection').value = user.section || '';
     document.getElementById('studentEditYear').value = user.year_level || '';
-    document.getElementById('studentEditBirthday').value = String(user.birthday || '').slice(0, 10);
     document.getElementById('studentEditIdentity').textContent = (user.email || '') + ' · email and role are protected';
     studentEditModal.classList.remove('hidden');
     setTimeout(() => document.getElementById('studentEditFirstname')?.focus(), 30);
@@ -2013,8 +2037,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           student_id: document.getElementById('studentEditStudentId').value,
           program: document.getElementById('studentEditProgram').value,
           section: document.getElementById('studentEditSection').value,
-          year_level: document.getElementById('studentEditYear').value,
-          birthday: document.getElementById('studentEditBirthday').value
+          year_level: document.getElementById('studentEditYear').value
         }
       };
       await governanceRequest(payload);

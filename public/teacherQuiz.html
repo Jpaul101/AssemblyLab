@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <script>try{if(localStorage.getItem('dashboardTheme')==='dark')document.documentElement.classList.add('dark-mode')}catch(e){}</script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Quiz Library | AssemblyLab</title>
@@ -131,35 +132,6 @@
       transition: transform 180ms ease, box-shadow 180ms ease, filter 180ms ease;
     }
     .btn-hero-primary:hover { transform: translateY(-1px); filter: brightness(1.06); }
-    .stats-strip {
-      display: flex; background: #fff;
-      border: 1px solid #e2e8f0; border-radius: 14px;
-      overflow: hidden;
-    }
-    .stats-strip .stat {
-      flex: 1 1 0; padding: 12px 18px;
-      display: flex; flex-direction: column; gap: 2px;
-      border-left: 1px solid #e2e8f0;
-    }
-    .stats-strip .stat:first-child { border-left: none; }
-    .stat-num { font-size: 1.5rem; font-weight: 800; color: #0f172a; line-height: 1.1; font-variant-numeric: tabular-nums; }
-    .stat-label { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #64748b; }
-    .stat-top { display: flex; align-items: center; gap: 10px; }
-    .stat-icon {
-      width: 34px; height: 34px; border-radius: 10px; flex: none;
-      display: inline-flex; align-items: center; justify-content: center; font-size: 15px;
-      background: #eff6ff; color: #2563eb; border: 1px solid #dbeafe;
-    }
-    .stat-icon.amber { background: #fffbeb; color: #d97706; border-color: #fde68a; }
-    .stat-icon.green { background: #ecfdf5; color: #059669; border-color: #a7f3d0; }
-    .stat-icon.slate { background: #f1f5f9; color: #475569; border-color: #e2e8f0; }
-    .stat-icon.purple { background: #f5f3ff; color: #7c3aed; border-color: #ede9fe; }
-    @media (max-width: 560px) {
-      .stats-strip { flex-wrap: wrap; }
-      .stats-strip .stat { flex: 1 1 40%; }
-      .stats-strip .stat:nth-child(3) { border-left: none; }
-    }
-
     /* Feedback Banner */
     .home-action-feedback {
       margin-top: 10px;
@@ -181,37 +153,38 @@
        2. SEARCH & STATUS FILTER TOOLBAR
        ========================================================= */
     .quick-toolbar {
-      display: grid;
-      grid-template-columns: 1fr 240px;
-      gap: 14px;
-      border: 1px solid var(--border, var(--blue-border));
-      border-radius: 14px;
-      padding: 12px 16px;
-      background: var(--surface, #ffffff);
-      box-shadow: var(--card-shadow);
-      margin-bottom: 24px;
+      padding: 12px;
+      display: flex;
+      gap: 10px;
+      align-items: center;
       box-sizing: border-box;
       width: 100%;
+      background: var(--card, #ffffff);
+      border: 1px solid var(--card-border, #e2e8f0);
+      border-radius: 20px;
+      box-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.04);
     }
 
     .quick-toolbar .field {
+      flex: 1;
       display: flex;
       align-items: center;
       gap: 10px;
       border: 1px solid var(--border, #e2e8f0);
       border-radius: 12px;
-      padding: 10px 14px;
-      background: color-mix(in srgb, var(--surface, #ffffff) 94%, var(--accent, #2563eb));
-      transition: all 0.2s;
+      padding: 0 12px;
+      background: #fff;
+      min-height: 46px;
     }
+    .quick-toolbar .field:has(select) { flex: none; }
 
     .quick-toolbar .field:focus-within {
-      border-color: var(--blue-primary);
-      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+      border-color: #3b82f6;
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.18);
     }
 
     .quick-toolbar .field i {
-      color: var(--blue-primary);
+      color: #64748b;
       font-size: 14px;
     }
 
@@ -221,10 +194,139 @@
       border: 0;
       outline: none;
       background: transparent;
-      color: var(--ink, var(--text-dark));
-      font-size: 13px;
+      color: #0f172a;
+      font-size: 14px;
       font-weight: 600;
+      min-height: 44px;
+      font-family: inherit;
     }
+    .quick-toolbar select { cursor: pointer; }
+    .toolbar-right { display: flex; gap: 10px; align-items: center; flex: none; }
+    .view-toggle {
+      display: flex;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 4px;
+      background: #f8fafc;
+      gap: 4px;
+    }
+    .view-toggle button {
+      border: 1px solid transparent;
+      background: transparent;
+      border-radius: 8px;
+      padding: 8px 12px;
+      min-height: 38px;
+      font-size: 13px;
+      font-weight: 800;
+      color: #64748b;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-family: inherit;
+    }
+    .view-toggle button.is-active {
+      background: #0f172a;
+      color: #fff;
+      box-shadow: 0 4px 12px -4px rgba(15,23,42,0.4);
+    }
+    #quizSelectModeBtn {
+      border: 1px solid #e2e8f0;
+      background: #fff;
+      border-radius: 12px;
+      padding: 8px 14px;
+      min-height: 46px;
+      font-size: 13px;
+      font-weight: 800;
+      color: #0f172a;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-family: inherit;
+    }
+    #quizSelectModeBtn:hover { border-color: #3b82f6; color: #1d4ed8; }
+    #quizSelectModeBtn[aria-pressed="true"] { background: #0f172a; border-color: #0f172a; color: #fff; }
+    /* Bulk bar + selection checkboxes (visible in select mode) */
+    .bulk-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; flex-wrap: wrap;
+      background: #fff; border: 1px solid #e2e8f0; border-radius: 14px;
+      padding: 10px 16px; margin-bottom: 16px;
+    }
+    .bulk-bar.hidden { display: none !important; }
+    .bulk-select-all { display: inline-flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 800; cursor: pointer; }
+    .bulk-select-all input, .select-box input { width: 18px; height: 18px; accent-color: #2563eb; cursor: pointer; }
+    .bulk-actions { display: flex; gap: 8px; }
+    .drawer-btn { border-radius: 8px; padding: 9px 13px; font-size: 12.5px; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; border: 1px solid #e2e8f0; background: #fff; color: #0f172a; font-family: inherit; }
+    .drawer-btn:hover { border-color: #3b82f6; color: #1d4ed8; }
+    .drawer-btn.danger { color: #b91c1c; }
+    .drawer-btn.danger:hover { border-color: #fca5a5; background: #fef2f2; color: #b91c1c; }
+    .select-box { display: none; }
+    .is-selecting .select-box { display: inline-flex; }
+    .quiz-card { position: relative; }
+    .quiz-card .select-box { position: absolute; top: 12px; left: 12px; z-index: 2; background: #fff; border-radius: 6px; }
+    .quiz-table-row .select-box { align-self: center; }
+    /* Table view (mirrors lesson ltable) */
+    .quiz-table { display: grid; }
+    .quiz-table-head, .quiz-table-row {
+      display: grid; align-items: center; gap: 12px;
+      grid-template-columns: minmax(0, 2.2fr) minmax(0, 0.8fr) minmax(0, 1fr) 100px;
+      padding: 14px 18px;
+    }
+    .is-selecting .quiz-table-head, .is-selecting .quiz-table-row {
+      grid-template-columns: 34px minmax(0, 2.2fr) minmax(0, 0.8fr) minmax(0, 1fr) 100px;
+    }
+    .quiz-table .c-check { display: none; }
+    .is-selecting .quiz-table .c-check { display: block; }
+    .quiz-table-head {
+      font-size: 11px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase;
+      color: #64748b; border-bottom: 1px solid #e2e8f0;
+    }
+    .quiz-table-row {
+      background: #ffffff; border-bottom: 1px solid #e2e8f0;
+      transition: background 0.15s ease;
+      cursor: pointer;
+    }
+    .quiz-table-row:hover { background: #f8fafc; }
+    .quiz-table-row .c-title { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 14px; min-width: 0; }
+    .quiz-table-row .c-title span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .quiz-table-row .c-meta { color: #64748b; font-size: 12.5px; }
+    /* Dark mode */
+    html.dark-mode .quick-toolbar,
+    html.dark-mode .bulk-bar { background: #232629; border-color: #36393e; }
+    html.dark-mode .quick-toolbar .field { background: #1a1c1f; border-color: #36393e; }
+    html.dark-mode .quick-toolbar input,
+    html.dark-mode .quick-toolbar select { color: #e5e6e8; }
+    html.dark-mode .quick-toolbar .field i { color: #9aa1a8; }
+    html.dark-mode .view-toggle { background: #1a1c1f; border-color: #36393e; }
+    html.dark-mode .view-toggle button { color: #9aa1a8; }
+    html.dark-mode .view-toggle button.is-active { background: #e5e6e8; color: #1a1c1f; box-shadow: none; }
+    html.dark-mode #quizSelectModeBtn { background: #232629; border-color: #36393e; color: #e5e6e8; }
+    html.dark-mode #quizSelectModeBtn:hover { border-color: #3b82f6; color: #93c5fd; }
+    html.dark-mode #quizSelectModeBtn[aria-pressed="true"] { background: #e5e6e8; border-color: #e5e6e8; color: #1a1c1f; }
+    html.dark-mode .quiz-table-head { color: #9aa1a8; border-color: #36393e; }
+    html.dark-mode .quiz-table-row { background: #232629; border-color: #36393e; }
+    html.dark-mode .quiz-table-row:hover { background: #2a2d33; }
+    html.dark-mode .quiz-card .select-box { background: #232629; }
+    html.dark-mode .t-quiz-card { background: #232629; border-color: #36393e; box-shadow: none; }
+    html.dark-mode .t-quiz-card:hover { border-color: #3b82f6; }
+    html.dark-mode .quiz-cover { opacity: 0.85; }
+    html.dark-mode .quiz-body h3 { color: #e5e6e8; }
+    html.dark-mode .quiz-body .quiz-meta { color: #9aa1a8; }
+    html.dark-mode .quiz-home-panel { background: #232629; border-color: #36393e; }
+    html.dark-mode .quiz-tab-btn { background: #1a1c1f; border-color: #36393e; color: #9aa1a8; }
+    html.dark-mode .quiz-tab-btn:hover { border-color: #3b82f6; color: #93c5fd; }
+    html.dark-mode .quiz-tab-btn.is-active { background: #3b82f6; border-color: #3b82f6; color: #fff; }
+    html.dark-mode .ghost-btn { background: #1a1c1f; border-color: #36393e; color: #cbd3da; }
+    html.dark-mode .ghost-btn:hover { border-color: #3b82f6; color: #93c5fd; }
+    html.dark-mode .drawer-btn { background: #1a1c1f; border-color: #36393e; color: #e5e6e8; }
+    html.dark-mode .drawer-btn:hover { border-color: #3b82f6; color: #93c5fd; }
+    html.dark-mode .drawer-btn.danger { color: #f87171; }
+    html.dark-mode .drawer-btn.danger:hover { border-color: #7f1d1d; background: rgba(239,68,68,0.12); color: #f87171; }
+    html.dark-mode .bulk-select-all { color: #e5e6e8; }
+    html.dark-mode .empty-illustration { border-color: #36393e; color: #9aa1a8; }
+    html.dark-mode .status-note { color: #9aa1a8; }
 
     /* 4. PANELS AND CARDS GRID
        ========================================================= */
@@ -504,8 +606,10 @@
       }
 
       .quick-toolbar {
-        grid-template-columns: 1fr;
+        flex-direction: column;
+        align-items: stretch;
       }
+      .quick-toolbar .field:has(select) { flex: 1; }
 
       .quiz-home-grid {
         grid-template-columns: 1fr;
@@ -638,7 +742,7 @@
       <!-- Compact page header (mirrors Lesson Library) -->
       <section class="page-header" aria-label="Quiz library">
         <div class="page-head-left">
-          <h1><span class="page-title-icon" aria-hidden="true"><i class="fa-solid fa-clipboard-question"></i></span>Quiz Library</h1>
+          <h1>Quiz Library</h1>
           <p class="page-sub">Monitor drafts, ongoing quizzes, and completed assessments before opening the builder.</p>
         </div>
         <div class="page-head-actions">
@@ -649,30 +753,50 @@
       </section>
       <p id="homeActionFeedback" class="home-action-feedback" aria-live="polite"></p>
 
-      <!-- Search & Status Filter Bar -->
-      <section class="quick-toolbar reveal delay-1" aria-label="Quick filters">
-        <label class="field" for="teacherQuizSearch">
+      <!-- Search, filter, view & select bar (mirrors Lesson Library) -->
+      <section class="quick-toolbar reveal delay-1" aria-label="Search, filter and view">
+        <label class="field field-search" for="teacherQuizSearch">
           <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
           <input id="teacherQuizSearch" type="search" placeholder="Search quizzes, join codes, and students..." />
         </label>
-        <label class="field" for="teacherQuizStatusFilter">
-          <i class="fa-solid fa-filter" aria-hidden="true"></i>
-          <select id="teacherQuizStatusFilter">
-            <option value="all">All statuses</option>
-            <option value="draft">Draft</option>
-            <option value="ongoing">Ongoing</option>
-            <option value="deadline_reached">Deadline reached</option>
-          </select>
-        </label>
+        <div class="toolbar-right">
+          <label class="field field-select" for="teacherQuizStatusFilter">
+            <i class="fa-solid fa-filter" aria-hidden="true"></i>
+            <select id="teacherQuizStatusFilter">
+              <option value="all">All statuses</option>
+              <option value="draft">Draft</option>
+              <option value="ongoing">Ongoing</option>
+              <option value="deadline_reached">Deadline reached</option>
+            </select>
+          </label>
+          <div class="view-toggle" role="group" aria-label="Change quiz layout">
+            <button id="quizViewGridBtn" type="button" class="is-active" aria-pressed="true"><i class="fa-solid fa-table-cells-large" aria-hidden="true"></i>Grid</button>
+            <button id="quizViewTableBtn" type="button" aria-pressed="false"><i class="fa-solid fa-table-list" aria-hidden="true"></i>Table</button>
+          </div>
+          <button id="quizSelectModeBtn" type="button" aria-pressed="false"><i class="fa-regular fa-square-check" aria-hidden="true"></i>Select</button>
+        </div>
       </section>
 
-      <!-- 5-stat strip (mirrors Lesson Library) -->
-      <section class="stats-strip" aria-label="Overview metrics">
-        <div class="stat"><div class="stat-top"><span class="stat-icon" aria-hidden="true"><i class="fa-solid fa-layer-group"></i></span><span class="stat-num" id="totalQuizCount" aria-live="polite" aria-atomic="true">0</span></div><span class="stat-label">Total Quizzes</span></div>
-        <div class="stat"><div class="stat-top"><span class="stat-icon amber" aria-hidden="true"><i class="fa-solid fa-file-pen"></i></span><span class="stat-num" id="draftCount" aria-live="polite" aria-atomic="true">0</span></div><span class="stat-label">Draft</span></div>
-        <div class="stat"><div class="stat-top"><span class="stat-icon green" aria-hidden="true"><i class="fa-solid fa-circle-play"></i></span><span class="stat-num" id="ongoingCount" aria-live="polite" aria-atomic="true">0</span></div><span class="stat-label">Ongoing</span></div>
-        <div class="stat"><div class="stat-top"><span class="stat-icon slate" aria-hidden="true"><i class="fa-solid fa-clock-rotate-left"></i></span><span class="stat-num" id="closedCount" aria-live="polite" aria-atomic="true">0</span></div><span class="stat-label">Deadline Reached</span></div>
+      <!-- Bulk actions (visible in select mode) -->
+      <section class="bulk-bar hidden" id="quizBulkBar" aria-label="Bulk actions">
+        <label class="bulk-select-all"><input type="checkbox" id="quizSelectAllBox"> <span id="quizSelectCount">0 selected</span></label>
+        <div class="bulk-actions">
+          <button id="quizBulkDeleteBtn" class="drawer-btn danger" type="button">Delete selected</button>
+          <button id="quizBulkCancelBtn" class="drawer-btn" type="button">Cancel</button>
+        </div>
       </section>
+
+      <!-- Delete confirm -->
+      <div id="quizConfirmModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="quizConfirmTitle">
+        <div class="modal-box">
+          <h2 id="quizConfirmTitle" class="modal-title">Delete?</h2>
+          <p class="modal-body" id="quizConfirmBody">This cannot be undone.</p>
+          <div class="modal-actions">
+            <button id="quizConfirmCancelBtn" class="ghost-btn" type="button">Cancel</button>
+            <button id="quizConfirmOkBtn" class="solid-btn modal-confirm-danger" type="button">Delete</button>
+          </div>
+        </div>
+      </div>
 
       <!-- Quiz manager: one container, toggleable status tabs (mirrors Lesson Library) -->
       <section aria-label="Quiz manager">
@@ -793,7 +917,7 @@
         var s = normalize(statusEl && statusEl.value);
         var needle = statusNeedle(s);
 
-        document.querySelectorAll('.quiz-card').forEach(function (card) {
+        document.querySelectorAll('.quiz-card, .quiz-table-row').forEach(function (card) {
           var text = normalize(card.textContent);
           var matchesText = !q || text.indexOf(q) !== -1;
           var matchesStatus = !needle || text.indexOf(needle) !== -1;

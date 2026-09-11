@@ -2,12 +2,16 @@
 <html lang="en">
 
 <head>
+    <script>try{if(localStorage.getItem('dashboardTheme')==='dark')document.documentElement.classList.add('dark-mode')}catch(e){}</script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Student Dashboard | AssemblyLab</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
   <link rel="stylesheet" href="css/dashboard.css">
   <link rel="stylesheet" href="css/shared-sidebar.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
   <!-- Sidebar preload: restore cached sidebar before first paint to prevent FOUC/CLS -->
   <script>
   (function(){
@@ -31,12 +35,6 @@
     }catch(e){}
   })();
   </script>
-  <style>
-    /* Fill: stretch short content to the viewport (flex column, never grid
-       rows — hidden toggled sections must not leave phantom tracks). */
-    main.student-main.student-dashboard-main { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
-    main.student-main.student-dashboard-main > section:last-child { flex: 1 0 auto; min-height: 0; align-items: stretch; align-content: stretch; }
-  </style>
 </head>
 
 <body class="dashboard student-theme" data-role="student">
@@ -47,67 +45,94 @@
       <p id="modalBody" class="modal-body">Are you sure you want to sign out?</p>
       <div class="modal-actions">
         <button id="modalCancelBtn" class="ghost-btn" type="button">Cancel</button>
-        <button id="modalConfirmBtn" class="solid-btn" type="button"
-          style="background:linear-gradient(120deg,#ef4444,#dc2626);">Sign Out</button>
+        <button id="modalConfirmBtn" class="solid-btn modal-confirm-danger" type="button">Sign Out</button>
       </div>
     </div>
   </div>
 
   <div class="student-app emulator-app sidebar-collapsed">
-    <div id="sharedSidebarMount" data-active-page="dashboard" style="display: contents;"></div>
+    <div id="sharedSidebarMount" data-active-page="dashboard" class="sidebar-mount-contents"></div>
 
     <main class="student-main dashboard-main dashboard-v2 student-dashboard-main">
-        <section class="dashboard-heading hero-panel reveal delay-1">
-          <div>
-            <p class="eyebrow">Student workspace</p>
-            <h1 id="welcomeName">Welcome back, Student</h1>
-            <p id="welcomeLine" class="dashboard-subtitle">Pick up where you left off and keep building your 8086 skills.</p>
-            <p class="dashboard-subtitle" style="margin-top:6px;">Section: <strong id="mySectionLabel">Loading…</strong> • Prof: <strong id="myProfLabel">—</strong></p>
-            <div id="joinClassWrap" style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-              <label for="joinClassInput" style="font-size:12px;font-weight:800;">Class code</label>
-              <input id="joinClassInput" placeholder="e.g. X7KQ2M" autocomplete="off" maxlength="12" style="padding:9px 12px;border:1px solid #e2e8f0;border-radius:10px;font:inherit;font-size:13px;background:#fff;color:#0f172a;max-width:190px;">
-              <button id="joinClassBtn" class="solid-btn primary" type="button" style="font-size:12px;padding:9px 14px;">Join class</button>
-              <span id="joinClassFeedback" class="status-note" role="status" aria-live="polite"></span>
+        <section class="wg-top reveal delay-1" aria-label="Join and greeting">
+          <article class="wg-join-card">
+            <h1 class="wg-join-title">Join a quiz or lesson</h1>
+            <p class="wg-join-sub">Enter the code your teacher shared — it opens straight into the activity.</p>
+            <div class="wg-join-row">
+              <label class="sr-only" for="joinClassInput">Join code</label>
+              <input id="joinClassInput" class="wg-join-input" placeholder="Enter a join code" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text" aria-describedby="joinClassHelp joinClassFeedback" aria-invalid="false">
+              <button id="joinClassBtn" class="solid-btn primary wg-join-btn" type="button" disabled>Join</button>
             </div>
-            <div id="sectionFeedLessons" class="hidden"></div>
-            <div id="sectionFeedQuizzes" class="hidden"></div>
-          </div>
-          <span class="hero-pill"><i class="fa-solid fa-hourglass-half"></i> <span id="heroPill">Loading…</span></span>
+            <span id="joinClassFeedback" class="status-note" role="status" aria-live="polite"></span>
+            <p id="joinClassHelp" class="wg-join-help">6 characters, letters and numbers only. <a href="my-class.html">Open My Class →</a></p>
+            <div id="joinToast" class="join-toast hidden" role="status" aria-live="polite"></div>
+          </article>
+          <article class="wg-hello-card" aria-label="Your workspace">
+            <div class="wg-hello-text">
+              <p class="eyebrow wg-hello-eyebrow">Student workspace</p>
+              <h2 id="welcomeName">Welcome back, Student</h2>
+              <p class="wg-hello-meta"><span id="mySectionLabel">No section yet</span> • <span id="myProfLabel">Not assigned yet</span></p>
+              <p class="wg-hello-status"><span class="wg-status-dot" aria-hidden="true"></span><span id="heroPill">Join your first lesson</span></p>
+            </div>
+            <div class="wg-hello-machine" aria-hidden="true"><span>AX</span><span>04FF</span><span>ZF</span><span>1</span></div>
+          </article>
         </section>
 
-        <section class="dashboard-metric-grid reveal delay-2" aria-label="Learning snapshot">
-          <a class="dashboard-metric" href="studentLesson.html" aria-label="Lessons completed — open lesson hub">
-            <div class="metric-icon metric-icon-blue"><i class="fa-solid fa-book-open"></i></div>
-            <div><p>Lessons completed</p><p class="metric-value" id="stat1"><span class="skel skel-num" aria-hidden="true"></span></p><span id="studentStat1Hint">Loading progress...</span></div>
-          </a>
-          <a class="dashboard-metric" href="pastResults.html" aria-label="Quiz average — open past results">
-            <div class="metric-icon metric-icon-green"><i class="fa-solid fa-chart-line"></i></div>
-            <div><p>Quiz average</p><p class="metric-value" id="stat2"><span class="skel skel-num" aria-hidden="true"></span></p><span id="studentStat2Hint">Loading results...</span></div>
-          </a>
-          <a class="dashboard-metric" href="studentLesson.html" id="stat3Card" aria-label="Lessons in progress — resume learning">
-            <div class="metric-icon metric-icon-amber"><i class="fa-solid fa-circle-play"></i></div>
-            <div><p>Lessons in progress</p><p class="metric-value" id="stat3"><span class="skel skel-num" aria-hidden="true"></span></p><span id="studentStat3Hint">Loading activity...</span></div>
-          </a>
+        <section class="dashboard-metric-strip reveal delay-2" aria-label="Learning snapshot">
+          <span class="strip-item"><strong id="stripCompleted" class="strip-value">0</strong> completed</span>
+          <span class="strip-dot" aria-hidden="true">·</span>
+          <span class="strip-item"><strong id="stripInProgress" class="strip-value">0</strong> in progress</span>
+          <span class="strip-dot" aria-hidden="true">·</span>
+          <span class="strip-item"><strong id="stripAvg" class="strip-value">--</strong> avg</span>
+          <span class="strip-dot" aria-hidden="true">·</span>
+          <span class="strip-item"><strong id="stripStreak" class="strip-value">0</strong> quizzes</span>
         </section>
 
-        <section class="dashboard-content-grid student-dashboard-content reveal delay-2">
+        <section class="dashboard-content-grid student-dashboard-content reveal delay-3">
           <article class="dashboard-panel dashboard-panel-featured">
-            <div class="dashboard-panel-head"><div><p class="panel-kicker">Pick up where you left off</p><h2>Continue learning</h2></div><i class="fa-solid fa-forward-step panel-head-icon"></i></div>
-            <div id="studentContinueCard" class="continue-card"><div class="skel-row"><span class="skel skel-ic" aria-hidden="true"></span><span class="skel skel-ln" aria-hidden="true"></span></div><span class="sr-only">Loading your next lesson...</span></div>
+            <div class="dashboard-panel-head"><div><p class="panel-kicker">Pick up where you left off</p><h2>Continue learning</h2></div><span class="panel-head-icon" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 4 15 12 5 20 5 4"></polygon><line x1="19" y1="5" x2="19" y2="19"></line></svg></span></div>
+            <div id="studentContinueCard" class="continue-card" aria-live="polite" aria-busy="true"><div class="skel-row"><span class="skel skel-ic" aria-hidden="true"></span><span class="skel skel-ln" aria-hidden="true"></span></div><span class="sr-only">Loading your next lesson...</span></div>
           </article>
 
-          <article class="dashboard-panel">
-            <div class="dashboard-panel-head"><div><p class="panel-kicker">Latest work</p><h2>Activity feed</h2></div><a href="pastResults.html" class="panel-link">View all</a></div>
-            <div id="studentLatestWork" class="dashboard-list" aria-live="polite">
-              <div class="skel-row"><span class="skel skel-ic" aria-hidden="true"></span><span class="skel skel-ln" aria-hidden="true"></span></div>
-              <div class="skel-row"><span class="skel skel-ic" aria-hidden="true"></span><span class="skel skel-ln" aria-hidden="true"></span></div>
-              <div class="skel-row"><span class="skel skel-ic" aria-hidden="true"></span><span class="skel skel-ln" aria-hidden="true"></span></div>
+          <article class="dashboard-panel dashboard-panel-wide wg-rail-panel">
+            <div class="dashboard-panel-head"><div><p class="panel-kicker">Browse</p><h2>Recent activity</h2></div><a href="pastResults.html" class="panel-link">See all</a></div>
+            <div id="studentActivityRail" class="wg-rail" aria-live="polite" aria-busy="true">
+              <div class="wg-card skel" aria-hidden="true"><span class="wg-cover"></span><span class="skel skel-ln"></span><span class="skel skel-ln skel-short"></span></div>
+              <div class="wg-card skel" aria-hidden="true"><span class="wg-cover"></span><span class="skel skel-ln"></span><span class="skel skel-ln skel-short"></span></div>
+              <div class="wg-card skel" aria-hidden="true"><span class="wg-cover"></span><span class="skel skel-ln"></span><span class="skel skel-ln skel-short"></span></div>
+              <div class="wg-card skel" aria-hidden="true"><span class="wg-cover"></span><span class="skel skel-ln"></span><span class="skel skel-ln skel-short"></span></div>
+              <span class="sr-only">Loading recent activity...</span>
             </div>
           </article>
 
           <article class="dashboard-panel">
-            <div class="dashboard-panel-head"><div><p class="panel-kicker">Your plan</p><h2>Next steps</h2></div></div>
-            <ul id="studentNextSteps" class="dashboard-action-list"><li><span class="skel skel-ln" aria-hidden="true"></span></li><li><span class="skel skel-ln" aria-hidden="true"></span></li></ul>
+            <div class="dashboard-panel-head"><div><p class="panel-kicker">Deadlines</p><h2>Due &amp; upcoming</h2></div><a href="studentQuiz.html" class="panel-link">All quizzes</a></div>
+            <div id="studentDueList" class="dashboard-list" aria-live="polite" aria-busy="true">
+              <div class="skel-row"><span class="skel skel-ic" aria-hidden="true"></span><span class="skel skel-ln" aria-hidden="true"></span></div>
+              <div class="skel-row"><span class="skel skel-ic" aria-hidden="true"></span><span class="skel skel-ln" aria-hidden="true"></span></div>
+              <div class="skel-row"><span class="skel skel-ic" aria-hidden="true"></span><span class="skel skel-ln" aria-hidden="true"></span></div>
+            </div>
+            <p id="studentDueHint" class="dashboard-hint">Dated work first — overdue at the top.</p>
+          </article>
+
+          <article class="dashboard-panel">
+            <div class="dashboard-panel-head"><div><p class="panel-kicker">Feedback</p><h2>Recent grades</h2></div><a href="pastResults.html" class="panel-link">View results</a></div>
+            <div id="studentGradesList" class="dashboard-list" aria-live="polite" aria-busy="true">
+              <div class="skel-row"><span class="skel skel-ic" aria-hidden="true"></span><span class="skel skel-ln" aria-hidden="true"></span></div>
+              <div class="skel-row"><span class="skel skel-ic" aria-hidden="true"></span><span class="skel skel-ln" aria-hidden="true"></span></div>
+              <div class="skel-row"><span class="skel skel-ic" aria-hidden="true"></span><span class="skel skel-ln" aria-hidden="true"></span></div>
+            </div>
+            <p id="studentGradesHint" class="dashboard-hint">Latest scores with feedback — open a row in Past results.</p>
+          </article>
+
+          <article class="dashboard-panel dashboard-panel-quick dashboard-panel-wide">
+            <div class="dashboard-panel-head"><div><p class="panel-kicker">Jump back in</p><h2>Quick actions</h2></div></div>
+            <div class="dashboard-quick-row">
+              <a href="emulator.html" class="quick-tile"><span class="quick-tile-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2" ry="2"></rect><rect x="9" y="9" width="6" height="6"></rect><line x1="9" y1="1" x2="9" y2="4"></line><line x1="15" y1="1" x2="15" y2="4"></line><line x1="9" y1="20" x2="9" y2="23"></line><line x1="15" y1="20" x2="15" y2="23"></line><line x1="20" y1="9" x2="23" y2="9"></line><line x1="20" y1="14" x2="23" y2="14"></line><line x1="1" y1="9" x2="4" y2="9"></line><line x1="1" y1="14" x2="4" y2="14"></line></svg></span><strong>Emulator</strong><span>Run 8086</span></a>
+              <a href="studentLesson.html" class="quick-tile"><span class="quick-tile-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg></span><strong>Lessons</strong><span>Browse</span></a>
+              <a href="studentQuiz.html" class="quick-tile"><span class="quick-tile-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 11 12 14 22 4"></polyline><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg></span><strong>Quizzes</strong><span>Take quiz</span></a>
+            </div>
+            <a href="my-class.html" class="panel-link quick-panel-link">Open My Class →</a>
           </article>
         </section>
     </main>

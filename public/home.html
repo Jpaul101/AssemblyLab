@@ -5,8 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>AssemblyLab | Loading Dashboard</title>
     <link rel="stylesheet" href="css/home.css">
+    <script>try{if(localStorage.getItem('dashboardTheme')==='dark')document.documentElement.classList.add('dark-mode');}catch(e){}</script>
 </head>
 <body class="home-router-page">
+    <script>try{if(localStorage.getItem('dashboardTheme')==='dark')document.documentElement.classList.add('dark-mode');}catch(e){}</script>
     <main class="home-router-card">
         <div class="router-chip">ASSEMBLY LAB</div>
         <h1 id="routerTitle">Preparing your dashboard...</h1>
@@ -18,8 +20,18 @@
     
     <!-- 2. Initialize Supabase Client -->
   <script src="supabase-config.min.js"></script>
-<!-- 3. Load the router logic -->
+    <!-- 3. Load the router logic -->
     <script src="js/home.js"></script>
+<script>
+(function(){
+  // keep home router in sync if user toggles theme elsewhere
+  window.addEventListener('storage',function(e){
+    if(e && e.key==='dashboardTheme'){
+      document.documentElement.classList.toggle('dark-mode', e.newValue==='dark');
+    }
+  });
+})();
+</script>
 </body>
 </html>
 

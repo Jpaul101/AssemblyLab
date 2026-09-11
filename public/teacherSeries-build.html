@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <script>try{if(localStorage.getItem('dashboardTheme')==='dark')document.documentElement.classList.add('dark-mode')}catch(e){}</script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Build Lesson Series | AssemblyLab</title>
@@ -135,7 +136,10 @@
     .btn-secondary:disabled:hover { border-color: #cbd5e1; color: #0f172a; }
     .btn-tertiary { background: transparent; color: #475569; border: 1px solid transparent; border-radius: 8px; padding: 10px 12px; min-height: 44px; font-weight: 700; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; font-family: inherit; }
     .btn-tertiary:hover { color: #2563eb; background: #eff6ff; }
-    .btn-primary:focus-visible, .btn-secondary:focus-visible, .btn-tertiary:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; }
+    .btn-danger { background: transparent; color: #dc2626; border: 1px solid transparent; border-radius: 8px; padding: 10px 12px; min-height: 44px; font-weight: 700; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; font-family: inherit; }
+    .btn-danger:hover { background: #fef2f2; color: #b91c1c; }
+    .btn-push-left { margin-right: auto; }
+    .btn-primary:focus-visible, .btn-secondary:focus-visible, .btn-tertiary:focus-visible, .btn-danger:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; }
     /* Inline toast feedback (visibility driven by content — no JS changes needed) */
     .toast { font-size: 13px; font-weight: 700; border-radius: 8px; padding: 10px 14px; margin: 12px 0 0; background: #f8fafc; border: 1px solid #e2e8f0; }
     .toast:empty { display: none; }
@@ -326,7 +330,7 @@
       <!-- Top Action Bar — series level owns topic identity + lifecycle so lessons stay clean -->
       <header class="top-action-bar" aria-label="Topic actions">
         <div class="bar-left">
-          <a href="teacherLesson.html" class="back-link"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>Lessons</a>
+          <a href="teacherLesson.html" class="back-link" id="studioBackLink"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>Lessons</a>
           <div class="topic-title-header">
             <input id="topicTitleInput" class="topic-title-input" placeholder="e.g. Assembly Introduction" aria-label="Topic title" autocomplete="off">
             <span class="topic-status draft" id="topicStatusChip">Draft<span id="dirtyDot" class="hidden" aria-hidden="true"> •</span></span>
@@ -412,6 +416,25 @@
       </div>
     </div>
   </div>
+  <div class="modal-backdrop" id="exitModal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="exitModalTitle">
+      <div class="modal-head">
+        <div>
+          <h2 id="exitModalTitle">Leave without saving?</h2>
+          <p id="exitModalDesc">You have unsaved changes in this topic.</p>
+        </div>
+        <button class="pop-x" id="exitModalClose" type="button" aria-label="Keep editing"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+      </div>
+      <div class="ai-body">
+        <p class="helper" id="exitModalNote" style="margin:0;"><i class="fa-solid fa-circle-info" aria-hidden="true"></i><span>Saved work stays. Only edits since your last save are dropped.</span></p>
+        <div class="ai-row">
+          <button id="exitDiscardBtn" class="btn-danger btn-push-left" type="button">Discard changes</button>
+          <button id="exitCancelBtn" class="btn-secondary" type="button">Cancel</button>
+          <button id="exitSaveBtn" class="btn-primary" type="button"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i>Save draft</button>
+        </div>
+      </div>
+    </div>
+  </div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.29.0/dist/umd/supabase.min.js"></script>
   <script src="supabase-config.min.js"></script>
   <script src="js/generator.js"></script>
@@ -424,7 +447,7 @@
   <script>
     (function () {
       const el = (id) => document.getElementById(id);
-      const state = { user: null, seriesId: null, series: null, lessons: [], dirty: false, reordering: false, staged: null, counts: {}, kinds: {} };
+      const state = { user: null, seriesId: null, series: null, lessons: [], dirty: false, reordering: false, staged: null, counts: {}, kinds: {}, isNew: false, sessionStart: null, initialLessonIds: null };
       // Drag debugger (?debugdrag=1): logs box/svg/scroll geometry around every
       // drag event so a pasted console log shows exactly which quantity moves.
       // Zero behavior change when the param is absent.
@@ -474,9 +497,84 @@
         const dot = el('dirtyDot');
         if (dot) dot.classList.add('hidden');
       }
+      // ---- Exit guard: never flood the library with untouched auto-drafts ----
+      // The library creates the topic row before opening the builder (?new=1),
+      // so leaving a pristine new topic must remove that row. Leaving with
+      // unsaved work asks: save draft / exit without saving / keep editing.
+      function lessonIdsKey() { return (state.lessons || []).map(l => l.id).sort().join(','); }
+      function hasUnsavedWork() {
+        if (state.dirty) return true;
+        if (state.initialLessonIds === null || state.initialLessonIds === undefined) return false;
+        return lessonIdsKey() !== state.initialLessonIds;
+      }
+      let suppressUnloadWarn = false;
+      function goLibrary() { suppressUnloadWarn = true; window.location.href = 'teacherLesson.html'; }
+      async function discardNewSessionRows() {
+        // Only rows born with/after this series in this session: own lessons
+        // under this series created at/after the series itself (pre-existing
+        // moved-in lessons are older and stay untouched).
+        const bornAt = (state.series && state.series.created_at) || state.sessionStart;
+        const { error: lerr } = await window.supabase.from('lessons').delete()
+          .eq('series_id', state.seriesId).eq('created_by', state.user.id).gte('created_at', bornAt);
+        if (lerr) throw lerr;
+        const { error: serr } = await window.supabase.from('lesson_series').delete().eq('id', state.seriesId);
+        if (serr) throw serr;
+        // RLS can make deletes match zero rows WITHOUT erroring — verify the
+        // row is actually gone instead of navigating to a still-flooded library.
+        const { data: still } = await window.supabase.from('lesson_series').select('id').eq('id', state.seriesId).maybeSingle();
+        if (still) throw new Error('The draft could not be removed (the database refused the delete).');
+      }
+      // Fallback for entries without ?new=1 (cached library page, old drafts
+      // reopened): a row is an auto-draft if this user just created it with
+      // the default title and it never got published.
+      function looksLikeFreshAutoDraft(data, uid) {
+        if (!data || String(data.created_by || '') !== String(uid)) return false;
+        const t = String(data.title || '').trim();
+        if (t && t !== 'Untitled Topic') return false;
+        if (String(data.status || '').toLowerCase() === 'published') return false;
+        const ts = Date.parse(data.created_at || '') || 0;
+        if (!ts || (Date.now() - ts) > 10 * 60 * 1000) return false;
+        return true;
+      }
+      function openExitModal() {
+        const m = el('exitModal');
+        if (!m || !m.hidden) return;
+        const desc = el('exitModalDesc');
+        if (desc) desc.textContent = hasUnsavedWork()
+          ? 'You have unsaved changes in this topic.'
+          : 'This topic is still empty. Nothing has been added yet.';
+        const note = el('exitModalNote');
+        if (note) {
+          const sp = note.querySelector('span');
+          if (sp) sp.textContent = state.isNew
+            ? 'Discarding removes this topic and lessons added in this session.'
+            : 'Saved work stays. Only edits since your last save are dropped.';
+        }
+        m.hidden = false;
+        document.body.classList.add('modal-open');
+        const s = el('exitSaveBtn');
+        if (s) s.focus();
+      }
+      function closeExitModal(returnFocus) {
+        const m = el('exitModal');
+        if (!m || m.hidden) return;
+        m.hidden = true;
+        document.body.classList.remove('modal-open');
+        if (returnFocus) { const b = el('studioBackLink'); if (b) b.focus(); }
+      }
+      function exitModalOpen() { const m = el('exitModal'); return !!m && !m.hidden; }
+      async function handleBackRequest() {
+        // New/fresh-auto topics always confirm (even pristine) — the user
+        // explicitly asked to be asked on every back. Only clean EXISTING
+        // topics exit directly.
+        if (state.isNew || hasUnsavedWork()) { openExitModal(); return; }
+        goLibrary();
+      }
       async function init() {
         const q = new URLSearchParams(window.location.search);
         state.seriesId = (q.get('seriesId') || '').trim();
+        state.isNew = (q.get('new') || '') === '1';
+        state.sessionStart = new Date().toISOString();
         if (!state.seriesId) {
           fb('Missing seriesId. Create the topic from Lesson Home first.', true);
           const n = el('buildFeedback');
@@ -497,6 +595,7 @@
         const { data } = await window.supabase.from('lesson_series').select('*').eq('id', state.seriesId).maybeSingle();
         if (!data) { fb('Series not found.', true); return; }
         state.series = data;
+        if (!state.isNew && looksLikeFreshAutoDraft(data, state.user.id)) state.isNew = true;
         el('topicTitleInput').value = data.title || '';
         el('overviewTitle').textContent = data.title || 'Untitled';
         el('saveTopicBtn').addEventListener('click', () => saveTopic(null));
@@ -512,6 +611,30 @@
         el('aiModalClose').addEventListener('click', closeAiModal);
         el('aiModal').addEventListener('click', (e) => {
           if (e.target === el('aiModal')) closeAiModal();
+        });
+        el('studioBackLink').addEventListener('click', (e) => { e.preventDefault(); handleBackRequest(); });
+        el('exitModalClose').addEventListener('click', () => closeExitModal(true));
+        el('exitCancelBtn').addEventListener('click', () => closeExitModal(true));
+        el('exitModal').addEventListener('click', (e) => {
+          if (e.target === el('exitModal')) closeExitModal(false);
+        });
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape' && exitModalOpen()) closeExitModal(true);
+        });
+        el('exitSaveBtn').addEventListener('click', async () => {
+          await saveTopic(null);
+          if (!state.dirty) { closeExitModal(false); goLibrary(); }
+        });
+        el('exitDiscardBtn').addEventListener('click', async () => {
+          if (state.isNew) {
+            try { await discardNewSessionRows(); }
+            catch (err) { closeExitModal(false); fb('Could not remove the draft: ' + ((err && err.message) || 'try again'), true); return; }
+          }
+          closeExitModal(false);
+          goLibrary();
+        });
+        window.addEventListener('beforeunload', (e) => {
+          if (!suppressUnloadWarn && hasUnsavedWork()) { e.preventDefault(); e.returnValue = ''; }
         });
         el('addBiteBtn').addEventListener('click', () => {
           window.location.href = 'teacherLesson-create.html?seriesId=' + encodeURIComponent(state.seriesId) + '&lessonId=new';
@@ -547,6 +670,7 @@
         syncTopicChip();
         refreshTopicButtons();
         await reload();
+        if (state.initialLessonIds === null) state.initialLessonIds = lessonIdsKey();
       }
       // PDF + DOCX engines load lazily on first use (keeps initial page light).
       let pdfLoading = null, docxLoading = null;
@@ -609,7 +733,7 @@
           if (window.AssemblyLabAI) {
             let aiBites = null;
             try {
-              fb('Simplifying material into bite-size lessons with AI...');
+              fb('Simplifying material into short lessons with AI...');
               aiBites = await window.AssemblyLabAI.generateLesson(text, { maxBites: maxBites, questionsPerBite: 5, topicTitle: (state.series && state.series.title) || '' });
             } catch (e) {
               console.warn('AI drafting unavailable, using offline drafts:', e && e.message);
@@ -651,7 +775,7 @@
               });
               const { error } = await window.supabase.from('lessons').insert(rows);
               if (error) throw error;
-              fb(`AI drafted ${rows.length} simplified bite-size lesson${rows.length === 1 ? '' : 's'} — click a node to review.`);
+              fb(`AI drafted ${rows.length} short lesson${rows.length === 1 ? '' : 's'}. Click a node to review.`);
               el('aiUploadInput').value = '';
               el('aiFileName').textContent = 'PDF / TXT / DOCX';
               await reload();

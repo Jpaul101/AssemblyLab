@@ -1,6 +1,21 @@
 /* Registration access page. Shared tokens and core components come from landingpage.css. */
+:root {
+  --brand-ink: #1d4ed8;
+  --brand-soft: #eff6ff;
+  --code-muted: #94a3b8;
+  --code-border: rgba(255,255,255,0.08);
+}
+html.dark-mode {
+  --brand-ink: #93c5fd;
+  --brand-soft: rgba(59,130,246,0.14);
+  --code-muted: #94a3b8;
+  --code-border: rgba(255,255,255,0.08);
+}
 
 body { min-width: 280px; transition: opacity 320ms ease; }
+
+/* Ensure code-colored provision panel tokens resolve even if landing vars differ */
+.provision-panel, .provision-bar, .provision-foot { --code-border: rgba(255,255,255,0.08); }
 .access-header { position: relative; }
 .access-nav { display: flex; align-items: center; gap: 10px; }
 .home-link { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 0 10px; border-radius: 9px; color: var(--ink-2); font-size: 13px; font-weight: 600; text-decoration: none; }
@@ -47,7 +62,12 @@ body { min-width: 280px; transition: opacity 320ms ease; }
 .access-process { padding: clamp(64px, 8vw, 104px) var(--shell-x); }
 .access-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; margin-top: 42px; }
 .access-step { position: relative; min-width: 0; padding: 26px 24px 28px; border: 1px solid var(--border); border-radius: var(--r-card); background: var(--surface); box-shadow: 0 10px 30px rgba(15, 23, 42, 0.04); transition: transform 0.24s var(--ease), box-shadow 0.24s ease, border-color 0.24s ease; }
-.access-step:hover { transform: translateY(-4px); border-color: color-mix(in srgb, var(--brand) 32%, var(--border)); box-shadow: 0 18px 44px rgba(37, 99, 235, 0.12); }
+.access-step:hover { transform: translateY(-4px); border-color: color-mix(in srgb, var(--brand, #1d4ed8) 32%, var(--border)); box-shadow: 0 18px 44px rgba(37, 99, 235, 0.12); }
+html.dark-mode .access-step { background: var(--surface); border-color: var(--border); box-shadow: 0 10px 30px rgba(0,0,0,0.35); }
+html.dark-mode .access-step:hover { border-color: color-mix(in srgb, var(--brand-ink) 35%, var(--border)); box-shadow: 0 18px 44px rgba(0,0,0,0.35); }
+html.dark-mode .access-process { background: var(--bg); }
+html.dark-mode .access-help { background: var(--surface); border-color: var(--border); }
+html.dark-mode .access-help h2 { color: var(--ink); }
 .step-icon { display: grid; place-items: center; width: 42px; height: 42px; margin-bottom: 20px; border-radius: 12px; background: var(--brand-soft); color: var(--brand-ink); }
 .step-index { color: var(--brand-ink); font-family: var(--mono); font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
 .access-step h3 { margin-top: 9px; font-size: 17px; font-weight: 700; line-height: 1.35; }
@@ -70,7 +90,7 @@ footer a[aria-current="page"] { color: #fff; }
 
 @media (max-width: 980px) {
   .access-hero-inner { grid-template-columns: minmax(0, 1fr); }
-  .provision-panel { width: 100%; max-width: 620px; }
+  .provision-panel { width: 100%; max-width: 620px; margin: 0 auto; }
 }
 
 @media (max-width: 800px) {
@@ -108,3 +128,8 @@ footer a[aria-current="page"] { color: #fff; }
   .access-hero-copy, .provision-panel { animation: none; }
   .access-step:hover, .home-link:hover svg { transform: none; }
 }
+/* Pre-paint theme hook (paired with head script): dark scrollbars/controls before body class lands. */
+html.dark-mode{color-scheme:dark}
+
+/* Reserve the scrollbar gutter so showing/hiding the page scrollbar never shifts layout (e.g. entering fixed-height pages). */
+:root{scrollbar-gutter:stable}

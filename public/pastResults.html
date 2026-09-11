@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <script>try{if(localStorage.getItem('dashboardTheme')==='dark')document.documentElement.classList.add('dark-mode')}catch(e){}</script>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>Assembly Lab - Quiz Records</title>
@@ -19,7 +20,7 @@
       --accent: #4f46e5;
       --border: #e6edf3;
     }
-    body.dark-mode {
+    html.dark-mode {
       --bg-main: #1a1c1f;
       --surface: #232629;
       --ink: #e6e8ea;
@@ -65,7 +66,7 @@
       border: 1px solid var(--border) !important;
       padding: 10px 16px !important;
     }
-    body.dark-mode #loadMoreResultsBtn { background: color-mix(in srgb, var(--surface) 96%, black 2%) !important; }
+    html.dark-mode #loadMoreResultsBtn { background: color-mix(in srgb, var(--surface) 96%, black 2%) !important; }
     /* Hide the records count bubble if not desired */
     #pastResultsCount { display: none !important; }
     /* Fill: stretch the records panel to the viewport (flex column, never
@@ -142,11 +143,11 @@
         const saved = localStorage.getItem('dashboardTheme');
         const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
         if (saved === 'dark') {
-          document.body.classList.add('dark-mode');
+          document.documentElement.classList.add('dark-mode');
         } else if (saved === 'light') {
-          document.body.classList.remove('dark-mode');
+          document.documentElement.classList.remove('dark-mode');
         } else {
-          if (prefersDark) document.body.classList.add('dark-mode'); else document.body.classList.remove('dark-mode');
+          if (prefersDark) document.documentElement.classList.add('dark-mode'); else document.documentElement.classList.remove('dark-mode');
         }
       } catch (e) { /* ignore */ }
     })();

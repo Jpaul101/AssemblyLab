@@ -1,6 +1,6 @@
 /* ============================================================
    AssemblyLab — Linear / Stripe refined landing
-   Dual theme: :root = LIGHT (JS default), body.dark-mode = DARK.
+   Dual theme: :root = LIGHT (JS default), html.dark-mode = DARK.
    Hero / demo / CTA / footer stay dark in both modes for
    code contrast. Content sections use vars so toggle works.
    ============================================================ */
@@ -46,7 +46,7 @@
 
 /* JS toggles this class (localStorage dashboardTheme).
    Dark values mirror the Linear dark system. */
-body.dark-mode {
+html.dark-mode {
   --bg: #090d16;
   --surface: #0d1420;
   --surface-2: #111a2b;
@@ -128,7 +128,7 @@ section[id] { scroll-margin-top: calc(var(--nav-h) + 16px); }
 }
 .btn.secondary:hover { border-color: var(--brand); color: var(--brand); }
 /* P2 dark-mode: keep secondary hover legible on dark (mirrors steps-help link override below). */
-body.dark-mode .btn.secondary:hover { color: #93c5fd; border-color: rgba(147,197,253,.5); }
+html.dark-mode .btn.secondary:hover { color: #93c5fd; border-color: rgba(147,197,253,.5); }
 .btn.on-dark {
   background: rgba(255, 255, 255, 0.06);
   border-color: var(--border-strong);
@@ -182,7 +182,7 @@ body.dark-mode .btn.secondary:hover { color: #93c5fd; border-color: rgba(147,197
   font-size: 14px; font-weight: 600; text-decoration: none;
 }
 .nav-actions .text-link:hover { color: var(--brand); }
-body.dark-mode .nav-actions .text-link:hover { color: #93c5fd; }
+html.dark-mode .nav-actions .text-link:hover { color: #93c5fd; }
 
 .theme-toggle {
   display: inline-flex; align-items: center; justify-content: center;
@@ -192,8 +192,8 @@ body.dark-mode .nav-actions .text-link:hover { color: #93c5fd; }
 }
 .theme-toggle:hover { color: var(--ink); border-color: var(--border-strong); }
 .theme-toggle .sun { display: none; }
-body.dark-mode .theme-toggle .sun { display: block; }
-body.dark-mode .theme-toggle .moon { display: none; }
+html.dark-mode .theme-toggle .sun { display: block; }
+html.dark-mode .theme-toggle .moon { display: none; }
 
 .nav-burger { display: none; }
 
@@ -375,7 +375,7 @@ html.js-anim .demo.is-in:hover { transform: translateY(-4px); }
   background: var(--card-hover);
   box-shadow: 0 16px 32px -12px rgba(15, 23, 42, 0.18);
 }
-body.dark-mode .feature:hover { box-shadow: 0 16px 32px -12px rgba(0, 0, 0, 0.6); }
+html.dark-mode .feature:hover { box-shadow: 0 16px 32px -12px rgba(0, 0, 0, 0.6); }
 .feature h3 { font-size: 16px; font-weight: 700; color: var(--ink); }
 .feature p { margin-top: 8px; color: var(--muted); font-size: 14px; line-height: 1.65; }
 .feature-icon {
@@ -405,7 +405,7 @@ body.dark-mode .feature:hover { box-shadow: 0 16px 32px -12px rgba(0, 0, 0, 0.6)
   font-family: var(--mono); font-size: 13px; font-weight: 800;
   letter-spacing: 0.06em;
 }
-body.dark-mode .step-num {
+html.dark-mode .step-num {
   background: rgba(59, 130, 246, 0.14); color: #93c5fd;
   border-color: rgba(59, 130, 246, 0.4);
 }
@@ -415,8 +415,8 @@ body.dark-mode .step-num {
 .steps-help a { color: var(--brand-hover); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .steps-help a:hover { color: var(--ink); }
 .steps-help a:focus-visible { outline: var(--ring); outline-offset: 2px; border-radius: 4px; }
-body.dark-mode .steps-help a { color: #93c5fd; }
-body.dark-mode .steps-help a:hover { color: #fff; }
+html.dark-mode .steps-help a { color: #93c5fd; }
+html.dark-mode .steps-help a:hover { color: #fff; }
 
 /* Quiz routing feedback: live region + disabled link + spinner */
 .visually-hidden {
@@ -582,3 +582,8 @@ html.js-anim [data-reveal].is-in { opacity: 1; transform: none; }
 .al-hero { background: #0B1220; }
 .al-pill { border: 1px solid rgba(255,255,255,0.16); background: transparent; color: #BFDBFE; }
 .al-hairline { border-color: rgba(255,255,255,0.08); }
+/* Pre-paint theme hook (paired with head script): dark scrollbars/controls before body class lands. */
+html.dark-mode{color-scheme:dark}
+
+/* Reserve the scrollbar gutter so showing/hiding the page scrollbar never shifts layout (e.g. entering fixed-height pages). */
+:root{scrollbar-gutter:stable}

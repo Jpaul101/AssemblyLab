@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <script>try{if(localStorage.getItem('dashboardTheme')==='dark')document.documentElement.classList.add('dark-mode')}catch(e){}</script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Student Lessons | AssemblyLab</title>
@@ -328,20 +329,20 @@
     .hidden { display: none !important; }
 
     /* ── Dark mode ─────────────────────────── */
-    body.dashboard.dark-mode { background: #1a1c1f; }
-    body.dashboard.dark-mode .lesson-join-panel,
-    body.dashboard.dark-mode .metric-card,
-    body.dashboard.dark-mode .library-section,
-    body.dashboard.dark-mode .library-card { background: var(--surface); border-color: var(--border); }
-    body.dashboard.dark-mode .join-btn.inactive { background: #2a2d33; color: var(--muted); border-color: var(--border); }
-    body.dashboard.dark-mode .ghost-btn:hover { background: rgba(255,255,255,0.06); color: var(--ink); }
-    body.dashboard.dark-mode .empty-state { background: rgba(255,255,255,0.03); border-color: var(--border); }
-    body.dashboard.dark-mode .count-badge { background: rgba(99,102,241,0.16); color: #a5b4fc; border-color: rgba(99,102,241,0.3); }
-    body.dashboard.dark-mode .library-progress-track { background: #36393e; }
-    body.dashboard.dark-mode .metric-icon--blue { background: #25345f; color: #93c5fd; border-color: transparent; }
-    body.dashboard.dark-mode .metric-icon--green { background: #1c463b; color: #6ee7b7; border-color: transparent; }
-    body.dashboard.dark-mode .metric-icon--amber { background: #4b3920; color: #fcd34d; border-color: transparent; }
-    body.dashboard.dark-mode .metric-icon--purple { background: #35295e; color: #c4b5fd; border-color: transparent; }
+    html.dark-mode body.dashboard { background: #1a1c1f; }
+    html.dark-mode body.dashboard .lesson-join-panel,
+    html.dark-mode body.dashboard .metric-card,
+    html.dark-mode body.dashboard .library-section,
+    html.dark-mode body.dashboard .library-card { background: var(--surface); border-color: var(--border); }
+    html.dark-mode body.dashboard .join-btn.inactive { background: #2a2d33; color: var(--muted); border-color: var(--border); }
+    html.dark-mode body.dashboard .ghost-btn:hover { background: rgba(255,255,255,0.06); color: var(--ink); }
+    html.dark-mode body.dashboard .empty-state { background: rgba(255,255,255,0.03); border-color: var(--border); }
+    html.dark-mode body.dashboard .count-badge { background: rgba(99,102,241,0.16); color: #a5b4fc; border-color: rgba(99,102,241,0.3); }
+    html.dark-mode body.dashboard .library-progress-track { background: #36393e; }
+    html.dark-mode body.dashboard .metric-icon--blue { background: #25345f; color: #93c5fd; border-color: transparent; }
+    html.dark-mode body.dashboard .metric-icon--green { background: #1c463b; color: #6ee7b7; border-color: transparent; }
+    html.dark-mode body.dashboard .metric-icon--amber { background: #4b3920; color: #fcd34d; border-color: transparent; }
+    html.dark-mode body.dashboard .metric-icon--purple { background: #35295e; color: #c4b5fd; border-color: transparent; }
 
     @media (max-width: 1024px) { .metrics-grid { grid-template-columns: repeat(2, 1fr); } }
     @media (max-width: 768px) {

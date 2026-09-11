@@ -2,8 +2,7 @@
 // import_users_to_supabase.js
 // Usage: add SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY to a .env file,
 // then run: node import_users_to_supabase.js path/to/users.csv
-// CSV columns: email,firstname,lastname,program,section,year_level,birthday,student_id
-// Birthday format: YYYY-MM-DD (ISO) or MM-DD-YYYY (US) - both are accepted
+// CSV columns: email,firstname,lastname,program,section,year_level,student_id
 
 const dotenv = require('dotenv');
 const path = require('path');
@@ -32,41 +31,6 @@ if (!csvPath) {
   process.exit(1);
 }
 
-// Helper function to convert MM-DD-YYYY (US format) to YYYY-MM-DD (ISO format)
-// Also validates that the date is a real date
-function normalizeDate(dateStr) {
-  if (!dateStr) return null;
-  const trimmed = dateStr.trim();
-  if (!trimmed) return null;
-  
-  // Try to parse as MM-DD-YYYY (US format with leading zeros like 08-15-2005)
-  // or M-D-YYYY (US format without leading zeros like 8-15-2005)
-  const usFormatMatch = trimmed.match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
-  if (usFormatMatch) {
-    const [, month, day, year] = usFormatMatch;
-    const isoDate = `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
-    // Validate the date is real
-    const date = new Date(isoDate);
-    if (!isNaN(date.getTime()) && date.getFullYear() == year && date.getMonth() + 1 == parseInt(month) && date.getDate() == parseInt(day)) {
-      return isoDate;
-    }
-    throw new Error(`Invalid date: ${dateStr}`);
-  }
-  
-  // Already in YYYY-MM-DD format - validate it
-  const isoFormatMatch = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (isoFormatMatch) {
-    const date = new Date(trimmed);
-    if (!isNaN(date.getTime())) {
-      return trimmed;
-    }
-    throw new Error(`Invalid date: ${dateStr}`);
-  }
-  
-  // Return as-is if we can't parse it (let database handle validation)
-  return trimmed;
-}
-
 const raw = fs.readFileSync(csvPath, 'utf8');
 const records = parse(raw, { columns: true, skip_empty_lines: true, trim: true });
 
@@ -84,7 +48,6 @@ const records = parse(raw, { columns: true, skip_empty_lines: true, trim: true }
     const program = row.program || null;
     const section = row.section || null;
     const year_level = row.year_level ? parseInt(row.year_level, 10) : null;
-    const birthday = normalizeDate(row.birthday); // Accepts YYYY-MM-DD or MM-DD-YYYY
     const student_id = row.student_id || row.studentid || null;
 
     const tempPassword = crypto.randomBytes(8).toString('hex');
@@ -110,7 +73,6 @@ const records = parse(raw, { columns: true, skip_empty_lines: true, trim: true }
         program,
         section,
         year_level,
-        birthday,
         student_id,
         role: 'student',
         approved: true

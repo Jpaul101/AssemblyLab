@@ -24,6 +24,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   const role = String(profile?.role || '').trim().toLowerCase();
   if (role !== 'admin' || profile?.account_status === 'suspended') return; // admin.js redirects
 
+  // Trim guard 2026-09-10: Overview no longer shows charts/funnels — skip analytics fetches when mounts are absent
+  const hasAnalyticsMount = document.getElementById('activityCard') || document.getElementById('topQuizzesCard') || document.getElementById('approvalFunnelCard') || document.getElementById('topStudentsCard');
+  if (!hasAnalyticsMount) {
+    // Still allow online presence shim to degrade gracefully (no card to update)
+    return;
+  }
   if (typeof Chart === 'undefined') {
     setCardState('topQuizzesCard', 'error', 'Chart library failed to load. Check your connection and refresh the page.');
     return;
@@ -52,7 +58,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   function isDark() {
-    return document.body.classList.contains('dark-mode');
+    return document.documentElement.classList.contains('dark-mode');
   }
 
   function formatDateRelative(value) {
@@ -142,6 +148,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   async function refresh(force = false) {
+    // No mounts => no work
+    if (!document.getElementById('activityCard') && !document.getElementById('topQuizzesCard') && !document.getElementById('approvalFunnelCard') && !document.getElementById('topStudentsCard')) return;
     if (refreshing) {
       // A user-triggered refresh (range change / manual refresh) always wins:
       // queue it so the charts re-render with the latest selection once the
@@ -153,7 +161,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     refreshing = true;
     lastRefreshAt = Date.now();
 
-        const requests = [
+        const allRequests = [
       ['top-quizzes', { days: rangeDays, limit: 50 }],
       // Fetch twice the range so the second half is the current period and the
       // first half the equal-length previous period for delta badges.
@@ -161,6 +169,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       ['approval-funnel', { days: rangeDays }],
       ['top-students', { days: rangeDays, limit: 10 }]
     ];
+        const requests = allRequests.filter(([r]) => document.getElementById(cardIdFor(r)));
 
     requests.forEach(([resource]) => {
       setCardState(cardIdFor(resource), 'loading');

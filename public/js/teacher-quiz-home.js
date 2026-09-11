@@ -21,6 +21,19 @@
     quizTabCountDraft: document.getElementById("quizTabCountDraft"),
     quizTabCountOngoing: document.getElementById("quizTabCountOngoing"),
     quizTabCountClosed: document.getElementById("quizTabCountClosed"),
+    quizViewGridBtn: document.getElementById("quizViewGridBtn"),
+    quizViewTableBtn: document.getElementById("quizViewTableBtn"),
+    quizSelectModeBtn: document.getElementById("quizSelectModeBtn"),
+    quizBulkBar: document.getElementById("quizBulkBar"),
+    quizSelectAllBox: document.getElementById("quizSelectAllBox"),
+    quizSelectCount: document.getElementById("quizSelectCount"),
+    quizBulkDeleteBtn: document.getElementById("quizBulkDeleteBtn"),
+    quizBulkCancelBtn: document.getElementById("quizBulkCancelBtn"),
+    quizConfirmModal: document.getElementById("quizConfirmModal"),
+    quizConfirmTitle: document.getElementById("quizConfirmTitle"),
+    quizConfirmBody: document.getElementById("quizConfirmBody"),
+    quizConfirmOkBtn: document.getElementById("quizConfirmOkBtn"),
+    quizConfirmCancelBtn: document.getElementById("quizConfirmCancelBtn"),
     rosterModal: document.getElementById("rosterModal"),
     rosterModalTitle: document.getElementById("rosterModalTitle"),
     rosterModalCloseBtn: document.getElementById("rosterModalCloseBtn"),
@@ -44,10 +57,23 @@
     assignments: [],
     rosterQuizId: "",
     rosterToken: 0,
-    retakeTarget: null
+    retakeTarget: null,
+    quizView: null,
+    quizSelecting: false,
+    quizSelected: new Set(),
+    quizConfirmResolve: null
   };
 
   state.sampleReady = null;
+
+  function injectSkeleton() {
+    const boxes = [elements.draftList, elements.ongoingList, elements.closedList, elements.allQuizList].filter(Boolean);
+    boxes.forEach(box => {
+      if (!box.innerHTML.trim() || box.querySelector('.empty-illustration')) {
+        box.innerHTML = '<div class="skel-row" style="display:flex;align-items:center;gap:11px;padding:11px 0;"><span class="skel skel-ic" style="width:32px;height:32px;flex:0 0 32px;border-radius:8px;display:block;" aria-hidden="true"></span><span class="skel skel-ln" style="height:12px;flex:1;display:block;" aria-hidden="true"></span></div>'.repeat(2);
+      }
+    });
+  }
 
   function escapeHtml(value) {
     var amp = "&" + "amp;";
@@ -141,8 +167,10 @@
       var statusText = item.status || "draft";
       var joinCodes = Array.isArray(item.joinCodes) ? item.joinCodes : [];
       var joinCodeText = joinCodes.length ? ("Join code: " + joinCodes[0]) : "No join code yet";
+      var checked = state.quizSelected.has(String(item.id)) ? " checked" : "";
       return ""
         + "<article class='quiz-card t-quiz-card' data-id='" + escapeHtml(item.id) + "' style='--d:" + Math.min(i * 50, 320) + "ms'>"
+        + "<span class='c-check select-box'><input type='checkbox' data-select-quiz='" + escapeHtml(item.id) + "' aria-label='Select " + escapeHtml(item.title || "Untitled Quiz") + "'" + checked + "></span>"
         + "<div class='quiz-cover " + coverClass(item.id) + "' aria-hidden='true'><i class='fa-solid fa-clipboard-list'></i><span class='cover-qs'>" + qsLabel(item.questionCount) + "</span></div>"
         + "<div class='quiz-body'>"
         + "<h3>" + escapeHtml(item.title || "Untitled Quiz") + "</h3>"
@@ -158,16 +186,10 @@
         + "</article>";
     }).join("");
 
+    bindQuizCardButtons(container);
     container.querySelectorAll(".quiz-roster-btn").forEach(function (button) {
       button.addEventListener("click", function () {
         openRosterModal(button.getAttribute("data-id") || "", button.getAttribute("data-title") || "Quiz");
-      });
-    });
-
-    container.querySelectorAll(".quiz-edit-btn").forEach(function (button) {
-      button.addEventListener("click", function () {
-        var quizId = button.getAttribute("data-id") || "";
-        window.location.href = "teacherQuiz-create.html?quizId=" + encodeURIComponent(quizId);
       });
     });
 
@@ -180,6 +202,173 @@
         }).catch(function () {
           setActionFeedback("Unable to copy code automatically. Code: " + code, "error");
         });
+      });
+    });
+  }
+
+  // ── Grid / Table views + Select mode (mirrors Lesson Library) ──
+  function currentQuizView() {
+    if (state.quizView) return state.quizView;
+    try {
+      state.quizView = localStorage.getItem("al_quiz_view") === "table" ? "table" : "grid";
+    } catch (e) { state.quizView = "grid"; }
+    return state.quizView;
+  }
+  function setQuizView(view) {
+    state.quizView = view === "table" ? "table" : "grid";
+    try { localStorage.setItem("al_quiz_view", state.quizView); } catch (e) {}
+    syncQuizViewChrome();
+    renderHome();
+  }
+  function syncQuizViewChrome() {
+    var view = currentQuizView();
+    [["quizViewGridBtn", "grid"], ["quizViewTableBtn", "table"]].forEach(function (pair) {
+      var btn = elements[pair[0]];
+      if (!btn) return;
+      var on = view === pair[1];
+      btn.classList.toggle("is-active", on);
+      btn.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+  }
+  function quizTableHeadHTML() {
+    return "<div class='quiz-table-head' role='row' aria-hidden='true'><span class='c-check'></span><span>Quiz Title</span><span>Questions</span><span>Due</span><span></span></div>";
+  }
+  function renderTable(container, items, emptyText) {
+    if (!container) return;
+    if (!items.length) {
+      container.innerHTML = ""
+        + "<div class='empty-illustration'>"
+        + "<i class='fa-regular fa-folder-open' aria-hidden='true'></i>"
+        + "<p class='status-note'>" + escapeHtml(emptyText) + "</p>"
+        + "</div>";
+      return;
+    }
+    container.innerHTML = "<div class='quiz-table' role='table'>" + quizTableHeadHTML() + items.map(function (item) {
+      var dueText = item.dueAt ? formatDate(item.dueAt) : "No due date";
+      var checked = state.quizSelected.has(String(item.id)) ? " checked" : "";
+      return "<div class='quiz-table-row' role='row' data-id='" + escapeHtml(item.id) + "'>"
+        + "<span class='c-check select-box' role='cell'><input type='checkbox' data-select-quiz='" + escapeHtml(item.id) + "' aria-label='Select " + escapeHtml(item.title || "Untitled Quiz") + "'" + checked + "></span>"
+        + "<span class='c-title' role='cell'><span>" + escapeHtml(item.title || "Untitled Quiz") + "</span></span>"
+        + "<span class='c-meta' role='cell'>" + Number(item.questionCount || 0) + " questions</span>"
+        + "<span class='c-meta' role='cell'>" + escapeHtml(dueText) + "</span>"
+        + "<span class='c-actions' role='cell'><button type='button' class='ghost-btn quiz-edit-btn' data-id='" + escapeHtml(item.id) + "'>Edit</button></span>"
+        + "</div>";
+    }).join("") + "</div>";
+    bindQuizCardButtons(container);
+  }
+  function visibleQuizBoxes() {
+    var active = document.querySelector('.quiz-tab-panel.is-active') || document;
+    return Array.prototype.slice.call(active.querySelectorAll('input[data-select-quiz]'));
+  }
+  function updateQuizBulkUI() {
+    var n = state.quizSelected.size;
+    if (elements.quizSelectCount) elements.quizSelectCount.textContent = n + " selected";
+    if (elements.quizBulkDeleteBtn) {
+      elements.quizBulkDeleteBtn.disabled = n === 0;
+      elements.quizBulkDeleteBtn.style.opacity = n === 0 ? "0.55" : "";
+    }
+    if (elements.quizSelectAllBox) {
+      var boxes = visibleQuizBoxes();
+      var checked = boxes.filter(function (b) { return b.checked; }).length;
+      elements.quizSelectAllBox.checked = boxes.length > 0 && checked === boxes.length;
+      elements.quizSelectAllBox.indeterminate = checked > 0 && checked < boxes.length;
+    }
+  }
+  function setQuizSelectMode(on) {
+    state.quizSelecting = !!on;
+    ["allQuizList", "draftList", "ongoingList", "closedList"].forEach(function (id) {
+      var box = elements[id];
+      if (box) box.classList.toggle("is-selecting", state.quizSelecting);
+    });
+    if (elements.quizBulkBar) elements.quizBulkBar.classList.toggle("hidden", !state.quizSelecting);
+    if (elements.quizSelectModeBtn) elements.quizSelectModeBtn.setAttribute("aria-pressed", state.quizSelecting ? "true" : "false");
+    if (!state.quizSelecting) {
+      state.quizSelected.clear();
+      document.querySelectorAll('input[data-select-quiz]').forEach(function (b) { b.checked = false; });
+      if (elements.quizSelectAllBox) { elements.quizSelectAllBox.checked = false; elements.quizSelectAllBox.indeterminate = false; }
+    }
+    updateQuizBulkUI();
+  }
+  function quizConfirmDialog(opts) {
+    return new Promise(function (resolve) {
+      if (!elements.quizConfirmModal) { resolve(window.confirm(opts.body || opts.title || "Are you sure?")); return; }
+      if (elements.quizConfirmTitle) elements.quizConfirmTitle.textContent = opts.title || "Are you sure?";
+      if (elements.quizConfirmBody) elements.quizConfirmBody.textContent = opts.body || "";
+      if (elements.quizConfirmOkBtn) elements.quizConfirmOkBtn.textContent = opts.confirmText || "Confirm";
+      state.quizConfirmResolve = resolve;
+      elements.quizConfirmModal.classList.remove("hidden");
+      if (elements.quizConfirmCancelBtn) elements.quizConfirmCancelBtn.focus();
+    });
+  }
+  function closeQuizConfirm(result) {
+    if (elements.quizConfirmModal) elements.quizConfirmModal.classList.add("hidden");
+    if (state.quizConfirmResolve) { state.quizConfirmResolve(result); state.quizConfirmResolve = null; }
+  }
+  async function quizBulkDelete() {
+    if (!state.quizSelected.size) return;
+    var ids = Array.prototype.slice.call(state.quizSelected);
+    var go = await quizConfirmDialog({
+      title: "Permanently delete " + ids.length + " selected quiz" + (ids.length === 1 ? "" : "zes") + "?",
+      body: "This cannot be undone. Quizzes with student records may fail to delete.",
+      confirmText: "Delete"
+    });
+    if (!go) return;
+    setActionFeedback("Deleting...", "ok");
+    var gone = 0, kept = [];
+    for (var i = 0; i < ids.length; i++) {
+      try {
+        var res = await window.supabase.from("quizzes").delete().eq("id", ids[i]);
+        if (res.error) throw res.error;
+        gone++;
+      } catch (e) { kept.push(ids[i]); }
+    }
+    setActionFeedback(
+      kept.length ? ("Deleted " + gone + ", kept " + kept.length + " (likely has student records).") : ("Deleted " + gone + " quiz" + (gone === 1 ? "" : "zes") + "."),
+      kept.length ? "error" : "success"
+    );
+    setQuizSelectMode(false);
+    await loadQuizzes();
+    renderHome();
+  }
+  function bindQuizSelectChrome() {
+    if (window.__quizSelectChromeBound) return;
+    window.__quizSelectChromeBound = true;
+    if (elements.quizViewGridBtn) elements.quizViewGridBtn.addEventListener("click", function () { setQuizView("grid"); });
+    if (elements.quizViewTableBtn) elements.quizViewTableBtn.addEventListener("click", function () { setQuizView("table"); });
+    if (elements.quizSelectModeBtn) elements.quizSelectModeBtn.addEventListener("click", function () { setQuizSelectMode(!state.quizSelecting); });
+    if (elements.quizBulkCancelBtn) elements.quizBulkCancelBtn.addEventListener("click", function () { setQuizSelectMode(false); });
+    if (elements.quizSelectAllBox) elements.quizSelectAllBox.addEventListener("change", function () {
+      visibleQuizBoxes().forEach(function (b) {
+        b.checked = elements.quizSelectAllBox.checked;
+        if (b.checked) state.quizSelected.add(String(b.getAttribute("data-select-quiz") || ""));
+        else state.quizSelected.delete(String(b.getAttribute("data-select-quiz") || ""));
+      });
+      updateQuizBulkUI();
+    });
+    if (elements.quizBulkDeleteBtn) elements.quizBulkDeleteBtn.addEventListener("click", quizBulkDelete);
+    if (elements.quizConfirmCancelBtn) elements.quizConfirmCancelBtn.addEventListener("click", function () { closeQuizConfirm(false); });
+    if (elements.quizConfirmModal) elements.quizConfirmModal.addEventListener("click", function (e) {
+      if (e.target === elements.quizConfirmModal) closeQuizConfirm(false);
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && elements.quizConfirmModal && !elements.quizConfirmModal.classList.contains("hidden")) closeQuizConfirm(false);
+    });
+    if (elements.quizConfirmOkBtn) elements.quizConfirmOkBtn.addEventListener("click", function () { closeQuizConfirm(true); });
+  }
+  function bindQuizCardButtons(container) {
+    if (!container) return;
+    container.querySelectorAll(".quiz-edit-btn").forEach(function (button) {
+      button.addEventListener("click", function () {
+        var quizId = button.getAttribute("data-id") || "";
+        window.location.href = "teacherQuiz-create.html?quizId=" + encodeURIComponent(quizId);
+      });
+    });
+    container.querySelectorAll('input[data-select-quiz]').forEach(function (box) {
+      box.addEventListener("change", function () {
+        var id = String(box.getAttribute("data-select-quiz") || "");
+        if (box.checked) state.quizSelected.add(id);
+        else state.quizSelected.delete(id);
+        updateQuizBulkUI();
       });
     });
   }
@@ -518,6 +707,12 @@
     });
   }
 
+  function renderQuizList(container, items, emptyText) {
+    if (currentQuizView() === "table") renderTable(container, items, emptyText);
+    else renderCards(container, items, emptyText);
+    if (container) container.classList.toggle("is-selecting", state.quizSelecting);
+  }
+
   function renderHome() {
     var groups = mergeAssignmentData();
 
@@ -530,10 +725,12 @@
     if (elements.quizTabCountOngoing) elements.quizTabCountOngoing.textContent = String(groups.ongoing.length);
     if (elements.quizTabCountClosed) elements.quizTabCountClosed.textContent = String(groups.closed.length);
 
-    renderCards(elements.draftList, groups.draft, "No draft quizzes yet.");
-    renderCards(elements.ongoingList, groups.ongoing, "No ongoing published quizzes.");
-    renderCards(elements.closedList, groups.closed, "No deadline-completed quizzes yet.");
-    renderCards(elements.allQuizList, groups.all, "No quizzes created yet.");
+    syncQuizViewChrome();
+    renderQuizList(elements.draftList, groups.draft, "No draft quizzes yet.");
+    renderQuizList(elements.ongoingList, groups.ongoing, "No ongoing published quizzes.");
+    renderQuizList(elements.closedList, groups.closed, "No deadline-completed quizzes yet.");
+    renderQuizList(elements.allQuizList, groups.all, "No quizzes created yet.");
+    updateQuizBulkUI();
   }
 
   function attachEvents() {
@@ -627,9 +824,13 @@ if (role !== "teacher" && role !== "professor") {
     }
 
     attachEvents();
+    bindQuizSelectChrome();
     showPublishRedirectNotice();
-    await loadQuizzes();
-    await loadAssignments();
+    // Skeleton-first: never paint cached cards (stale data flashed as real
+    // content on refresh). Skeletons show until the fresh fetch renders.
+    injectSkeleton();
+    // parallel fetch (was serial)
+    await Promise.all([loadQuizzes(), loadAssignments()]);
     renderHome();
   }
 

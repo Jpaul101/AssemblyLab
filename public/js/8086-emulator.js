@@ -3609,7 +3609,7 @@ function applySavedTheme(){
   const btn=document.getElementById('theme-toggle');
   const icon=document.getElementById('theme-icon');
   const dark=theme==='dark';
-  document.body.classList.toggle('dark-mode',dark);
+  document.documentElement.classList.toggle('dark-mode',dark);
   localStorage.setItem('dashboardTheme',dark?'dark':'light');
   localStorage.setItem('emulator_theme',dark?'dark':'light');
   if(icon)icon.textContent=dark?'☀':'🌙';
@@ -3638,7 +3638,7 @@ function toggleDarkMode(){
       setTimeout(()=>document.body.classList.remove('is-theming'),400);
     }
   }catch(e){/* ignore */}
-  const next=document.body.classList.contains('dark-mode')?'light':'dark';
+  const next=document.documentElement.classList.contains('dark-mode')?'light':'dark';
   localStorage.setItem('dashboardTheme',next);
   localStorage.setItem('emulator_theme',next);
   applySavedTheme();

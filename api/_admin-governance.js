@@ -1,7 +1,7 @@
 const { validateStudentInput } = require('./_import-validation');
 
 const EDITABLE_STUDENT_FIELDS = new Set([
-    'firstname', 'lastname', 'program', 'section', 'year_level', 'birthday', 'student_id'
+    'firstname', 'lastname', 'program', 'section', 'year_level', 'student_id'
 ]);
 
 function cleanText(value, max = 120) {

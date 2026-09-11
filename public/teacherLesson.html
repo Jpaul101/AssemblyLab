@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <script>try{if(localStorage.getItem('dashboardTheme')==='dark')document.documentElement.classList.add('dark-mode')}catch(e){}</script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Lesson Management | AssemblyLab</title>
@@ -627,6 +628,36 @@
     .lesson-home-item.is-selected, .ltable-row.is-selected { outline: 2px solid #2563eb; outline-offset: 1px; border-color: #3b82f6; }
 
     /* ---------- 5. Tabbed manager ---------- */
+    html.dark-mode .lesson-toolbar { background: #232629; border-color: #36393e; }
+    html.dark-mode .toolbar-search { background: #1a1c1f; border-color: #36393e; }
+    html.dark-mode .toolbar-search input { color: #e5e6e8; }
+    html.dark-mode .toolbar-search i { color: #9aa1a8; }
+    html.dark-mode .toolbar-select { background: #1a1c1f; border-color: #36393e; }
+    html.dark-mode .toolbar-select select { color: #e5e6e8; }
+    html.dark-mode .toolbar-select i { color: #9aa1a8; }
+    html.dark-mode .view-toggle { background: #1a1c1f; border-color: #36393e; }
+    html.dark-mode .view-toggle button { color: #9aa1a8; }
+    html.dark-mode .view-toggle button.is-active { background: #e5e6e8; color: #1a1c1f; box-shadow: none; }
+    html.dark-mode #selectModeBtn { background: #232629; border-color: #36393e; color: #e5e6e8; }
+    html.dark-mode #selectModeBtn:hover { border-color: #3b82f6; color: #93c5fd; }
+    html.dark-mode #selectModeBtn[aria-pressed="true"] { background: #e5e6e8; border-color: #e5e6e8; color: #1a1c1f; }
+    html.dark-mode .bulk-bar { background: #232629; border-color: #36393e; color: #e5e6e8; }
+    html.dark-mode .drawer-btn { background: #1a1c1f; border-color: #36393e; color: #e5e6e8; }
+    html.dark-mode .drawer-btn:hover { border-color: #3b82f6; color: #93c5fd; }
+    html.dark-mode .drawer-btn.primary { background: #2563eb; border-color: #2563eb; color: #fff; }
+    html.dark-mode .drawer-btn.danger { color: #f87171; }
+    html.dark-mode .drawer-btn.danger:hover { border-color: #7f1d1d; background: rgba(239,68,68,0.12); color: #f87171; }
+    html.dark-mode .tab-btn { background: #1a1c1f; border-color: #36393e; color: #9aa1a8; }
+    html.dark-mode .tab-btn:hover { border-color: #3b82f6; color: #93c5fd; }
+    html.dark-mode .ltable-head { color: #9aa1a8; border-color: #36393e; }
+    html.dark-mode .ltable-row { background: #232629; border-color: #36393e; }
+    html.dark-mode .ltable-row:hover { background: #2a2d33; }
+    html.dark-mode .lesson-home-item { background: #232629; border-color: #36393e; box-shadow: none; }
+    html.dark-mode .lesson-home-item:hover { border-color: #3b82f6; }
+    html.dark-mode .lesson-home-item .select-box { background: #232629; }
+    html.dark-mode .empty-illustration { border-color: #36393e; color: #9aa1a8; }
+    html.dark-mode .empty-drafts { border-color: #36393e; background: transparent; }
+    html.dark-mode .status-note { color: #9aa1a8; }
     .tabbed-manager-card { overflow: visible; }
     .tab-bar {
       display: flex;

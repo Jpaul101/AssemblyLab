@@ -37,7 +37,6 @@ function writeDashboardProfileCache(userData) {
     program: userData.program || "",
     section: userData.section || "",
     year_level: userData.year_level ?? "",
-    birthday: userData.birthday || "",
     profilePhotoDataUrl: userData.profilePhotoDataUrl || "",
     profilePhotoUrl: userData.profilePhotoUrl || "",
     profilePhotoPath: userData.profilePhotoPath || ""
@@ -84,8 +83,14 @@ function renderAvatar(target, userData) {
   if (!target) return;
   const photo = userData.profilePhotoPreviewUrl || userData.profilePhotoUrl || userData.profilePhotoDataUrl || "";
   target.style.backgroundImage = photo ? "url('" + photo + "')" : "none";
-  target.textContent = photo ? "" : getAvatarFallback(userData);
-  target.dataset.hasPhoto = photo ? "true" : "false";
+  if (photo) {
+    target.innerHTML = "";
+    target.dataset.hasPhoto = "true";
+  } else {
+    target.innerHTML = '<i class="fa-solid fa-user" aria-hidden="true"></i>';
+    target.dataset.hasPhoto = "false";
+  }
+  target.setAttribute("aria-hidden", "true");
 }
 
 function syncProfileUI(userData) {
@@ -124,10 +129,6 @@ function syncProfileUI(userData) {
     "profileYearLevel",
     userData.year_level === "" || userData.year_level === null || userData.year_level === undefined
       ? "" : String(userData.year_level)
-  );
-  setAcademicValue(
-    "profileBirthday",
-    userData.birthday ? String(userData.birthday).slice(0, 10) : ""
   );
 
   // Teaching section: students may request the teacher role, pending users

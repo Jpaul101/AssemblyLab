@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <script>try{var s=localStorage.getItem('dashboardTheme');if(s==='dark'||((s===null||s==='system')&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark-mode')}catch(e){}</script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Assembly Lab - All Quizzes</title>
@@ -65,7 +66,7 @@
             <p class="lib-count" id="allQuizCount" aria-live="polite">Loading quizzes…</p>
 
             <div id="allQuizGrid" class="quiz-grid">
-                <p class="loading-note">Loading quizzes…</p>
+                <div aria-hidden="true"><div class="skel-row"><span class="skel skel-ic"></span><span class="skel skel-ln"></span></div><div class="skel-row"><span class="skel skel-ic"></span><span class="skel skel-ln"></span></div><div class="skel-row"><span class="skel skel-ic"></span><span class="skel skel-ln"></span></div></div>
             </div>
 
             <div id="allQuizEmpty" class="empty-state hidden">
@@ -92,7 +93,7 @@
                 var saved = null;
                 try { saved = localStorage.getItem('dashboardTheme'); } catch (e) { saved = null; }
                 var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-                document.body.classList.toggle('dark-mode', saved === 'dark' || ((saved === null || saved === 'system') && prefersDark));
+                document.documentElement.classList.toggle('dark-mode', saved === 'dark' || ((saved === null || saved === 'system') && prefersDark));
             } catch (e) { /* ignore */ }
         })();
 

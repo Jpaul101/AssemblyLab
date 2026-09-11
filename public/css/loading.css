@@ -46,3 +46,6 @@
   font-size: 15px;
 }
 @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+/* Reserve the scrollbar gutter so showing/hiding the page scrollbar never shifts layout (e.g. entering fixed-height pages). */
+:root{scrollbar-gutter:stable}

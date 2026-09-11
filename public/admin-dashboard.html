@@ -2,6 +2,7 @@
 <html lang="en">
 
 <head>
+    <script>try{if(localStorage.getItem('dashboardTheme')==='dark')document.documentElement.classList.add('dark-mode')}catch(e){}</script>
   <meta charset="utf-8" />
   <title>Admin Dashboard | AssemblyLab</title>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -68,7 +69,6 @@
           <label>Program<input id="studentEditProgram" required maxlength="120"></label>
           <label>Section<input id="studentEditSection" required maxlength="120"></label>
           <label>Year level<input id="studentEditYear" required type="number" min="1" max="6"></label>
-          <label>Birthday<input id="studentEditBirthday" required type="date"></label>
           <div class="modal-actions governance-form-actions">
             <button id="studentEditCancelBtn" class="btn btn-ghost" type="button">Cancel</button>
             <button id="studentEditSaveBtn" class="btn btn-approve" type="submit">Save changes</button>
@@ -172,14 +172,14 @@
         <!-- Welcome header (@efferd/dashboard-1) -->
         <section class="welcome-head reveal">
           <h1>Welcome back, <span id="welcomeName">Admin</span>!</h1>
-          <p>Review and approve teacher onboarding requests, manage student imports, and monitor platform analytics.</p>
+          <p>Review and approve teacher onboarding requests, manage student imports, and audit access.</p>
         </section>
 
       <!-- ============ OVERVIEW TAB ============ -->
       <section id="mainTabOverview" class="main-tab-section reveal delay-1" role="tabpanel" aria-label="Overview">
 
-        <!-- KPI Stats Grid (@efferd/dashboard-1 stats) -->
-        <div class="kpi-grid">
+        <!-- KPI Stats Grid — governance only (3 KPIs) -->
+        <div class="kpi-grid kpi-grid--three">
           <article class="kpi-card highlight-card stat-clickable" data-jump-tab="pending" role="button" tabindex="0"
             aria-label="View pending requests">
             <div class="kpi-top">
@@ -217,52 +217,9 @@
             </p>
             <p class="kpi-hint"><i class="fas fa-user-graduate"></i> Enrolled learner accounts</p>
           </article>
-
-          <article class="kpi-card">
-            <div class="kpi-top">
-              <p class="kpi-label">Online Users</p>
-              <span class="pill pill--live"><span class="live-dot" aria-hidden="true"></span> Live</span>
-            </div>
-            <p class="kpi-value" id="onlineCount">
-              <span class="skeleton skeleton-sm"></span>
-              <span class="skeleton-value">0</span>
-            </p>
-            <p class="kpi-hint" id="onlineHint"><i class="fas fa-plug"></i> Connecting…</p>
-          </article>
         </div>
 
-        <!-- Analytics cards -->
-        <div class="analytics-grid">
-
-          <!-- Quiz Activity (wide — conversation-volume analog) -->
-          <article class="panel-card chart-card chart-card--wide" id="activityCard">
-            <div class="panel-head">
-              <h3><i class="fas fa-chart-line" aria-hidden="true"></i> Quiz Activity</h3>
-              <div class="panel-head-actions">
-                <div class="range-switch" role="group" aria-label="Analytics time range">
-                  <button class="range-btn" data-range="7" type="button">7 days</button>
-                  <button class="range-btn active" data-range="30" type="button">30 days</button>
-                  <button class="range-btn" data-range="90" type="button">90 days</button>
-                </div>
-                <button id="analyticsRefreshBtn" class="icon-btn" type="button" title="Refresh analytics"
-                  aria-label="Refresh analytics">
-                  <i class="fas fa-rotate" aria-hidden="true"></i>
-                </button>
-                <span class="delta-badge hidden" id="activityDeltaBadge"></span>
-                <span class="tag" id="activityTotalTag">Attempts</span>
-              </div>
-            </div>
-            <p class="chart-sub">Daily quiz attempts and unique students, compared against the previous period.</p>
-            <div class="chart-wrap hidden">
-              <canvas id="activityChart" role="img" aria-label="Quiz attempts per day"></canvas>
-            </div>
-            <div class="chart-state" data-state="loading"><span class="chart-spinner" aria-hidden="true"></span>Loading
-              analytics…</div>
-          </article>
-
-          </div>
-
-          <!-- Recent Requests (invoices analog) -->
+          <!-- Recent Requests (invoices analog) — sole secondary panel on overview -->
           <article class="panel-card chart-card" id="recentRequestsCard">
             <div class="panel-head">
               <h3><i class="fas fa-ticket-simple" aria-hidden="true"></i> Recent Requests</h3>
@@ -284,61 +241,30 @@
             </div>
           </article>
 
-          <!-- More analytics (collapsed by default) -->
-          <div class="more-analytics">
+          <!-- Snapshot — single chart, collapsed by default (restores density without 3-chart wall) -->
+          <div class="more-analytics more-analytics--snapshot">
             <button id="moreAnalyticsToggle" class="more-analytics-toggle" type="button" aria-expanded="false"
-              aria-controls="moreAnalyticsPanel">
-              <span><i class="fas fa-chart-pie" aria-hidden="true"></i> More analytics</span>
+              aria-controls="moreAnalyticsPanelSnapshot">
+              <span><i class="fas fa-chart-pie" aria-hidden="true"></i> Snapshot</span>
               <i class="fas fa-chevron-down more-analytics-chevron" aria-hidden="true"></i>
             </button>
-            <div id="moreAnalyticsPanel" class="analytics-grid more-analytics-panel hidden">
-
-            <!-- Approval Conversion Funnel (replaces Score Distribution) -->
-            <article class="panel-card chart-card" id="approvalFunnelCard">
-              <div class="panel-head">
-                <h3><i class="fas fa-chart-funnel" aria-hidden="true"></i> Approval Funnel</h3>
-                <span class="tag" id="approvalConversionTag">0%</span>
-              </div>
-              <p class="chart-sub">Teacher onboarding conversion through the selected period — from signups to final decision.</p>
-              <div class="funnel-wrap hidden">
-                <div class="funnel-steps" id="funnelSteps"></div>
-              </div>
-              <div class="chart-state" data-state="loading"><span class="chart-spinner" aria-hidden="true"></span>Loading
-                analytics…</div>
-            </article>
-
-          <!-- Top Students -->
-          <article class="panel-card chart-card" id="topStudentsCard">
-            <div class="panel-head">
-              <h3><i class="fas fa-medal" aria-hidden="true"></i> Top Students</h3>
-              <span class="tag">Most attempts</span>
+            <div id="moreAnalyticsPanelSnapshot" class="analytics-grid more-analytics-panel hidden">
+              <article class="panel-card chart-card" id="topQuizzesCard">
+                <div class="panel-head">
+                  <h3><i class="fas fa-trophy" aria-hidden="true"></i> Top Performing Quizzes</h3>
+                  <div class="metric-toggle" role="group" aria-label="Ranking metric">
+                    <button class="metric-btn active" data-metric="avg" type="button">Avg score</button>
+                    <button class="metric-btn" data-metric="attempts" type="button">Attempts</button>
+                  </div>
+                </div>
+                <p class="chart-sub">Top 5 quizzes ranked by average score (min 5 attempts). Switch to Attempts for popularity.</p>
+                <div class="chart-wrap chart-wrap--tall hidden">
+                  <canvas id="topQuizzesChart" role="img" aria-label="Top performing quizzes"></canvas>
+                </div>
+                <div class="chart-state" data-state="loading"><span class="chart-spinner" aria-hidden="true"></span>Loading analytics…</div>
+              </article>
             </div>
-            <p class="chart-sub">Leaderboard by completed attempts and average score.</p>
-            <div class="chart-state" data-state="loading"><span class="chart-spinner" aria-hidden="true"></span>Loading
-              analytics…</div>
-            <ol class="leaderboard-list hidden" id="topStudentsList"></ol>
-          </article>
-
-          <!-- Top Performing Quizzes -->
-          <article class="panel-card chart-card" id="topQuizzesCard">
-            <div class="panel-head">
-              <h3><i class="fas fa-trophy" aria-hidden="true"></i> Top Performing Quizzes</h3>
-              <div class="metric-toggle" role="group" aria-label="Ranking metric">
-                <button class="metric-btn active" data-metric="avg" type="button">Avg score</button>
-                <button class="metric-btn" data-metric="attempts" type="button">Attempts</button>
-              </div>
-            </div>
-            <p class="chart-sub">Quiz title and author, ranked by average score (quizzes with fewer than 5 attempts are
-              excluded). Switch to Attempts to rank by popularity.</p>
-            <div class="chart-wrap chart-wrap--tall hidden">
-              <canvas id="topQuizzesChart" role="img" aria-label="Top performing quizzes"></canvas>
-            </div>
-            <div class="chart-state" data-state="loading"><span class="chart-spinner" aria-hidden="true"></span>Loading
-              analytics…</div>
-          </article>
-
           </div>
-        </div>
       </section>
 
       <!-- ============ TEACHERS TAB ============ -->
@@ -424,11 +350,11 @@
 
             <p class="import-help">Upload an Excel (.xlsx) or CSV file containing student details. Credential emails
               are sent when the email option below is enabled.</p>
-            <p class="import-help" style="margin-top:8px;border:1px solid #fcd34d;background:#fffbeb;border-radius:8px;padding:8px 10px;font-size:12px;line-height:1.55;color:#92400e;" role="note"><strong>Data privacy:</strong> import only the official class roster under your school's Data Sharing Agreement. The file contains personal data (email, names, birthday, student ID) — do not share it outside the admin team. Temporary passwords are single-use; students must change them on first login. See <a href="privacy.html" style="font-weight:700;">Privacy Notice</a>.</p>
+            <p class="import-help" style="margin-top:8px;border:1px solid #fcd34d;background:#fffbeb;border-radius:8px;padding:8px 10px;font-size:12px;line-height:1.55;color:#92400e;" role="note"><strong>Data privacy:</strong> import only the official class roster under your school's Data Sharing Agreement. The file contains personal data (email, names, school student ID) — do not share it outside the admin team. Temporary passwords are single-use; students must change them on first login. See <a href="privacy.html" style="font-weight:700;">Privacy Notice</a>.</p>
 
             <div class="import-format-box">
               <small>Required columns:</small>
-              <code>email, firstname, lastname, program, section, year_level, birthday, student_id</code>
+              <code>email, firstname, lastname, program, section, year_level, student_id</code>
               <button id="downloadTemplateBtn" class="template-link" type="button">
                 <i class="fas fa-file-arrow-down"></i> Download sample CSV template
               </button>
@@ -511,6 +437,21 @@
                 <option value="all">All statuses</option>
                 <option value="active">Active</option>
                 <option value="suspended">Suspended</option>
+              </select>
+              <select id="usersProgramFilter" class="queue-sort" aria-label="Filter users by program">
+                <option value="all">All programs</option>
+              </select>
+              <select id="usersSectionFilter" class="queue-sort" aria-label="Filter users by section">
+                <option value="all">All sections</option>
+              </select>
+              <select id="usersYearFilter" class="queue-sort" aria-label="Filter users by year level">
+                <option value="all">All years</option>
+                <option value="1">Year 1</option>
+                <option value="2">Year 2</option>
+                <option value="3">Year 3</option>
+                <option value="4">Year 4</option>
+                <option value="5">Year 5</option>
+                <option value="6">Year 6</option>
               </select>
             </div>
 

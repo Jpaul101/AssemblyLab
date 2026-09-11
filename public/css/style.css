@@ -72,3 +72,6 @@
 	}
 }
 
+
+/* Reserve the scrollbar gutter so showing/hiding the page scrollbar never shifts layout (e.g. entering fixed-height pages). */
+:root{scrollbar-gutter:stable}

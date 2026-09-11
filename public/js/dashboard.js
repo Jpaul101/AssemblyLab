@@ -8,7 +8,7 @@ const SHARED_SIDEBAR_COLLAPSED_KEY = "sharedSidebarCollapsed";
 
 function applySavedThemeImmediately() {
   const savedTheme = localStorage.getItem("dashboardTheme") || "light";
-  document.body.classList.toggle("dark-mode", savedTheme === "dark");
+  document.documentElement.classList.toggle("dark-mode", savedTheme === "dark");
 }
 
 applySavedThemeImmediately();
@@ -18,7 +18,7 @@ applySavedThemeImmediately();
 // js/shared-profile.js, which shared-sidebar.js injects on every page.
 // Never redeclare them here.
 
-function setDashboardSidebarState(collapsed) {
+function setDashboardSidebarState(collapsed, animate) {
   const app =
     document.querySelector(".student-app.dashboard-dynamic") ||
     document.querySelector(".student-app.emulator-app") ||
@@ -35,8 +35,24 @@ function setDashboardSidebarState(collapsed) {
     return;
   }
 
-  app.classList.toggle("sidebar-collapsed", collapsed);
-  app.classList.toggle("sidebar-expanded", !collapsed);
+  // Initial restores must never animate: the grid-column transition is for
+  // user-initiated toggles only. Without suppression, every page load whose
+  // markup default differs from the stored preference plays a width slide.
+  if (animate === false) {
+    try {
+      app.style.setProperty("transition", "none", "important");
+      app.classList.toggle("sidebar-collapsed", collapsed);
+      app.classList.toggle("sidebar-expanded", !collapsed);
+      void app.offsetWidth;
+      app.style.removeProperty("transition");
+    } catch (e) {
+      app.classList.toggle("sidebar-collapsed", collapsed);
+      app.classList.toggle("sidebar-expanded", !collapsed);
+    }
+  } else {
+    app.classList.toggle("sidebar-collapsed", collapsed);
+    app.classList.toggle("sidebar-expanded", !collapsed);
+  }
 
   toggleButton.setAttribute("aria-pressed", collapsed ? "false" : "true");
   toggleButton.setAttribute("aria-label", collapsed ? "Expand sidebar" : "Collapse sidebar");
@@ -79,7 +95,7 @@ function initDashboardSidebar() {
   }
 
   if (window.matchMedia("(max-width: 980px)").matches) {
-    setDashboardSidebarState(false);
+    setDashboardSidebarState(false, false);
     return;
   }
 
@@ -88,7 +104,7 @@ function initDashboardSidebar() {
     localStorage.getItem("studentDashboardSidebarCollapsed") ||
     localStorage.getItem("emulatorSidebarCollapsed");
   const shouldCollapse = saved === "true";
-  setDashboardSidebarState(shouldCollapse);
+  setDashboardSidebarState(shouldCollapse, false);
 }
 
 function initEmulatorSidebar() {
@@ -383,13 +399,16 @@ function toggleThemeOptions(event) {
 
 function setTheme(theme) {
   if (theme === "dark") {
-    document.body.classList.add("dark-mode");
+    document.documentElement.classList.add("dark-mode");
   } else {
-    document.body.classList.remove("dark-mode");
+    document.documentElement.classList.remove("dark-mode");
   }
   localStorage.setItem("dashboardTheme", theme === "dark" ? "dark" : "light");
   updateThemeMenuState();
   refreshOverlayColors();
+  if (typeof window.syncSidebarTheme === 'function') {
+    try { window.syncSidebarTheme(theme === 'dark'); } catch (e) {}
+  }
 }
 
 /* Briefly enable the CSS cross-fade (body.is-theming, see dashboard.css) so
@@ -430,11 +449,22 @@ function refreshOverlayColors() {
 }
 
 function updateThemeMenuState() {
-  const isDark = document.body.classList.contains("dark-mode");
+  const isDark = document.documentElement.classList.contains("dark-mode");
   const lightOption = document.getElementById("themeLightOption");
   const darkOption = document.getElementById("themeDarkOption");
   if (lightOption) lightOption.classList.toggle("is-active", !isDark);
   if (darkOption) darkOption.classList.toggle("is-active", isDark);
+  if (typeof window.syncSidebarTheme === 'function') {
+    try { window.syncSidebarTheme(isDark); } catch (e) {}
+  } else {
+    var icon = document.getElementById('sidebarThemeIcon');
+    var btn = document.getElementById('sidebarThemeToggle');
+    if (icon) icon.className = isDark ? 'fa-regular fa-sun' : 'fa-regular fa-moon';
+    if (btn) {
+      btn.setAttribute('aria-label', isDark ? 'Switch to light mode' : 'Switch to dark mode');
+      btn.setAttribute('title', isDark ? 'Switch to light mode' : 'Switch to dark mode');
+    }
+  }
 }
 
 function setThemeFromMenu(theme) {
@@ -458,7 +488,7 @@ function roleRoute(role) {
 }
 
 function toggleTheme() {
-  const nextTheme = document.body.classList.contains("dark-mode") ? "light" : "dark";
+  const nextTheme = document.documentElement.classList.contains("dark-mode") ? "light" : "dark";
   pulseThemeTransition();
   setTheme(nextTheme);
 }
@@ -474,21 +504,54 @@ function showConfirmModal(title, body, confirmText, onConfirm) {
     if (confirm(body)) onConfirm();
     return;
   }
+  const lastFocusedElement = document.activeElement;
   if (titleEl) titleEl.textContent = title;
   if (bodyEl) bodyEl.textContent = body;
   if (confirmBtn) confirmBtn.textContent = confirmText || 'Confirm';
   modal.classList.remove('hidden');
 
+  const getFocusables = () => Array.from(modal.querySelectorAll('button, [href], input, textarea, select'))
+    .filter(el => !el.closest('.hidden') && el.offsetParent !== null);
+
+  setTimeout(() => {
+    try { cancelBtn.focus(); } catch (e) {}
+  }, 30);
+
   function cleanup() {
     modal.classList.add('hidden');
     confirmBtn.onclick = null;
     cancelBtn.onclick = null;
+    modal.onkeydown = null;
+    if (lastFocusedElement && typeof lastFocusedElement.focus === 'function') {
+      try { lastFocusedElement.focus(); } catch (e) {}
+    }
   }
 
   cancelBtn.onclick = cleanup;
   confirmBtn.onclick = function () {
     cleanup();
     onConfirm();
+  };
+
+  // Focus trap + Escape to close (mirrors admin modal pattern)
+  modal.onkeydown = function (e) {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      cleanup();
+      return;
+    }
+    if (e.key !== 'Tab') return;
+    const focusables = getFocusables();
+    if (!focusables.length) return;
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
   };
 }
 
@@ -564,6 +627,20 @@ function dashboardTimestamp(value) {
   return getSubmittedMs(value) ? formatShortTimestamp(value) : "Recently";
 }
 
+function dashboardShortDate(value) {
+  const ms = getSubmittedMs(value);
+  if (!ms) return "";
+  return new Date(ms).toLocaleDateString([], { month: "short", day: "numeric" });
+}
+
+function dashboardAttemptQuizId(attempt) {
+  return String((attempt && (attempt.quizId || attempt.quiz_id)) || "");
+}
+
+function dashboardAttemptStudentKey(attempt) {
+  return String((attempt && (attempt.studentName || attempt.userEmail || attempt.user_id || attempt.userId)) || "Student");
+}
+
 function dashboardPercent(attempt) {
   const direct = Number(attempt.percent);
   if (Number.isFinite(direct)) return Math.max(0, Math.min(100, Math.round(direct)));
@@ -582,6 +659,43 @@ function dashboardScoreClass(percent) {
   return "value-danger";
 }
 
+/* SR text equivalent for color-coded scores: sighted users get hue + %,
+   SR users hear "72 percent, needs review". Visual text unchanged. */
+function dashboardScoreStatus(percent) {
+  if (percent === null || percent === undefined) return "awaiting grade";
+  if (percent >= 70) return "passing";
+  if (percent >= 40) return "needs review";
+  return "needs support";
+}
+function dashboardScoreLabel(percent) {
+  if (percent === null || percent === undefined) return "Pending, awaiting grade";
+  return Math.max(0, Math.min(100, Math.round(percent))) + " percent, " + dashboardScoreStatus(percent);
+}
+function dashboardScoreValueHtml(percent, extraClass) {
+  var cls = "list-row-value" + (extraClass ? " " + extraClass : "");
+  var visual = percent === null ? "Pending" : percent + "%";
+  return "<b class='" + cls + "'><span aria-hidden='true'>" + visual + "</span><span class='sr-only'>" + dashboardScoreLabel(percent) + "</span></b>";
+}
+
+/* Quiet monochrome Feather-style line glyphs (same language as landing
+   feature cards / register step cards): 21px, stroke-width 2, currentColor,
+   aria-hidden. Ink-colored via CSS, no tile backgrounds. Color variants are
+   intentionally collapsed — green/amber/red live only on .list-row-value. */
+function dashboardFeatherSvg(inner, size) {
+  var s = size || 21;
+  return "<svg width=\"" + s + "\" height=\"" + s + "\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\">" + inner + "</svg>";
+}
+function dashboardActionSvg(name) {
+  var maps = {
+    "fa-list-check": "<polyline points=\"9 11 12 14 22 4\"></polyline><path d=\"M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11\"></path>",
+    "fa-book-open-reader": "<path d=\"M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z\"></path><path d=\"M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z\"></path>",
+    "fa-book-open": "<path d=\"M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z\"></path><path d=\"M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z\"></path>",
+    "fa-arrow-trend-up": "<polyline points=\"23 6 13.5 15.5 8.5 10.5 1 18\"></polyline><polyline points=\"17 6 23 6 23 12\"></polyline>",
+    "fa-microchip": "<rect x=\"4\" y=\"4\" width=\"16\" height=\"16\" rx=\"2\" ry=\"2\"></rect><rect x=\"9\" y=\"9\" width=\"6\" height=\"6\"></rect><line x1=\"9\" y1=\"1\" x2=\"9\" y2=\"4\"></line><line x1=\"15\" y1=\"1\" x2=\"15\" y2=\"4\"></line><line x1=\"9\" y1=\"20\" x2=\"9\" y2=\"23\"></line><line x1=\"15\" y1=\"20\" x2=\"15\" y2=\"23\"></line><line x1=\"20\" y1=\"9\" x2=\"23\" y2=\"9\"></line><line x1=\"20\" y1=\"14\" x2=\"23\" y2=\"14\"></line><line x1=\"1\" y1=\"9\" x2=\"4\" y2=\"9\"></line><line x1=\"1\" y1=\"14\" x2=\"4\" y2=\"14\"></line>"
+  };
+  return dashboardFeatherSvg(maps[name] || maps["fa-list-check"], 21);
+}
+
 function dashboardRows(rows) {
   const seen = new Set();
   return (Array.isArray(rows) ? rows : []).filter(function (row) {
@@ -592,137 +706,593 @@ function dashboardRows(rows) {
   });
 }
 
+/* Harden: power-user loops + load-failure recovery (Operate mode).
+   Additive only — existing render logic, IDs, Supabase wiring,
+   skeleton/aria behavior, and type/color tokens stay untouched. */
+var DASHBOARD_RETRY_STATE = { student: null, professor: null };
+var __dashboardLastError = {};
+var __dashboardErrorBound = false;
+var __dashboardKeysBound = false;
+var __dashboardGAt = 0;
+
+function isDashboardTypingTarget(el) {
+  if (!el || !el.tagName) return false;
+  var tag = String(el.tagName).toUpperCase();
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
+  try {
+    if (el.isContentEditable) return true;
+  } catch (e) {}
+  return false;
+}
+
+function isDashboardModalOpen() {
+  try {
+    var confirm = document.getElementById("confirmModal");
+    if (confirm && !confirm.classList.contains("hidden")) return true;
+    var overlay = document.getElementById("profileOverlay");
+    if (overlay && overlay.classList.contains("show")) return true;
+    var manual = document.querySelector(".manual-review-modal.show");
+    if (manual) return true;
+    var flyout = document.getElementById("themeFlyout");
+    if (flyout && flyout.classList.contains("show")) return true;
+    var menu = document.getElementById("profileMenu");
+    if (menu && menu.classList.contains("show")) return true;
+  } catch (e) {}
+  return false;
+}
+
+function dashboardSetBusy(id, busy) {
+  var el = document.getElementById(id);
+  if (el) el.setAttribute("aria-busy", busy ? "true" : "false");
+}
+
+/* Distill: N-new badges on disclosure summaries. Wired to the same data that
+   renders the lists (recentQuizzes / recentAttempts in renderProfessorDashboard).
+   Visual "N new" is aria-hidden; SR hears "N recent assessments/submissions".
+   Hidden when empty, loading, or in error so summaries never carry stale counts.
+   Additive only — IDs, aria-live/aria-busy, retry/empty, keyboard loop untouched. */
+function clearDisclosureCount(badgeId) {
+  var badge = document.getElementById(badgeId);
+  if (!badge) return;
+  try { badge.setAttribute("hidden", ""); } catch (e) {}
+  badge.innerHTML = "";
+}
+
+function setDisclosureCount(badgeId, count, singular, plural) {
+  var badge = document.getElementById(badgeId);
+  if (!badge) return;
+  var n = Number(count);
+  if (!Number.isFinite(n) || n <= 0) {
+    clearDisclosureCount(badgeId);
+    return;
+  }
+  var visual = String(Math.floor(n)) + " new";
+  var sr = String(Math.floor(n)) + " " + (Math.floor(n) === 1 ? singular : plural);
+  try { badge.removeAttribute("hidden"); } catch (e) {}
+  badge.innerHTML = "<span aria-hidden='true'>" + escDashHtml(visual) + "</span><span class='sr-only'>" + escDashHtml(sr) + "</span>";
+}
+
+function dashboardSkeletonFor(id) {
+  if (id === "studentContinueCard") {
+    return "<div class='skel-row'><span class='skel skel-ic' aria-hidden='true'></span><span class='skel skel-ln' aria-hidden='true'></span></div><span class='sr-only'>Loading…</span>";
+  }
+  if (id === "studentDueList" || id === "studentGradesList" || id === "studentUpNext" || id === "studentLatestWork") {
+    return "<div class='skel-row'><span class='skel skel-ic' aria-hidden='true'></span><span class='skel skel-ln' aria-hidden='true'></span></div><div class='skel-row'><span class='skel skel-ic' aria-hidden='true'></span><span class='skel skel-ln' aria-hidden='true'></span></div><div class='skel-row'><span class='skel skel-ic' aria-hidden='true'></span><span class='skel skel-ln' aria-hidden='true'></span></div>";
+  }
+  if (id === "studentActivityRail") {
+    return "<div class='wg-card skel' aria-hidden='true'><span class='wg-cover'></span><span class='skel skel-ln'></span></div><div class='wg-card skel' aria-hidden='true'><span class='wg-cover'></span><span class='skel skel-ln'></span></div><div class='wg-card skel' aria-hidden='true'><span class='wg-cover'></span><span class='skel skel-ln'></span></div><div class='wg-card skel' aria-hidden='true'><span class='wg-cover'></span><span class='skel skel-ln'></span></div><span class='sr-only'>Loading…</span>";
+  }
+  return "<div class='skel-row'><span class='skel skel-ic' aria-hidden='true'></span><span class='skel skel-ln' aria-hidden='true'></span></div><div class='skel-row'><span class='skel skel-ic' aria-hidden='true'></span><span class='skel skel-ln' aria-hidden='true'></span></div>";
+}
+
+function dashboardErrorHtml(title, message, containerId, details) {
+  return "<div class='dashboard-error' role='alert'>"
+    + "<p class='dashboard-error-title'>" + dashboardFeatherSvg("<circle cx='12' cy='12' r='10'></circle><line x1='12' y1='8' x2='12' y2='12'></line><line x1='12' y1='16' x2='12.01' y2='16'></line>", 16) + "<span>" + escDashHtml(title) + "</span></p>"
+    + "<p>" + escDashHtml(message) + "</p>"
+    + (details ? "<p class='dashboard-error-details'>" + escDashHtml(String(details).slice(0, 220)) + "</p>" : "")
+    + "<div class='dashboard-error-actions'>"
+    + "<button type='button' class='dashboard-btn dashboard-btn-secondary dashboard-btn-small' data-dashboard-retry='" + escDashHtml(containerId) + "'>Try again</button>"
+    + "<button type='button' class='dashboard-error-copy' data-dashboard-copy='" + escDashHtml(containerId) + "'>Copy details</button>"
+    + "</div></div>";
+}
+
+function renderDashboardListError(containerId, title, message, details) {
+  __dashboardLastError[containerId] = details || message || title;
+  dashboardSetBusy(containerId, false);
+  setDashboardHtml(containerId, dashboardErrorHtml(title, message, containerId, details));
+  bindDashboardErrorActions();
+}
+
+function dashboardShowLoading(containerId) {
+  dashboardSetBusy(containerId, true);
+  setDashboardHtml(containerId, dashboardSkeletonFor(containerId));
+}
+
+function bindDashboardErrorActions() {
+  if (__dashboardErrorBound) return;
+  __dashboardErrorBound = true;
+  document.addEventListener("click", function (event) {
+    var retryBtn = event.target && event.target.closest ? event.target.closest("[data-dashboard-retry]") : null;
+    if (retryBtn) {
+      var rid = retryBtn.getAttribute("data-dashboard-retry");
+      handleDashboardRetry(rid, retryBtn);
+      return;
+    }
+    var copyBtn = event.target && event.target.closest ? event.target.closest("[data-dashboard-copy]") : null;
+    if (copyBtn) {
+      var cid = copyBtn.getAttribute("data-dashboard-copy");
+      handleDashboardCopy(cid, copyBtn);
+    }
+  });
+}
+
+function handleDashboardRetry(containerId, btn) {
+  var isProf = containerId === "professorRecentActivity" || containerId === "professorNeedsAttention" || containerId === "professorSectionsSnapshot";
+  var isStud = containerId === "studentContinueCard" || containerId === "studentDueList" || containerId === "studentGradesList" || containerId === "studentActivityRail" || containerId === "studentUpNext";
+  try {
+    if (btn) { btn.disabled = true; btn.textContent = "Retrying…"; }
+  } catch (e) {}
+  if (isProf && DASHBOARD_RETRY_STATE.professor) {
+    var st = DASHBOARD_RETRY_STATE.professor;
+    ["professorNeedsAttention", "professorRecentActivity", "professorSectionsSnapshot"].forEach(dashboardShowLoading);
+    loadProfessorStats(st.userId, st.supabaseClient).catch(function (err) {
+      renderProfessorLoadFailure(err);
+    });
+    return;
+  }
+  if (isStud && DASHBOARD_RETRY_STATE.student) {
+    var ss = DASHBOARD_RETRY_STATE.student;
+    ["studentContinueCard", "studentDueList", "studentGradesList", "studentActivityRail", "studentUpNext"].forEach(dashboardShowLoading);
+    loadStudentStats(ss.userId, ss.supabaseClient).catch(function (err) {
+      renderStudentLoadFailure(err);
+    });
+    return;
+  }
+  try {
+    if (btn) { btn.disabled = false; btn.textContent = "Try again"; }
+  } catch (e) {}
+}
+
+function handleDashboardCopy(containerId, btn) {
+  var text = __dashboardLastError[containerId] || "Dashboard load failed";
+  var done = function () {
+    try {
+      var orig = btn.textContent;
+      btn.textContent = "Copied";
+      setTimeout(function () { try { btn.textContent = orig; } catch (e) {} }, 1600);
+    } catch (e) {}
+  };
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(String(text)).then(done, function () { fallbackDashboardCopy(text, done); });
+    } else {
+      fallbackDashboardCopy(text, done);
+    }
+  } catch (e) {
+    fallbackDashboardCopy(text, done);
+  }
+}
+
+function fallbackDashboardCopy(text, done) {
+  try {
+    var ta = document.createElement("textarea");
+    ta.value = String(text);
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); } catch (e) {}
+    document.body.removeChild(ta);
+  } catch (e) {}
+  if (typeof done === "function") done();
+}
+
+function dashboardFailureCopy(listLabel, error) {
+  var msg = error && (error.message || error.error_description || error.code) ? String(error.message || error.error_description || error.code) : String(error || "Request failed");
+  return { message: msg, details: listLabel + ": " + msg };
+}
+
+/* Professor priority queue removed — quizzes are auto-graded (2026-09-10). */
+
+function renderProfessorLoadFailure(error) {
+  var parts3 = dashboardFailureCopy("Submissions", error);
+  renderDashboardListError("professorRecentActivity", "Could not load recent submissions", "Check your connection and try again.", parts3.details);
+  var parts2 = dashboardFailureCopy("Attention", error);
+  renderDashboardListError("professorNeedsAttention", "Could not load attention list", "Check your connection and try again.", parts2.details);
+  var parts4 = dashboardFailureCopy("Sections", error);
+  renderDashboardListError("professorSectionsSnapshot", "Could not load sections", "Check your connection and try again.", parts4.details);
+  setText("professorStat1Hint", "Could not load — try again");
+  setText("professorStat2Hint", "Could not load — try again");
+}
+
+function renderStudentLoadFailure(error) {
+  var p1 = dashboardFailureCopy("Continue learning", error);
+  renderDashboardListError("studentContinueCard", "Could not load your next lesson", "Check your connection and try again.", p1.details);
+  var p2 = dashboardFailureCopy("Due dates", error);
+  renderDashboardListError("studentDueList", "Could not load due dates", "Check your connection and try again.", p2.details);
+  var p3 = dashboardFailureCopy("Grades", error);
+  renderDashboardListError("studentGradesList", "Could not load recent grades", "Check your connection and try again.", p3.details);
+  var p4 = dashboardFailureCopy("Activity", error);
+  renderDashboardListError("studentActivityRail", "Could not load recent activity", "Check your connection and try again.", p4.details);
+}
+
+function bindDashboardKeys() {
+  if (__dashboardKeysBound) return;
+  __dashboardKeysBound = true;
+  document.addEventListener("keydown", function (event) {
+    try {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (isDashboardModalOpen()) return;
+      var path = (window.location.pathname || "").toLowerCase();
+      var isStud = path.indexOf("student-dashboard.html") !== -1;
+      var target = event.target;
+      var typing = isDashboardTypingTarget(target);
+      if (isStud) {
+        if (typing) return;
+        var now = Date.now();
+        if (event.key === "g" || event.key === "G") {
+          __dashboardGAt = now;
+          return;
+        }
+        if (now - __dashboardGAt < 800) {
+          if (event.key === "l" || event.key === "L") {
+            event.preventDefault();
+            __dashboardGAt = 0;
+            window.location.href = "studentLesson.html";
+          } else if (event.key === "r" || event.key === "R") {
+            event.preventDefault();
+            __dashboardGAt = 0;
+            window.location.href = "pastResults.html";
+          }
+        }
+      }
+    } catch (e) {}
+  });
+}
+
 function renderStudentDashboard(data) {
   const progress = data.progress || [];
   const attempts = data.attempts || [];
   const completedLessons = progress.filter(function (item) { return Boolean(item.completed); }).length;
-  const graded = attempts.map(dashboardPercent).filter(function (value) { return value !== null; });
-  const average = graded.length ? Math.round(graded.reduce(function (sum, value) { return sum + value; }, 0) / graded.length) : null;
-
-  setText("stat1", String(completedLessons));
-  setText("stat2", average === null ? "--" : average + "%");
   const inProgressLessons = progress.filter(function (item) { return !item.completed; });
-  setText("stat3", String(inProgressLessons.length));
-  setText("studentStat1Hint", completedLessons ? completedLessons + " lesson" + (completedLessons === 1 ? "" : "s") + " completed" : "Start your first lesson");
-  setText("studentStat2Hint", average === null ? "Awaiting your first graded quiz" : graded.length + " graded attempt" + (graded.length === 1 ? "" : "s") + (attempts.length !== graded.length ? " · " + attempts.length + " total" : ""));
-  setText("studentStat3Hint", inProgressLessons.length ? inProgressLessons.length + " to finish" : (progress.length ? "All lessons complete" : "Join a lesson to begin"));
+  const graded = attempts.map(dashboardPercent).filter(function (v) { return v !== null; });
+  const avg = graded.length ? Math.round(graded.reduce(function (s, v) { return s + v; }, 0) / graded.length) : null;
 
-  const nextLesson = progress.slice().sort(function (a, b) {
-    return getSubmittedMs(b.last_accessed_at || b.updated_at) - getSubmittedMs(a.last_accessed_at || a.updated_at);
-  }).find(function (item) { return !item.completed; }) || progress[0];
-
-  // The in-progress card deep-links straight back into the lesson.
-  const stat3Card = document.getElementById("stat3Card");
-  if (stat3Card) {
-    stat3Card.href = (nextLesson && !nextLesson.completed && nextLesson.lesson_id)
-      ? "lesson-take.html?lessonId=" + encodeURIComponent(nextLesson.lesson_id)
-      : "studentLesson.html";
-  }
-
-  // Banner pill mirrors the quiz/lesson hubs: status only, no actions.
+  // Hero pill
   const heroPill = document.getElementById("heroPill");
   if (heroPill) {
     heroPill.textContent = !progress.length
       ? "Join your first lesson"
       : (inProgressLessons.length ? inProgressLessons.length + " in progress" : "All caught up");
   }
+  // Strip
+  try {
+    var sc = document.getElementById("stripCompleted");
+    if (sc) sc.textContent = String(completedLessons);
+    var si = document.getElementById("stripInProgress");
+    if (si) si.textContent = String(inProgressLessons.length);
+    var sa = document.getElementById("stripAvg");
+    if (sa) sa.textContent = avg === null ? "--" : avg + "%";
+    var sq = document.getElementById("stripStreak");
+    if (sq) sq.textContent = String(attempts.length);
+  } catch(e){}
+
+  const nextLesson = progress.slice().sort(function (a, b) {
+    return getSubmittedMs(b.last_accessed_at || b.updated_at) - getSubmittedMs(a.last_accessed_at || a.updated_at);
+  }).find(function (item) { return !item.completed; }) || progress[0];
 
   if (nextLesson) {
     const progressPercent = Math.max(0, Math.min(100, Number(nextLesson.progress_percent) || 0));
-    setDashboardHtml("studentContinueCard", "<div class='continue-card-icon'><i class='fa-solid fa-book-open-reader'></i></div><div class='continue-card-copy'><strong>" + escDashHtml(nextLesson.lesson_title || "Untitled Lesson") + "</strong><span>" + (nextLesson.completed ? "Completed. Review the lesson anytime." : progressPercent + "% complete · Last opened " + dashboardTimestamp(nextLesson.last_accessed_at)) + "</span><div class='continue-progress'><span style='width:" + progressPercent + "%'></span></div></div><a class='dashboard-btn dashboard-btn-primary dashboard-btn-small' href='lesson-take.html?lessonId=" + encodeURIComponent(nextLesson.lesson_id || "") + "'>" + (nextLesson.completed ? "Review" : "Resume") + " <i class='fa-solid fa-arrow-right'></i></a>");
+    setDashboardHtml("studentContinueCard", "<div class='continue-card-icon' aria-hidden='true'>" + dashboardFeatherSvg("<path d=\"M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z\"></path><path d=\"M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z\"></path>", 21) + "</div><div class='continue-card-copy'><strong>" + escDashHtml(nextLesson.lesson_title || "Untitled Lesson") + "</strong><span>" + (nextLesson.completed ? "Completed. Review the lesson anytime." : progressPercent + "% complete \u00b7 Last opened " + dashboardTimestamp(nextLesson.last_accessed_at)) + "</span><div class='continue-progress'><span style='width:" + progressPercent + "%'></span></div></div><a class='dashboard-btn dashboard-btn-primary dashboard-btn-small' href='lesson-take.html?lessonId=" + encodeURIComponent(nextLesson.lesson_id || "") + "'>" + (nextLesson.completed ? "Review" : "Resume") + " " + dashboardFeatherSvg("<line x1=\"5\" y1=\"12\" x2=\"19\" y2=\"12\"></line><polyline points=\"12 5 19 12 12 19\"></polyline>", 14) + "</a>");
   } else {
-    setDashboardHtml("studentContinueCard", "<div class='continue-card-icon'><i class='fa-solid fa-compass'></i></div><div class='continue-card-copy'><strong>Start your first lesson</strong><span>Join a lesson from the Lessons hub to begin building your learning history.</span></div><a class='dashboard-btn dashboard-btn-primary dashboard-btn-small' href='studentLesson.html'>Browse lessons <i class='fa-solid fa-arrow-right'></i></a>");
+    setDashboardHtml("studentContinueCard", "<div class='continue-card-icon' aria-hidden='true'>" + dashboardFeatherSvg("<circle cx=\"12\" cy=\"12\" r=\"10\"></circle><polygon points=\"16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76\"></polygon>", 21) + "</div><div class='continue-card-copy'><strong>Start your first lesson</strong><span>Join a lesson from the Lessons hub to begin building your learning history.</span></div><a class='dashboard-btn dashboard-btn-primary dashboard-btn-small' href='studentLesson.html'>Browse lessons " + dashboardFeatherSvg("<line x1=\"5\" y1=\"12\" x2=\"19\" y2=\"12\"></line><polyline points=\"12 5 19 12 12 19\"></polyline>", 14) + "</a>");
   }
 
-  const recentAttempts = attempts.slice().sort(function (a, b) { return getSubmittedMs(b.submittedAt || b.finished_at || b.created_at) - getSubmittedMs(a.submittedAt || a.finished_at || a.created_at); }).slice(0, 4);
+  // Due & upcoming: assigned quizzes with due dates first (overdue on top),
+  // then assigned lessons not yet completed. Falls back to in-progress
+  // lessons when the assignments feed is unavailable.
+  var assigned = (data.assignments && typeof data.assignments === "object") ? data.assignments : null;
+  var assignedQuizzes = assigned && Array.isArray(assigned.quizzes) ? assigned.quizzes : [];
+  var assignedLessons = assigned && Array.isArray(assigned.lessons) ? assigned.lessons : [];
+  var attemptedQuizIds = {};
+  attempts.forEach(function (a) {
+    var qid = dashboardAttemptQuizId(a);
+    if (qid) attemptedQuizIds[qid] = true;
+  });
+  var doneLessonIds = {};
+  progress.forEach(function (item) {
+    if (item && item.completed && item.lesson_id) doneLessonIds[String(item.lesson_id)] = true;
+  });
+  var nowMs = Date.now();
+  var datedDue = [];
+  var undatedDue = [];
+  assignedQuizzes.forEach(function (q) {
+    if (!q || !q.id || attemptedQuizIds[String(q.id)]) return;
+    var dueMs = getSubmittedMs(q.dueAt);
+    var entry = {
+      ref: q,
+      dueMs: dueMs || Number.MAX_SAFE_INTEGER,
+      html: "<a class='dashboard-list-row dashboard-list-link' href='quiz-take.html?quiz=" + encodeURIComponent(q.id) + "'><div class='list-row-icon' aria-hidden='true'>" + dashboardFeatherSvg("<polyline points=\"9 11 12 14 22 4\"></polyline><path d=\"M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11\"></path>", 21) + "</div><div class='list-row-copy'><strong>" + escDashHtml(q.title || "Quiz") + "</strong><span>" + (dueMs ? "Due " + escDashHtml(dashboardShortDate(q.dueAt)) : "No due date") + "</span></div>" + (dueMs ? (dueMs < nowMs ? "<b class='list-row-value value-danger'>Overdue</b>" : "<b class='list-row-value value-warning'>Due " + escDashHtml(dashboardShortDate(q.dueAt)) + "</b>") : "") + "</a>"
+    };
+    if (dueMs) datedDue.push(entry);
+    else undatedDue.push(entry);
+  });
+  datedDue.sort(function (a, b) { return a.dueMs - b.dueMs; });
+  assignedLessons.forEach(function (l) {
+    if (!l || !l.id || doneLessonIds[String(l.id)]) return;
+    undatedDue.push({
+      dueMs: Number.MAX_SAFE_INTEGER,
+      html: "<a class='dashboard-list-row dashboard-list-link' href='lesson-take.html?lessonId=" + encodeURIComponent(l.id) + "'><div class='list-row-icon' aria-hidden='true'>" + dashboardFeatherSvg("<path d=\"M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z\"></path><path d=\"M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z\"></path>", 21) + "</div><div class='list-row-copy'><strong>" + escDashHtml(l.title || "Lesson") + "</strong><span>Assigned · no due date</span></div></a>"
+    });
+  });
+  if (!datedDue.length && !undatedDue.length) {
+    inProgressLessons.slice().sort(function (a, b) { return getSubmittedMs(b.last_accessed_at || b.updated_at) - getSubmittedMs(a.last_accessed_at || a.updated_at); }).slice(0, 3).forEach(function (item) {
+      undatedDue.push({
+        dueMs: Number.MAX_SAFE_INTEGER,
+        html: "<a class='dashboard-list-row dashboard-list-link' href='lesson-take.html?lessonId=" + encodeURIComponent(item.lesson_id || "") + "'><div class='list-row-icon' aria-hidden='true'>" + dashboardFeatherSvg("<path d=\"M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z\"></path><path d=\"M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z\"></path>", 21) + "</div><div class='list-row-copy'><strong>" + escDashHtml(item.lesson_title || "Lesson") + "</strong><span>In progress</span></div></a>"
+      });
+    });
+  }
+  var dueHtml = datedDue.concat(undatedDue).slice(0, 5).map(function (entry) { return entry.html; }).join("");
+  if (!dueHtml) {
+    dueHtml = assigned
+      ? "<div class='dashboard-empty-state'>" + dashboardFeatherSvg("<circle cx=\"12\" cy=\"12\" r=\"10\"></circle><polyline points=\"12 6 12 12 16 14\"></polyline>", 16) + "<span>Nothing due — you're all caught up.</span></div>"
+      : "<div class='dashboard-empty-state'>" + dashboardFeatherSvg("<circle cx=\"12\" cy=\"12\" r=\"10\"></circle><polyline points=\"12 6 12 12 16 14\"></polyline>", 16) + "<span>No assigned work yet — check My Class.</span></div>";
+  }
+  setDashboardHtml("studentDueList", dueHtml);
+  try {
+    var dueHint = document.getElementById("studentDueHint");
+    if (dueHint) dueHint.textContent = datedDue.length ? "Dated work first — overdue at the top." : "No dated quizzes assigned — lessons below.";
+  } catch(e){}
 
-  // One merged activity feed (quiz scores + lesson events, newest first) so
-  // the dashboard never lists the same event in two panels.
-  const feed = [];
-  recentAttempts.forEach(function (attempt) {
+  // Recent grades: latest attempts with color-coded scores.
+  const recentAttempts = attempts.slice().sort(function (a, b) { return getSubmittedMs(b.submittedAt || b.finished_at || b.created_at) - getSubmittedMs(a.submittedAt || a.finished_at || a.created_at); }).slice(0, 3);
+  var gradesHtml = recentAttempts.length ? recentAttempts.map(function (attempt) {
     const percent = dashboardPercent(attempt);
-    feed.push({
-      time: getSubmittedMs(attempt.submittedAt || attempt.finished_at || attempt.created_at),
-      html: "<div class='dashboard-list-row'><div class='list-row-icon list-row-icon-blue'><i class='fa-solid fa-list-check'></i></div><div class='list-row-copy'><strong>" + escDashHtml(attempt.quizTitle || attempt.quiz_title || "Quiz attempt") + "</strong><span>" + dashboardTimestamp(attempt.submittedAt || attempt.finished_at || attempt.created_at) + "</span></div><b class='list-row-value " + dashboardScoreClass(percent) + "'>" + (percent === null ? "Pending" : percent + "%") + "</b></div>"
-    });
-  });
-  progress.slice().sort(function (a, b) { return getSubmittedMs(b.last_accessed_at) - getSubmittedMs(a.last_accessed_at); }).slice(0, 3).forEach(function (item) {
-    const done = Boolean(item.completed);
-    feed.push({
-      time: getSubmittedMs(item.last_accessed_at),
-      html: "<div class='dashboard-list-row'><div class='list-row-icon " + (done ? "list-row-icon-green" : "list-row-icon-amber") + "'><i class='fa-solid " + (done ? "fa-circle-check" : "fa-book-open") + "'></i></div><div class='list-row-copy'><strong>" + escDashHtml((done ? "Completed " : "Opened ") + (item.lesson_title || "a lesson")) + "</strong><span>" + dashboardTimestamp(item.last_accessed_at) + "</span></div></div>"
-    });
-  });
-  feed.sort(function (a, b) { return (b.time || 0) - (a.time || 0); });
-  setDashboardHtml("studentLatestWork", feed.length ? feed.slice(0, 6).map(function (entry) { return entry.html; }).join("") : "<div class='dashboard-empty-state'><i class='fa-regular fa-clock'></i><span>Start a lesson or quiz to see activity here.</span></div>");
+    return "<div class='dashboard-list-row'><div class='list-row-icon' aria-hidden='true'>" + dashboardFeatherSvg("<polyline points=\"9 11 12 14 22 4\"></polyline><path d=\"M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11\"></path>", 21) + "</div><div class='list-row-copy'><strong>" + escDashHtml(attempt.quizTitle || attempt.quiz_title || "Quiz attempt") + "</strong><span>" + dashboardTimestamp(attempt.submittedAt || attempt.finished_at || attempt.created_at) + "</span></div>" + dashboardScoreValueHtml(percent, dashboardScoreClass(percent)) + "</div>";
+  }).join("") : "<div class='dashboard-empty-state'>" + dashboardFeatherSvg("<circle cx=\"12\" cy=\"12\" r=\"10\"></circle><polyline points=\"12 6 12 12 16 14\"></polyline>", 16) + "<span>No graded quizzes yet — scores land here.</span></div>";
+  setDashboardHtml("studentGradesList", gradesHtml);
 
-  const nextSteps = [];
-  if (!attempts.length) nextSteps.push({ icon: "fa-list-check", title: "Take your first quiz", detail: "Use a quiz code from your teacher to begin.", href: "studentQuiz.html" });
-  if (!progress.length) nextSteps.push({ icon: "fa-book-open-reader", title: "Browse lesson library", detail: "Open a lesson and create your first progress record.", href: "studentLesson.html" });
-  if (average !== null && average < 70) nextSteps.push({ icon: "fa-arrow-trend-up", title: "Review your quiz feedback", detail: "Revisit lessons before your next attempt.", href: "studentLesson.html" });
-  if (!nextSteps.length) nextSteps.push({ icon: "fa-microchip", title: "Practice in the emulator", detail: "Reinforce your next 8086 concept with a short run.", href: "emulator.html" });
-  setDashboardHtml("studentNextSteps", nextSteps.slice(0, 3).map(function (item) { return "<li><i class='fa-solid " + item.icon + "'></i><a href='" + item.href + "'><strong>" + item.title + "</strong><span>" + item.detail + "</span></a></li>"; }).join(""));
+  // Recent activity rail: cover cards, Wayground-style. Unattempted assigned
+  // work first (actionable), then latest graded attempts with accuracy bars.
+  var railClassById = {};
+  if (assigned && Array.isArray(assigned.classes)) {
+    assigned.classes.forEach(function (c) { if (c && c.id) railClassById[String(c.id)] = c.title || "Class"; });
+  }
+  var railQuizLinks = assigned && Array.isArray(assigned.quizLinks) ? assigned.quizLinks : [];
+  function railClassForQuiz(qid) {
+    for (var i = 0; i < railQuizLinks.length; i++) {
+      if (String(railQuizLinks[i].quiz_id) === String(qid)) return railClassById[String(railQuizLinks[i].class_id)] || "";
+    }
+    return "";
+  }
+  function railAssignedCard(kind, href, title, sub, dueMs) {
+    var dueLine = "";
+    if (kind === "quiz") {
+      dueLine = !dueMs ? "<span class='wg-due wg-due--none'>No due date</span>"
+        : (dueMs < nowMs ? "<span class='wg-due wg-due--over'>Overdue · " + escDashHtml(dashboardShortDate(dueMs)) + "</span>"
+        : "<span class='wg-due wg-due--soon'>Due " + escDashHtml(dashboardShortDate(dueMs)) + "</span>");
+    }
+    return "<a class='wg-card' href='" + href + "'><span class='wg-cover'><span class='wg-pill'>Assigned</span><span class='wg-cover-mono'>" + (kind === "quiz" ? "Quiz" : "Lesson") + "</span></span><span class='wg-card-body'><span class='wg-title'>" + escDashHtml(title) + "</span><span class='wg-sub'>" + escDashHtml(sub) + "</span>" + dueLine + "</span></a>";
+  }
+  var railCards = [];
+  datedDue.slice(0, 4).forEach(function (entry) {
+    var q = entry.ref;
+    railCards.push(railAssignedCard("quiz", "quiz-take.html?quiz=" + encodeURIComponent(q.id), q.title || "Quiz", railClassForQuiz(q.id) ? "Class: " + railClassForQuiz(q.id) : "Assigned quiz", getSubmittedMs(q.dueAt)));
+  });
+  var railUndated = assignedQuizzes.filter(function (q) { return q && q.id && !attemptedQuizIds[String(q.id)] && !getSubmittedMs(q.dueAt); }).slice(0, 2)
+    .concat(assignedLessons.filter(function (l) { return l && l.id && !doneLessonIds[String(l.id)]; }).slice(0, 2));
+  railUndated.forEach(function (item) {
+    var isQuiz = attemptedQuizIds !== null && assignedQuizzes.indexOf(item) !== -1;
+    railCards.push(isQuiz
+      ? railAssignedCard("quiz", "quiz-take.html?quiz=" + encodeURIComponent(item.id), item.title || "Quiz", railClassForQuiz(item.id) ? "Class: " + railClassForQuiz(item.id) : "Assigned quiz", 0)
+      : railAssignedCard("lesson", "lesson-take.html?lessonId=" + encodeURIComponent(item.id), item.title || "Lesson", "Assigned lesson", 0));
+  });
+  attempts.slice().sort(function (a, b) { return getSubmittedMs(b.submittedAt || b.finished_at || b.created_at) - getSubmittedMs(a.submittedAt || a.finished_at || a.created_at); }).slice(0, 6).forEach(function (attempt) {
+    var pct = dashboardPercent(attempt);
+    var accCls = pct === null ? "" : (pct >= 70 ? "wg-acc--pass" : (pct >= 40 ? "wg-acc--warn" : "wg-acc--fail"));
+    var bar = pct === null ? "" : "<span class='wg-acc " + accCls + "' aria-hidden='true'><span style='width:" + pct + "%'></span></span><span class='wg-acc-label'>" + pct + "% accuracy</span>";
+    var acls = railClassForQuiz(dashboardAttemptQuizId(attempt));
+    railCards.push("<a class='wg-card' href='pastResults.html'><span class='wg-cover'><span class='wg-pill'>Graded</span><span class='wg-cover-mono'>" + (pct === null ? "Pending" : pct + "%") + "</span></span><span class='wg-card-body'><span class='wg-title'>" + escDashHtml(attempt.quizTitle || attempt.quiz_title || "Quiz attempt") + "</span><span class='wg-sub'>" + escDashHtml((acls ? "Class: " + acls + " · " : "") + dashboardTimestamp(attempt.submittedAt || attempt.finished_at || attempt.created_at)) + "</span>" + bar + "</span></a>");
+  });
+  var railHtml = railCards.slice(0, 8).join("");
+  if (!railHtml) {
+    railHtml = "<div class='dashboard-empty-state'>" + dashboardFeatherSvg("<circle cx=\"12\" cy=\"12\" r=\"10\"></circle><polyline points=\"12 6 12 12 16 14\"></polyline>", 16) + "<span>Nothing here yet — join a class and take your first quiz.</span></div>";
+  }
+  setDashboardHtml("studentActivityRail", railHtml);
+
+  ["studentContinueCard", "studentDueList", "studentGradesList", "studentActivityRail"].forEach(function (id) {
+    var el = document.getElementById(id);
+    if (el) el.setAttribute("aria-busy", "false");
+  });
 }
 
 async function loadStudentStats(userId, supabaseClient) {
+  DASHBOARD_RETRY_STATE.student = { userId: userId, supabaseClient: supabaseClient };
+  bindDashboardErrorActions();
+  bindDashboardKeys();
   const results = await Promise.all([
     supabaseClient.from("lesson_progress").select("*").eq("student_id", userId).order("last_accessed_at", { ascending: false }).limit(50),
     supabaseClient.from("quiz_attempts").select("*").eq("user_id", userId).limit(50),
     supabaseClient.from("quiz_attempts").select("*").eq("userId", userId).limit(50)
   ]);
+  const progressError = Boolean(results[0].error);
+  const attemptsError = Boolean(results[1].error && results[2].error);
+  if (progressError) {
+    var perr = dashboardFailureCopy("Continue learning", results[0].error);
+    __dashboardLastError["studentContinueCard"] = perr.details;
+    __dashboardLastError["studentDueList"] = perr.details;
+    renderStudentLoadFailure(results[0].error);
+    return;
+  }
   const attempts = (results[1].error ? [] : (results[1].data || [])).concat(results[2].error ? [] : (results[2].data || []));
-  renderStudentDashboard({ progress: results[0].error ? [] : (results[0].data || []), attempts: dashboardRows(attempts) });
+  const attemptRows = dashboardRows(attempts);
+  var assignments = null;
+  try {
+    if (window.AssemblyLabSections && typeof window.AssemblyLabSections.myAssignments === "function") {
+      assignments = await window.AssemblyLabSections.myAssignments(userId);
+    }
+  } catch (e) { assignments = null; }
+  renderStudentDashboard({ progress: results[0].error ? [] : (results[0].data || []), attempts: attemptRows, assignments: assignments });
+  if (attemptsError) {
+    var aerr = dashboardFailureCopy("Grades", results[1].error || results[2].error);
+    renderDashboardListError("studentGradesList", "Could not load recent grades", "Check your connection and try again.", aerr.details);
+  }
 }
 
 function renderProfessorDashboard(data) {
   const quizzes = data.quizzes || [];
   const attempts = data.attempts || [];
   const published = quizzes.filter(function (quiz) { return String(quiz.status || "").toLowerCase() === "published"; });
-  const pending = attempts.filter(function (attempt) { return String(attempt.status || "").toLowerCase() === "pending_review"; });
   const scores = attempts.map(dashboardPercent).filter(function (value) { return value !== null; });
   const average = scores.length ? Math.round(scores.reduce(function (sum, value) { return sum + value; }, 0) / scores.length) : null;
 
   setText("stat1", String(published.length));
   setText("stat2", String(attempts.length));
-  setText("stat3", String(pending.length));
   setText("professorStat1Hint", quizzes.length ? quizzes.length + " total assessment" + (quizzes.length === 1 ? "" : "s") : "Create your first assessment");
-  setText("professorStat2Hint", average === null ? "Awaiting graded submissions" : "Class average " + average + "%");
-  setText("professorStat3Hint", pending.length ? "Manual grading needs attention" : "Nothing waiting for review");
-
-  const priorityRows = pending.slice().sort(function (a, b) { return getSubmittedMs(b.submittedAt || b.created_at) - getSubmittedMs(a.submittedAt || a.created_at); }).slice(0, 4);
-  setDashboardHtml("professorPriorities", priorityRows.length ? priorityRows.map(function (attempt) {
-    return "<div class='dashboard-list-row'><div class='list-row-icon list-row-icon-amber'><i class='fa-solid fa-flag'></i></div><div class='list-row-copy'><strong>" + escDashHtml(attempt.quizTitle || "Quiz submission") + "</strong><span>" + escDashHtml(attempt.studentName || attempt.userEmail || "Student") + " · " + dashboardTimestamp(attempt.submittedAt || attempt.created_at) + "</span></div><b class='list-row-value value-warning'>Review</b></div>";
-  }).join("") : "<div class='dashboard-empty-state'><i class='fa-solid fa-check'></i><span>No manual reviews are waiting. Your queue is clear.</span></div>");
-
-  const recentQuizzes = quizzes.slice().sort(function (a, b) { return getSubmittedMs(b.createdAt || b.created_at) - getSubmittedMs(a.createdAt || a.created_at); }).slice(0, 4);
-  setDashboardHtml("professorRecentAssessments", recentQuizzes.length ? recentQuizzes.map(function (quiz) {
-    const status = String(quiz.status || "draft");
-    return "<div class='dashboard-list-row'><div class='list-row-icon list-row-icon-blue'><i class='fa-solid fa-file-pen'></i></div><div class='list-row-copy'><strong>" + escDashHtml(quiz.title || "Untitled quiz") + "</strong><span>" + escDashHtml(status.charAt(0).toUpperCase() + status.slice(1)) + " · " + dashboardTimestamp(quiz.createdAt || quiz.created_at) + "</span></div><b class='list-row-value'>" + (Array.isArray(quiz.questions) ? quiz.questions.length + " Q" : "Quiz") + "</b></div>";
-  }).join("") : "<div class='dashboard-empty-state'><i class='fa-regular fa-folder-open'></i><span>Create a quiz to start your assessment library.</span></div>");
+  setText("professorStat2Hint", average === null ? "Awaiting graded submissions" : "Class average " + average + "% — " + attempts.length + " submission" + (attempts.length === 1 ? "" : "s"));
 
   const recentAttempts = attempts.slice().sort(function (a, b) { return getSubmittedMs(b.submittedAt || b.created_at) - getSubmittedMs(a.submittedAt || a.created_at); }).slice(0, 4);
   setDashboardHtml("professorRecentActivity", recentAttempts.length ? recentAttempts.map(function (attempt) {
     const percent = dashboardPercent(attempt);
-    return "<div class='dashboard-list-row'><div class='list-row-icon list-row-icon-neutral'><i class='fa-solid fa-user-check'></i></div><div class='list-row-copy'><strong>" + escDashHtml(attempt.studentName || attempt.userEmail || "Student submission") + "</strong><span>" + escDashHtml(attempt.quizTitle || "Quiz") + " · " + dashboardTimestamp(attempt.submittedAt || attempt.created_at) + "</span></div><b class='list-row-value'>" + (percent === null ? "Pending" : percent + "%") + "</b></div>";
-  }).join("") : "<div class='dashboard-empty-state'><i class='fa-regular fa-clock'></i><span>Student submissions will appear here.</span></div>");
+    return "<div class='dashboard-list-row'><div class='list-row-icon' aria-hidden='true'>" + dashboardFeatherSvg("<path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"></path><circle cx=\"9\" cy=\"7\" r=\"4\"></circle><polyline points=\"16 11 18 13 22 9\"></polyline>", 21) + "</div><div class='list-row-copy'><strong>" + escDashHtml(attempt.studentName || attempt.userEmail || "Student submission") + "</strong><span>" + escDashHtml(attempt.quizTitle || "Quiz") + " \u00b7 " + dashboardTimestamp(attempt.submittedAt || attempt.created_at) + "</span></div>" + dashboardScoreValueHtml(percent, "") + "</div>";
+  }).join("") : "<div class='dashboard-empty-state'>" + dashboardFeatherSvg("<circle cx=\"12\" cy=\"12\" r=\"10\"></circle><polyline points=\"12 6 12 12 16 14\"></polyline>", 16) + "<span>Publish a quiz, share the code, submissions land here.</span></div>");
+
+
+  // Needs attention: low-pass-rate quizzes (2+ attempts, avg under 70) and
+  // struggling students (2+ attempts, avg under 60). Auto-graded data only.
+  var quizGroups = {};
+  attempts.forEach(function (attempt) {
+    var qid = dashboardAttemptQuizId(attempt);
+    var pct = dashboardPercent(attempt);
+    if (!qid || pct === null) return;
+    if (!quizGroups[qid]) quizGroups[qid] = { title: attempt.quizTitle || attempt.quiz_title || "Quiz", scores: [] };
+    quizGroups[qid].scores.push(pct);
+  });
+  var weakQuizzes = Object.keys(quizGroups).map(function (qid) {
+    var g = quizGroups[qid];
+    var avgQ = Math.round(g.scores.reduce(function (s, v) { return s + v; }, 0) / g.scores.length);
+    return { id: qid, title: g.title, avg: avgQ, n: g.scores.length };
+  }).filter(function (q) { return q.n >= 2 && q.avg < 70; })
+    .sort(function (a, b) { return a.avg - b.avg; }).slice(0, 2);
+  var studentGroups = {};
+  attempts.forEach(function (attempt) {
+    var key = dashboardAttemptStudentKey(attempt);
+    var pct2 = dashboardPercent(attempt);
+    if (pct2 === null) return;
+    if (!studentGroups[key]) studentGroups[key] = { scores: [] };
+    studentGroups[key].scores.push(pct2);
+  });
+  var weakStudents = Object.keys(studentGroups).map(function (key) {
+    var g2 = studentGroups[key];
+    var avgS = Math.round(g2.scores.reduce(function (s, v) { return s + v; }, 0) / g2.scores.length);
+    return { name: key, avg: avgS, n: g2.scores.length };
+  }).filter(function (s) { return s.n >= 2 && s.avg < 60; })
+    .sort(function (a, b) { return a.avg - b.avg; }).slice(0, 2);
+  var attentionHtml = ""
+    + weakQuizzes.map(function (q) {
+      return "<a class='dashboard-list-row dashboard-list-link' href='teacherQuiz.html'><div class='list-row-icon' aria-hidden='true'>" + dashboardFeatherSvg("<circle cx='12' cy='12' r='10'></circle><line x1='12' y1='8' x2='12' y2='12'></line><line x1='12' y1='16' x2='12.01' y2='16'></line>", 21) + "</div><div class='list-row-copy'><strong>" + escDashHtml("Low pass rate \u2014 " + q.title) + "</strong><span>" + q.n + " submissions \u00b7 review the lesson</span></div>" + dashboardScoreValueHtml(q.avg, dashboardScoreClass(q.avg)) + "</a>";
+    }).join("")
+    + weakStudents.map(function (s) {
+      return "<a class='dashboard-list-row dashboard-list-link' href='class-activity.html'><div class='list-row-icon' aria-hidden='true'>" + dashboardFeatherSvg("<path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"></path><circle cx=\"9\" cy=\"7\" r=\"4\"></circle><polyline points=\"16 11 18 13 22 9\"></polyline>", 21) + "</div><div class='list-row-copy'><strong>" + escDashHtml(s.name) + "</strong><span>May need support \u00b7 " + s.n + " attempts</span></div>" + dashboardScoreValueHtml(s.avg, dashboardScoreClass(s.avg)) + "</a>";
+    }).join("");
+  if (!attentionHtml) {
+    attentionHtml = "<div class='dashboard-empty-state'>" + dashboardFeatherSvg("<polyline points=\"20 6 9 17 4 12\"></polyline>", 16) + "<span>" + (attempts.length ? "No warning signs \u2014 class is on track." : "Publish a quiz, share the code, signals land here.") + "</span></div>";
+  }
+  setDashboardHtml("professorNeedsAttention", attentionHtml);
+
+  // Per-section snapshot: students, submissions, and average per class.
+  var teachClasses = Array.isArray(data.classes) ? data.classes : [];
+  var quizClassMap = (data.quizClassMap && typeof data.quizClassMap === "object") ? data.quizClassMap : {};
+  var classStudentCounts = (data.classStudentCounts && typeof data.classStudentCounts === "object") ? data.classStudentCounts : {};
+  var sectionsHtml = teachClasses.slice(0, 4).map(function (cls) {
+    var cid = String((cls && cls.id) || "");
+    var title = (cls && cls.title) || "Section";
+    var students = Number(classStudentCounts[cid] || 0);
+    var classScores = [];
+    var classSubs = 0;
+    attempts.forEach(function (attempt) {
+      var qid = dashboardAttemptQuizId(attempt);
+      if (qid && quizClassMap[qid] === cid) {
+        classSubs++;
+        var pct3 = dashboardPercent(attempt);
+        if (pct3 !== null) classScores.push(pct3);
+      }
+    });
+    var classAvg = classScores.length ? Math.round(classScores.reduce(function (s, v) { return s + v; }, 0) / classScores.length) : null;
+    var sub = students + (students === 1 ? " student" : " students") + " \u00b7 " + classSubs + (classSubs === 1 ? " submission" : " submissions");
+    return "<a class='dashboard-list-row dashboard-list-link' href='class-detail.html?classId=" + encodeURIComponent(cid) + "'><div class='list-row-icon' aria-hidden='true'>" + dashboardFeatherSvg("<path d=\"M17 21v-2a4 4 0 0 0-4 4H5a4 4 0 0 0-4 4v2\"></path><circle cx=\"9\" cy=\"7\" r=\"4\"></circle><path d=\"M23 21v-2a4 4 0 0 0-3-3.87\"></path><path d=\"M16 3.13a4 4 0 0 1 0 7.75\"></path>", 21) + "</div><div class='list-row-copy'><strong>" + escDashHtml(title) + "</strong><span>" + escDashHtml(sub) + "</span></div>" + (classAvg === null ? "<b class='list-row-value'>\u2014</b>" : dashboardScoreValueHtml(classAvg, dashboardScoreClass(classAvg))) + "</a>";
+  }).join("");
+  if (!sectionsHtml) {
+    sectionsHtml = "<div class='dashboard-empty-state'>" + dashboardFeatherSvg("<path d=\"M17 21v-2a4 4 0 0 0-4 4H5a4 4 0 0 0-4 4v2\"></path><circle cx=\"9\" cy=\"7\" r=\"4\"></circle><path d=\"M23 21v-2a4 4 0 0 0-3-3.87\"></path><path d=\"M16 3.13a4 4 0 0 1 0 7.75\"></path>", 16) + "<span>No sections yet \u2014 create one in My Sections.</span></div>";
+  }
+  setDashboardHtml("professorSectionsSnapshot", sectionsHtml);
+
+  ["professorNeedsAttention", "professorRecentActivity", "professorSectionsSnapshot"].forEach(function (id) {
+    var el = document.getElementById(id);
+    if (el) el.setAttribute("aria-busy", "false");
+  });
 }
 
 async function loadProfessorStats(userId, supabaseClient) {
+  DASHBOARD_RETRY_STATE.professor = { userId: userId, supabaseClient: supabaseClient };
+  bindDashboardErrorActions();
+  bindDashboardKeys();
   const quizResults = await Promise.all([
     supabaseClient.from("quizzes").select("*").eq("createdBy", userId).limit(80),
     supabaseClient.from("quizzes").select("*").eq("created_by", userId).limit(80)
   ]);
+  const quizzesFailed = Boolean(quizResults[0].error && quizResults[1].error);
+  if (quizzesFailed) {
+    renderProfessorLoadFailure(quizResults[0].error || quizResults[1].error);
+    return;
+  }
   const quizzes = dashboardRows((quizResults[0].error ? [] : (quizResults[0].data || [])).concat(quizResults[1].error ? [] : (quizResults[1].data || [])));
   const quizIds = quizzes.map(function (quiz) { return quiz.id; }).filter(Boolean);
   let attempts = [];
+  let attemptsFailed = false;
+  let attemptsError = null;
   if (quizIds.length) {
     const attemptResults = await Promise.all([
       supabaseClient.from("quiz_attempts").select("*").in("quizId", quizIds).limit(100),
       supabaseClient.from("quiz_attempts").select("*").in("quiz_id", quizIds).limit(100)
     ]);
+    attemptsFailed = Boolean(attemptResults[0].error && attemptResults[1].error);
+    attemptsError = attemptResults[0].error || attemptResults[1].error;
     attempts = dashboardRows((attemptResults[0].error ? [] : (attemptResults[0].data || [])).concat(attemptResults[1].error ? [] : (attemptResults[1].data || [])));
   }
-  renderProfessorDashboard({ quizzes: quizzes, attempts: attempts });
+  var teacherClasses = [];
+  var quizClassMap = {};
+  var classStudentCounts = {};
+  try {
+    var classRes = await supabaseClient.from("classes").select("id,title").eq("professor_id", userId).limit(30);
+    if (!classRes.error && Array.isArray(classRes.data)) teacherClasses = classRes.data;
+    var teachClassIds = teacherClasses.map(function (c) { return c.id; }).filter(Boolean);
+    if (quizIds.length) {
+      try {
+        var qaRes = await supabaseClient.from("quiz_assignments").select("quiz_id,class_id").in("quiz_id", quizIds).limit(200);
+        (qaRes.data || []).forEach(function (r) { if (r && r.quiz_id) quizClassMap[String(r.quiz_id)] = String(r.class_id); });
+      } catch (e2) {}
+    }
+    if (teachClassIds.length) {
+      try {
+        var csRes = await supabaseClient.from("class_students").select("class_id,student_id").in("class_id", teachClassIds).limit(500);
+        (csRes.data || []).forEach(function (r) {
+          var k = String(r.class_id);
+          classStudentCounts[k] = (classStudentCounts[k] || 0) + 1;
+        });
+      } catch (e3) {}
+    }
+  } catch (e) {}
+  renderProfessorDashboard({ quizzes: quizzes, attempts: attemptsFailed ? [] : attempts, classes: teacherClasses, quizClassMap: quizClassMap, classStudentCounts: classStudentCounts });
+  if (attemptsFailed) {
+    var aerr = dashboardFailureCopy("Submissions", attemptsError);
+    renderDashboardListError("professorRecentActivity", "Could not load recent submissions", "Check your connection and try again.", aerr.details);
+    setText("professorStat2Hint", "Could not load — try again");
+  }
+  // If quizzes loaded but no attempts yet, ensure assessments list still renders (already done in renderProfessorDashboard)
+  
 }
 
 // Initialize dashboard with Supabase session
@@ -783,7 +1353,6 @@ async function initDashboard() {
       program: cachedProfile.program || "",
       section: cachedProfile.section || "",
       year_level: cachedProfile.year_level ?? "",
-      birthday: cachedProfile.birthday || "",
       profilePhotoDataUrl: cachedProfile.profilePhotoDataUrl || "",
       profilePhotoUrl: cachedProfile.profilePhotoUrl || "",
       profilePhotoPath: cachedProfile.profilePhotoPath || "",
@@ -798,7 +1367,7 @@ async function initDashboard() {
     syncProfileUI(currentDashboardUser);
 
     if (isProfessorWorkspace) {
-      setText("welcomeLine", "Create and publish quizzes, track submissions, complete manual reviews, and use results to guide your next lesson.");
+      setText("welcomeLine", "Create and publish quizzes, track submissions, and use auto-graded results to guide your next lesson.");
     }
 
     // Fetch user profile from Supabase user_profiles table
@@ -829,7 +1398,6 @@ async function initDashboard() {
       program: profileData.program || "",
       section: profileData.section || "",
       year_level: profileData.year_level ?? "",
-      birthday: profileData.birthday || "",
       profilePhotoDataUrl: profileData.profilePhotoDataUrl || "",
       profilePhotoUrl: profileData.profilePhotoUrl || "",
       profilePhotoPath: profileData.profilePhotoPath || "",
@@ -874,14 +1442,14 @@ async function initDashboard() {
     }
 
     if (isProfessorWorkspace) {
+      DASHBOARD_RETRY_STATE.professor = { userId: user.id, supabaseClient: supabaseClient };
       loadProfessorStats(user.id, supabaseClient).catch(function (error) {
-        console.error("Dashboard: unable to load professor data", error);
-        renderProfessorDashboard({ quizzes: [], attempts: [] });
+        renderProfessorLoadFailure(error);
       });
     } else {
+      DASHBOARD_RETRY_STATE.student = { userId: user.id, supabaseClient: supabaseClient };
       loadStudentStats(user.id, supabaseClient).catch(function (error) {
-        console.error("Dashboard: unable to load student data", error);
-        renderStudentDashboard({ progress: [], attempts: [] });
+        renderStudentLoadFailure(error);
       });
     }
 
@@ -913,5 +1481,8 @@ document.addEventListener("click", function (event) {
     closeProfileMenu();
   }
 });
+
+try { bindDashboardErrorActions(); } catch (e) {}
+try { bindDashboardKeys(); } catch (e) {}
 
 initDashboardSidebar();

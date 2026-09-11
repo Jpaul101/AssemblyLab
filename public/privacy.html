@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <script>try{if(localStorage.getItem('dashboardTheme')==='dark')document.documentElement.classList.add('dark-mode')}catch(e){}</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Privacy Notice — AssemblyLab</title>
@@ -19,7 +20,7 @@
 .legal-card p,.legal-card li{font-size:14.5px;line-height:1.7;color:var(--ink-2);}
 .legal-card ul{list-style:disc;padding-left:22px;display:grid;gap:6px;}
 .legal-card a{color:var(--brand-hover);font-weight:600;}
-body.dark-mode .legal-card a{color:#93c5fd;}
+html.dark-mode .legal-card a{color:#93c5fd;}
 .back-row{margin-bottom:14px;}
 .back-row a{font-size:13px;font-weight:600;text-decoration:none;}
 </style>
@@ -36,7 +37,7 @@ body.dark-mode .legal-card a{color:#93c5fd;}
 <div class="legal-card"><h2>1. Who we are</h2><p>AssemblyLab is operated as an institutional teaching workspace by your school/course administrator. For privacy questions, contact your instructor or administrator first, or the school Data Protection Officer. School contact details are listed on the <a href="contact.html">Contact page</a>.</p></div>
 
 <div class="legal-card"><h2>2. What data we collect and why</h2><ul>
-<li><strong>Account data (from your school roster):</strong> email, first/last name, program, section, year level, birthday, student ID, role. Used only to create your account and assign class work. Lawful basis: enrollment contract / legitimate educational purpose under RA 10173 (Data Privacy Act of 2012).</li>
+<li><strong>Account data (from your school roster):</strong> email, first/last name, program, section, year level, student ID, role. Used only to create your account and assign class work. Lawful basis: enrollment contract / legitimate educational purpose under RA 10173 (Data Privacy Act of 2012).</li>
 <li><strong>Login credentials:</strong> email + password (handled by Supabase Auth; passwords are never stored in readable form by AssemblyLab).</li>
 <li><strong>Coursework data:</strong> lessons viewed, quiz answers, scores, results history, class enrollments. Used for teaching, marking, and progress tracking.</li>
 <li><strong>Optional profile photo:</strong> only if you upload one. You can remove it any time via your profile; ask your admin to delete the stored copy.</li>

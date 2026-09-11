@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <script>try{if(localStorage.getItem('dashboardTheme')==='dark')document.documentElement.classList.add('dark-mode')}catch(e){}</script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Class activity | AssemblyLab</title>
+  <link rel="stylesheet" href="css/dashboard.css">
+  <link rel="stylesheet" href="css/shared-sidebar.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+  <script>
+  (function(){
+    try{
+      var r=(localStorage.getItem('userRole')||'student').toLowerCase();
+      var ws=localStorage.getItem('assemblyLabActiveWorkspace');
+      if(r==='professor'||r==='teacher') r=ws==='student'?'student':'professor';
+      var key='cachedSharedSidebar_'+r;
+      var html=localStorage.getItem(key);
+      if(!html) return;
+      var inject=function(){
+        var m=document.getElementById('sharedSidebarMount');
+        if(m && !m.innerHTML.trim()){ m.innerHTML=html; }
+      };
+      if(document.readyState==='loading'){
+        document.addEventListener('DOMContentLoaded', inject);
+        var obs=new MutationObserver(function(){ var m=document.getElementById('sharedSidebarMount'); if(m && !m.innerHTML.trim()) inject(); });
+        obs.observe(document.documentElement,{childList:true,subtree:true});
+        setTimeout(function(){ try{obs.disconnect();}catch(e){} },3000);
+      } else { inject(); }
+    }catch(e){}
+  })();
+  </script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <style>
+    :root {
+      --paper: #f8fafc;
+      --card: #ffffff;
+      --card-border: #e2e8f0;
+      --card-radius: 20px;
+      --card-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.04);
+      --ink: #0f172a;
+      --ink-2: #334155;
+      --muted: #64748b;
+      --blue: #3b82f6;
+      --blue-deep: #2563eb;
+    }
+    body.dashboard {
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+      background: var(--paper);
+    }
+    ::selection { background: #dbeafe; color: #0f172a; }
+    body.dashboard main.student-main {
+      width: 100%;
+      max-width: none;
+      margin: 0;
+      padding: 24px 36px 48px !important;
+      gap: 16px;
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+      min-height: 100dvh;
+      box-sizing: border-box;
+      overflow-x: clip;
+    }
+    :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 8px; }
+    .back-link {
+      display: inline-flex; align-items: center; gap: 7px;
+      color: var(--muted); font-size: 13px; font-weight: 700; text-decoration: none;
+      padding: 6px 2px; width: fit-content;
+    }
+    .back-link:hover { color: var(--blue-deep); }
+    /* ---------- Teacher compact header ---------- */
+    .page-header {
+      display: flex; align-items: flex-end; justify-content: space-between;
+      gap: 16px; flex-wrap: wrap; padding: 6px 2px 0;
+    }
+    .page-head-left h1 {
+      margin: 0; font-size: clamp(22px, 2.4vw, 28px); font-weight: 800;
+      letter-spacing: -0.02em; color: var(--ink);
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    }
+    .page-title-icon {
+      width: 38px; height: 38px; border-radius: 11px; flex: none;
+      display: inline-flex; align-items: center; justify-content: center;
+      background: #eff6ff; color: #2563eb; border: 1px solid #dbeafe; font-size: 16px;
+    }
+    .page-head-actions { display: flex; gap: 8px; }
+    .activity-kind {
+      color: var(--blue-deep); background: #eff6ff; border: 1px solid #dbeafe;
+      border-radius: 11px; padding: 0; width: 38px; height: 38px; flex: none;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .activity-kind svg { display: block; }
+    .page-sub { margin: 6px 0 0; color: var(--muted); font-size: 13.5px; line-height: 1.5; }
+    .stat-pair { display: flex; gap: 28px; margin: 14px 0 6px; flex-wrap: wrap; }
+    .stat-pair strong {
+      display: block; font-size: 22px; font-weight: 800;
+      font-variant-numeric: tabular-nums; color: var(--ink); line-height: 1.2;
+    }
+    .stat-pair span { font-size: 12px; color: var(--muted); font-weight: 600; }
+    /* ---------- Teacher toolbar + manager ---------- */
+    .lesson-toolbar {
+      padding: 12px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+      box-sizing: border-box; width: 100%;
+      background: var(--card); border: 1px solid var(--card-border);
+      border-radius: 20px; box-shadow: var(--card-shadow);
+    }
+    .toolbar-search {
+      flex: 1; display: flex; align-items: center; gap: 10px;
+      border: 1px solid var(--card-border); border-radius: 12px;
+      padding: 0 12px; background: #fff; min-height: 46px; min-width: 180px;
+    }
+    .toolbar-search i { color: var(--muted); font-size: 14px; flex: none; }
+    .toolbar-search input {
+      width: 100%; border: 0; outline: none; background: transparent;
+      color: var(--ink); font-size: 14px; font-weight: 600;
+      min-height: 44px; font-family: inherit;
+    }
+    .tabbed-manager-card {
+      background: var(--card); border: 1px solid var(--card-border);
+      border-radius: var(--card-radius); box-shadow: var(--card-shadow);
+      overflow: visible;
+    }
+    .activity-toolbar {
+      display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+      margin-top: 0;
+    }
+    .sec-input {
+      display: block; width: 100%; box-sizing: border-box;
+      padding: 9px 12px; min-height: 44px;
+      border: 1px solid var(--card-border); border-radius: 10px;
+      background: #fff; color: var(--ink);
+      font: inherit; font-size: 13px;
+    }
+    .sec-input::placeholder { color: #94a3b8; }
+    .sec-input:focus { outline: none; border-color: var(--blue); box-shadow: 0 0 0 3px rgba(59,130,246,0.18); }
+    .roster-list { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 0; }
+    .roster-list li {
+      font-size: 13px; padding: 10px 2px;
+      border-bottom: 1px solid var(--card-border);
+      display: flex; align-items: center; gap: 10px; justify-content: space-between;
+    }
+    .roster-list li:last-child { border-bottom: none; }
+    .roster-list li.is-hidden { display: none; }
+    .roster-avatar {
+      flex: none; width: 36px; height: 36px; border-radius: 50%;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 12px; font-weight: 800; letter-spacing: 0.02em;
+    }
+    .roster-avatar-img {
+      flex: none; width: 36px; height: 36px; border-radius: 50%;
+      object-fit: cover; background: #f1f5f9;
+    }
+    .roster-stats { display: inline-flex; align-items: center; gap: 10px; flex: none; }
+    .roster-stat {
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 12px; font-variant-numeric: tabular-nums; color: var(--ink-2);
+      white-space: nowrap; font-weight: 600;
+    }
+    .value-positive { color: #14845b; }
+    .value-warning { color: #925e00; }
+    .value-danger { color: #b91c1c; }
+    .count-badge {
+      font-size: 12px; font-weight: 800; color: var(--blue-deep);
+      background: #eff6ff; border: 1px solid #dbeafe;
+      border-radius: 999px; padding: 4px 12px; white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+    .status-note { color: var(--muted); font-size: 13px; }
+    html.dark-mode body.dashboard .lesson-toolbar,
+    html.dark-mode body.dashboard .tabbed-manager-card { background: #232629; border-color: #36393e; }
+    html.dark-mode body.dashboard .toolbar-search { background: #1a1c1f; border-color: #36393e; }
+    html.dark-mode body.dashboard .toolbar-search input { color: #e5e6e8; }
+    .sr-only {
+      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+    }
+    /* Full-page panel with inner scroll (desktop) — compact rows */
+    @media (min-width: 769px) {
+      body.dashboard main.student-main {
+        height: 100vh;
+        height: 100dvh;
+        overflow: hidden !important;
+      }
+      main.student-main > article.dashboard-panel {
+        flex: 1 1 auto !important;
+        min-height: 0 !important;
+        display: flex !important;
+        flex-direction: column !important;
+        overflow: hidden !important;
+      }
+      #activityRoster {
+        flex: 1 1 auto !important;
+        min-height: 0 !important;
+        overflow-y: auto !important;
+        -webkit-overflow-scrolling: touch;
+        padding-right: 4px;
+        display: grid !important;
+        gap: 0 !important;
+        align-content: start !important;
+      }
+      #activityRoster li {
+        min-height: 52px !important;
+        height: auto !important;
+        flex: none !important;
+        align-self: start !important;
+      }
+      .page-header, #activityStats, .lesson-toolbar, .back-link { flex: none !important; }
+    }
+    @media (max-width: 900px) {
+      body.dashboard main.student-main { padding: 20px 16px 40px !important; }
+    }
+  </style>
+</head>
+<body class="dashboard student-theme professor-theme" data-role="professor">
+  <div class="student-app emulator-app sidebar-collapsed professor-app">
+    <div id="sharedSidebarMount" data-active-page="class" style="display: contents;"></div>
+    <main class="student-main">
+      <a id="backLink" href="professor-sections.html" class="back-link"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span id="backLinkText">Back to class</span></a>
+      <section class="page-header" aria-label="Activity detail">
+        <div class="page-head-left">
+          <h1 id="activityTitle"><span class="activity-kind" id="activityKindIcon" aria-hidden="true"></span><span id="activityTitleText">Loading…</span> <span class="count-badge" id="activityCountBadge">—</span></h1>
+          <p class="page-sub" id="activityMeta"></p>
+          <p class="page-sub" id="activityClassMeta"></p>
+        </div>
+      </section>
+      <div id="activityStats" class="stat-pair" aria-live="polite"></div>
+      <section class="lesson-toolbar" aria-label="Search activity roster">
+        <div class="activity-toolbar" style="flex:1; display:flex; gap:10px; align-items:center;">
+          <label class="toolbar-search" for="activitySearch" style="flex:1;">
+            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+            <input id="activitySearch" type="search" placeholder="Search students" autocomplete="off">
+          </label>
+          <span class="count-badge"><span id="rosterCount">0</span> students</span>
+        </div>
+      </section>
+      <article class="dashboard-panel tabbed-manager-card" aria-label="Class activity">
+        <div class="tab-panels" style="padding:16px 16px 2rem;">
+          <ul id="activityRoster" class="roster-list" aria-live="polite"></ul>
+          <p id="activityFeedback" class="status-note" style="font-weight:700; margin-top: 12px;" role="status" aria-live="polite"></p>
+        </div>
+      </article>
+    </main>
+  </div>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.29.0/dist/umd/supabase.min.js"></script>
+  <script src="supabase-config.min.js"></script>
+  <script src="js/sections.js"></script>
+  <script src="js/series.js"></script>
+  <script src="js/shared-sidebar.js"></script>
+  <script src="js/dashboard.js"></script>
+  <script src="js/class-activity.js"></script>
+</body>
+</html>

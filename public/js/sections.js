@@ -48,7 +48,21 @@
       const { data } = await sb().from('user_profiles').select('id,email,firstname,lastname,student_id,section').in('id', ids);
       profiles = data || [];
     }
-    return { members: members || [], profiles };
+    // Profile photos (uploaded via profile settings) for roster avatars.
+    // Separate guarded query: if photo columns are ever restricted, the
+    // roster still renders and avatars fall back to initials.
+    let photos = {};
+    if (ids.length) {
+      try {
+        const { data, error } = await sb().from('user_profiles').select('id,profilePhotoUrl,profilePhotoDataUrl').in('id', ids);
+        if (error) throw error;
+        (data || []).forEach(function (p) {
+          const url = p.profilePhotoUrl || p.profilePhotoDataUrl || '';
+          if (url) photos[p.id] = url;
+        });
+      } catch (e) { photos = {}; }
+    }
+    return { members: members || [], profiles, photos };
   }
   async function enrollByEmail(classId, email) {
     const em = String(email || '').trim().toLowerCase();
@@ -99,12 +113,71 @@
   async function joinClassByCode(code) {
     const c = String(code || '').trim().toUpperCase();
     if (!c) throw new Error('Enter the class code');
-    const { data, error } = await sb().rpc('join_class_by_code', { p_code: c });
+    try {
+      const { data, error } = await sb().rpc('join_class_by_code', { p_code: c });
+      if (!error) return data;
+      const m = String(error.message || '');
+      if (/INVALID_CODE/i.test(m)) throw new Error('No class uses that code — check it and try again');
+      if (!/not exist|schema cache|function|not found|PGRST202/i.test(m)) throw error;
+      // RPC missing from the database (migration 022 not applied) — fall through to direct path.
+    } catch (e) {
+      const m = String((e && e.message) || '');
+      if (/No class uses that code/.test(m)) throw e;
+      if (!/not exist|schema cache|function|not found|PGRST202|Failed to fetch|Load failed|network/i.test(m)) throw e;
+      // RPC missing — fall through to direct path.
+    }
+    // Fallback when migration 022_join is not deployed: direct lookup + insert.
+    // Works only if RLS permits; otherwise the errors below say to apply 022.
+    const { data: { session } } = await sb().auth.getSession();
+    const uid = session && session.user && session.user.id;
+    if (!uid) throw new Error('Sign in again to join.');
+    let cls = null;
+    try {
+      const found = await sb().from('classes').select('id,title').eq('share_code', c).maybeSingle();
+      if (found.error) throw found.error;
+      cls = found.data || null;
+    } catch (e) {
+      throw new Error('Join service unavailable — ask your teacher to apply migration 022_class_join_codes.');
+    }
+    if (!cls) throw new Error('No class uses that code — check it and try again');
+    try {
+      const { error: insErr } = await sb().from('class_students')
+        .upsert({ class_id: cls.id, student_id: uid }, { onConflict: 'class_id,student_id' });
+      if (insErr) throw insErr;
+    } catch (e) {
+      throw new Error('Could not join — ask your teacher to apply migration 022_class_join_codes.');
+    }
+    return { class_id: cls.id, title: cls.title, joined: true };
+  }
+  async function leaveClass(classId) {
+    const id = String(classId || '').trim();
+    if (!id) throw new Error('Missing class');
+    // Prefer a dedicated RPC when deployed (mirrors join_class_by_code:
+    // SECURITY DEFINER so the server stays authoritative). Missing-function
+    // errors fall through to the direct delete below; any other RPC error
+    // is authoritative and is rethrown.
+    try {
+      const probe = await sb().rpc('leave_class_by_code', { p_class_id: id });
+      if (!probe.error) return probe.data;
+      const m = String((probe.error && probe.error.message) || '');
+      if (!/not exist|schema cache|function|not found/i.test(m)) throw probe.error;
+    } catch (e) {
+      const m = String((e && e.message) || '');
+      if (/permission|denied|policy|not allowed|RLS/i.test(m)) throw e;
+      if (!/not exist|schema cache|function|not found|Failed to fetch|Load failed|network/i.test(m)) {
+        // Unknown RPC failure — still try the direct delete so the server decides.
+      }
+    }
+    const { data: { session } } = await sb().auth.getSession();
+    const uid = session && session.user && session.user.id;
+    if (!uid) throw new Error('Sign in again to leave this section.');
+    const { error } = await sb().from('class_students').delete().eq('class_id', id).eq('student_id', uid);
     if (error) {
-      if (/INVALID_CODE/i.test(error.message || '')) throw new Error('No class uses that code — check it and try again');
+      if (/permission|policy|denied|not allowed|RLS|violates/i.test(String(error.message || ''))) {
+        throw new Error('Could not leave — ask your professor to remove you.');
+      }
       throw error;
     }
-    return data;
   }
   async function assignLesson(classId, uid, opts) {
     const payload = { class_id: classId, created_by: uid };
@@ -130,10 +203,48 @@
     if (error) throw error;
     return data || [];
   }
-  async function myAssignments(studentUid) {
+  const ASSIGN_CACHE_TTL = 60000;
+  function assignCacheKey(uid, classId) { return 'myAssignments:' + String(uid) + (classId ? ':' + String(classId) : ''); }
+  function readAssignCache(uid, classId) {
+    try {
+      const raw = sessionStorage.getItem(assignCacheKey(uid, classId));
+      if (!raw) return null;
+      const p = JSON.parse(raw);
+      if (!p || !p.ts || Date.now() - p.ts > ASSIGN_CACHE_TTL) return null;
+      return p.data;
+    } catch (e) { return null; }
+  }
+  function writeAssignCache(uid, classId, data) {
+    try { sessionStorage.setItem(assignCacheKey(uid, classId), JSON.stringify({ ts: Date.now(), data })); } catch (e) {}
+  }
+  function invalidateAssignCache(uid) {
+    try {
+      const keys = [];
+      for (let i = 0; i < sessionStorage.length; i++) {
+        const k = sessionStorage.key(i);
+        if (k && k.indexOf('myAssignments:' + String(uid)) === 0) keys.push(k);
+      }
+      keys.forEach(k => sessionStorage.removeItem(k));
+    } catch (e) {}
+  }
+
+  async function myAssignments(studentUid, opts) {
+    const useCache = !(opts && opts.noCache);
+    if (useCache) {
+      const cached = readAssignCache(studentUid, '');
+      if (cached) {
+        // background refresh without blocking
+        setTimeout(() => myAssignments(studentUid, { noCache: true }).then(d => writeAssignCache(studentUid, '', d)).catch(()=>{}), 0);
+        return cached;
+      }
+    }
     const mem = await myMemberships(studentUid);
     const classIds = mem.map(m => m.class_id).filter(Boolean);
-    if (!classIds.length) return { classes: [], lessons: [], quizzes: [], series: [] };
+    if (!classIds.length) {
+      const empty = { classes: [], lessons: [], quizzes: [], series: [], profMap: {}, lessonLinks: [], quizLinks: [] };
+      if (useCache) writeAssignCache(studentUid, '', empty);
+      return empty;
+    }
     const classes = mem.map(m => m.classes).filter(Boolean);
     // professor names
     const profIds = [...new Set(classes.map(c => c.professor_id).filter(Boolean))];
@@ -160,12 +271,105 @@
       const { data } = await sb().from('quizzes').select('id,title,description,difficulty,durationMinutes,dueAt').in('id', quizIds).eq('status', 'published');
       quizzes = data || [];
     }
-    return { classes, profMap, lessons, series, quizzes, lessonLinks: la || [], quizLinks: qa || [] };
+    const result = { classes, profMap, lessons, series, quizzes, lessonLinks: la || [], quizLinks: qa || [] };
+    if (useCache) writeAssignCache(studentUid, '', result);
+    return result;
+  }
+
+  async function myAssignmentsForClass(studentUid, classId, opts) {
+    const useCache = !(opts && opts.noCache);
+    if (useCache) {
+      const cached = readAssignCache(studentUid, classId);
+      if (cached) {
+        setTimeout(() => myAssignmentsForClass(studentUid, classId, { noCache: true }).then(d => writeAssignCache(studentUid, classId, d)).catch(()=>{}), 0);
+        return cached;
+      }
+    }
+    // Fetch single class membership + assignments, no need for all classIds
+    const { data: mem } = await sb().from('class_students').select('class_id, classes(id,title,professor_id,program,year_level)').eq('student_id', studentUid).eq('class_id', classId).maybeSingle();
+    const cls = mem && mem.classes ? mem.classes : null;
+    if (!cls) {
+      const empty = { classes: [], profMap: {}, lessons: [], series: [], quizzes: [], lessonLinks: [], quizLinks: [] };
+      if (useCache) writeAssignCache(studentUid, classId, empty);
+      return empty;
+    }
+    const profMap = {};
+    if (cls.professor_id) {
+      try {
+        const { data } = await sb().from('user_profiles').select('id,firstname,lastname,email').eq('id', cls.professor_id).maybeSingle();
+        if (data) profMap[data.id] = ((data.firstname || '') + ' ' + (data.lastname || '')).trim() || data.email;
+      } catch (e) {}
+    }
+    const [{ data: la }, { data: qa }] = await Promise.all([
+      sb().from('lesson_assignments').select('*').eq('class_id', classId),
+      sb().from('quiz_assignments').select('*').eq('class_id', classId)
+    ]);
+    const lessonIds = [...new Set((la || []).map(x => x.lesson_id).filter(Boolean))];
+    const seriesIds = [...new Set((la || []).map(x => x.series_id).filter(Boolean))];
+    const quizIds = [...new Set((qa || []).map(x => x.quiz_id).filter(Boolean))];
+    let lessons = [], series = [], quizzes = [];
+    // Parallel fetches for titles only for this class
+    const tasks = [];
+    if (lessonIds.length) tasks.push(sb().from('lessons').select('id,title,description,status,series_id,order_index').in('id', lessonIds).eq('status', 'published').then(r => { lessons = r.data || []; }));
+    if (seriesIds.length) tasks.push(sb().from('lesson_series').select('*').in('id', seriesIds).eq('status', 'published').then(r => { series = r.data || []; }));
+    if (quizIds.length) tasks.push(sb().from('quizzes').select('id,title,description,difficulty,durationMinutes,dueAt').in('id', quizIds).eq('status', 'published').then(r => { quizzes = r.data || []; }));
+    if (tasks.length) await Promise.all(tasks);
+    const result = { classes: [cls], profMap, lessons, series, quizzes, lessonLinks: la || [], quizLinks: qa || [] };
+    if (useCache) writeAssignCache(studentUid, classId, result);
+    return result;
+  }
+
+  // Display names for a batch of user ids. Never throws — unknown ids resolve to ''.
+  async function profileNames(ids) {
+    const map = {};
+    const list = [...new Set((ids || []).filter(Boolean))];
+    if (!list.length) return map;
+    try {
+      const { data, error } = await sb().from('user_profiles').select('id,firstname,lastname,email').in('id', list);
+      if (error) throw error;
+      (data || []).forEach(function (p) {
+        map[p.id] = (((p.firstname || '') + ' ' + (p.lastname || '')).trim() || p.email || '');
+      });
+    } catch (e) {}
+    return map;
+  }
+
+  // Invalidate assignment caches on join/leave/assign
+  const _origJoin = joinClassByCode, _origLeave = leaveClass, _origAL = assignLesson, _origAQ = assignQuiz, _origUnassign = unassign;
+  async function joinClassByCodeWrap(code) {
+    const r = await _origJoin(code);
+    try { invalidateAssignCache((await sessionUser()).id); } catch (e) { try { sessionStorage.clear(); } catch(x){} }
+    return r;
+  }
+  async function leaveClassWrap(classId) {
+    const r = await _origLeave(classId);
+    try { const u = await sessionUser(); invalidateAssignCache(u.id); sessionStorage.removeItem('classDetail:'+String(classId)); } catch (e) {}
+    return r;
+  }
+  async function assignLessonWrap(classId, uid, opts) {
+    const r = await _origAL(classId, uid, opts);
+    try { invalidateAssignCache(uid); sessionStorage.removeItem('classDetail:'+String(classId)); } catch (e) {}
+    return r;
+  }
+  async function assignQuizWrap(classId, uid, quizId) {
+    const r = await _origAQ(classId, uid, quizId);
+    try { invalidateAssignCache(uid); sessionStorage.removeItem('classDetail:'+String(classId)); } catch (e) {}
+    return r;
+  }
+  async function unassignWrap(table, id) {
+    const r = await _origUnassign(table, id);
+    try {
+      // For class-related unassign, clear all assignment caches and detail caches containing this id
+      const keys = [];
+      for (let i=0;i<sessionStorage.length;i++){ const k=sessionStorage.key(i); if(k && (k.indexOf('myAssignments:')===0 || k.indexOf('classDetail:')===0)) keys.push(k); }
+      keys.forEach(k=>{ try{ sessionStorage.removeItem(k); }catch(e){} });
+    } catch (e) {}
+    return r;
   }
 
   global.AssemblyLabSections = {
     sessionUser, myClasses, claimClass, createClass, classRoster, enrollByEmail,
-    ensureClassCode, mintClassCode, copyClassRoster, joinClassByCode,
-    assignLesson, assignQuiz, unassign, myMemberships, myAssignments
+    ensureClassCode, mintClassCode, copyClassRoster, joinClassByCode: joinClassByCodeWrap, leaveClass: leaveClassWrap,
+    assignLesson: assignLessonWrap, assignQuiz: assignQuizWrap, unassign: unassignWrap, myMemberships, myAssignments, myAssignmentsForClass, profileNames, invalidateAssignCache
   };
 })(typeof window !== 'undefined' ? window : globalThis);

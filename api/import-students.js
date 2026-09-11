@@ -30,12 +30,11 @@ module.exports = async (req, res) => {
     program,
     section,
     year_level,
-    birthday,
     student_id,
     sendEmail: shouldSendEmail
   } = req.body || {};
 
-  const validation = validateStudentInput({ email, firstname, lastname, program, section, year_level, birthday, student_id });
+  const validation = validateStudentInput({ email, firstname, lastname, program, section, year_level, student_id });
   if (!validation.ok) return sendJson(res, 400, { error: validation.errors.join("; "), fields: validation.errors });
 
   try {
@@ -79,7 +78,6 @@ module.exports = async (req, res) => {
       program: values.program,
       section: values.section,
       year_level: values.year_level,
-      birthday: values.birthday,
       student_id: values.student_id,
       role: "student",
       approved: true,

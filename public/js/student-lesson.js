@@ -19,6 +19,22 @@
     joinLoading: false
   };
 
+  // Uniform 60s SWR — same as class/quiz hubs
+  const LESSON_CACHE_KEY = "al_student_lesson_cache_v1";
+  const LESSON_CACHE_TTL = 60000;
+  function lessonSaveCache(payload) {
+    try { localStorage.setItem(LESSON_CACHE_KEY, JSON.stringify({ ts: Date.now(), data: payload })); } catch (e) {}
+  }
+  function lessonRestoreCache() {
+    try {
+      const raw = localStorage.getItem(LESSON_CACHE_KEY);
+      if (!raw) return null;
+      const p = JSON.parse(raw);
+      if (!p || !p.ts || Date.now() - p.ts > LESSON_CACHE_TTL) return null;
+      return p.data;
+    } catch (e) { return null; }
+  }
+
   const elements = {
     lessonWelcome: document.getElementById("lessonWelcome"),
     xpChip: document.getElementById("xpChip"),
@@ -618,7 +634,11 @@ function renderLessonPath() {
   async function findLessonByCode(rawCode) {
     const code = String(rawCode || "").trim().toUpperCase();
     if (!code) return null;
-
+    const cacheKey = "al_lesson_code_" + code;
+    try {
+      const cached = JSON.parse(localStorage.getItem(cacheKey) || "null");
+      if (cached && cached.ts && Date.now() - cached.ts < LESSON_CACHE_TTL && cached.data) return hydrateLesson(cached.data.id, cached.data);
+    } catch (e) {}
     const { data, error } = await window.supabase
       .from("lessons")
       .select("*")
@@ -628,11 +648,16 @@ function renderLessonPath() {
       .maybeSingle();
     if (error || !data) return null;
     if (data.is_active === false) return null;
-
+    try { localStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), data })); } catch (e) {}
     return hydrateLesson(data.id, data);
   }
 
   async function findLessonById(lessonId) {
+    const cacheKey = "al_lesson_id_" + String(lessonId || "").trim();
+    try {
+      const cached = JSON.parse(localStorage.getItem(cacheKey) || "null");
+      if (cached && cached.ts && Date.now() - cached.ts < LESSON_CACHE_TTL && cached.data) return hydrateLesson(cached.data.id, cached.data);
+    } catch (e) {}
     const id = String(lessonId || "").trim();
     if (!id) return null;
     const { data, error } = await window.supabase
@@ -647,6 +672,7 @@ function renderLessonPath() {
     if (data.is_active === false) {
       return null;
     }
+    try { localStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), data })); } catch (e) {}
     return hydrateLesson(data.id, data);
   }
 
@@ -691,10 +717,18 @@ function renderLessonPath() {
   async function loadAssessmentLibrary() {
     if (!state.user || !elements.assessmentLibraryList) return;
 
-    elements.assessmentLibraryList.innerHTML = "";
-    if (elements.assessmentLibraryEmpty) {
-      elements.assessmentLibraryEmpty.style.display = "block";
-      elements.assessmentLibraryEmpty.textContent = "Loading your lesson library...";
+    // Uniform skeleton + 60s cache
+    const cachedLib = lessonRestoreCache();
+    if (cachedLib && Array.isArray(cachedLib.items)) {
+      setAssessmentLibraryState(cachedLib.items);
+      if (elements.assessmentLibraryEmpty) elements.assessmentLibraryEmpty.style.display = "none";
+    } else {
+      // skeleton
+      elements.assessmentLibraryList.innerHTML = '<div class="skel-row" style="display:flex;align-items:center;gap:11px;padding:11px 0;"><span class="skel skel-ic" style="width:32px;height:32px;flex:0 0 32px;border-radius:8px;display:block;" aria-hidden="true"></span><span class="skel skel-ln" style="height:12px;flex:1;display:block;" aria-hidden="true"></span></div>'.repeat(3);
+      if (elements.assessmentLibraryEmpty) {
+        elements.assessmentLibraryEmpty.style.display = "block";
+        elements.assessmentLibraryEmpty.textContent = "Loading your lesson library...";
+      }
     }
 
     try {
@@ -729,6 +763,7 @@ function renderLessonPath() {
       });
 
       setAssessmentLibraryState(items);
+      lessonSaveCache({ items: items });
     } catch (error) {
       console.error("Unable to load lesson library:", error);
       setAssessmentLibraryState([]);

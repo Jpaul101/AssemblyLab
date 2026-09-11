@@ -21,8 +21,39 @@
   }
 
   function getRecoveryAccessToken() {
-    var hash = new URLSearchParams(window.location.hash.replace(/^#/, ""));
-    return hash.get("type") === "recovery" ? hash.get("access_token") : null;
+    try {
+      var hash = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+      if (hash.get("type") === "recovery" && hash.get("access_token")) {
+        return hash.get("access_token");
+      }
+    } catch (error) {}
+    return null;
+  }
+
+  function getRecoveryQueryParams() {
+    try {
+      var params = new URLSearchParams(window.location.search || "");
+      return {
+        code: params.get("code"),
+        tokenHash: params.get("token_hash"),
+        type: params.get("type"),
+        hasCodeOrToken: Boolean(params.get("code") || params.get("token_hash"))
+      };
+    } catch (error) {
+      return { code: null, tokenHash: null, type: null, hasCodeOrToken: false };
+    }
+  }
+
+  function cleanRecoveryQueryParams() {
+    try {
+      var url = new URL(window.location.href);
+      if (url.searchParams.has("code") || url.searchParams.has("token_hash")) {
+        url.searchParams.delete("code");
+        url.searchParams.delete("token_hash");
+        url.searchParams.delete("type");
+        window.history.replaceState({}, document.title, url.pathname + url.search + url.hash);
+      }
+    } catch (error) {}
   }
 
   function markRecoverySession(userId) {
@@ -46,6 +77,21 @@
     try { sessionStorage.removeItem(recoveryMarker); } catch (error) {}
   }
 
+  function displayUserEmail(email) {
+    var emailElement = document.getElementById("resetEmailDisplay") || document.getElementById("resetEmail");
+    if (emailElement && email) {
+      /* On forgot-password.html #resetEmail is an sl-input — never clobber it. */
+      var tag = (emailElement.tagName || "").toUpperCase();
+      if (tag === "INPUT" || tag.indexOf("SL-") === 0) return;
+      emailElement.textContent = email;
+    }
+  }
+
+  function hideResetLoading() {
+    var loading = document.getElementById("resetLoading");
+    if (loading) loading.hidden = true;
+  }
+
   function initRequestPage() {
     var form = document.getElementById("resetRequestForm");
     if (!form) return;
@@ -56,10 +102,20 @@
 
     form.addEventListener("submit", async function (event) {
       event.preventDefault();
-      var email = emailField.value.trim().toLowerCase();
-      if (!email || !emailField.checkValidity()) {
+      var rawValue = emailField.value != null ? String(emailField.value) : "";
+      var email = rawValue.trim().toLowerCase();
+      var valid = Boolean(email) && /.+@.+\..+/.test(email);
+      try {
+        if (typeof emailField.checkValidity === "function" && !emailField.checkValidity()) valid = false;
+      } catch (checkError) {}
+      if (!valid) {
         showMessage(message, "Enter a valid email address.", "error");
-        emailField.focus();
+        try { emailField.focus(); } catch (focusError) {}
+        return;
+      }
+
+      if (typeof supabase === "undefined" || !supabase || !supabase.auth) {
+        showMessage(message, "Password reset is unavailable right now. Check your connection and try again.", "error");
         return;
       }
 
@@ -71,7 +127,8 @@
         var result = await supabase.auth.resetPasswordForEmail(email, { redirectTo: getRecoveryRedirectUrl() });
         if (result.error) throw result.error;
         showMessage(message, "If an account exists for this email, a secure reset link has been sent. Check your inbox and spam folder.", "success");
-        form.reset();
+        try { form.reset(); } catch (resetError) {}
+        try { emailField.value = ""; } catch (clearError) {}
       } catch (error) {
         console.error("Password reset request failed:", error);
         showMessage(message, "We could not send the reset email right now. Please try again in a moment.", "error");
@@ -83,8 +140,12 @@
   }
 
   function updateRequirements() {
-    var password = document.getElementById("newPassword").value;
-    var confirmation = document.getElementById("confirmNewPassword").value;
+    var passwordEl = document.getElementById("newPassword");
+    var confirmationEl = document.getElementById("confirmNewPassword");
+    var buttonEl = document.getElementById("passwordUpdateBtn");
+    if (!passwordEl || !confirmationEl || !buttonEl) return;
+    var password = passwordEl.value || "";
+    var confirmation = confirmationEl.value || "";
     var checks = {
       reqLength: passwordPolicy.length(password),
       reqUpper: passwordPolicy.upper(password),
@@ -95,10 +156,10 @@
 
     Object.keys(checks).forEach(function (id) {
       var item = document.getElementById(id);
-      item.className = checks[id] ? "valid" : "invalid";
+      if (item) item.className = checks[id] ? "valid" : "invalid";
     });
 
-    document.getElementById("passwordUpdateBtn").disabled = !(
+    buttonEl.disabled = !(
       checks.reqLength && checks.reqUpper && checks.reqNumber && checks.reqSpecial && checks.reqMatch
     );
   }
@@ -118,81 +179,132 @@
     var resetCard = document.getElementById("resetCard");
     var invalidReset = document.getElementById("invalidReset");
     var invalidMessage = document.getElementById("invalidResetMessage");
+    hideResetLoading();
     if (resetCard) resetCard.hidden = true;
     if (invalidMessage && message) invalidMessage.textContent = message;
     if (invalidReset) invalidReset.classList.add("show");
+  }
+
+  function showResetForm(session) {
+    var resetCard = document.getElementById("resetCard");
+    var invalidReset = document.getElementById("invalidReset");
+    if (!resetCard) return;
+    hideResetLoading();
+    markRecoverySession(session.user.id);
+    resetCard.hidden = false;
+    if (invalidReset) invalidReset.classList.remove("show");
+    displayUserEmail(session.user.email);
+    setupPasswordToggles();
+
+    var password = document.getElementById("newPassword");
+    var confirmation = document.getElementById("confirmNewPassword");
+    if (!password || !confirmation || password.dataset.recoveryWired) return;
+    password.dataset.recoveryWired = "true";
+    password.addEventListener("input", updateRequirements);
+    confirmation.addEventListener("input", updateRequirements);
+    /* Shoelace sl-input emits sl-input rather than a native input event. */
+    password.addEventListener("sl-input", updateRequirements);
+    confirmation.addEventListener("sl-input", updateRequirements);
+    updateRequirements();
+
+    document.getElementById("passwordUpdateForm").addEventListener("submit", async function (event) {
+      event.preventDefault();
+      updateRequirements();
+      var button = document.getElementById("passwordUpdateBtn");
+      var message = document.getElementById("passwordUpdateMessage");
+      if (button.disabled) {
+        showMessage(message, "Choose a password that meets all requirements and confirm it.", "error");
+        return;
+      }
+
+      button.disabled = true;
+      button.textContent = "Updating...";
+      try {
+        var updateResult = await supabase.auth.updateUser({ password: password.value });
+        if (updateResult.error) throw updateResult.error;
+        clearRecoveryMarker();
+        var signOutResult = await supabase.auth.signOut();
+        if (signOutResult.error) {
+          console.warn("Password updated, but the recovery session could not be ended:", signOutResult.error);
+        }
+        window.location.replace("login.html?reset=success");
+      } catch (error) {
+        console.error("Password update failed:", error);
+        showMessage(message, "We could not update your password. The reset link may have expired; request a new one and try again.", "error");
+        button.disabled = false;
+        button.textContent = "Update password";
+      }
+    });
   }
 
   async function initUpdatePage() {
     var resetCard = document.getElementById("resetCard");
     if (!resetCard) return;
 
+    if (typeof supabase === "undefined" || !supabase || !supabase.auth) {
+      console.error("Password reset session check failed: Supabase client unavailable.");
+      showInvalidReset("Password reset is unavailable right now. Check your connection and open the reset link again.");
+      return;
+    }
+
     var recoveryEventReceived = false;
-    var authSubscription = supabase.auth.onAuthStateChange(function (event, session) {
-      if (event === "PASSWORD_RECOVERY" && session && session.user) {
-        recoveryEventReceived = true;
-        markRecoverySession(session.user.id);
-        resetCard.hidden = false;
-        document.getElementById("invalidReset").classList.remove("show");
-      }
-    });
+    var recoveryEventSession = null;
+    var authSubscription = null;
+    try {
+      authSubscription = supabase.auth.onAuthStateChange(function (event, session) {
+        if ((event === "PASSWORD_RECOVERY" || event === "SIGNED_IN") && session && session.user) {
+          recoveryEventReceived = true;
+          recoveryEventSession = session;
+        }
+      });
+    } catch (error) {
+      console.warn("Unable to subscribe to recovery events:", error);
+    }
 
     try {
+      var query = getRecoveryQueryParams();
+
+      /* PKCE flow (?code=...): current Supabase default. Must be exchanged
+         for a session before getSession() can see the recovery user. */
+      if (query.code && typeof supabase.auth.exchangeCodeForSession === "function") {
+        var exchangeResult = await supabase.auth.exchangeCodeForSession(query.code);
+        if (exchangeResult.error) throw exchangeResult.error;
+        cleanRecoveryQueryParams();
+      } else if (query.tokenHash && query.type) {
+        /* Token-hash flow (?token_hash=...&type=recovery). */
+        var verifyResult = await supabase.auth.verifyOtp({ token_hash: query.tokenHash, type: query.type });
+        if (verifyResult.error) throw verifyResult.error;
+        cleanRecoveryQueryParams();
+      }
+
+      /* Give the client a moment to settle PASSWORD_RECOVERY / SIGNED_IN
+         events from an implicit (#access_token) link before deciding. */
+      for (var attempt = 0; attempt < 10 && !recoveryEventReceived; attempt++) {
+        var earlyResult = await supabase.auth.getSession();
+        if (earlyResult.data && earlyResult.data.session) break;
+        await new Promise(function (resolve) { window.setTimeout(resolve, 150); });
+      }
+
       var result = await supabase.auth.getSession();
       if (result.error) throw result.error;
-      var session = result.data.session;
+      var session = (recoveryEventSession && recoveryEventSession.user) ? recoveryEventSession : result.data.session;
       var tokenMatches = Boolean(session && initialRecoveryAccessToken && session.access_token === initialRecoveryAccessToken);
-      var isAuthorized = Boolean(session && session.user && (recoveryEventReceived || tokenMatches || hasRecentRecoveryMarker(session.user.id)));
+      var isAuthorized = Boolean(session && session.user && (recoveryEventReceived || tokenMatches || query.hasCodeOrToken || hasRecentRecoveryMarker(session.user.id)));
       if (!isAuthorized) {
+        /* No recovery material in the URL and no usable session: this is a
+           direct visit or an expired/used link. Keep the explanatory card. */
         showInvalidReset();
         return;
       }
 
-      markRecoverySession(session.user.id);
-      resetCard.hidden = false;
-      document.getElementById("invalidReset").classList.remove("show");
-      setupPasswordToggles();
-
-      var password = document.getElementById("newPassword");
-      var confirmation = document.getElementById("confirmNewPassword");
-      password.addEventListener("input", updateRequirements);
-      confirmation.addEventListener("input", updateRequirements);
-      /* Shoelace sl-input emits sl-input rather than a native input event. */
-      password.addEventListener("sl-input", updateRequirements);
-      confirmation.addEventListener("sl-input", updateRequirements);
-      updateRequirements();
-
-      document.getElementById("passwordUpdateForm").addEventListener("submit", async function (event) {
-        event.preventDefault();
-        updateRequirements();
-        var button = document.getElementById("passwordUpdateBtn");
-        var message = document.getElementById("passwordUpdateMessage");
-        if (button.disabled) {
-          showMessage(message, "Choose a password that meets all requirements and confirm it.", "error");
-          return;
-        }
-
-        button.disabled = true;
-        button.textContent = "Updating...";
-        try {
-          var updateResult = await supabase.auth.updateUser({ password: password.value });
-          if (updateResult.error) throw updateResult.error;
-          clearRecoveryMarker();
-          var signOutResult = await supabase.auth.signOut();
-          if (signOutResult.error) {
-            console.warn("Password updated, but the recovery session could not be ended:", signOutResult.error);
-          }
-          window.location.replace("login.html?reset=success");
-        } catch (error) {
-          console.error("Password update failed:", error);
-          showMessage(message, "We could not update your password. The reset link may have expired; request a new one and try again.", "error");
-          button.disabled = false;
-          button.textContent = "Update password";
-        }
-      });
+      showResetForm(session);
     } catch (error) {
       console.error("Password reset session check failed:", error);
-      showInvalidReset("This password reset link could not be verified. Request a new link and try again.");
+      var message = "This password reset link could not be verified. Request a new link and try again.";
+      if (error && /expired|invalid|used|already/i.test(error.message || "")) {
+        message = "This password reset link is invalid, expired, or has already been used. Request a new link and try again.";
+      }
+      showInvalidReset(message);
     } finally {
       if (authSubscription && authSubscription.data && authSubscription.data.subscription) {
         authSubscription.data.subscription.unsubscribe();

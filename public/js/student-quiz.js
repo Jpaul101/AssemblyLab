@@ -13,6 +13,30 @@
     joinLoading: false
   };
 
+  // Uniform 60s SWR — same as lesson/class hubs
+  const QUIZ_CACHE_KEY = "al_student_quiz_cache_v1";
+  const QUIZ_CACHE_TTL = 60000;
+  function quizSaveCache(payload) {
+    try { localStorage.setItem(QUIZ_CACHE_KEY, JSON.stringify({ ts: Date.now(), data: payload })); } catch (e) {}
+  }
+  function quizRestoreCache() {
+    try {
+      const raw = localStorage.getItem(QUIZ_CACHE_KEY);
+      if (!raw) return null;
+      const p = JSON.parse(raw);
+      if (!p || !p.ts || Date.now() - p.ts > QUIZ_CACHE_TTL) return null;
+      return p.data;
+    } catch (e) { return null; }
+  }
+  function quizInjectSkeleton() {
+    const boxes = [elements.pastResultsList, elements.questionNavigator].filter(Boolean);
+    boxes.forEach(box => {
+      if (!box.innerHTML.trim()) {
+        box.innerHTML = '<div class="skel-row" style="display:flex;align-items:center;gap:11px;padding:11px 0;"><span class="skel skel-ic" style="width:32px;height:32px;flex:0 0 32px;border-radius:8px;display:block;" aria-hidden="true"></span><span class="skel skel-ln" style="height:12px;flex:1;display:block;" aria-hidden="true"></span></div>'.repeat(2);
+      }
+    });
+  }
+
   const elements = {
     loadingState: document.getElementById("loadingState"),
     errorState: document.getElementById("errorState"),
@@ -72,23 +96,31 @@
       return;
     }
 
-    const initials = (displayName || "U")
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map(function (part) { return part.charAt(0).toUpperCase(); })
-      .join("") || "U";
-
     if (el.tagName === "IMG") {
-      el.src = avatarUrl;
-      el.alt = displayName + " avatar";
+      if (avatarUrl) {
+        el.src = avatarUrl;
+        el.alt = displayName + " avatar";
+        el.removeAttribute("data-has-photo");
+      } else {
+        el.removeAttribute("src");
+        el.alt = displayName;
+        el.setAttribute("data-has-photo", "false");
+      }
       return;
     }
 
-    el.style.backgroundImage = "url('" + avatarUrl + "')";
-    el.style.backgroundSize = "cover";
-    el.style.backgroundPosition = "center";
-    el.textContent = initials;
+    // Unified empty state: sidebar-style user-icon placeholder, never initials.
+    if (avatarUrl) {
+      el.style.backgroundImage = "url('" + avatarUrl + "')";
+      el.style.backgroundSize = "cover";
+      el.style.backgroundPosition = "center";
+      el.textContent = "";
+      el.setAttribute("data-has-photo", "true");
+    } else {
+      el.style.backgroundImage = "none";
+      el.setAttribute("data-has-photo", "false");
+      el.innerHTML = '<i class="fa-solid fa-user" aria-hidden="true"></i>';
+    }
   }
 
   function setView(mode) {
@@ -404,8 +436,7 @@
 
   function updateStudentIdentity(userDocData, authUser) {
     const displayName = getDisplayName(userDocData, authUser);
-    const encodedName = encodeURIComponent(displayName);
-    const avatarUrl = "https://ui-avatars.com/api/?name=" + encodedName + "&background=4f46e5&color=fff";
+    const avatarUrl = (userDocData && (userDocData.profilePhotoUrl || userDocData.profilePhotoDataUrl)) || "";
 
     setElementText(elements.studentNameChip, displayName);
     setAvatarElement(elements.studentAvatar, displayName, avatarUrl);
@@ -2653,6 +2684,27 @@
       console.warn('lucide not available:', e);
     }
     attachEvents();
+    // Uniform skeleton + 60s cache — instant feel like lesson/class
+    try { quizInjectSkeleton(); } catch (e) {}
+    try {
+      const cached = quizRestoreCache();
+      if (cached && cached.pastResultsHtml && elements.pastResultsList) {
+        elements.pastResultsList.innerHTML = cached.pastResultsHtml;
+        if (elements.pastResultsCount) elements.pastResultsCount.textContent = cached.pastResultsCount || '';
+      }
+    } catch (e) {}
+    // Auto-save past results to cache when rendered (uniform 60s)
+    try {
+      const quizCacheObs = new MutationObserver(() => {
+        try {
+          const html = elements.pastResultsList ? elements.pastResultsList.innerHTML : '';
+          const count = elements.pastResultsCount ? elements.pastResultsCount.textContent : '';
+          if (html && html.trim() && !html.includes('skel-')) quizSaveCache({ pastResultsHtml: html, pastResultsCount: count });
+        } catch (ex) {}
+      });
+      if (elements.pastResultsList) quizCacheObs.observe(elements.pastResultsList, { childList: true, subtree: true, characterData: true });
+      if (elements.pastResultsCount) quizCacheObs.observe(elements.pastResultsCount, { childList: true, characterData: true });
+    } catch (e) {}
 
     if (!window.supabase) {
       showError("Unable to connect. Please refresh the page.");

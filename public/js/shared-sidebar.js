@@ -98,11 +98,16 @@
     const path = (window.location.pathname || "").toLowerCase();
     if (path.endsWith("student-dashboard.html")) return "dashboard";
     if (path.endsWith("professor-dashboard.html")) return "dashboard";
-    // removed classes page mapping for professors (classes feature removed)
+    // Class pages (both workspaces) highlight the "Class" nav item.
     if (path.endsWith("teacherquiz.html")) return "quiz";
     if (path.endsWith("teacherquiz-create.html")) return "quiz";
     if (path.endsWith("studentquiz.html")) return "quiz";
     if (path.endsWith("teacherlesson.html")) return "lesson";
+    if (path.endsWith("professor-sections.html")) return "class";
+    if (path.endsWith("class-detail.html")) return "class";
+    if (path.endsWith("class-activity.html")) return "class";
+    if (path.endsWith("my-class.html")) return "class";
+    if (path.endsWith("student-class-view.html")) return "class";
     if (path.endsWith("teacherlesson-create.html")) return "lesson";
     if (path.endsWith("studentlesson.html")) return "lesson";
     if (path.endsWith("lesson-take.html")) return "lesson";
@@ -125,19 +130,21 @@ const isProfessor = role === "professor" || role === "teacher";
     const links = isProfessor
       ? [
           { href: "professor-dashboard.html", label: "Dashboard", icon: "fa-house", page: "dashboard" },
-          { href: "teacherQuiz.html", label: "Quiz", icon: "fa-list-check", page: "quiz" },
+          { href: "emulator.html", label: "8086 Emulator", icon: "fa-microchip", page: "emulator" },
           { href: "teacherLesson.html", label: "Lessons", icon: "fa-book-open", page: "lesson" },
-          { href: "emulator.html", label: "8086 Emulator", icon: "fa-microchip", page: "emulator" }
+          { href: "teacherQuiz.html", label: "Quiz", icon: "fa-list-check", page: "quiz" },
+          { href: "professor-sections.html", label: "Class", icon: "fa-user-group", page: "class" }
         ]
       : [
           { href: "student-dashboard.html", label: "Dashboard", icon: "fa-house", page: "dashboard" },
-          { href: "studentLesson.html", label: "Lessons", icon: "fa-book-open-reader", page: "lesson" },
           { href: "emulator.html", label: "8086 Emulator", icon: "fa-microchip", page: "emulator" },
-          { href: "studentQuiz.html", label: "Quiz", icon: "fa-list-check", page: "quiz" }
+          { href: "studentLesson.html", label: "Lessons", icon: "fa-book-open-reader", page: "lesson" },
+          { href: "studentQuiz.html", label: "Quiz", icon: "fa-list-check", page: "quiz" },
+          { href: "my-class.html", label: "Class", icon: "fa-user-group", page: "class" }
         ];
 
     return [
-      '<aside class="student-sidebar reveal">',
+      '<aside class="student-sidebar">',
       '  <div class="student-brand">',
       '    <span class="sidebar-logo-container">',
       '      <img src="assets/images/assemblylab-logo.png" alt="AssemblyLab Logo">',
@@ -159,8 +166,11 @@ const isProfessor = role === "professor" || role === "teacher";
       '  </nav>',
       '',
       '  <div class="student-side-actions">',
+      '    <button id="sidebarThemeToggle" class="sidebar-theme-toggle" type="button" onclick="toggleSidebarTheme(event)" aria-label="Toggle dark mode" title="Toggle theme">',
+      '      <i class="fa-regular fa-moon" id="sidebarThemeIcon" aria-hidden="true"></i>',
+      '    </button>',
       '    <button id="profileMenuTrigger" class="student-profile card student-profile-btn" type="button" onclick="toggleProfileMenu(event)" aria-label="Open account menu">',
-      '      <div class="student-profile-avatar" id="sidebarAvatar">JS</div>',
+      '      <div class="student-profile-avatar" id="sidebarAvatar" data-has-photo="false" aria-hidden="true"><i class="fa-solid fa-user" aria-hidden="true"></i></div>',
       '      <div class="student-profile-meta">',
       '        <div class="student-profile-name" id="sidebarProfileName">' + (isProfessor ? "Professor User" : "Student User") + '</div>',
       '        <div class="student-profile-sub" id="sidebarProfileSub">' + (isProfessor ? "Professor workspace" : "Account details") + '</div>',
@@ -213,7 +223,7 @@ const isProfessor = role === "professor" || role === "teacher";
       '',
       '    <div class="profile-modal-body">',
       '      <div class="profile-preview">',
-      '        <div class="student-profile-avatar profile-large" id="profileAvatar">JS</div>',
+      '        <div class="student-profile-avatar profile-large" id="profileAvatar" data-has-photo="false" aria-hidden="true"><i class="fa-solid fa-user" aria-hidden="true"></i></div>',
       '        <div>',
       '          <div class="profile-preview-name" id="profilePreviewName">' + (isProfessor ? "Professor User" : "Student User") + '</div>',
       '          <div class="profile-preview-sub" id="profilePreviewSub">' + (isProfessor ? "professor" : "student") + '</div>',
@@ -233,7 +243,7 @@ const isProfessor = role === "professor" || role === "teacher";
       '      </div>',
       '',
       '      <p class="profile-note">',
-      '        Uploading a photo replaces the initials/avatar display in the app. Your email stays in the profile panel only.',
+      '        Uploading a photo replaces the placeholder avatar in the app. Your email stays in the profile panel only.',
       '      </p>',
       '',
       '      <div class="profile-form-grid">',
@@ -262,7 +272,6 @@ const isProfessor = role === "professor" || role === "teacher";
       '        <div class="profile-field"><span>Program</span><div class="profile-value" id="profileProgram">—</div></div>',
       '        <div class="profile-field"><span>Section</span><div class="profile-value" id="profileSection">—</div></div>',
       '        <div class="profile-field"><span>Year level</span><div class="profile-value" id="profileYearLevel">—</div></div>',
-      '        <div class="profile-field full"><span>Birthday</span><div class="profile-value" id="profileBirthday">—</div></div>',
       '      </div>',
       '',
       '      <div id="profileTeacherSection">',
@@ -301,6 +310,24 @@ const isProfessor = role === "professor" || role === "teacher";
     try {
       cachedSidebar = localStorage.getItem(cacheKey);
       localStorage.removeItem('cachedSharedSidebar'); // legacy unscoped cache
+      // Invalidate any cached sidebar still containing the old "JS" initials placeholder
+      if (cachedSidebar && cachedSidebar.indexOf('>JS</div>') !== -1) {
+        localStorage.removeItem(cacheKey);
+        cachedSidebar = null;
+      }
+      // Strip the retired entrance-animation class from cached markup so a
+      // stale cache can never replay the sidebar slide-in on navigation.
+      if (cachedSidebar && cachedSidebar.indexOf('student-sidebar reveal') !== -1) {
+        cachedSidebar = cachedSidebar.split('student-sidebar reveal').join('student-sidebar');
+      }
+      try {
+        ['student', 'professor', 'teacher'].forEach(function (r) {
+          var k = 'cachedSharedSidebar_' + r;
+          if (k === cacheKey) return;
+          var v = localStorage.getItem(k);
+          if (v && v.indexOf('>JS</div>') !== -1) localStorage.removeItem(k);
+        });
+      } catch (e2) {}
     } catch (e) {
       // ignore storage errors
     }
@@ -324,6 +351,12 @@ const isProfessor = role === "professor" || role === "teacher";
 
     // Build fresh markup and replace only if it differs (prevents repaint
     // when the cached version is already current). Also update cache.
+    // Defensive: the retired entrance-animation class must never survive,
+    // whether it came from cache, preload, or a stale template.
+    try {
+      var animated = mount.querySelector('.student-sidebar.reveal');
+      if (animated) animated.classList.remove('reveal');
+    } catch (e) {}
     const fresh = buildSidebarMarkup();
     if (fresh !== mount.innerHTML) {
       mount.innerHTML = fresh;
@@ -389,7 +422,7 @@ const isProfessor = role === "professor" || role === "teacher";
         '  <p id="modalBody" class="modal-body">Are you sure you want to sign out?</p>',
         '  <div class="modal-actions">',
         '    <button id="modalCancelBtn" class="ghost-btn" type="button">Cancel</button>',
-        '    <button id="modalConfirmBtn" class="solid-btn" type="button" style="background:linear-gradient(120deg,#ef4444,#dc2626);">Sign Out</button>',
+        '    <button id="modalConfirmBtn" class="solid-btn modal-confirm-danger" type="button">Sign Out</button>',
         '  </div>',
         '</div>'
       ].join("\n");
@@ -413,8 +446,20 @@ const isProfessor = role === "professor" || role === "teacher";
       // never apply the persisted desktop expanded/collapsed column state there.
       const isMobileViewport = window.matchMedia('(max-width: 768px)').matches;
       if (app && shouldCollapse !== null && !isMobileViewport) {
-        app.classList.toggle('sidebar-collapsed', shouldCollapse);
-        app.classList.toggle('sidebar-expanded', !shouldCollapse);
+        // Apply the persisted width with transitions suppressed: the grid
+        // column animation must only ever play for user-initiated toggles,
+        // never as a post-paint snap when entering a page whose markup
+        // default differs from the stored preference.
+        try {
+          app.style.setProperty('transition', 'none', 'important');
+          app.classList.toggle('sidebar-collapsed', shouldCollapse);
+          app.classList.toggle('sidebar-expanded', !shouldCollapse);
+          void app.offsetWidth;
+          app.style.removeProperty('transition');
+        } catch (e) {
+          app.classList.toggle('sidebar-collapsed', shouldCollapse);
+          app.classList.toggle('sidebar-expanded', !shouldCollapse);
+        }
       }
 
       // Update toggle button state/icon if present
@@ -544,4 +589,127 @@ const isProfessor = role === "professor" || role === "teacher";
   } else {
     injectSharedSidebar();
   }
+
+  // ── Sidebar theme quick-toggle (1-click, works on every page) ──────────
+  // Centralizes the same `dashboardTheme` + `body.dark-mode` contract that
+  // dashboard.js, emulator, login etc. rely on, so the sidebar button works
+  // even on pages that don't load dashboard.js. When dashboard.js is present
+  // we delegate to its `setTheme`/`pulseThemeTransition` for a single write
+  // path and consistent cross-fade.
+  var _sidebarThemingTimer = null;
+
+  function _getSidebarTheme() {
+    try { return localStorage.getItem('dashboardTheme') || 'light'; } catch (e) { return 'light'; }
+  }
+
+  function _pulseSidebarTheming() {
+    if (typeof window.pulseThemeTransition === 'function') {
+      try { window.pulseThemeTransition(); return; } catch (e) {}
+    }
+    var reduceMotion = false;
+    try { reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
+    if (reduceMotion) return;
+    document.body.classList.add('is-theming');
+    if (_sidebarThemingTimer) clearTimeout(_sidebarThemingTimer);
+    _sidebarThemingTimer = setTimeout(function () {
+      document.body.classList.remove('is-theming');
+      _sidebarThemingTimer = null;
+    }, 400);
+  }
+
+  function _applySidebarTheme(theme) {
+    var isDark = theme === 'dark';
+    document.documentElement.classList.toggle('dark-mode', isDark);
+    try { localStorage.setItem('dashboardTheme', isDark ? 'dark' : 'light'); } catch (e) {}
+    // Keep emulator's legacy key in sync if present
+    try {
+      if (localStorage.getItem('emulator_theme')) localStorage.setItem('emulator_theme', isDark ? 'dark' : 'light');
+    } catch (e) {}
+    _syncSidebarThemeUI(isDark);
+    // Notify dashboard.js overlays (profile menu bg) if it exists
+    if (typeof window.refreshOverlayColors === 'function') {
+      try { window.refreshOverlayColors(); } catch (e) {}
+    }
+    if (typeof window.updateThemeMenuState === 'function') {
+      try { window.updateThemeMenuState(); } catch (e) {}
+    }
+  }
+
+  function _syncSidebarThemeUI(isDark) {
+    if (typeof isDark !== 'boolean') isDark = document.documentElement.classList.contains('dark-mode');
+    var icon = document.getElementById('sidebarThemeIcon');
+    var btn = document.getElementById('sidebarThemeToggle');
+    if (icon) icon.className = isDark ? 'fa-regular fa-sun' : 'fa-regular fa-moon';
+    if (btn) {
+      btn.setAttribute('aria-label', isDark ? 'Switch to light mode' : 'Switch to dark mode');
+      btn.setAttribute('title', isDark ? 'Switch to light mode' : 'Switch to dark mode');
+      btn.setAttribute('aria-pressed', isDark ? 'true' : 'false');
+    }
+    var lightOpt = document.getElementById('themeLightOption');
+    var darkOpt = document.getElementById('themeDarkOption');
+    if (lightOpt) lightOpt.classList.toggle('is-active', !isDark);
+    if (darkOpt) darkOpt.classList.toggle('is-active', isDark);
+  }
+
+  window.toggleSidebarTheme = function (e) {
+    if (e) { try { e.preventDefault(); e.stopPropagation(); } catch (ex) {} }
+    // Prefer the canonical dashboard.js path when available (single write, cross-fade)
+    if (typeof window.setTheme === 'function' && typeof window.setThemeFromMenu !== 'undefined' || typeof window.toggleTheme === 'function') {
+      var isDarkNow = document.documentElement.classList.contains('dark-mode');
+      var next = isDarkNow ? 'light' : 'dark';
+      if (typeof window.setThemeFromMenu === 'function') {
+        window.setThemeFromMenu(next);
+        _syncSidebarThemeUI(next === 'dark');
+        return;
+      }
+      if (typeof window.toggleTheme === 'function') {
+        window.toggleTheme();
+        _syncSidebarThemeUI();
+        return;
+      }
+      if (typeof window.setTheme === 'function') {
+        if (typeof window.pulseThemeTransition === 'function') try { window.pulseThemeTransition(); } catch (er) {}
+        else _pulseSidebarTheming();
+        window.setTheme(next);
+        _syncSidebarThemeUI(next === 'dark');
+        return;
+      }
+    }
+    _pulseSidebarTheming();
+    var next2 = document.documentElement.classList.contains('dark-mode') ? 'light' : 'dark';
+    _applySidebarTheme(next2);
+  };
+
+  // Expose sync for dashboard.js to call after its own setTheme
+  window.syncSidebarTheme = _syncSidebarThemeUI;
+
+  // Apply saved theme before first paint if body hasn't already (emulator does its own)
+  (function _initSidebarTheme() {
+    try {
+      var saved = _getSidebarTheme();
+      // Don't clobber if another script already applied (e.g. dashboard.js immediate apply)
+      // Just sync the icon to whatever body has, or apply saved if body has no class yet.
+      var hasDark = document.documentElement.classList.contains('dark-mode');
+      var shouldBeDark = saved === 'dark';
+      if (hasDark !== shouldBeDark) {
+        // If body already has a theme class, trust it and sync UI; otherwise apply saved.
+        // Detect if page sets theme via <script> before this file — then hasDark is intentional.
+        // We treat mismatch as "apply saved" only if no explicit prior apply was detected.
+        // Heuristic: if localStorage saved differs from body, but body class was set very early,
+        // the early script wins — just sync UI. We sync UI regardless.
+        _syncSidebarThemeUI(hasDark);
+      } else {
+        _syncSidebarThemeUI(shouldBeDark);
+      }
+    } catch (e) {}
+    function onReadySync() { _syncSidebarThemeUI(); }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', onReadySync);
+    else onReadySync();
+    // Cross-tab sync
+    try {
+      window.addEventListener('storage', function (ev) {
+        if (ev && ev.key === 'dashboardTheme') _syncSidebarThemeUI(ev.newValue === 'dark');
+      });
+    } catch (e) {}
+  })();
 })();

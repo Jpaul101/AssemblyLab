@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <script>try{if(localStorage.getItem('dashboardTheme')==='dark')document.documentElement.classList.add('dark-mode')}catch(e){}</script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Assembly Lab - Take Quiz</title>
@@ -24,7 +25,7 @@
       --transition-fast: 180ms cubic-bezier(.2,.9,.2,1);
     }
 
-    body.dark-mode {
+    html.dark-mode {
       --bg-main: #1a1c1f;
       --surface: #232629;
       --ink: #e6e8ea;
@@ -62,10 +63,10 @@
     #takeLoadingScreen p, #takeReadyScreen p, #takeReadyMeta { color: var(--muted, #64748b); }
 
     /* Ensure countdown and progress remain visible in dark-mode */
-    body.dark-mode #takeLoadingScreen .bg-white,
-    body.dark-mode #takeReadyScreen .bg-white,
-    body.dark-mode main .bg-white { background: var(--surface, #232629); color: var(--ink, #e6e8ea); }
-    body.dark-mode #takeLoadingScreen p, body.dark-mode #takeReadyScreen p, body.dark-mode #takeReadyMeta { color: color-mix(in srgb, var(--muted, #94a3b8) 80%, transparent); }
+    html.dark-mode #takeLoadingScreen .bg-white,
+    html.dark-mode #takeReadyScreen .bg-white,
+    html.dark-mode main .bg-white { background: var(--surface, #232629); color: var(--ink, #e6e8ea); }
+    html.dark-mode #takeLoadingScreen p, html.dark-mode #takeReadyScreen p, html.dark-mode #takeReadyMeta { color: color-mix(in srgb, var(--muted, #94a3b8) 80%, transparent); }
 
     /* Question header and badge sizing */
     #questionNumberBadge { width: var(--qt-badge-size); height: var(--qt-badge-size); font-size: 12px; }
@@ -100,16 +101,16 @@
     /* Theme toggle button (inline by default - can be placed in header / timer bar) */
     #themeToggle { width: 40px; height: 40px; border-radius: 9999px; border: none; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; z-index: 80; background: var(--surface); box-shadow: 0 6px 18px rgba(2,6,23,0.08); transition: transform 220ms ease, background-color var(--transition-fast); }
     #themeToggle .icon { width: 18px; height: 18px; display: block; }
-    /* sun / moon layers inside SVG are toggled via body.dark-mode */
+    /* sun / moon layers inside SVG are toggled via html.dark-mode */
     svg .sun { transform-origin: 12px 12px; transition: transform 360ms cubic-bezier(.2,.9,.2,1), opacity 240ms ease; }
     svg .moon { transform-origin: 12px 12px; transition: transform 360ms cubic-bezier(.2,.9,.2,1), opacity 240ms ease; opacity: 0; transform: scale(0.7) translateX(4px); }
-    body.dark-mode #themeToggle { background: rgba(255,255,255,0.04); transform: rotate(12deg); }
-    body.dark-mode svg .sun { opacity: 0; transform: scale(0.6) rotate(-20deg); }
-    body.dark-mode svg .moon { opacity: 1; transform: scale(1) translateX(0); }
+    html.dark-mode #themeToggle { background: rgba(255,255,255,0.04); transform: rotate(12deg); }
+    html.dark-mode svg .sun { opacity: 0; transform: scale(0.6) rotate(-20deg); }
+    html.dark-mode svg .moon { opacity: 1; transform: scale(1) translateX(0); }
 
     /* Ensure modal content always follows theme variables for readable text */
     .modal-content { background: var(--surface) !important; color: var(--ink) !important; }
-    body.dark-mode .modal-content { background: var(--surface) !important; color: var(--ink) !important; }
+    html.dark-mode .modal-content { background: var(--surface) !important; color: var(--ink) !important; }
     /* Force readable text for common modal text elements; avoid overriding button colors */
     .modal-content h1, .modal-content h2, .modal-content h3, .modal-content p, .modal-content .confirm-text, .modal-content .result-message, .modal-content .result-score {
       color: var(--ink) !important;
@@ -126,17 +127,17 @@
     .choice-item.show { opacity: 1; transform: translateY(0); transition: transform 320ms cubic-bezier(.2,.9,.2,1), opacity 260ms ease; }
 
     /* Dark-mode readability overrides for Tailwind color utility classes used on this page */
-    body.dark-mode .text-slate-900 { color: var(--ink) !important; }
-    body.dark-mode .text-slate-800, body.dark-mode .text-slate-700, body.dark-mode .text-slate-600, body.dark-mode .text-slate-500 { color: var(--muted) !important; }
-    body.dark-mode .bg-slate-50 { background: rgba(255,255,255,0.02) !important; }
-    body.dark-mode .bg-slate-100 { background: rgba(255,255,255,0.03) !important; }
-    body.dark-mode .bg-slate-200 { background: rgba(255,255,255,0.035) !important; }
-    body.dark-mode .border-slate-200 { border-color: rgba(255,255,255,0.06) !important; }
-    body.dark-mode .bg-white { background: color-mix(in srgb, var(--surface) 80%, rgba(255,255,255,0.02) 20%) !important; color: var(--ink) !important; }
+    html.dark-mode .text-slate-900 { color: var(--ink) !important; }
+    html.dark-mode .text-slate-800, html.dark-mode .text-slate-700, html.dark-mode .text-slate-600, html.dark-mode .text-slate-500 { color: var(--muted) !important; }
+    html.dark-mode .bg-slate-50 { background: rgba(255,255,255,0.02) !important; }
+    html.dark-mode .bg-slate-100 { background: rgba(255,255,255,0.03) !important; }
+    html.dark-mode .bg-slate-200 { background: rgba(255,255,255,0.035) !important; }
+    html.dark-mode .border-slate-200 { border-color: rgba(255,255,255,0.06) !important; }
+    html.dark-mode .bg-white { background: color-mix(in srgb, var(--surface) 80%, rgba(255,255,255,0.02) 20%) !important; color: var(--ink) !important; }
     /* Ensure choice labels and prompts use readable ink */
-    body.dark-mode .font-medium.text-slate-700, body.dark-mode #questionPrompt, body.dark-mode #questionPoints, body.dark-mode #questionType { color: var(--ink) !important; }
+    html.dark-mode .font-medium.text-slate-700, html.dark-mode #questionPrompt, html.dark-mode #questionPoints, html.dark-mode #questionType { color: var(--ink) !important; }
     /* Code block: ensure readable contrast */
-    body.dark-mode #questionCodeBlock { background: #071022 !important; color: #e6eef8 !important; }
+    html.dark-mode #questionCodeBlock { background: #071022 !important; color: #e6eef8 !important; }
     @media (max-width: 980px), (max-height: 800px) {
       #qtActionBar {
         position: fixed !important;
@@ -188,12 +189,12 @@
         const saved = localStorage.getItem('dashboardTheme');
         const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
         if (saved === 'dark') {
-          document.body.classList.add('dark-mode');
+          document.documentElement.classList.add('dark-mode');
         } else if (saved === 'light') {
-          document.body.classList.remove('dark-mode');
+          document.documentElement.classList.remove('dark-mode');
         } else {
           // null or 'system' -> follow OS
-          if (prefersDark) document.body.classList.add('dark-mode'); else document.body.classList.remove('dark-mode');
+          if (prefersDark) document.documentElement.classList.add('dark-mode'); else document.documentElement.classList.remove('dark-mode');
         }
       } catch (e) { /* ignore */ }
     })();
@@ -236,15 +237,15 @@
           var isDark = false;
           try {
             if (mode === 'dark') {
-              document.body.classList.add('dark-mode');
+              document.documentElement.classList.add('dark-mode');
               isDark = true;
             } else if (mode === 'light') {
-              document.body.classList.remove('dark-mode');
+              document.documentElement.classList.remove('dark-mode');
               isDark = false;
             } else {
               // system
               isDark = !!(mql && mql.matches);
-              document.body.classList.toggle('dark-mode', isDark);
+              document.documentElement.classList.toggle('dark-mode', isDark);
             }
                 // Also sync on root element and modal containers to be robust
                 try { document.documentElement.classList.toggle('dark-mode', isDark); } catch (e) {}

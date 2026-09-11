@@ -32,7 +32,7 @@
 
   function applyTheme() {
     var dark = isDarkStored();
-    document.body.classList.toggle('dark-mode', dark);
+    document.documentElement.classList.toggle('dark-mode', dark);
     syncThemeButtons(dark);
     return dark;
   }
@@ -51,7 +51,7 @@
         themingTimer = null;
       }, 400);
     }
-    document.body.classList.toggle('dark-mode', dark);
+    document.documentElement.classList.toggle('dark-mode', dark);
     syncThemeButtons(dark);
   }
 
@@ -66,7 +66,7 @@
       function (btn) {
         btn.addEventListener('click', function (e) {
           e.stopPropagation();
-          setTheme(!document.body.classList.contains('dark-mode'));
+          setTheme(!document.documentElement.classList.contains('dark-mode'));
         });
       }
     );

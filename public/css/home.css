@@ -8,6 +8,21 @@
     --accent-strong: #1d4ed8;
 }
 
+html.dark-mode {
+    color-scheme: dark;
+}
+
+html.dark-mode .home-router-card {
+    background: var(--surface);
+    border-color: var(--border);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.42);
+}
+
+html.dark-mode .router-chip {
+    color: #93c5fd;
+    background: rgba(59, 130, 246, 0.16);
+}
+
 * {
     box-sizing: border-box;
 }
@@ -86,3 +101,41 @@ body.home-router-page {
         transform: translateX(138%);
     }
 }
+
+html.dark-mode body.home-router-page {
+    --bg: #1a1c1f;
+    --surface: #232629;
+    --text: #e5e6e8;
+    --muted: #9aa1a8;
+    --border: #36393e;
+    --accent: #60a5fa;
+    --accent-strong: #3b82f6;
+    background:
+        radial-gradient(circle at 8% 12%, rgba(96,165,250,0.12), transparent 36%),
+        radial-gradient(circle at 88% 18%, rgba(251,146,60,0.08), transparent 34%),
+        linear-gradient(145deg, #1a1c1f, #232629 52%, #1e2328);
+    color: var(--text);
+}
+html.dark-mode body.home-router-page .home-router-card {
+    background: var(--surface);
+    border-color: var(--border);
+    box-shadow: 0 24px 60px rgba(0,0,0,0.42);
+}
+html.dark-mode body.home-router-page .home-router-card h1 { color: var(--text); }
+html.dark-mode body.home-router-page .home-router-card p { color: var(--muted); }
+html.dark-mode body.home-router-page .router-chip { color: #93c5fd; background: rgba(96,165,250,0.16); border: 1px solid rgba(96,165,250,0.3); }
+html.dark-mode body.home-router-page .router-progress { background: #36393e; }
+
+@media (prefers-reduced-motion: no-preference) {
+    body.home-router-page.is-theming,
+    body.home-router-page.is-theming *,
+    body.home-router-page.is-theming *::before,
+    body.home-router-page.is-theming *::after {
+        transition: background-color 0.35s ease, color 0.35s ease, border-color 0.35s ease !important;
+    }
+}
+/* Pre-paint theme hook (paired with head script): dark scrollbars/controls before body class lands. */
+html.dark-mode{color-scheme:dark}
+
+/* Reserve the scrollbar gutter so showing/hiding the page scrollbar never shifts layout (e.g. entering fixed-height pages). */
+:root{scrollbar-gutter:stable}

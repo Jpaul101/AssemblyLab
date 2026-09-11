@@ -239,7 +239,7 @@
   width: 100%;
   justify-content: flex-start;
   padding: 10px 10px;
-  min-height: 40px;
+  min-height: 44px;
   box-sizing: border-box;
   text-decoration: none;
   color: inherit;
@@ -375,8 +375,8 @@ body.student-theme .student-sidebar .sidebar-logo-container img {
 }
 /* Dark mode: only the chip background appears (same treatment as the
    landing footer logo). Light mode is untouched. */
-body.student-theme.dark-mode .emulator-app .student-brand .sidebar-logo-container,
-body.student-theme.dark-mode .student-sidebar .sidebar-logo-container {
+html.dark-mode body.student-theme .emulator-app .student-brand .sidebar-logo-container,
+html.dark-mode body.student-theme .student-sidebar .sidebar-logo-container {
   background: rgba(255, 255, 255, 0.92);
 }
 
@@ -482,29 +482,52 @@ body.student-theme .emulator-app.sidebar-collapsed .student-brand .sidebar-logo-
   box-shadow: none;
 }
 
-/* Improve visibility for avatar fallbacks (initials) in light mode and generally.
-   Target avatar elements that do NOT have a photo (renderAvatar sets data-has-photo="true"). */
+/* Generic avatar placeholder — solid user icon on neutral wash, like other sites.
+   Shown when no profile photo exists (renderAvatar sets data-has-photo="false"). */
 .student-theme .student-sidebar .student-profile-avatar[data-has-photo="false"],
 .student-theme .professor-app .student-profile-avatar[data-has-photo="false"],
 .student-theme .emulator-app .student-profile-avatar[data-has-photo="false"],
 #profileAvatar[data-has-photo="false"],
 #sidebarAvatar[data-has-photo="false"] {
-  background: linear-gradient(135deg, var(--accent, #2563eb), var(--accent-deep, #1d4ed8)) !important;
-  color: #ffffff !important;
-  box-shadow: 0 6px 18px rgba(37, 99, 235, 0.12) !important;
-  border: 1px solid color-mix(in srgb, var(--accent, #2563eb) 14%, transparent) !important;
-  font-weight: 700 !important;
-  font-size: 13px !important;
+  background: #e2e8f0 !important;
+  color: #64748b !important;
+  box-shadow: none !important;
+  border: 1px solid #cbd5e1 !important;
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
 }
 
-/* Slightly larger initials in profile modal preview for readability */
+.student-theme .student-sidebar .student-profile-avatar[data-has-photo="false"] i,
+.student-theme .professor-app .student-profile-avatar[data-has-photo="false"] i,
+.student-theme .emulator-app .student-profile-avatar[data-has-photo="false"] i,
+#sidebarAvatar[data-has-photo="false"] i {
+  font-size: 16px !important;
+  line-height: 1 !important;
+}
+
 #profileAvatar.profile-large[data-has-photo="false"] {
   width: 56px !important;
   height: 56px !important;
-  font-size: 18px !important;
+}
+
+#profileAvatar.profile-large[data-has-photo="false"] i {
+  font-size: 22px !important;
+  line-height: 1 !important;
+}
+
+html.dark-mode body.student-theme .student-sidebar .student-profile-avatar[data-has-photo="false"],
+html.dark-mode body.student-theme .professor-app .student-profile-avatar[data-has-photo="false"],
+html.dark-mode body.student-theme .emulator-app .student-profile-avatar[data-has-photo="false"],
+html.dark-mode .student-sidebar .student-profile-avatar[data-has-photo="false"],
+html.dark-mode .professor-app .student-profile-avatar[data-has-photo="false"],
+html.dark-mode .emulator-app .student-profile-avatar[data-has-photo="false"],
+html.dark-mode #profileAvatar[data-has-photo="false"],
+html.dark-mode #sidebarAvatar[data-has-photo="false"],
+html.dark-mode body.dashboard .student-profile-avatar[data-has-photo="false"] {
+  background: #334155 !important;
+  color: #cbd5e1 !important;
+  border-color: #475569 !important;
 }
 
 .student-theme .emulator-app .student-profile-meta {
@@ -539,6 +562,10 @@ body.student-theme .emulator-app.sidebar-collapsed .student-brand .sidebar-logo-
 .student-theme .emulator-app .profile-menu .profile-menu-item {
   padding: 8px 12px;
   font-size: 13px;
+  min-height: 44px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
 }
 
 /* Theme flyout (light/dark) sizing — match profile menu item sizing */
@@ -553,6 +580,8 @@ body.student-theme .emulator-app.sidebar-collapsed .student-brand .sidebar-logo-
 .student-theme .emulator-app .profile-theme-flyout .profile-menu-item {
   padding: 8px 12px !important;
   font-size: 13px !important;
+  min-height: 44px !important;
+  box-sizing: border-box !important;
 }
 
 .student-theme .emulator-app .profile-theme-flyout {
@@ -572,9 +601,10 @@ body.student-theme .emulator-app.sidebar-collapsed .student-brand .sidebar-logo-
 }
 
 .student-theme .emulator-app .sidebar-toggle-btn {
-  width: 34px;
-  min-width: 34px;
-  height: 34px;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
   padding: 0;
   margin: 0 0 8px;
   align-self: flex-start;
@@ -826,6 +856,8 @@ body.student-theme .emulator-app.sidebar-collapsed .student-brand .sidebar-logo-
   color: var(--accent);
   cursor: pointer;
   font-weight: 700;
+  min-height: 44px;
+  box-sizing: border-box;
 }
 .profile-note {
   margin: 0 0 14px;
@@ -981,15 +1013,17 @@ body > .profile-overlay .profile-modal,
   line-height: 1.15 !important;
   font-weight: 700 !important;
   color: var(--ink) !important;
-  font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial !important;
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif !important;
 }
 /* Ensure close button sits in the top-right corner consistently */
 .profile-modal .icon-btn {
   position: absolute !important;
   right: 14px !important;
   top: 14px !important;
-  width: 34px !important;
-  height: 34px !important;
+  width: 44px !important;
+  min-width: 44px !important;
+  height: 44px !important;
+  min-height: 44px !important;
   padding: 0 !important;
   border-radius: 999px !important;
   display: inline-grid !important;
@@ -1003,7 +1037,7 @@ body > .profile-overlay .profile-modal,
 .profile-modal input[type="text"],
 .profile-modal input[type="email"],
 .profile-modal textarea {
-  min-height: 40px !important;
+  min-height: 44px !important;
   font-size: 14px !important;
 }
 
@@ -1124,17 +1158,53 @@ body.dashboard .profile-theme-flyout.show,
    left-aligned in a collapsed rail, the profile row centered in one state
    and stretched in the other, and instant snaps instead of animation.) */
 
-/* Admin-like smooth expand/collapse: animate the shell columns and the rail
-   itself instead of snapping. Motion-safe only. */
+/* Admin-like smooth expand/collapse: animate the shell columns instead of
+   snapping. The rail itself keeps no width/padding transition (layout thrash;
+   it follows the grid cell). Motion-safe only. */
 @media (prefers-reduced-motion: no-preference) {
   body.student-theme .student-app,
   body.student-theme .professor-app,
   body.student-theme .emulator-app {
     transition: grid-template-columns 0.22s ease !important;
   }
-  body.student-theme .student-sidebar {
-    transition: width 0.22s ease, padding 0.22s ease !important;
-  }
+}
+
+/* Sidebar quick theme toggle — 1-click, lives above the profile button */
+.sidebar-theme-toggle {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 44px !important;
+  padding: 10px !important;
+  border-radius: 12px !important;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  color: var(--muted) !important;
+  font-weight: 600 !important;
+  font-size: 13px !important;
+  text-align: left !important;
+  min-height: 44px !important;
+  box-sizing: border-box !important;
+  cursor: pointer !important;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease !important;
+}
+.sidebar-theme-toggle:hover {
+  background: color-mix(in srgb, var(--accent) 10%, transparent) !important;
+  color: var(--accent) !important;
+  border-color: color-mix(in srgb, var(--accent) 12%, transparent) !important;
+}
+.sidebar-theme-toggle i {
+  width: 20px !important;
+  min-width: 20px !important;
+  text-align: center !important;
+  font-size: 16px !important;
+  color: var(--muted) !important;
+  flex: none !important;
+}
+.sidebar-theme-toggle:hover i { color: var(--accent) !important; }
+html.dark-mode body.student-theme .sidebar-theme-toggle:hover,
+html.dark-mode .sidebar-theme-toggle:hover {
+  background: color-mix(in srgb, var(--accent) 16%, transparent) !important;
 }
 
 /* Profile block base: identical flex row everywhere. */
@@ -1172,6 +1242,10 @@ body.student-theme .student-sidebar .student-profile-btn.card {
   body.student-theme .student-sidebar .student-profile-btn.card {
     justify-content: flex-start !important;
     padding: 8px 10px !important;
+  }
+  body.student-theme .student-sidebar .sidebar-theme-toggle {
+    justify-content: flex-start !important;
+    padding: 10px 12px !important;
   }
   /* Auto margins would recenter the avatar inside the row — pin it left. */
   body.student-theme .student-sidebar .student-profile-avatar {
@@ -1219,4 +1293,71 @@ body.student-theme .student-sidebar .student-profile-btn.card {
   body.student-theme .student-sidebar .profile-caret {
     transition: opacity 0.18s ease, visibility 0.18s ease !important;
   }
+}
+
+/* Audit: visible keyboard focus for sidebar controls (both dashboards). */
+.student-theme .student-sidebar .student-nav a:focus-visible,
+.student-theme .emulator-app .student-nav a:focus-visible,
+.student-theme .sidebar-toggle-btn:focus-visible,
+.student-theme .emulator-app .sidebar-toggle-btn:focus-visible,
+.mobile-nav-toggle:focus-visible,
+.student-theme .profile-menu-item:focus-visible,
+.profile-theme-flyout .profile-menu-item:focus-visible,
+.profile-modal .icon-btn:focus-visible,
+.upload-btn:focus-visible,
+.sidebar-theme-toggle:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  outline-offset: 2px;
+}
+/* Pre-paint theme hook (paired with head script): dark scrollbars/controls before body class lands. */
+html.dark-mode{color-scheme:dark}
+
+/* Reserve the scrollbar gutter so showing/hiding the page scrollbar never shifts layout (e.g. entering fixed-height pages). */
+:root{scrollbar-gutter:stable}
+
+/* ============ UNIFIED EMPTY-AVATAR PLACEHOLDER ============
+   Every avatar slot without a photo uses the exact sidebar treatment:
+   generic user icon on a neutral wash. Applied to roster lists,
+   the admin directory, and the quiz identity chip. JS marks empty
+   slots with data-has-photo="false" (photos render as <img>). */
+.roster-avatar[data-has-photo="false"],
+.queue-avatar[data-has-photo="false"],
+#studentAvatar[data-has-photo="false"] {
+  background: #e2e8f0 !important;
+  color: #64748b !important;
+  box-shadow: none !important;
+  border: 1px solid #cbd5e1 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  overflow: hidden !important;
+}
+.roster-avatar[data-has-photo="false"] i,
+.queue-avatar[data-has-photo="false"] i,
+#studentAvatar[data-has-photo="false"] i {
+  font-size: 16px !important;
+  line-height: 1 !important;
+}
+/* Photo-bearing imgs fill their chip. */
+img.roster-avatar,
+img.queue-avatar {
+  object-fit: cover !important;
+  padding: 0 !important;
+}
+/* The quiz identity chip is a bare div — give it chip geometry in both states. */
+#studentAvatar[data-has-photo="true"],
+#studentAvatar[data-has-photo="false"] {
+  width: 36px !important;
+  height: 36px !important;
+  border-radius: 50% !important;
+  flex: none !important;
+  background-size: cover !important;
+  background-position: center !important;
+}
+html.dark-mode .roster-avatar[data-has-photo="false"],
+html.dark-mode .queue-avatar[data-has-photo="false"],
+html.dark-mode #studentAvatar[data-has-photo="false"] {
+  background: #334155 !important;
+  color: #cbd5e1 !important;
+  border-color: #475569 !important;
 }

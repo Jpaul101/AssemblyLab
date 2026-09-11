@@ -1,11 +1,15 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <script>try{if(localStorage.getItem('dashboardTheme')==='dark')document.documentElement.classList.add('dark-mode')}catch(e){}</script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>My Sections | AssemblyLab</title>
   <link rel="stylesheet" href="css/dashboard.css">
   <link rel="stylesheet" href="css/shared-sidebar.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
   <!-- Sidebar preload: restore cached sidebar before first paint to prevent FOUC/CLS -->
   <script>
   (function(){
@@ -30,68 +34,518 @@
   })();
   </script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <style>
+    :root {
+      --paper: #f8fafc;
+      --card: #ffffff;
+      --card-border: #e2e8f0;
+      --card-radius: 20px;
+      --card-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.04);
+      --ink: #0f172a;
+      --ink-2: #334155;
+      --muted: #64748b;
+      --blue: var(--accent, #3b82f6);
+      --blue-deep: var(--accent-deep, #2563eb);
+      --wash: #f1f5f9;
+    }
+    body.dashboard {
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+      background: var(--bg, #f8fafc);
+    }
+    ::selection { background: #dbeafe; color: var(--ink, #0f172a); }
+    html.dark-mode body.dashboard ::selection { background: rgba(96, 165, 250, 0.35); color: #fff; }
+    body.dashboard main.student-main {
+      width: 100%;
+      max-width: none;
+      margin: 0;
+      padding: 24px 36px 48px !important;
+      gap: 16px;
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+      min-height: 100dvh;
+      box-sizing: border-box;
+      overflow-x: clip;
+    }
+    :focus-visible {
+      outline: 2px solid var(--blue);
+      outline-offset: 2px;
+      border-radius: 8px;
+    }
+    /* ---------- Teacher compact header (mirrors teacherLesson/teacherQuiz) ---------- */
+    .page-header {
+      display: flex; align-items: flex-end; justify-content: space-between;
+      gap: 16px; flex-wrap: wrap; padding: 6px 2px 0;
+    }
+    .page-head-left h1 {
+      margin: 0; font-size: clamp(22px, 2.4vw, 28px); font-weight: 800;
+      letter-spacing: -0.02em; color: var(--ink);
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    }
+    .page-title-icon {
+      width: 38px; height: 38px; border-radius: 11px; flex: none;
+      display: inline-flex; align-items: center; justify-content: center;
+      background: #eff6ff; color: #2563eb; border: 1px solid #dbeafe; font-size: 16px;
+    }
+    .count-badge {
+      font-size: 12px; font-weight: 800; color: var(--blue-deep);
+      background: #eff6ff; border: 1px solid #dbeafe;
+      border-radius: 999px; padding: 4px 12px; white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+    .page-sub { margin: 6px 0 0; color: var(--muted); font-size: 13.5px; line-height: 1.55; max-width: 62ch; }
+    .page-head-actions { display: flex; gap: 8px; }
+    .btn-hero-primary {
+      border: 1px solid transparent; border-radius: 10px; padding: 11px 18px; min-height: 44px;
+      font-weight: 800; font-size: 14px; color: #fff;
+      background: linear-gradient(135deg, #3b82f6, #2563eb);
+      cursor: pointer; display: inline-flex; align-items: center; gap: 8px;
+      box-shadow: 0 8px 20px -6px rgba(59,130,246,0.55);
+      transition: transform 180ms ease, filter 180ms ease;
+    }
+    .btn-hero-primary:hover { transform: translateY(-1px); filter: brightness(1.06); }
+    /* ---------- Teacher toolbar (mirrors lesson-toolbar) ---------- */
+    .lesson-toolbar {
+      padding: 12px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+      box-sizing: border-box; width: 100%;
+      background: var(--card, #ffffff); border: 1px solid var(--card-border, #e2e8f0);
+      border-radius: 20px; box-shadow: var(--card-shadow, 0 4px 20px -2px rgba(15,23,42,0.04));
+    }
+    .toolbar-search {
+      flex: 1; display: flex; align-items: center; gap: 10px;
+      border: 1px solid var(--card-border, #e2e8f0); border-radius: 12px;
+      padding: 0 12px; background: #fff; min-height: 46px; min-width: 0;
+    }
+    .toolbar-search i { color: var(--muted); font-size: 14px; flex: none; }
+    .toolbar-search input {
+      width: 100%; border: 0; outline: none; background: transparent;
+      color: var(--ink); font-size: 14px; font-weight: 600;
+      min-height: 44px; font-family: inherit;
+    }
+    /* ---------- Teacher tabbed manager (mirrors teacherLesson) ---------- */
+    .tabbed-manager-card {
+      background: var(--card, #ffffff); border: 1px solid var(--card-border, #e2e8f0);
+      border-radius: var(--card-radius, 20px); box-shadow: var(--card-shadow, 0 4px 20px -2px rgba(15,23,42,0.04));
+      overflow: visible;
+    }
+    .tab-bar {
+      display: flex; gap: 8px; padding: 14px 16px 0;
+      overflow-x: auto; scrollbar-width: thin;
+    }
+    .tab-btn {
+      flex: none; border: 1px solid var(--card-border, #e2e8f0); background: #fff;
+      border-radius: 999px; padding: 9px 14px; min-height: 40px;
+      font-size: 13px; font-weight: 800; color: var(--muted);
+      cursor: pointer; display: inline-flex; align-items: center; gap: 8px;
+      font-family: inherit; transition: all 160ms ease;
+    }
+    .tab-btn:hover { border-color: var(--blue); color: var(--blue-deep); }
+    .tab-btn.is-active {
+      background: linear-gradient(135deg, #3b82f6, #2563eb);
+      border-color: transparent; color: #fff;
+      box-shadow: 0 8px 18px -8px rgba(59,130,246,0.6);
+    }
+    .tab-count {
+      font-size: 11px; font-weight: 800; font-variant-numeric: tabular-nums;
+      background: rgba(100,116,139,0.14); color: inherit;
+      border-radius: 999px; padding: 2px 8px; min-width: 26px; text-align: center;
+    }
+    .tab-btn.is-active .tab-count { background: rgba(255,255,255,0.22); color: #fff; }
+    .tab-panels { padding: 16px 16px 2rem; overflow: visible; }
+    /* ---------- Teacher table rows (mirrors ltable-row) ---------- */
+    .class-list {
+      background: transparent; border: none; border-top: 1px solid var(--border, #e2e8f0);
+      border-radius: 0; overflow: hidden;
+      box-shadow: none;
+      display: grid;
+    }
+    .class-row {
+      display: flex; align-items: center; gap: 12px;
+      padding: 14px 18px;
+      background: #ffffff; border-bottom: 1px solid #e2e8f0;
+      border-left: 2px solid transparent;
+      transition: background 0.15s ease;
+      position: relative;
+      cursor: pointer;
+    }
+    .class-row:last-child { border-bottom: none; }
+    .class-row:hover { background: #f8fafc; border-left-color: #3b82f6; }
+    .class-row:hover .class-main small { color: #5b6b7f; }
+    .class-row:hover .class-menu-btn { color: var(--ink); }
+    .class-row:focus-within {
+      outline: 2px solid var(--accent, #3b82f6);
+      outline-offset: -2px;
+    }
+    .class-row:focus-within .class-main,
+    .class-row:focus-within .class-menu-btn,
+    .class-row:focus-within .sec-claim-btn {
+      outline: none;
+      box-shadow: none;
+    }
+    .class-main {
+      flex: 1; min-width: 0; text-align: left; cursor: pointer;
+      border: none; background: none; font: inherit; color: var(--ink);
+      padding: 4px; display: flex; align-items: center; gap: 12px; border-radius: 8px;
+    }
+    .class-main:focus-visible { outline: none; }
+    .class-copy { flex: 1; min-width: 0; display: grid; gap: 2px; }
+    .class-main strong { font-size: 16px; font-weight: 700; line-height: 1.35; letter-spacing: -0.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .class-main small { color: #5b6b7f; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .class-main .unclaimed-flag { color: #d97706; }
+    .class-chevron {
+      flex: none; color: #5b6b7f; font-size: 12px;
+      transition: transform 0.15s ease, color 0.15s ease;
+    }
+    .class-row:hover .class-chevron { color: var(--ink); transform: translateX(2px); }
+    .class-rename-input {
+      font: inherit; font-size: 16px; font-weight: 700; line-height: 1.35; letter-spacing: -0.01em; color: var(--ink);
+      border: 1px solid var(--blue); border-radius: 8px; padding: 9px 12px;
+      min-height: 44px; width: 100%; box-sizing: border-box; background: var(--surface, #fff);
+    }
+    .class-rename-input:focus {
+      outline: none; border-color: var(--blue);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent, #3b82f6) 24%, transparent);
+    }
+    .class-menu-wrap { position: relative; flex: none; display: flex; align-items: center; }
+    .class-menu-btn {
+      width: 44px; height: 44px; flex: none; border: none; background: none; border-radius: 10px;
+      color: #5b6b7f; font-size: 16px; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
+      letter-spacing: 1px;
+    }
+    .class-menu-btn:hover { background: var(--wash, #f1f5f9); color: var(--ink); }
+    .class-menu-btn:focus-visible { outline: none; }
+    .class-menu {
+      position: absolute; right: 0; top: calc(100% + 4px); z-index: 50;
+      min-width: 200px; padding: 6px;
+      background: var(--surface, #fff); border: 1px solid var(--border, #e2e8f0); border-radius: 12px;
+      box-shadow: 0 16px 32px -12px rgba(15, 23, 42, 0.18);
+      display: grid; gap: 2px;
+    }
+    .class-menu.is-floating {
+      position: fixed;
+      right: auto; top: auto;
+      z-index: 1000;
+      max-height: min(320px, calc(100vh - 16px));
+      overflow-y: auto;
+    }
+    .class-menu[hidden] { display: none; }
+    .class-menu button {
+      text-align: left; border: none; background: none; cursor: pointer;
+      font: inherit; font-size: 13px; font-weight: 600; color: var(--ink);
+      padding: 0 12px; min-height: 44px; border-radius: 8px; width: 100%; box-sizing: border-box;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .class-menu button:hover { background: var(--wash, #f1f5f9); color: var(--ink); }
+    .sec-claim-btn {
+      flex: none; width: auto; margin: 0; white-space: nowrap;
+      display: inline-flex; align-items: center; justify-content: center;
+      min-height: 44px; min-width: 44px; padding: 9px 14px; border-radius: 999px; cursor: pointer;
+      font: inherit; font-size: 12.5px; font-weight: 700; line-height: 1;
+      background: color-mix(in srgb, #d97706 12%, white); border: 1px solid #d97706; color: #9a3412;
+    }
+    .sec-claim-btn:hover { background: color-mix(in srgb, #d97706 20%, white); border-color: #d97706; color: #9a3412; }
+    .sec-claim-btn:focus-visible { outline: none; }
+    /* ---------- Sections layout ---------- */
+    .sections-grid {
+      display: grid; grid-template-columns: minmax(0, 1fr);
+      gap: 16px; margin-top: 4px;
+      flex: 1 0 auto; min-height: 0;
+    }
+    .sections-grid .dashboard-panel { margin: 0; }
+    .sec-kicker {
+      margin: 0 0 10px; font-size: 12px; font-weight: 700;
+      letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted);
+      display: flex; align-items: center; gap: 8px;
+    }
+    /* ---------- Progressive class filter (slim row, reuses sec-input tokens) ---------- */
+    .sec-filter-row {
+      display: flex; align-items: center; gap: 8px;
+      margin: 0 0 10px;
+    }
+    .sec-filter-row[hidden] { display: none !important; }
+    .sec-filter-field { flex: 1 1 auto; min-width: 0; }
+    .sec-filter-row .sec-input { margin-top: 0; }
+    .sec-filter-clear { flex: none; white-space: nowrap; }
+    .sec-filter-clear[hidden] { display: none !important; }
+    .sec-filter-count { flex: none; white-space: nowrap; }
+    .sec-filter-count:empty { display: none; }
+    .sec-inline-clear {
+      background: none; border: none; padding: 10px 12px; margin: 0;
+      font: inherit; font-size: inherit; font-weight: 700;
+      color: var(--blue-deep, #2563eb); text-decoration: underline;
+      text-underline-offset: 2px; cursor: pointer; border-radius: 8px;
+      display: inline-flex; align-items: center; min-height: 44px;
+    }
+    .sec-inline-clear:hover { text-decoration-thickness: 2px; }
+    html.dark-mode body.dashboard .sec-inline-clear { color: #93c5fd; }
+    html.dark-mode body.dashboard .sec-inline-clear:hover { color: #bfdbfe; }
+    .class-code-chip {
+      flex: none; font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace;
+      font-size: 12px; font-weight: 600; letter-spacing: 0.06em;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink); background: var(--wash, #f1f5f9);
+      border: 1px solid var(--border, #e2e8f0);
+      padding: 4px 9px; border-radius: 999px; white-space: nowrap;
+    }
+    .class-code-chip.is-empty { color: #5b6b7f; letter-spacing: 0.18em; }
+    .sec-field {
+      display: block; font-size: 12px; font-weight: 700; line-height: 1.4; color: var(--ink);
+      margin: 0 0 8px;
+    }
+    .sec-field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 0 8px; }
+    .sec-field-row .sec-field { margin: 0; min-width: 0; }
+    .sec-input, .sec-select {
+      display: block; width: 100%; box-sizing: border-box;
+      margin-top: 4px; padding: 9px 12px; min-height: 44px;
+      border: 1px solid var(--border, #e2e8f0); border-radius: 10px;
+      background: var(--surface, #fff); color: var(--ink);
+      font: inherit; font-size: 13px;
+    }
+    .sec-input::placeholder { color: var(--muted); }
+    .sec-input:focus, .sec-select:focus {
+      outline: none; border-color: var(--blue);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent, #3b82f6) 24%, transparent);
+    }
+    .sec-create-btn { width: 100%; margin-top: 4px; }
+    .unclaimed-flag { color: #d97706; }
+    .sr-only {
+      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+    }
+    /* ---------- Feedback (palette only: Pass/Fail/Accent) ---------- */
+    .status-note { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
+    #secFeedback.status-note { min-height: 1.4em; font-weight: 700; }
+    #secFeedback.is-ok { color: #16a34a; }
+    #secFeedback.is-err { color: #dc2626; }
+    #secFeedback.is-info { color: var(--blue-deep, #2563eb); }
+    /* ---------- Empty state (first-run onboarding) ---------- */
+    .sec-empty {
+      margin: 12px 0 0; padding: 40px 24px; text-align: center;
+      border: 1.5px dashed var(--border-strong, #cbd5e1); border-radius: 12px;
+      background: #f8fafc;
+    }
+    .sec-empty-icon {
+      width: 48px; height: 48px; border-radius: 12px; margin: 0 auto 12px;
+      display: grid; place-items: center; font-size: 16px;
+      background: #eff6ff; color: var(--blue-deep, #2563eb); border: 1px solid #dbeafe;
+    }
+    .sec-empty-title { margin: 0; font-size: 16px; font-weight: 800; letter-spacing: -0.01em; color: var(--ink); }
+    .sec-empty-text { margin: 6px auto 16px; max-width: 44ch; color: var(--muted); font-size: 13px; line-height: 1.6; }
+    .sec-empty-cta { display: inline-flex; align-items: center; gap: 8px; }
+    /* ---------- Dark-mode Wash hover + surfaces (no layout change) ---------- */
+    html.dark-mode body.dashboard .sec-kicker { color: var(--muted); }
+    html.dark-mode body.dashboard .class-main small,
+    html.dark-mode body.dashboard .class-chevron,
+    html.dark-mode body.dashboard .class-menu-btn { color: var(--muted); }
+    html.dark-mode body.dashboard .class-row:hover .class-main small,
+    html.dark-mode body.dashboard .class-row:hover .class-menu-btn { color: var(--ink); }
+    html.dark-mode body.dashboard .class-code-chip {
+      background: rgba(255, 255, 255, 0.06); border-color: var(--border); color: var(--ink);
+    }
+    html.dark-mode body.dashboard .class-code-chip.is-empty { color: var(--muted); }
+    html.dark-mode body.dashboard .class-list { box-shadow: none; }
+    html.dark-mode body.dashboard .class-row:hover { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+    html.dark-mode body.dashboard .class-row:focus-within { outline-color: var(--accent, #60a5fa); }
+    html.dark-mode body.dashboard .class-menu-btn:hover { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+    html.dark-mode body.dashboard .class-menu { box-shadow: 0 16px 32px -12px rgba(0, 0, 0, 0.6); }
+    html.dark-mode body.dashboard .class-menu button:hover { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+    html.dark-mode body.dashboard .unclaimed-flag,
+    html.dark-mode body.dashboard .class-main .unclaimed-flag { color: #fbbf24; }
+    html.dark-mode body.dashboard .sec-claim-btn {
+      background: rgba(217, 119, 6, 0.16); border-color: #fbbf24; color: #fde68a;
+    }
+    html.dark-mode body.dashboard .sec-claim-btn:hover {
+      background: rgba(217, 119, 6, 0.26); border-color: #fbbf24; color: #fbbf24;
+    }
+    html.dark-mode body.dashboard #secFeedback.is-ok { color: #4ade80; }
+    html.dark-mode body.dashboard #secFeedback.is-err { color: #f87171; }
+    html.dark-mode body.dashboard #secFeedback.is-info { color: #93c5fd; }
+    html.dark-mode body.dashboard .sec-empty { background: rgba(255, 255, 255, 0.03); border-color: var(--border); }
+    html.dark-mode body.dashboard .sec-empty-icon {
+      background: color-mix(in srgb, var(--accent) 16%, transparent);
+      color: #93c5fd; border-color: transparent;
+    }
+    /* ---------- Inline errors + confirm-before-mint (harden, quiet) ---------- */
+    .field-error {
+      margin: 8px 0 0; font-size: 13px; font-weight: 600; line-height: 1.5;
+      color: #dc2626; display: flex; align-items: flex-start; gap: 6px;
+    }
+    .field-error[hidden] { display: none !important; }
+    .sec-input[aria-invalid="true"] {
+      border-color: #dc2626;
+      box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.15);
+    }
+    .class-rename-input[aria-invalid="true"] {
+      border-color: #dc2626;
+      box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.15);
+    }
+    .class-rename-error {
+      margin: 6px 0 0; font-size: 12.5px; font-weight: 600; line-height: 1.5;
+      color: #dc2626;
+    }
+    .class-rename-error[hidden] { display: none !important; }
+    .class-row-error {
+      margin: 0; padding: 8px 18px 10px; font-size: 13px; font-weight: 600;
+      line-height: 1.5; color: #dc2626;
+      border-bottom: 1px solid var(--border, #e2e8f0);
+    }
+    .class-row-error[hidden] { display: none !important; }
+    .sec-code-current {
+      font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace;
+      font-size: 12.5px; font-weight: 600; letter-spacing: 0.06em;
+      color: var(--ink);
+      background: var(--wash, #f1f5f9); border: 1px solid var(--border, #e2e8f0);
+      border-radius: 999px; padding: 3px 10px; white-space: nowrap;
+    }
+    .solid-btn[disabled], .ghost-btn[disabled] {
+      opacity: 0.6; cursor: wait; transform: none !important;
+    }
+    .sec-claim-btn[disabled],
+    .class-menu-btn[disabled],
+    .class-menu button[disabled],
+    .class-rename-input[disabled] {
+      opacity: 0.6; cursor: wait;
+    }
+    html.dark-mode body.dashboard .field-error,
+    html.dark-mode body.dashboard .class-rename-error,
+    html.dark-mode body.dashboard .class-row-error { color: #f87171; }
+    html.dark-mode body.dashboard .sec-input[aria-invalid="true"],
+    html.dark-mode body.dashboard .class-rename-input[aria-invalid="true"] {
+      border-color: #f87171;
+      box-shadow: 0 0 0 3px rgba(248, 113, 113, 0.22);
+    }
+    html.dark-mode body.dashboard .sec-code-current {
+      background: rgba(255, 255, 255, 0.06); border-color: var(--border); color: var(--ink);
+    }
+    /* Full-page panel with inner scroll (desktop) — compact cards */
+    @media (min-width: 769px) {
+      body.dashboard main.student-main {
+        height: 100vh;
+        height: 100dvh;
+        overflow: hidden !important;
+      }
+      .sections-grid {
+        flex: 1 1 auto !important;
+        min-height: 0 !important;
+        overflow: hidden !important;
+      }
+      .sections-grid .dashboard-panel {
+        display: flex !important;
+        flex-direction: column !important;
+        min-height: 0 !important;
+        overflow: hidden !important;
+      }
+      .class-list {
+        flex: 1 1 auto !important;
+        min-height: 0 !important;
+        overflow-y: auto !important;
+        -webkit-overflow-scrolling: touch;
+        padding-right: 4px;
+        display: block !important;
+      }
+      .sec-kicker, .sec-filter-row, .page-header { flex: none !important; }
+    }
+    @media (max-width: 900px) {
+      body.dashboard main.student-main { padding: 20px 16px 40px !important; }
+      .sections-grid { grid-template-columns: minmax(0, 1fr); }
+    }
+    @media (max-width: 560px) {
+      .class-row { gap: 8px; padding: 12px 8px 12px 14px; }
+      .class-main { gap: 8px; }
+      .sec-claim-btn { padding: 9px 12px; font-size: 12px; }
+      .sec-filter-row { flex-direction: column; align-items: stretch; }
+      .sec-filter-field { width: 100%; }
+      .sec-filter-clear { width: 100%; }
+      .sec-filter-count { white-space: normal; }
+    }
+    @media (max-width: 380px) {
+      .sec-field-row { grid-template-columns: minmax(0, 1fr); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .class-row, .class-chevron, .class-menu-btn { transition: none; }
+      .class-row:hover .class-chevron { transform: none; }
+    }
+    html.dark-mode body.dashboard .lesson-toolbar,
+    html.dark-mode body.dashboard .tabbed-manager-card { background: #232629; border-color: #36393e; }
+    html.dark-mode body.dashboard .toolbar-search { background: #1a1c1f; border-color: #36393e; }
+    html.dark-mode body.dashboard .toolbar-search input { color: #e5e6e8; }
+    html.dark-mode body.dashboard .tab-btn { background: #1a1c1f; border-color: #36393e; color: #9aa1a8; }
+    html.dark-mode body.dashboard .tab-btn.is-active { background: #3b82f6; border-color: #3b82f6; color: #fff; }
+    html.dark-mode body.dashboard .class-row { background: #232629; border-color: #36393e; }
+    html.dark-mode body.dashboard .class-row:hover { background: #2a2d33; }
+  </style>
 </head>
 <body class="dashboard student-theme professor-theme" data-role="professor">
-  <div class="student-app sidebar-collapsed professor-app">
-    <div id="sharedSidebarMount" data-active-page="sections" style="display: contents;"></div>
-    <main class="student-main" style="max-width:1100px; margin:0 auto; padding:24px;">
-      <a href="professor-dashboard.html" style="font-size:13px; font-weight:700; color:#64748b; text-decoration:none;">← Dashboard</a>
-      <h1 style="margin:8px 0;">My Sections</h1>
-      <p class="status-note">Create sections (e.g. BSIT 3-A), enroll students by email, post lessons/quizzes. Students see only their section feed — no codes.</p>
-      <p id="secFeedback" class="status-note" style="font-weight:700;"></p>
-      <section style="display:grid; grid-template-columns:320px 1fr; gap:16px; margin-top:12px;">
-        <article class="dashboard-panel">
-          <h3>Create section</h3>
-          <label style="font-size:12px; font-weight:700;">SECTION NAME<input id="secTitleInput" placeholder="BSIT 3-A" style="display:block; width:100%; padding:8px; margin:4px 0 8px; border:1px solid #e2e8f0; border-radius:8px;"></label>
-          <label style="font-size:12px; font-weight:700;">PROGRAM<input id="secProgramInput" placeholder="BSIT" style="display:block; width:100%; padding:8px; margin:4px 0 8px; border:1px solid #e2e8f0; border-radius:8px;"></label>
-          <label style="font-size:12px; font-weight:700;">YEAR<input id="secYearInput" placeholder="3rd" style="display:block; width:100%; padding:8px; margin:4px 0 8px; border:1px solid #e2e8f0; border-radius:8px;"></label>
-          <button id="createSecBtn" class="solid-btn primary" type="button" style="width:100%;">Create</button>
-          <h3 style="margin-top:16px;">Sections</h3>
-          <div id="secList"></div>
-        </article>
-        <article class="dashboard-panel">
-          <h3 id="secDetailTitle">Select a section</h3>
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
-            <div>
-              <h4>Roster (<span id="secRosterCount">0</span>)</h4>
-              <div style="display:flex; gap:6px; margin-bottom:8px; align-items:center; flex-wrap:wrap;">
-                <span style="font-size:12px; font-weight:700;">Class code: <strong id="secCodeLabel">—</strong></span>
-                <button id="copyCodeBtn" class="solid-btn primary" type="button" style="padding:8px 12px;">Copy</button>
-                <button id="regenCodeBtn" type="button" style="padding:8px 12px; border:1px solid #e2e8f0; border-radius:8px; background:#fff; font-size:12px; font-weight:700; cursor:pointer;" title="Invalidate the old code and mint a new one">New code</button>
-              </div>
-              <div style="display:flex; gap:6px; margin-bottom:8px;">
-                <select id="copyRosterSel" aria-label="Copy class list from section" style="flex:1; padding:8px; border:1px solid #e2e8f0; border-radius:8px;"></select>
-                <button id="copyRosterBtn" class="solid-btn primary" type="button">Copy class list</button>
-              </div>
-              <p id="copyRosterFeedback" class="status-note" aria-live="polite"></p>
-              <div style="display:flex; gap:6px; margin-bottom:8px;">
-                <label class="visually-hidden" for="enrollEmailInput" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);">Student school email to enroll</label>
-                <input id="enrollEmailInput" type="email" placeholder="student@email" autocomplete="off" aria-describedby="enrollPrivacyNote" style="flex:1; padding:8px; border:1px solid #e2e8f0; border-radius:8px;">
-                <button id="enrollBtn" class="solid-btn primary" type="button">Add student</button>
-              </div>
-              <p id="enrollPrivacyNote" style="font-size:11px;color:#475569;margin:0 0 8px;line-height:1.5;">Enroll only students on your official roster. Their data is handled per the <a href="privacy.html" style="font-weight:600;">Privacy Notice</a>.</p>
-              <ul id="secRoster" style="list-style:none; padding:0; margin:0; display:grid; gap:4px;"></ul>
-            </div>
-            <div>
-              <h4>Post lesson / series</h4>
-              <div style="display:flex; gap:6px; margin-bottom:8px;">
-                <label class="visually-hidden" for="assignLessonSel" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);">Choose lesson to post</label>
-                <select id="assignLessonSel" aria-label="Choose lesson to post to this section" style="flex:1; padding:8px; border:1px solid #e2e8f0; border-radius:8px;"></select>
-                <button id="assignLessonBtn" class="solid-btn primary" type="button">Post lesson</button>
-              </div>
-              <ul id="secAssignedLessons" style="list-style:none; padding:0; display:grid; gap:4px;"></ul>
-              <h4 style="margin-top:12px;">Post quiz</h4>
-              <div style="display:flex; gap:6px; margin-bottom:8px;">
-                <label class="visually-hidden" for="assignQuizSel" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);">Choose quiz to post</label>
-                <select id="assignQuizSel" aria-label="Choose quiz to post to this section" style="flex:1; padding:8px; border:1px solid #e2e8f0; border-radius:8px;"></select>
-                <button id="assignQuizBtn" class="solid-btn primary" type="button">Post quiz</button>
-              </div>
-              <ul id="secAssignedQuizzes" style="list-style:none; padding:0; display:grid; gap:4px;"></ul>
+  <div class="student-app emulator-app sidebar-collapsed professor-app">
+    <div id="sharedSidebarMount" data-active-page="class" style="display: contents;"></div>
+    <main class="student-main">
+      <section class="page-header" aria-label="Class library">
+        <div class="page-head-left">
+          <h1><span class="page-title-icon"><i class="fa-solid fa-user-group" aria-hidden="true"></i></span>Your classes <span class="count-badge" id="secCount">Classes</span></h1>
+          <p class="page-sub">Create a class, share its invite code, and students join from their dashboard. No approval step.</p>
+        </div>
+        <div class="page-head-actions">
+          <button id="newClassBtn" class="btn-hero-primary" type="button"><i class="fa-solid fa-plus" aria-hidden="true"></i>New class</button>
+        </div>
+      </section>
+      <p id="secFeedback" class="status-note" role="status" aria-live="polite"></p>
+      <section class="lesson-toolbar" aria-label="Search and filter classes">
+        <label class="toolbar-search" for="secFilterInput">
+          <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+          <input id="secFilterInput" type="text" placeholder="Search classes by name, program, year, or code" autocomplete="off" aria-controls="secList" aria-describedby="secFilterCount">
+        </label>
+        <div class="toolbar-right">
+          <button id="secFilterClear" class="ghost-btn sec-filter-clear" type="button" hidden>Clear</button>
+          <p id="secFilterCount" class="status-note sec-filter-count" role="status" aria-live="polite"></p>
+        </div>
+      </section>
+      <section class="tabbed-manager-card" aria-label="Classes manager">
+        <div class="tab-bar" role="tablist" aria-label="Filter classes by status">
+          <button class="tab-btn is-active" type="button" role="tab" aria-selected="true" data-tab="all">All classes <span class="tab-count" id="tabCountAll">0</span></button>
+        </div>
+        <div class="tab-panels">
+          <div class="tab-panel" role="tabpanel" aria-label="All classes" style="display:block;">
+            <div id="secList" class="class-list" aria-live="polite" aria-busy="true">
+              <div class="skel-row" aria-hidden="true"><span class="skel skel-ic"></span><span class="skel skel-ln"></span></div>
+              <div class="skel-row" aria-hidden="true"><span class="skel skel-ic"></span><span class="skel skel-ln"></span></div>
+              <div class="skel-row" aria-hidden="true"><span class="skel skel-ic"></span><span class="skel skel-ln"></span></div>
+              <span class="sr-only">Loading classes…</span>
             </div>
           </div>
-        </article>
+        </div>
       </section>
     </main>
+  </div>
+  <!-- New class modal -->
+  <div id="newClassModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="newClassTitle">
+    <div class="modal-box">
+      <h2 id="newClassTitle" class="modal-title">New class</h2>
+      <p class="modal-body">Name the class. Students join later with the invite code.</p>
+      <label class="sec-field" for="secTitleInput">Class name<input id="secTitleInput" class="sec-input" placeholder="BSIT 3-A" autocomplete="off" aria-describedby="newClassError"></label>
+      <div class="sec-field-row">
+        <label class="sec-field" for="secProgramInput">Program<input id="secProgramInput" class="sec-input" placeholder="BSIT" autocomplete="off"></label>
+        <label class="sec-field" for="secYearInput">Year<input id="secYearInput" class="sec-input" placeholder="3rd" autocomplete="off"></label>
+      </div>
+      <p id="newClassError" class="field-error" role="alert" hidden></p>
+      <div class="modal-actions">
+        <button id="newClassCancelBtn" class="ghost-btn" type="button">Cancel</button>
+        <button id="createSecBtn" class="solid-btn primary" type="button">Create class</button>
+      </div>
+    </div>
+  </div>
+  <!-- Get new code confirm (mint invalidates the old code) -->
+  <div id="newCodeModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="newCodeTitle">
+    <div class="modal-box">
+      <h2 id="newCodeTitle" class="modal-title">Get a new invite code?</h2>
+      <p class="modal-body" id="newCodeBody">The current code stops working right away. Students mid-join with the old code will need the new one.</p>
+      <p class="modal-body">Current code: <span id="newCodeCurrent" class="sec-code-current">······</span></p>
+      <p id="newCodeError" class="field-error" role="alert" hidden></p>
+      <div class="modal-actions">
+        <button id="newCodeCancelBtn" class="ghost-btn" type="button">Keep current code</button>
+        <button id="newCodeConfirmBtn" class="solid-btn primary" type="button">Get new code</button>
+      </div>
+    </div>
   </div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.29.0/dist/umd/supabase.min.js"></script>
   <script src="supabase-config.min.js"></script>
@@ -99,5 +553,21 @@
   <script src="js/shared-sidebar.js"></script>
   <script src="js/dashboard.js"></script>
   <script src="js/professor-sections.js"></script>
+  <script>
+    (function () {
+      var list = document.getElementById('secList');
+      var badge = document.getElementById('secCount');
+      function sync() {
+        var tab = document.getElementById('tabCountAll');
+        if (!tab) return;
+        var n = list ? list.querySelectorAll('.class-row').length : 0;
+        if (list && list.querySelector('.sec-empty')) n = 0;
+        tab.textContent = String(n);
+      }
+      if (list && 'MutationObserver' in window) new MutationObserver(sync).observe(list, { childList: true, subtree: true });
+      if (badge && 'MutationObserver' in window) new MutationObserver(sync).observe(badge, { childList: true, characterData: true, subtree: true });
+      sync();
+    })();
+  </script>
 </body>
 </html>

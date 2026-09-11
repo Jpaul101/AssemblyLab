@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <script>try{if((localStorage.getItem('dashboardTheme')||localStorage.getItem('emulator_theme'))==='dark')document.documentElement.classList.add('dark-mode')}catch(e){}</script>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title>8086 Assembly Emulator</title>
@@ -60,7 +61,7 @@
     --syntax-comment: #9ca3af;
   }
 
-  body.dark-mode {
+  html.dark-mode {
     --brand-purple: #60a5fa;
     --accent-soft: rgba(96, 165, 250, 0.14);
     --bg-main: #16181b;
@@ -784,44 +785,44 @@
     border-left-color: var(--text-dark);
   }
 
-  body.dark-mode .CodeMirror {
+  html.dark-mode .CodeMirror {
     background: #24272b !important;
     color: var(--text-dark) !important;
   }
 
-  body.dark-mode .CodeMirror-scroll::-webkit-scrollbar {
+  html.dark-mode .CodeMirror-scroll::-webkit-scrollbar {
     width: 12px;
     height: 12px;
   }
 
-  body.dark-mode .CodeMirror-scroll::-webkit-scrollbar-track {
+  html.dark-mode .CodeMirror-scroll::-webkit-scrollbar-track {
     background: rgb(28, 30, 34);
   }
 
-  body.dark-mode .CodeMirror-scroll::-webkit-scrollbar-thumb {
+  html.dark-mode .CodeMirror-scroll::-webkit-scrollbar-thumb {
     background: #3d4045;
     border-radius: 10px;
     border: 3px solid transparent;
     background-clip: padding-box;
   }
 
-  body.dark-mode .CodeMirror-scroll::-webkit-scrollbar-corner,
-  body.dark-mode .CodeMirror-scrollbar-filler,
-  body.dark-mode .CodeMirror-gutter-filler {
+  html.dark-mode .CodeMirror-scroll::-webkit-scrollbar-corner,
+  html.dark-mode .CodeMirror-scrollbar-filler,
+  html.dark-mode .CodeMirror-gutter-filler {
     background: rgb(28, 30, 34);
   }
 
   /* Match CPU state scrollbar to CodeMirror scrollbar styling */
-  body.dark-mode .panel-body::-webkit-scrollbar {
+  html.dark-mode .panel-body::-webkit-scrollbar {
     width: 12px;
     height: 12px;
   }
 
-  body.dark-mode .panel-body::-webkit-scrollbar-track {
+  html.dark-mode .panel-body::-webkit-scrollbar-track {
     background: rgb(28, 30, 34);
   }
 
-  body.dark-mode .panel-body::-webkit-scrollbar-thumb {
+  html.dark-mode .panel-body::-webkit-scrollbar-thumb {
     background: #3d4045;
     border-radius: 10px;
     border: 3px solid transparent;
@@ -845,12 +846,12 @@
     background-clip: padding-box;
   }
 
-  body.dark-mode .CodeMirror-gutters {
+  html.dark-mode .CodeMirror-gutters {
     background: rgb(28, 30, 34);
     border-right-color: var(--panel-border);
   }
 
-  body.dark-mode .CodeMirror-linenumber {
+  html.dark-mode .CodeMirror-linenumber {
     color: var(--text-muted);
   }
 
@@ -864,49 +865,49 @@
   .cm-asm-operator { color: #475569; }
   .cm-asm-string { color: #dc2626; }
 
-  body.dark-mode .cm-asm-instruction { color: #60a5fa; }
-  body.dark-mode .cm-asm-register { color: #fbbf24; }
-  body.dark-mode .cm-asm-number { color: #34d399; }
-  body.dark-mode .cm-asm-comment { color: #6b7280; }
-  body.dark-mode .cm-asm-label { color: #60a5fa; }
-  body.dark-mode .cm-asm-directive { color: #06b6d4; }
-  body.dark-mode .cm-asm-operator { color: #cbd5e1; }
-  body.dark-mode .cm-asm-string { color: #f87171; }
+  html.dark-mode .cm-asm-instruction { color: #60a5fa; }
+  html.dark-mode .cm-asm-register { color: #fbbf24; }
+  html.dark-mode .cm-asm-number { color: #34d399; }
+  html.dark-mode .cm-asm-comment { color: #6b7280; }
+  html.dark-mode .cm-asm-label { color: #60a5fa; }
+  html.dark-mode .cm-asm-directive { color: #06b6d4; }
+  html.dark-mode .cm-asm-operator { color: #cbd5e1; }
+  html.dark-mode .cm-asm-string { color: #f87171; }
 
   /* Dark-mode scrollbars for emulator panels */
-  body.dark-mode .panel-body::-webkit-scrollbar,
-  body.dark-mode .right-content::-webkit-scrollbar,
-  body.dark-mode .log-wrap::-webkit-scrollbar,
-  body.dark-mode .terminal::-webkit-scrollbar,
-  body.dark-mode .error-list::-webkit-scrollbar {
+  html.dark-mode .panel-body::-webkit-scrollbar,
+  html.dark-mode .right-content::-webkit-scrollbar,
+  html.dark-mode .log-wrap::-webkit-scrollbar,
+  html.dark-mode .terminal::-webkit-scrollbar,
+  html.dark-mode .error-list::-webkit-scrollbar {
     width: 12px;
     height: 12px;
   }
 
-  body.dark-mode .panel-body::-webkit-scrollbar-track,
-  body.dark-mode .right-content::-webkit-scrollbar-track,
-  body.dark-mode .log-wrap::-webkit-scrollbar-track,
-  body.dark-mode .terminal::-webkit-scrollbar-track,
-  body.dark-mode .error-list::-webkit-scrollbar-track {
+  html.dark-mode .panel-body::-webkit-scrollbar-track,
+  html.dark-mode .right-content::-webkit-scrollbar-track,
+  html.dark-mode .log-wrap::-webkit-scrollbar-track,
+  html.dark-mode .terminal::-webkit-scrollbar-track,
+  html.dark-mode .error-list::-webkit-scrollbar-track {
     background: rgb(28, 30, 34);
   }
 
-  body.dark-mode .panel-body::-webkit-scrollbar-thumb,
-  body.dark-mode .right-content::-webkit-scrollbar-thumb,
-  body.dark-mode .log-wrap::-webkit-scrollbar-thumb,
-  body.dark-mode .terminal::-webkit-scrollbar-thumb,
-  body.dark-mode .error-list::-webkit-scrollbar-thumb {
+  html.dark-mode .panel-body::-webkit-scrollbar-thumb,
+  html.dark-mode .right-content::-webkit-scrollbar-thumb,
+  html.dark-mode .log-wrap::-webkit-scrollbar-thumb,
+  html.dark-mode .terminal::-webkit-scrollbar-thumb,
+  html.dark-mode .error-list::-webkit-scrollbar-thumb {
     background: #3d4045;
     border-radius: 10px;
     border: 3px solid transparent;
     background-clip: padding-box;
   }
 
-  body.dark-mode .panel-body,
-  body.dark-mode .right-content,
-  body.dark-mode .log-wrap,
-  body.dark-mode .terminal,
-  body.dark-mode .error-list {
+  html.dark-mode .panel-body,
+  html.dark-mode .right-content,
+  html.dark-mode .log-wrap,
+  html.dark-mode .terminal,
+  html.dark-mode .error-list {
     scrollbar-width: thin;
     scrollbar-color: #3d4045 rgb(28, 30, 34);
   }
@@ -922,11 +923,11 @@
     font-weight: 700;
   }
 
-  body.dark-mode .CodeMirror .cm-executing-line {
+  html.dark-mode .CodeMirror .cm-executing-line {
     background: rgba(251, 191, 36, 0.22);
   }
 
-  body.dark-mode .CodeMirror-gutters .cm-executing-gutter {
+  html.dark-mode .CodeMirror-gutters .cm-executing-gutter {
     background: rgba(251, 191, 36, 0.28);
     color: #fde68a;
   }
@@ -1065,7 +1066,7 @@
     border-color: #bfdbfe;
   }
 
-  body.dark-mode .error-badge.rule {
+  html.dark-mode .error-badge.rule {
     color: #93c5fd;
     background: rgba(30, 58, 138, 0.4);
     border-color: rgba(96, 165, 250, 0.5);
@@ -1091,19 +1092,19 @@
     border-color: #c7d2fe;
   }
 
-  body.dark-mode .error-badge.sev-error {
+  html.dark-mode .error-badge.sev-error {
     color: #fecaca;
     background: rgba(220, 38, 38, 0.22);
     border-color: rgba(248, 113, 113, 0.5);
   }
 
-  body.dark-mode .error-badge.sev-warning {
+  html.dark-mode .error-badge.sev-warning {
     color: #fbbf24;
     background: rgba(217, 119, 6, 0.2);
     border-color: rgba(251, 191, 36, 0.45);
   }
 
-  body.dark-mode .error-badge.sev-info {
+  html.dark-mode .error-badge.sev-info {
     color: #93c5fd;
     background: rgba(96, 165, 250, 0.14);
     border-color: rgba(96, 165, 250, 0.4);
@@ -1128,15 +1129,15 @@
     white-space: nowrap;
   }
 
-  body.dark-mode .editor-errors {
+  html.dark-mode .editor-errors {
     background: rgba(220, 38, 38, 0.08);
   }
 
-  body.dark-mode .error-item {
+  html.dark-mode .error-item {
     border-bottom-color: rgba(220, 38, 38, 0.15);
   }
 
-  body.dark-mode .error-item:hover {
+  html.dark-mode .error-item:hover {
     background: rgba(220, 38, 38, 0.15);
   }
 
@@ -1204,16 +1205,16 @@
   /* Dark-mode fills keep the light-brand fill so white text stays >=4.5:1
      (brand #60a5fa as a fill with white text is 2.5:1). Text accents still
      use the lighter brand via the token. */
-  body.dark-mode .btn.primary,
-  body.dark-mode .fab-tutor,
-  body.dark-mode #tutor-send,
-  body.dark-mode .tutor-user {
+  html.dark-mode .btn.primary,
+  html.dark-mode .fab-tutor,
+  html.dark-mode #tutor-send,
+  html.dark-mode .tutor-user {
     background: #2563eb;
     border-color: #2563eb;
   }
-  body.dark-mode .btn.primary:hover,
-  body.dark-mode .fab-tutor:hover,
-  body.dark-mode #tutor-send:hover { background: #1d4ed8; border-color: #1d4ed8; }
+  html.dark-mode .btn.primary:hover,
+  html.dark-mode .fab-tutor:hover,
+  html.dark-mode #tutor-send:hover { background: #1d4ed8; border-color: #1d4ed8; }
 
   /* Run hierarchy: Run stays the primary action first, Step pairs with
      Back as the stepping cluster, playback grouped, Reset parked at the
@@ -1231,7 +1232,7 @@
     min-height: 38px;
   }
   #btn-step:hover { background: color-mix(in srgb, var(--brand-purple) 18%, transparent); }
-  body.dark-mode #btn-step { color: #93c5fd; }
+  html.dark-mode #btn-step { color: #93c5fd; }
   .btn-group { display: inline-flex; gap: 6px; flex: 0 1 auto; min-width: 0; }
   .btn-group .btn { flex: 1 1 auto; white-space: nowrap; }
   .btn-group-end { margin-left: auto; }
@@ -1274,7 +1275,7 @@
     transition: background-color 220ms ease, color 220ms ease, border-color 220ms ease;
   }
   .log-wrap { max-height: 120px; }
-  body.dark-mode .log-wrap {
+  html.dark-mode .log-wrap {
     background: rgba(148, 163, 184, 0.08);
     color: var(--text-dark);
   }
@@ -1431,7 +1432,7 @@
     font-variant-numeric: tabular-nums;
     vertical-align: 1px;
   }
-  body.dark-mode .tab-badge { color: #93c5fd; }
+  html.dark-mode .tab-badge { color: #93c5fd; }
   .tab-badge[hidden] { display: none; }
   /* Steps legend: one-line quiet mapping for first-timers (clarify).
      Amber = about to run, blue = just changed. Flat tokens only. */
@@ -1618,9 +1619,9 @@
   /* Dark-mode pill text uses the existing light-on-dark status tokens
      (same hues as --success/--warning/--danger) so contrast holds on
      the gray #1f2225 statusbar. Backgrounds unchanged -- no new palette. */
-  body.dark-mode .mach-state[data-state="running"] { color: #4ade80; }
-  body.dark-mode .mach-state[data-state="waiting"] { color: #fbbf24; }
-  body.dark-mode .mach-state[data-state="error"] { color: #f87171; }
+  html.dark-mode .mach-state[data-state="running"] { color: #4ade80; }
+  html.dark-mode .mach-state[data-state="waiting"] { color: #fbbf24; }
+  html.dark-mode .mach-state[data-state="error"] { color: #f87171; }
   @keyframes mach-pulse { 50% { opacity: 0.35; } }
   @media (prefers-reduced-motion: reduce) {
     .mach-state[data-state="running"]::before,
@@ -1703,7 +1704,7 @@
       transition: background-color 0.15s ease, border-color 0.15s ease;
     }
     .tutor-chip:hover { background: color-mix(in srgb, var(--brand-purple) 18%, transparent); border-color: var(--brand-purple); }
-    body.dark-mode .tutor-chip { color: #93c5fd; }
+    html.dark-mode .tutor-chip { color: #93c5fd; }
     .tutor-chip:focus-visible { outline: 2px solid #93c5fd; outline-offset: 1px; }
     .tutor-inputrow { display: flex; gap: 6px; padding: 0 12px 12px; }
     #tutor-input {
@@ -2000,12 +2001,12 @@
       border-color: var(--syntax-hex);
     }
 
-    body.dark-mode .example-btn {
+    html.dark-mode .example-btn {
       background: rgba(35, 38, 41, 0.62);
       border-color: #3d4045;
     }
 
-    body.dark-mode .example-btn:hover {
+    html.dark-mode .example-btn:hover {
       background: rgba(249, 115, 22, 0.1);
       border-color: #f97316;
       color: #fb923c;
@@ -2159,11 +2160,11 @@
     }
 
     /* Hardcoded pastel fills wash out in dark mode -- remap to tokens. */
-    body.dark-mode .inst-highlight { background: rgba(96, 165, 250, 0.16); color: #93c5fd; }
-    body.dark-mode .reg-highlight { background: rgba(251, 191, 36, 0.14); color: #fbbf24; }
-    body.dark-mode .num-highlight { background: rgba(52, 211, 153, 0.14); color: #34d399; }
-    body.dark-mode .chip-reg { background: rgba(96, 165, 250, 0.14); color: #93c5fd; border-color: rgba(96, 165, 250, 0.4); }
-    body.dark-mode .chip-concept { background: rgba(251, 146, 60, 0.14); color: #fdba74; border-color: rgba(251, 146, 60, 0.4); }
+    html.dark-mode .inst-highlight { background: rgba(96, 165, 250, 0.16); color: #93c5fd; }
+    html.dark-mode .reg-highlight { background: rgba(251, 191, 36, 0.14); color: #fbbf24; }
+    html.dark-mode .num-highlight { background: rgba(52, 211, 153, 0.14); color: #34d399; }
+    html.dark-mode .chip-reg { background: rgba(96, 165, 250, 0.14); color: #93c5fd; border-color: rgba(96, 165, 250, 0.4); }
+    html.dark-mode .chip-concept { background: rgba(251, 146, 60, 0.14); color: #fdba74; border-color: rgba(251, 146, 60, 0.4); }
 
     @media (min-width: 1025px) and (max-width: 1400px) {
       /* Laptop middle ground: editor keeps room, side panels share a row.
@@ -2405,7 +2406,7 @@
   try {
     var savedTheme = localStorage.getItem('dashboardTheme');
     if (savedTheme === 'dark') {
-      document.body.classList.add('dark-mode');
+      document.documentElement.classList.add('dark-mode');
     }
   } catch (e) {}
 </script>
@@ -3065,7 +3066,7 @@
       try { updateRedoButton(); } catch (e) {}
 
       // Apply dark mode if it's already active
-      const isDarkMode = document.body.classList.contains('dark-mode');
+      const isDarkMode = document.documentElement.classList.contains('dark-mode');
       if (isDarkMode) {
         cmEditor.setOption('theme', 'eclipse');
       }

@@ -97,7 +97,7 @@
   object-position: center;
   display: block;
 }
-body.dark-mode .admin-sidebar .brand-logo { background: rgba(255, 255, 255, 0.92); }
+html.dark-mode .admin-sidebar .brand-logo { background: rgba(255, 255, 255, 0.92); }
 
 .admin-shell.sidebar-collapsed .sidebar-brand-text,
 .admin-shell.sidebar-collapsed .main-tab span,
@@ -2145,116 +2145,116 @@ body.dark-mode .admin-sidebar .brand-logo { background: rgba(255, 255, 255, 0.92
    DARK MODE - admin overrides for hardcoded light colors
    ============================================================== */
 
-body.dashboard.dark-mode .queue-search,
-body.dashboard.dark-mode .queue-sort,
-body.dashboard.dark-mode .modal-reason-input {
+html.dark-mode body.dashboard .queue-search,
+html.dark-mode body.dashboard .queue-sort,
+html.dark-mode body.dashboard .modal-reason-input {
   background: color-mix(in srgb, var(--surface) 80%, transparent);
   color: var(--ink);
   border-color: var(--border);
 }
 
-body.dashboard.dark-mode .drop-zone.drag-over {
+html.dark-mode body.dashboard .drop-zone.drag-over {
   border-color: var(--accent);
   background: color-mix(in srgb, var(--surface) 88%, var(--accent));
 }
 
-body.dashboard.dark-mode .import-format-box code {
+html.dark-mode body.dashboard .import-format-box code {
   background: color-mix(in srgb, var(--surface) 75%, transparent);
   color: var(--accent);
 }
 
-body.dashboard.dark-mode .pill--green {
+html.dark-mode body.dashboard .pill--green {
   background: rgba(34, 197, 94, 0.16);
   color: #4ade80;
 }
 
-body.dashboard.dark-mode .pill--red {
+html.dark-mode body.dashboard .pill--red {
   background: rgba(239, 68, 68, 0.16);
   color: #f87171;
 }
 
-body.dashboard.dark-mode .pill--orange {
+html.dark-mode body.dashboard .pill--orange {
   background: rgba(249, 115, 22, 0.16);
   color: #fb923c;
 }
 
-body.dashboard.dark-mode .pill--live {
+html.dark-mode body.dashboard .pill--live {
   background: rgba(34, 197, 94, 0.16);
   color: #4ade80;
 }
 
-body.dashboard.dark-mode .status-chip.pending,
-body.dashboard.dark-mode .status-chip.role-teacher_pending {
+html.dark-mode body.dashboard .status-chip.pending,
+html.dark-mode body.dashboard .status-chip.role-teacher_pending {
   background: rgba(249, 115, 22, 0.14);
   color: #fb923c;
   border-color: rgba(249, 115, 22, 0.3);
 }
 
-body.dashboard.dark-mode .stat-icon--green {
+html.dark-mode body.dashboard .stat-icon--green {
   background: rgba(34, 197, 94, 0.16);
   color: #4ade80;
 }
 
-body.dashboard.dark-mode .stat-icon--red {
+html.dark-mode body.dashboard .stat-icon--red {
   background: rgba(239, 68, 68, 0.16);
   color: #f87171;
 }
 
-body.dashboard.dark-mode .stat-icon--orange {
+html.dark-mode body.dashboard .stat-icon--orange {
   background: rgba(249, 115, 22, 0.16);
   color: #fb923c;
 }
 
-body.dashboard.dark-mode .stat-icon {
+html.dark-mode body.dashboard .stat-icon {
   background: rgba(96, 165, 250, 0.16);
   color: #93c5fd;
 }
 
-body.dashboard.dark-mode .status-chip.approved,
-body.dashboard.dark-mode .status-chip.role-student {
+html.dark-mode body.dashboard .status-chip.approved,
+html.dark-mode body.dashboard .status-chip.role-student {
   background: rgba(34, 197, 94, 0.14);
   color: #4ade80;
   border-color: rgba(34, 197, 94, 0.28);
 }
 
-body.dashboard.dark-mode .status-chip.rejected {
+html.dark-mode body.dashboard .status-chip.rejected {
   background: rgba(239, 68, 68, 0.14);
   color: #f87171;
   border-color: rgba(239, 68, 68, 0.3);
 }
 
-body.dashboard.dark-mode .status-chip.suspended {
+html.dark-mode body.dashboard .status-chip.suspended {
   background: rgba(245, 158, 11, 0.16);
   color: #fbbf24;
   border-color: rgba(245, 158, 11, 0.3);
 }
 
-body.dashboard.dark-mode .status-chip.role-admin,
-body.dashboard.dark-mode .status-chip.role-teacher,
-body.dashboard.dark-mode .status-chip.role-professor {
+html.dark-mode body.dashboard .status-chip.role-admin,
+html.dark-mode body.dashboard .status-chip.role-teacher,
+html.dark-mode body.dashboard .status-chip.role-professor {
   background: rgba(59, 130, 246, 0.16);
   color: #93c5fd;
   border-color: rgba(59, 130, 246, 0.32);
 }
 
-body.dashboard.dark-mode .skeleton {
+html.dark-mode body.dashboard .skeleton {
   background: linear-gradient(90deg, #26282d 25%, #2e3136 50%, #26282d 75%);
   background-size: 200% 100%;
 }
 
-body.dashboard.dark-mode .import-results.success {
+html.dark-mode body.dashboard .import-results.success {
   background: rgba(34, 197, 94, 0.12);
   color: #86efac;
   border-color: rgba(34, 197, 94, 0.3);
 }
 
-body.dashboard.dark-mode .import-results.error {
+html.dark-mode body.dashboard .import-results.error {
   background: rgba(239, 68, 68, 0.12);
   color: #fca5a5;
   border-color: rgba(239, 68, 68, 0.3);
 }
 
-body.dashboard.dark-mode .preview-errors {
+html.dark-mode body.dashboard .preview-errors {
   color: #f87171;
 }
 
@@ -2442,7 +2442,7 @@ body.dashboard.dark-mode .preview-errors {
   background: rgba(239, 68, 68, 0.05);
 }
 
-body.dashboard.dark-mode .chart-state[data-state="error"] {
+html.dark-mode body.dashboard .chart-state[data-state="error"] {
   color: #fca5a5;
   background: rgba(239, 68, 68, 0.08);
 }
@@ -2595,8 +2595,8 @@ body.dashboard.dark-mode .chart-state[data-state="error"] {
   flex-shrink: 0;
 }
 
-body.dashboard.dark-mode .leaderboard-row,
-body.dashboard.dark-mode .pending-row {
+html.dark-mode body.dashboard .leaderboard-row,
+html.dark-mode body.dashboard .pending-row {
   border-color: rgba(255, 255, 255, 0.12);
   background: color-mix(in srgb, var(--surface) 78%, transparent);
 }
@@ -2631,17 +2631,17 @@ body.dashboard.dark-mode .pending-row {
   background: color-mix(in srgb, var(--accent) 10%, transparent);
 }
 
-body.dashboard.dark-mode .delta-badge.up {
+html.dark-mode body.dashboard .delta-badge.up {
   color: #4ade80;
   background: rgba(34, 197, 94, 0.16);
 }
 
-body.dashboard.dark-mode .delta-badge.down {
+html.dark-mode body.dashboard .delta-badge.down {
   color: #f87171;
   background: rgba(239, 68, 68, 0.16);
 }
 
-body.dashboard.dark-mode .delta-badge.flat {
+html.dark-mode body.dashboard .delta-badge.flat {
   color: #94a3b8;
 }
 
@@ -2729,7 +2729,7 @@ body.dashboard.dark-mode .delta-badge.flat {
   overflow-wrap: anywhere;
 }
 
-body.dashboard.dark-mode .team-row {
+html.dark-mode body.dashboard .team-row {
   border-color: rgba(255, 255, 255, 0.12);
   background: color-mix(in srgb, var(--surface) 78%, transparent);
 }
@@ -2861,29 +2861,29 @@ body.dashboard.admin-theme.dark-mode .admin-topbar {
    DARK MODE — shell, page head, and elevation refinement
    ============================================================== */
 
-body.dashboard.dark-mode .page-head {
+html.dark-mode body.dashboard .page-head {
   background: var(--surface);
 }
 
-body.dashboard.dark-mode .admin-sidebar,
-body.dashboard.dark-mode .admin-topbar {
+html.dark-mode body.dashboard .admin-sidebar,
+html.dark-mode body.dashboard .admin-topbar {
   background: color-mix(in srgb, var(--surface) 78%, transparent);
   border-color: rgba(255, 255, 255, 0.10);
 }
 
-body.dashboard.dark-mode .admin-avatar {
+html.dark-mode body.dashboard .admin-avatar {
   box-shadow: 0 8px 20px rgba(96, 165, 250, 0.35);
 }
 
-body.dashboard.dark-mode .recent-decisions-dropdown {
+html.dark-mode body.dashboard .recent-decisions-dropdown {
   box-shadow: 0 14px 36px rgba(0, 0, 0, 0.50);
 }
 
-body.dashboard.dark-mode .modal-box {
+html.dark-mode body.dashboard .modal-box {
   box-shadow: 0 30px 70px rgba(0, 0, 0, 0.55);
 }
 
-body.dashboard.dark-mode .toast {
+html.dark-mode body.dashboard .toast {
   box-shadow: 0 16px 36px rgba(0, 0, 0, 0.50);
 }
 
@@ -3266,3 +3266,86 @@ body.dashboard.dark-mode .toast {
     text-align: center;
   }
 }
+
+/* ==============================================================
+   DARK-MODE READABILITY HARDENING (complements dashboard.css dark)
+   Harmonized palette: #1a1c1f ground, #232629 surface, #60a5fa accent
+   ============================================================== */
+html.dark-mode body.dashboard.admin-theme {
+  --bg: #1a1c1f;
+  --surface: #232629;
+}
+html.dark-mode body.dashboard .queue-search,
+html.dark-mode body.dashboard .queue-sort,
+html.dark-mode body.dashboard .bulk-value-input {
+  background: var(--surface);
+  border-color: var(--border);
+  color: var(--ink);
+}
+html.dark-mode body.dashboard .queue-search::placeholder { color: var(--muted); }
+html.dark-mode body.dashboard .import-format-box {
+  background: color-mix(in srgb, var(--surface) 96%, var(--accent));
+  border-color: var(--border);
+}
+html.dark-mode body.dashboard .import-format-box code {
+  background: var(--surface);
+  color: var(--accent);
+  border: 1px solid var(--border);
+}
+html.dark-mode body.dashboard .drop-zone {
+  background: color-mix(in srgb, var(--surface) 96%, var(--accent));
+  border-color: var(--border);
+}
+html.dark-mode body.dashboard .drop-zone:hover,
+html.dark-mode body.dashboard .drop-zone.drag-over {
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  border-color: var(--accent);
+}
+html.dark-mode body.dashboard .preview-table th {
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+  color: var(--ink);
+  border-color: var(--border);
+}
+html.dark-mode body.dashboard .governance-form input,
+html.dark-mode body.dashboard .bulk-value-input {
+  background: var(--surface);
+  border-color: var(--border);
+  color: var(--ink);
+}
+html.dark-mode body.dashboard .governance-form label { color: var(--muted); }
+html.dark-mode body.dashboard .modal-box {
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--border);
+}
+html.dark-mode body.dashboard .modal-body { color: var(--muted); }
+html.dark-mode body.dashboard .progress-bar { background: #2a2d33; }
+html.dark-mode body.dashboard .toast { box-shadow: 0 14px 30px rgba(0,0,0,0.35); }
+html.dark-mode body.dashboard .stat-icon--green { background: rgba(34,197,94,0.16); color: #4ade80; }
+html.dark-mode body.dashboard .stat-icon--red { background: rgba(239,68,68,0.16); color: #f87171; }
+html.dark-mode body.dashboard .stat-icon--orange { background: rgba(251,146,60,0.16); color: #fb923c; }
+html.dark-mode body.dashboard .pill--green { background: rgba(34,197,94,0.16); color: #4ade80; border-color: rgba(34,197,94,0.3); }
+html.dark-mode body.dashboard .pill--red { background: rgba(239,68,68,0.16); color: #f87171; border-color: rgba(239,68,68,0.3); }
+html.dark-mode body.dashboard .pill--orange { background: rgba(251,146,60,0.16); color: #fb923c; border-color: rgba(251,146,60,0.3); }
+html.dark-mode body.dashboard .status-chip.pending { background: rgba(251,146,60,0.16); color: #fbbf24; border-color: rgba(251,146,60,0.3); }
+html.dark-mode body.dashboard .status-chip.approved { background: rgba(34,197,94,0.16); color: #4ade80; border-color: rgba(34,197,94,0.3); }
+html.dark-mode body.dashboard .status-chip.rejected { background: rgba(239,68,68,0.16); color: #f87171; border-color: rgba(239,68,68,0.3); }
+html.dark-mode body.dashboard .decision-chip.approved { background: rgba(34,197,94,0.16); color: #4ade80; }
+html.dark-mode body.dashboard .decision-chip.rejected { background: rgba(239,68,68,0.16); color: #f87171; }
+html.dark-mode body.dashboard .skeleton { background: linear-gradient(90deg, #2a2d33 25%, #36393e 50%, #2a2d33 75%); background-size: 200% 100%; }
+html.dark-mode body.dashboard .welcome-head h1 { color: var(--ink); }
+html.dark-mode body.dashboard .welcome-head p { color: var(--muted); }
+html.dark-mode body.dashboard .kpi-card { background: var(--surface); border-color: var(--border); box-shadow: 0 7px 22px rgba(0,0,0,0.35); }
+html.dark-mode body.dashboard .kpi-label { color: var(--muted); }
+html.dark-mode body.dashboard .kpi-hint { color: var(--muted); }
+html.dark-mode body.dashboard .chart-card { background: var(--surface); border-color: var(--border); }
+html.dark-mode body.dashboard .chart-sub { color: var(--muted); }
+html.dark-mode body.dashboard .recent-decisions-dropdown { background: var(--surface); border-color: var(--border); box-shadow: 0 14px 30px rgba(0,0,0,0.35); }
+html.dark-mode body.dashboard .audit-item { background: color-mix(in srgb, var(--surface) 92%, var(--accent)); border-color: var(--border); }
+html.dark-mode body.dashboard .funnel-step { border-color: var(--border); }
+
+/* Fix light hard-coded #fff on small controls that become invisible in dark */
+html.dark-mode body.dashboard .admin-profile { background: color-mix(in srgb, var(--accent) 14%, transparent); border-color: color-mix(in srgb, var(--accent) 24%, var(--border)); }
+html.dark-mode body.dashboard .admin-avatar { box-shadow: none; }
+/* Pre-paint theme hook (paired with head script): dark scrollbars/controls before body class lands. */
+html.dark-mode{color-scheme:dark}
