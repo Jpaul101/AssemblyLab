@@ -1,0 +1,132 @@
+// scripts/emu-conformance/judge-spec.cjs — Node battery for the authoritative
+// judge engine (api/_judge-engine.js) plus the browser-twin parity check.
+//
+// EMULATOR BEHAVIOR NOTE (locked into expected outputs below): the real
+// emu8086 macros scan_num/print_num echo the typed input AND terminate every
+// printed number with a carriage return (\r). So DOUBLE_SRC with input '4'
+// produces "4\r8" (input echo + \r, then result + \r), not plain "8". The
+// expected outputs below are the locked actual strings; compare is
+// trim-equal, which does not strip internal \r characters.
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const engine = require('../../api/_judge-engine.js');
+
+let failures = 0;
+function check(name, cond, extra) {
+  console.log((cond ? 'PASS  ' : 'FAIL  ') + name + (extra !== undefined ? ' :: ' + JSON.stringify(extra) : ''));
+  if (!cond) failures++;
+}
+
+// Double the input number with emu8086 scan_num/print_num.
+const DOUBLE_SRC = [
+  "include 'emu8086.inc'", 'org 100h', 'start:',
+  '  call scan_num', '  mov ax, cx', '  add ax, ax', '  call print_num',
+  '  ret', 'define_scan_num', 'define_print_num', 'end start'
+].join('\n');
+
+// Completion scaffold: fill the blank with `add ax, 3` to print 'Y'.
+const FILL_BLANK = '  ____';
+const COMPL_STARTER = [
+  'org 100h', 'start:',
+  '  mov ax, 2', FILL_BLANK, '  cmp ax, 5', '  jz ok',
+  "  mov dl, 'N'", '  jmp done', 'ok:', "  mov dl, 'Y'",
+  'done:', '  mov ah, 02h', '  int 21h', '  mov ax, 4C00h', '  int 21h',
+  'end start'
+].join('\n');
+const COMPL_EXPECTED = COMPL_STARTER.replace(FILL_BLANK, '  add ax, 3');
+
+(async () => {
+  // 1. normalizeSourceText
+  check('normalize strips comments/case/whitespace/commas',
+    engine.normalizeSourceText("  MOV  AX, 2 ; hi\n\tadd AX , 3 \n") === 'mov ax 2 add ax 3',
+    engine.normalizeSourceText("  MOV  AX, 2 ; hi\n\tadd AX , 3 \n"));
+
+  // 2. io grading: DOUBLE_SRC, cases 4->8, 13->26, 0->0 (running + hidden)
+  const io = await engine.gradeIO({
+    source: DOUBLE_SRC,
+    cases: [
+      { input: '4', output: '4\r8', visible: true },
+      { input: '13', output: '13\r26', visible: false },
+      { input: '0', output: '0\r0', visible: false }
+    ]
+  });
+  check('io all 3 pass', io.passed === 3 && io.total === 3, io);
+  check('io perCase has no actual/expected leak', io.perCase.every(c => !('actual' in c) && !('expected' in c)));
+
+  const ioBad = await engine.gradeIO({
+    source: DOUBLE_SRC.replace('add ax, ax', 'sub ax, ax'),
+    cases: [{ input: '4', output: '8' }, { input: '13', output: '26' }]
+  });
+  check('io wrong program fails all', ioBad.passed === 0 && ioBad.total === 2, ioBad);
+
+  // 3. completion: correct fill passes BOTH checks
+  const okCompl = await engine.gradeCompletion({
+    source: COMPL_EXPECTED,
+    expectedCode: COMPL_EXPECTED,
+    expectedOutput: 'Y'
+  });
+  check('completion correct fill passes', okCompl.passed === 1 && okCompl.codeMatch && okCompl.outputOk, okCompl);
+
+  // Wrong fill that STILL prints Y (mov ax,5): outputOk true, codeMatch false -> fails
+  const wrongFill = await engine.gradeCompletion({
+    source: COMPL_STARTER.replace(FILL_BLANK, '  mov ax, 5'),
+    expectedCode: COMPL_EXPECTED,
+    expectedOutput: 'Y'
+  });
+  check('completion wrong fill printed Y but fails code check', wrongFill.passed === 0 && wrongFill.outputOk && !wrongFill.codeMatch, wrongFill);
+
+  // 4. caps: an infinite loop is capped, not a pass
+  const loop = await engine.gradeIO({
+    source: 'org 100h\nstart:\njmp start\nend start',
+    cases: [{ input: '', output: '' }],
+    maxSteps: 5000
+  });
+  check('infinite loop capped and fails', loop.passed === 0 && loop.total === 1, loop);
+
+  // 5. assembler error surfaces as fail
+  const asmErr = await engine.gradeIO({
+    source: 'this is not assembly',
+    cases: [{ input: '', output: '' }]
+  });
+  check('bad assembly fails', asmErr.passed === 0 && asmErr.total === 1, asmErr);
+
+  // 6. Browser-twin parity: load 8086-emulator.js + public/js/code-io-judge.js
+  // into a vm sandbox and confirm the same output for the same input.
+  // (Requires Task 3's file; guarded so Task 1 can pass first without it.)
+  const clientPath = path.join(__dirname, '..', '..', 'public', 'js', 'code-io-judge.js');
+  if (fs.existsSync(clientPath)) {
+    // Same DOM stub shape the proven harness (emu8086-compat.cjs:13-58) uses —
+    // 8086-emulator.js touches document at load, so a document stub is required.
+    function stubEl() {
+      return {
+        children: [], textContent: '', innerHTML: '', value: '', dataset: {}, style: {},
+        appendChild(c) { this.children.push(c); return c; },
+        removeChild(c) { const i = this.children.indexOf(c); if (i >= 0) this.children.splice(i, 1); return c; },
+        setAttribute() {}, getAttribute() { return null; }, removeAttribute() {}, addEventListener() {}, focus() {}
+      };
+    }
+    const documentStub = {
+      body: stubEl(), _els: {},
+      getElementById(id) { if (!this._els[id]) this._els[id] = stubEl(); return this._els[id]; },
+      createElement() { return stubEl(); }, addEventListener() {},
+      querySelector() { return null; }, querySelectorAll() { return []; }
+    };
+    const sandbox = { console, document: documentStub, Date,
+      setTimeout, clearTimeout, setInterval, clearInterval, URL, Blob,
+      window: { addEventListener() {} },
+      localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} } };
+    sandbox.globalThis = sandbox;
+    vm.createContext(sandbox);
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '..', '..', 'public', 'js', '8086-emulator.js'), 'utf8'), sandbox, { filename: '8086-emulator.js' });
+    vm.runInContext(fs.readFileSync(clientPath, 'utf8'), sandbox, { filename: 'code-io-judge.js' });
+    const r = await vm.runInContext(
+      "window.AssemblyLabCodeJudge.runProgram(" + JSON.stringify(DOUBLE_SRC) + ",{inputs:['4']})",
+      sandbox);
+    check('client judge output matches server (4 -> 8)', String(r.out).trim() === '8', r.out);
+  }
+
+  console.log(failures === 0 ? 'ALL PASS' : failures + ' FAILURES');
+  process.exit(failures === 0 ? 0 : 1);
+})();
