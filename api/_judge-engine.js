@@ -89,6 +89,26 @@ function compareOutput(actual, expected) {
   return String(actual || '').trim() === String(expected || '').trim();
 }
 
+function escapeRe(s) {
+  return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+// The emulator echoes provided stdin into captured stdout (see Global
+// Constraints — AH=0Ah echoes keystrokes + '\r\n'). Strip the exact echoed
+// queue lines so expected output is pure program output ("8"), not "4\r\n8".
+// The CR/LF after the echo is REQUIRED: with an optional terminator, a real
+// output equal to an input line (e.g. "0\r0" input 0) would be over-stripped.
+function stripInputEcho(out, inputs) {
+  let s = String(out == null ? '' : out);
+  const lines = Array.isArray(inputs) ? inputs : [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = String(lines[i] == null ? '' : lines[i]).replace(/[\r\n]/g, '');
+    if (!line) continue;
+    s = s.replace(new RegExp(escapeRe(line) + '(?:\\r\\n|\\r|\\n)', 'g'), '');
+  }
+  return s;
+}
+
 // Splits a case input string into queue lines; '' -> empty queue (Enter-only).
 function toInputs(input) {
   const t = String(input == null ? '' : input);
@@ -101,8 +121,9 @@ async function gradeIO({ source, cases, maxSteps }) {
   let passed = 0;
   for (let i = 0; i < list.length; i++) {
     const tc = list[i] || {};
-    const run = await runProgram(source, { inputs: toInputs(tc.input), maxSteps });
-    const ok = !run.asmErr && !run.capped && compareOutput(run.out, tc.output);
+    const inputs = toInputs(tc.input);
+    const run = await runProgram(source, { inputs, maxSteps });
+    const ok = !run.asmErr && !run.capped && compareOutput(stripInputEcho(run.out, inputs), tc.output);
     if (ok) passed++;
     perCase.push({ index: i, pass: ok });
   }
@@ -111,9 +132,10 @@ async function gradeIO({ source, cases, maxSteps }) {
 
 async function gradeCompletion({ source, expectedCode, expectedOutput, input, maxSteps }) {
   const codeMatch = normalizeSourceText(source) === normalizeSourceText(expectedCode);
-  const run = await runProgram(source, { inputs: toInputs(input), maxSteps });
-  const outputOk = !run.asmErr && !run.capped && compareOutput(run.out, expectedOutput);
+  const inputs = toInputs(input);
+  const run = await runProgram(source, { inputs, maxSteps });
+  const outputOk = !run.asmErr && !run.capped && compareOutput(stripInputEcho(run.out, inputs), expectedOutput);
   return { passed: codeMatch && outputOk ? 1 : 0, total: 1, codeMatch, outputOk, asmErr: run.asmErr };
 }
 
-module.exports = { runProgram, gradeIO, gradeCompletion, normalizeSourceText, compareOutput, toInputs, DEFAULT_MAX_STEPS, DEFAULT_MAX_OUTPUT };
+module.exports = { runProgram, gradeIO, gradeCompletion, normalizeSourceText, compareOutput, toInputs, stripInputEcho, DEFAULT_MAX_STEPS, DEFAULT_MAX_OUTPUT };

@@ -1,13 +1,5 @@
 // scripts/emu-conformance/judge-spec.cjs — Node battery for the authoritative
 // judge engine (api/_judge-engine.js) plus the browser-twin parity check.
-//
-// EMULATOR BEHAVIOR NOTE (locked into expected outputs below): the real
-// emu8086 macros scan_num/print_num echo the typed input AND terminate every
-// printed number with a carriage return (\r). So DOUBLE_SRC with input '4'
-// produces "4\r8" (input echo + \r, then result + \r), not plain "8". The
-// expected outputs below are the locked actual strings; compare is
-// trim-equal, which does not strip internal \r characters.
-const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
@@ -43,13 +35,21 @@ const COMPL_EXPECTED = COMPL_STARTER.replace(FILL_BLANK, '  add ax, 3');
     engine.normalizeSourceText("  MOV  AX, 2 ; hi\n\tadd AX , 3 \n") === 'mov ax 2 add ax 3',
     engine.normalizeSourceText("  MOV  AX, 2 ; hi\n\tadd AX , 3 \n"));
 
+  // 1b. echo stripping: the emulator echoes stdin (terminal-style), so judges
+  // strip the exact echoed queue lines before the trim-exact compare.
+  check('stripInputEcho drops echoed input + CRLF',
+    engine.stripInputEcho('4\r\n8', ['4']) === '8'
+      && engine.stripInputEcho('13\r\n26', ['13']) === '26'
+      && engine.stripInputEcho('5\r\n7\r\n12', ['5', '7']) === '12',
+    engine.stripInputEcho('4\r\n8', ['4']));
+
   // 2. io grading: DOUBLE_SRC, cases 4->8, 13->26, 0->0 (running + hidden)
   const io = await engine.gradeIO({
     source: DOUBLE_SRC,
     cases: [
-      { input: '4', output: '4\r8', visible: true },
-      { input: '13', output: '13\r26', visible: false },
-      { input: '0', output: '0\r0', visible: false }
+      { input: '4', output: '8', visible: true },
+      { input: '13', output: '26', visible: false },
+      { input: '0', output: '0', visible: false }
     ]
   });
   check('io all 3 pass', io.passed === 3 && io.total === 3, io);
@@ -121,10 +121,10 @@ const COMPL_EXPECTED = COMPL_STARTER.replace(FILL_BLANK, '  add ax, 3');
     vm.createContext(sandbox);
     vm.runInContext(fs.readFileSync(path.join(__dirname, '..', '..', 'public', 'js', '8086-emulator.js'), 'utf8'), sandbox, { filename: '8086-emulator.js' });
     vm.runInContext(fs.readFileSync(clientPath, 'utf8'), sandbox, { filename: 'code-io-judge.js' });
-    const r = await vm.runInContext(
-      "window.AssemblyLabCodeJudge.runProgram(" + JSON.stringify(DOUBLE_SRC) + ",{inputs:['4']})",
+    const sres = await vm.runInContext(
+      "window.AssemblyLabCodeJudge.gradeSample(" + JSON.stringify({ cases: [{ input: '4', output: '8', visible: true }] }) + "," + JSON.stringify(DOUBLE_SRC) + ")",
       sandbox);
-    check('client judge output matches server (4 -> 8)', String(r.out).trim() === '8', r.out);
+    check('client judge grades correct sample pass (4 -> 8)', sres && sres.pass === true, sres);
   }
 
   console.log(failures === 0 ? 'ALL PASS' : failures + ' FAILURES');
