@@ -20,7 +20,10 @@ const app = express();
 // Restrict CORS to same-origin + configured frontend (never allow-all with credentials).
 const FRONTEND_ORIGIN = process.env.FRONTEND_ORIGIN || true;
 app.use(cors({ origin: FRONTEND_ORIGIN }));
-app.use(express.json());
+// Cap JSON payloads so oversized bodies are rejected before any handler runs.
+// (500 rows of student imports + lesson/quiz JSON comfortably fit; anything
+// bigger is a flood or a bug.)
+app.use(express.json({ limit: "500kb" }));
 
 // Minimal security headers for local Express (Vercel headers cover prod).
 app.use((req, res, next) => {
@@ -28,6 +31,20 @@ app.use((req, res, next) => {
   res.setHeader("X-Frame-Options", "DENY");
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
   res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  next();
+});
+
+// Old dashboard URLs redirect to the renamed home pages (student-home.html /
+// professor-home.html) so stale bookmarks keep working.
+const DASHBOARD_REDIRECTS = {
+  "/student-dashboard.html": "/student-home.html",
+  "/professor-dashboard.html": "/professor-home.html",
+  "/public/student-dashboard.html": "/student-home.html",
+  "/public/professor-dashboard.html": "/professor-home.html",
+};
+app.use((req, res, next) => {
+  const target = DASHBOARD_REDIRECTS[req.path];
+  if (target) return res.redirect(301, target);
   next();
 });
 
@@ -364,16 +381,18 @@ app.post("/api/request-teacher-role", async (req, res) => {
       return res.status(400).json({ error: "You already have a pending teacher request" });
     }
 
-    // 4. Rate-limiting / Flood prevention: cooldown (TEMPORARILY DISABLED FOR TESTING)
-    // const cooldownMs = 5 * 60 * 1000; // 5 minutes
-    // const lastRequestTime = profile.updated_at ? new Date(profile.updated_at).getTime() : 0;
-    // const now = Date.now();
-    // if (now - lastRequestTime < cooldownMs) {
-    //   const remainingSeconds = Math.ceil((cooldownMs - (now - lastRequestTime)) / 1000);
-    //   return res.status(429).json({
-    //     error: `Please wait ${remainingSeconds} seconds before submitting another request.`
-    //   });
-    // }
+    // 4. Rate-limiting / Flood prevention: 5-minute cooldown between requests.
+    //    Keyed on updated_at, which every request and every admin decision
+    //    bumps — so this also gates re-application right after a rejection.
+    const cooldownMs = 5 * 60 * 1000; // 5 minutes
+    const lastRequestTime = profile.updated_at ? new Date(profile.updated_at).getTime() : 0;
+    const now = Date.now();
+    if (now - lastRequestTime < cooldownMs) {
+      const remainingSeconds = Math.ceil((cooldownMs - (now - lastRequestTime)) / 1000);
+      return res.status(429).json({
+        error: `Please wait ${remainingSeconds} seconds before submitting another request.`
+      });
+    }
 
     // 5. Securely update the user profile in database
     // IMPORTANT: We set role="teacher_pending" instead of "professor" so the user
@@ -410,6 +429,12 @@ app.post("/api/ai-lesson", aiLessonHandler);
 // never handles the provider key — it lives in .env / Vercel env only.
 app.options("/api/tutor", cors());
 app.post("/api/tutor", tutorHandler);
+
+// POST endpoint for the authoritative code-question judge (same-origin). Uses
+// the real 8086 emulator headless; the server owns the hidden test cases.
+const judgeHandler = require("../api/judge");
+app.options("/api/judge", cors());
+app.post("/api/judge", (req, res) => judgeHandler(req, res, { supabase }));
 
 // POST endpoint for password resets (public, rate-limited inside the shared
 // handler). Generates the recovery link with the service-role key and mails

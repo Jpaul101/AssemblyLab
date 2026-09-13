@@ -127,6 +127,25 @@ const COMPL_EXPECTED = COMPL_STARTER.replace(FILL_BLANK, '  add ax, 3');
     check('client judge grades correct sample pass (4 -> 8)', sres && sres.pass === true, sres);
   }
 
+  // 7. Endpoint handler sanity (no real HTTP): valid body + stubbed supabase.
+  // api/judge.js exports the handler directly (module.exports = async function),
+  // so require() returns the function itself — no .judgeHandler property.
+  const judgeHandler = require('../../api/judge.js');
+  if (typeof judgeHandler === 'function') {
+    const fakeSupabase = {
+      from: () => ({
+        select: () => ({
+          eq: () => ({ maybeSingle: async () => ({ data: { questions: [] } }) })
+        })
+      })
+    };
+    const res = { statusCode: 0, body: null,
+      status(c) { this.statusCode = c; return this; },
+      json(b) { this.body = b; } };
+    await judgeHandler({ body: { quizId: 'z', questionId: 'q', sourceCode: 'mov ax, 1' }, headers: {} }, res, { supabase: fakeSupabase });
+    check('judge handler shape exists (no throw)', res.statusCode > 0 || res.body !== null, { statusCode: res.statusCode });
+  }
+
   console.log(failures === 0 ? 'ALL PASS' : failures + ' FAILURES');
   process.exit(failures === 0 ? 0 : 1);
 })();
