@@ -38,9 +38,8 @@ app.use((req, res, next) => {
 // professor-home.html) so stale bookmarks keep working.
 const DASHBOARD_REDIRECTS = {
   "/student-dashboard.html": "/student-home.html",
-  "/professor-dashboard.html": "/professor-home.html",
-  "/public/student-dashboard.html": "/student-home.html",
-  "/public/professor-dashboard.html": "/professor-home.html",
+  "/professor-home.html": "/professor-dashboard.html",
+  "/public/professor-home.html": "/professor-dashboard.html",
 };
 app.use((req, res, next) => {
   const target = DASHBOARD_REDIRECTS[req.path];

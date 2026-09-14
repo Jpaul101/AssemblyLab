@@ -62,6 +62,16 @@ module.exports = async (req, res) => {
       return sendJson(res, 400, { error: "You already have a pending teacher request" });
     }
 
+    // 4. Rate-limiting / Flood prevention: 5-minute cooldown between requests.
+    //    Keyed on updated_at, which every request and every admin decision
+    //    bumps — so this also gates re-application right after a rejection.
+    const cooldownMs = 5 * 60 * 1000; // 5 minutes
+    const lastRequestTime = profile.updated_at ? new Date(profile.updated_at).getTime() : 0;
+    if (Date.now() - lastRequestTime < cooldownMs) {
+      const remainingSeconds = Math.ceil((cooldownMs - (Date.now() - lastRequestTime)) / 1000);
+      return sendJson(res, 429, { error: `Please wait ${remainingSeconds} seconds before submitting another request.` });
+    }
+
     // 5. Securely update the user profile in database
     const { error: updateError } = await supabase
       .from("user_profiles")

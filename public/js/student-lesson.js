@@ -978,6 +978,38 @@ function renderLessonPath() {
     renderSection();
   }
 
+  /* The left pane is the reading pane: it shows lesson material, never the
+     question. When the current step is a question, the material it tests is the
+     nearest preceding concept, so that is shown instead — otherwise the same
+     question would appear twice, once on each side of the split. */
+  function renderLessonMaterial(sections, index) {
+    if (!elements.sectionBody) return;
+    var current = sections[index] || {};
+    var isQuestion = String((current.interaction && current.interaction.type) || "none") !== "none";
+    var text = String(current.content || "");
+    var from = "";
+
+    if (isQuestion) {
+      for (var i = index - 1; i >= 0; i -= 1) {
+        var prev = sections[i] || {};
+        var kind = String((prev.interaction && prev.interaction.type) || "none");
+        if (kind === "none" && String(prev.content || "").trim()) {
+          text = String(prev.content || "");
+          from = String(prev.title || "");
+          break;
+        }
+      }
+      if (!from) text = "Answer this step's question on the right to continue.";
+    }
+
+    elements.sectionBody.textContent = text;
+    var label = document.getElementById("readingFromLabel");
+    if (label) {
+      label.textContent = from ? "Reading: " + from : "";
+      label.hidden = !from;
+    }
+  }
+
   function renderSection() {
     const sections = state.lesson.sections || [];
     if (!sections.length) {
@@ -995,7 +1027,7 @@ function renderLessonPath() {
     elements.sectionTitle.textContent = section.title;
     if (elements.sectionBloom) elements.sectionBloom.style.display = "none";
     elements.sectionPosition.textContent = "Section " + (state.currentSectionIndex + 1) + " of " + sections.length;
-    elements.sectionBody.textContent = section.content;
+    renderLessonMaterial(sections, state.currentSectionIndex);
     updateSessionIndicators(section, sections.length);
 
     const progress = Math.round(((state.currentSectionIndex + 1) / sections.length) * 100);
@@ -1427,17 +1459,21 @@ function renderLessonPath() {
       });
     });
 
-    elements.lessonPathList.addEventListener("click", function (event) {
-      const button = event.target.closest("button[data-path-index]");
-      if (!button || !state.lesson) return;
+    // The numbered step list is optional: the session page renders without it,
+    // and this listener must not be bound to a missing container.
+    if (elements.lessonPathList) {
+      elements.lessonPathList.addEventListener("click", function (event) {
+        const button = event.target.closest("button[data-path-index]");
+        if (!button || !state.lesson) return;
 
-      const index = Number(button.getAttribute("data-path-index"));
-      const maxUnlockedIndex = getMaxUnlockedIndex();
-      if (Number.isNaN(index) || index < 0 || index > maxUnlockedIndex) return;
+        const index = Number(button.getAttribute("data-path-index"));
+        const maxUnlockedIndex = getMaxUnlockedIndex();
+        if (Number.isNaN(index) || index < 0 || index > maxUnlockedIndex) return;
 
-      state.currentSectionIndex = index;
-      renderSection();
-    });
+        state.currentSectionIndex = index;
+        renderSection();
+      });
+    }
 
     if (elements.assessmentLibraryList) {
       elements.assessmentLibraryList.addEventListener("click", function (event) {

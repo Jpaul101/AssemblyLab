@@ -1,44 +1,87 @@
 // Shared helper module for AI (LLM) text generation.
 // Provider-agnostic — configured via .env:
-//   AI_PROVIDER  one of: gemini | openai | groq | openrouter | cloudflare  (default: gemini)
-//   AI_API_KEY   the provider API key
-//   AI_MODEL     optional model override (provider default used otherwise)
-//   CLOUDFLARE_ACCOUNT_ID  required when AI_PROVIDER=cloudflare (Workers AI)
+//
+//   Lesson + Quiz drafting (POST /api/ai-lesson) uses the "lesson" namespace:
+//     LESSON_PROVIDER / LESSON_API_KEY / LESSON_MODEL
+//     (falls back to AI_PROVIDER / AI_API_KEY / AI_MODEL for backwards compat)
+//   Emulator AI tutor (POST /api/tutor) uses the "tutor" namespace:
+//     TUTOR_PROVIDER / TUTOR_API_KEY / TUTOR_MODEL
+//     (falls back to AI_PROVIDER / AI_API_KEY / AI_MODEL when TUTOR_* is unset)
+//
+//   PROVIDER values: gemini | openai | groq | openrouter | cloudflare (default: gemini)
+//   MODEL: optional override (provider default used otherwise)
+//   CLOUDFLARE_ACCOUNT_ID (+ optional TUTOR_/LESSON_ prefixed override)
+//     required when that namespace uses cloudflare (Workers AI)
 // Uses plain fetch (Node 18+), no SDKs. Consumed by /api/ai-lesson and /api/tutor.
 
 const PROVIDERS = {
   gemini:     { defaultModel: "gemini-2.0-flash",        baseUrl: "https://generativelanguage.googleapis.com/v1beta" },
   openai:     { defaultModel: "gpt-4o-mini",             baseUrl: "https://api.openai.com/v1" },
-  groq:       { defaultModel: "llama-3.3-70b-versatile", baseUrl: "https://api.groq.com/openai/v1" },
+  groq:       { defaultModel: "openai/gpt-oss-20b",        baseUrl: "https://api.groq.com/openai/v1" },
   openrouter: { defaultModel: "openrouter/auto",         baseUrl: "https://openrouter.ai/api/v1" },
   // Cloudflare Workers AI is OpenAI-compatible but its URL embeds the
   // account id, so baseUrl is built per-request from CLOUDFLARE_ACCOUNT_ID.
   cloudflare: { defaultModel: "@cf/meta/llama-3.3-70b-instruct-fp8-fast" },
 };
 
-function resolveProvider() {
-  const p = String(process.env.AI_PROVIDER || "gemini").toLowerCase().trim();
+// Normalise a namespace: "lesson" (ai-lesson) or "tutor" (api/tutor).
+// Anything else falls back to the shared AI_* vars (backwards compat).
+function normNs(ns) {
+  const n = String(ns || "").toLowerCase().trim();
+  if (n === "tutor" || n === "lesson") return n;
+  return "";
+}
+
+function envFor(prefix, name) {
+  // prefix "" reads AI_*; "lesson"/"tutor" read LESSON_*/TUTOR_* with AI_* fallback.
+  const specific = prefix ? String(process.env[prefix.toUpperCase() + "_" + name] || "").trim() : "";
+  if (specific) return specific;
+  return String(process.env["AI_" + name] || "").trim();
+}
+
+function resolveProvider(ns) {
+  const raw = envFor(normNs(ns), "PROVIDER") || "gemini";
+  const p = raw.toLowerCase().trim();
   return PROVIDERS[p] ? p : null;
 }
 
-function resolveModel() {
-  const p = resolveProvider();
-  return String(process.env.AI_MODEL || "").trim() || (p ? PROVIDERS[p].defaultModel : "");
+function resolveModel(ns) {
+  const n = normNs(ns);
+  const p = resolveProvider(n);
+  if (!p) return "";
+  const specific = n ? String(process.env[n.toUpperCase() + "_MODEL"] || "").trim() : "";
+  if (specific) return specific;
+  const nsProvider = n ? String(process.env[n.toUpperCase() + "_PROVIDER"] || "").trim() : "";
+  if (!nsProvider) {
+    const shared = String(process.env.AI_MODEL || "").trim();
+    if (shared) return shared;
+  }
+  return PROVIDERS[p].defaultModel;
 }
 
-function aiConfigured() {
-  const p = resolveProvider();
+function resolveAccountId(ns) {
+  const n = normNs(ns);
+  if (n) {
+    const specific = String(process.env[n.toUpperCase() + "_CLOUDFLARE_ACCOUNT_ID"] || "").trim();
+    if (specific) return specific;
+  }
+  return String(process.env.CLOUDFLARE_ACCOUNT_ID || "").trim();
+}
+
+function aiConfigured(ns) {
+  const n = normNs(ns);
+  const p = resolveProvider(n);
   if (!p) return false;
-  if (!String(process.env.AI_API_KEY || "").trim()) return false;
-  if (p === "cloudflare" && !String(process.env.CLOUDFLARE_ACCOUNT_ID || "").trim()) return false;
+  if (!envFor(n, "API_KEY")) return false;
+  if (p === "cloudflare" && !resolveAccountId(n)) return false;
   return true;
 }
 
 // OpenAI-compatible endpoint for cloudflare (account-scoped), or the static
 // baseUrl for openai | groq | openrouter.
-function chatCompletionsUrl(provider) {
+function chatCompletionsUrl(provider, ns) {
   if (provider === "cloudflare") {
-    const accountId = encodeURIComponent(String(process.env.CLOUDFLARE_ACCOUNT_ID || "").trim());
+    const accountId = encodeURIComponent(resolveAccountId(ns));
     return "https://api.cloudflare.com/client/v4/accounts/" + accountId + "/ai/v1/chat/completions";
   }
   return PROVIDERS[provider].baseUrl + "/chat/completions";
@@ -73,17 +116,19 @@ async function fetchJson(url, options, timeoutMs) {
   }
 }
 
-// askAI({ system, user, temperature?, maxOutputTokens?, timeoutMs? }) -> string
+// askAI({ system, user, temperature?, maxOutputTokens?, timeoutMs?, ns? }) -> string
+// ns: "lesson" (ai-lesson) | "tutor" (api/tutor). Omitted = shared AI_* (backwards compat).
 async function askAI(opts) {
   const o = opts || {};
-  if (!aiConfigured()) {
+  const n = normNs(o.ns);
+  if (!aiConfigured(n)) {
     const e = new Error("AI_NOT_CONFIGURED");
     e.code = "not_configured";
     throw e;
   }
-  const provider = resolveProvider();
-  const key = String(process.env.AI_API_KEY).trim();
-  const model = resolveModel();
+  const provider = resolveProvider(n);
+  const key = envFor(n, "API_KEY");
+  const model = resolveModel(n);
   const cfg = PROVIDERS[provider];
   const system = String(o.system || "");
   const user = String(o.user || "");
@@ -107,7 +152,7 @@ async function askAI(opts) {
   }
 
   // OpenAI-compatible: openai | groq | openrouter | cloudflare (Workers AI)
-  const url = chatCompletionsUrl(provider);
+  const url = chatCompletionsUrl(provider, n);
   const headers = { "Content-Type": "application/json", Authorization: "Bearer " + key };
   if (provider === "openrouter") {
     headers["HTTP-Referer"] = "https://assemblylab.local";
@@ -135,7 +180,13 @@ async function askAI(opts) {
   }, o.timeoutMs);
   const choices = json && Array.isArray(json.choices) ? json.choices : [];
   const message = (choices[0] || {}).message || {};
-  return String(message.content || "").trim();
+  // gpt-oss reasoning models put JSON in reasoning + recall answer into content
+  let content = String(message.content || "").trim();
+  if (!content && message.reasoning) {
+    const m = String(message.reasoning).match(/(\[[\s\S]*?\]|\{[\s\S]*?\})/);
+    if (m) content = m[1].trim();
+  }
+  return content;
 }
 
 // Robustly pull the first JSON value out of a model reply
@@ -157,4 +208,4 @@ function extractJson(text) {
   return null;
 }
 
-module.exports = { askAI, aiConfigured, extractJson, resolveProvider, resolveModel };
+module.exports = { askAI, aiConfigured, extractJson, resolveProvider, resolveModel, resolveAccountId };

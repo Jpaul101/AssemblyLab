@@ -130,12 +130,87 @@ async function gradeIO({ source, cases, maxSteps }) {
   return { passed, total: list.length, perCase };
 }
 
+// Completion (fill-in-the-blanks) is graded on OUTPUT ONLY: the student's
+// program is run with the case input and must print the expected output. The
+// code text is still compared and reported as `codeMatch` for diagnostics, but
+// it no longer decides the score — a different-but-working fill passes.
 async function gradeCompletion({ source, expectedCode, expectedOutput, input, maxSteps }) {
   const codeMatch = normalizeSourceText(source) === normalizeSourceText(expectedCode);
   const inputs = toInputs(input);
   const run = await runProgram(source, { inputs, maxSteps });
   const outputOk = !run.asmErr && !run.capped && compareOutput(stripInputEcho(run.out, inputs), expectedOutput);
-  return { passed: codeMatch && outputOk ? 1 : 0, total: 1, codeMatch, outputOk, asmErr: run.asmErr };
+  return { passed: outputOk ? 1 : 0, total: 1, codeMatch, outputOk, asmErr: run.asmErr };
 }
 
-module.exports = { runProgram, gradeIO, gradeCompletion, normalizeSourceText, compareOutput, toInputs, stripInputEcho, DEFAULT_MAX_STEPS, DEFAULT_MAX_OUTPUT };
+// ---- generated-item verification ----
+// An AI-written coding question is only useful when its OWN reference answer
+// satisfies it: a wrong expected output / case makes the question unpassable
+// for every student. These run the reference through the same engine the
+// students face, so generation can drop the items that do not hold up.
+async function verifyCodingItem(item, maxSteps) {
+  const steps = Math.max(1, Number(maxSteps) || DEFAULT_MAX_STEPS);
+  if (!item || typeof item !== "object") return { ok: false, reason: "not an item" };
+
+  if (item.type === "io") {
+    const cases = Array.isArray(item.cases) ? item.cases : [];
+    if (!cases.length) return { ok: false, reason: "no test cases" };
+    const r = await gradeIO({ source: item.code, cases: cases, maxSteps: steps });
+    if (r.passed !== r.total) {
+      return { ok: false, reason: "reference failed " + (r.total - r.passed) + "/" + r.total + " of its own cases" };
+    }
+    return { ok: true, reason: "" };
+  }
+
+  if (item.type === "code") {
+    const r = await gradeCompletion({
+      source: item.code, expectedCode: item.code, expectedOutput: item.expectedOutput,
+      input: item.sampleInput, maxSteps: steps
+    });
+    if (r.passed !== 1) {
+      return {
+        ok: false,
+        reason: r.asmErr
+          ? "reference does not assemble: " + r.asmErr
+          : "reference does not print its own expected output"
+      };
+    }
+    return { ok: true, reason: "" };
+  }
+
+  return { ok: true, reason: "" };
+}
+
+// verifyCodingItems(items) -> { items, dropped:[{item, reason}] }
+// Non-coding items pass through untouched.
+async function verifyCodingItems(items, maxSteps) {
+  const list = Array.isArray(items) ? items : [];
+  const kept = [];
+  const dropped = [];
+  for (const item of list) {
+    const isCoding = item && (item.type === "code" || item.type === "io");
+    if (!isCoding) { kept.push(item); continue; }
+    let verdict;
+    try {
+      verdict = await verifyCodingItem(item, maxSteps);
+    } catch (e) {
+      verdict = { ok: false, reason: String((e && e.message) || e).slice(0, 200) };
+    }
+    if (verdict.ok) kept.push(item);
+    else dropped.push({ item: item, reason: verdict.reason });
+  }
+  return { items: kept, dropped: dropped };
+}
+
+module.exports = {
+  runProgram,
+  gradeIO,
+  gradeCompletion,
+  verifyCodingItem,
+  verifyCodingItems,
+  normalizeSourceText,
+  compareOutput,
+  toInputs,
+  stripInputEcho,
+  DEFAULT_MAX_STEPS,
+  DEFAULT_MAX_OUTPUT
+};

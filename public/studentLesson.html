@@ -89,44 +89,67 @@
     .page-head-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 
     /* ── 2. Panels ─────────────────────────────────────────────────────── */
+    /* Shared library-panel spec (lesson + quiz): 20px panel, 24px padding,
+       global surface/border/lift tokens, plain-text H2 (no header icon, no
+       count pill), 13px sub. Keep in sync with studentQuiz.html. */
     .library-section {
       background: var(--surface, #fff);
-      border: 1px solid var(--lesson-card-border);
-      border-radius: var(--card-radius);
-      box-shadow: var(--lesson-shadow);
+      border: 1px solid var(--border, #e2e8f0);
+      border-radius: 20px;
+      box-shadow: var(--lift);
       padding: 24px;
     }
     .library-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; flex-wrap: wrap; }
     .library-title-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .library-title-row h2 {
       margin: 0; font-size: 18px; font-weight: 800; color: var(--ink);
-      display: flex; align-items: center; gap: 8px; letter-spacing: -0.01em;
+      letter-spacing: -0.01em; line-height: 1.35;
     }
-    .library-title-row h2 i { color: var(--blue, #3b82f6); }
-    .count-badge {
-      padding: 4px 11px; border-radius: 999px; font-size: 12px; font-weight: 800;
-      background: #eff6ff; color: #1d4ed8; border: 1px solid #dbeafe; white-space: nowrap;
-    }
-    html.dark-mode .count-badge { background: rgba(59,130,246,0.18); color: #93c5fd; border-color: rgba(59,130,246,0.32); }
     .library-sub { margin: 6px 0 0; font-size: 13px; color: var(--muted); line-height: 1.5; }
 
-    /* ── 2. Find-a-lesson toolbar ──────────────────────────────────────── */
-    /* Search + status filter. They narrow all three groups below, so they own
-       their own slim panel rather than sitting inside one group. */
-    .library-toolbar-panel {
-      background: var(--surface, #fff);
-      border: 1px solid var(--lesson-card-border);
-      border-radius: var(--card-radius);
-      box-shadow: var(--lesson-shadow);
-      padding: 14px 16px;
+    /* ── 2. Toolbar + tabs ─────────────────────────────────────────────── */
+    /* One panel holds everything. The tabs ARE the status filter, so there is
+       no separate dropdown that can disagree with the tab you are on. */
+    /* Search sits above the panel. No card chrome: the input carries its own
+       border, and a plain row matches the quiz page. */
+    .library-search-row {
       display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
     }
-    .library-toolbar-panel .search-wrap { flex: 1 1 260px; }
-    .library-toolbar-panel #libraryFilterSelect { flex: 0 1 200px; }
-    .library-toolbar-panel .count-badge { flex: 0 0 auto; font-variant-numeric: tabular-nums; }
+    .library-tabs {
+      display: flex; gap: 6px; flex-wrap: wrap;
+      border-bottom: 1px solid var(--border, #e2e8f0);
+      margin-bottom: 16px;
+    }
+    .lib-tab {
+      display: inline-flex; align-items: center; gap: 8px;
+      border: 1px solid transparent; border-bottom: 0;
+      border-radius: 10px 10px 0 0;
+      background: none; cursor: pointer; padding: 10px 14px; min-height: 44px;
+      font: inherit; font-size: 13px; font-weight: 700; color: var(--muted);
+      transition: var(--lesson-ease);
+      /* Sits on the border so the active tab reads as joined to its panel. */
+      margin-bottom: -1px;
+    }
+    .lib-tab:hover { color: var(--ink); background: color-mix(in srgb, var(--muted) 8%, var(--surface)); }
+    .lib-tab.is-active {
+      border-color: var(--border, #e2e8f0);
+      background: var(--surface, #fff);
+      color: var(--ink);
+      border-bottom: 1px solid var(--surface, #fff);
+    }
+    /* One icon library (Font Awesome 6 Free Solid) across lesson + quiz tabs. */
+    .lib-tab i { font-size: 13px; color: var(--accent, #2563eb); }
+    .tab-count {
+      display: inline-flex; align-items: center; justify-content: center; min-width: 22px;
+      padding: 1px 7px; border-radius: 999px;
+      background: color-mix(in srgb, var(--muted) 12%, var(--surface));
+      font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--muted);
+    }
+    .lib-tab.is-active .tab-count { background: #eff6ff; color: #1d4ed8; }
+    html.dark-mode body.dashboard .lib-tab.is-active { background: var(--surface); border-color: var(--border); border-bottom-color: var(--surface); color: var(--ink); }
+    html.dark-mode body.dashboard .lib-tab.is-active .tab-count { background: #25345f; color: #93c5fd; }
+    .library-panels { min-width: 0; }
 
-    /* ── 3. Grouped lessons ────────────────────────────────────────────── */
-    .library-groups { display: grid; gap: 16px; }
     /* Panels stay visible even when empty. An empty rail holds a centered empty
        state (the same .dashboard-empty-state--panel the dashboard uses) rather
        than a strip of nothing; :has() drops the carousel flow so the message can
@@ -138,7 +161,7 @@
        icon font, so size it to match. */
     .lesson-rail .dashboard-empty-icon i { font-size: 24px; line-height: 1; color: inherit; }
 
-    /* ── 4. Library ────────────────────────────────────────────────────── */
+    /* ── 3. Library ────────────────────────────────────────────────────── */
     .search-wrap { flex: 1 1 260px; position: relative; min-width: 0; }
     .search-wrap > i {
       position: absolute; left: 14px; top: 50%; transform: translateY(-50%);
@@ -152,12 +175,6 @@
     }
     .search-wrap input:focus-visible { border-color: var(--blue, #3b82f6); outline: 2px solid var(--blue, #3b82f6); outline-offset: 2px; }
     .search-wrap input::placeholder { color: var(--muted); }
-    .library-toolbar-panel select {
-      padding: 11px 14px; border-radius: 10px; border: 1px solid var(--lesson-card-border);
-      background: var(--surface, #fff); color: var(--ink-2, #334155); font-size: 13px; font-weight: 600;
-      cursor: pointer; outline: none; transition: var(--lesson-ease); min-height: 44px;
-    }
-    .library-toolbar-panel select:focus-visible { border-color: var(--blue, #3b82f6); outline: 2px solid var(--blue, #3b82f6); outline-offset: 2px; }
 
     /* Horizontal snap rail: one row of cards per group, so a group's height is
        a single card however many lessons it holds. Native scrolling gives
@@ -171,6 +188,9 @@
     }
     .lesson-rail::-webkit-scrollbar { display: none; }
     .lesson-rail > .library-card { scroll-snap-align: start; min-width: 0; }
+    /* `display: grid` beats the UA's [hidden] rule, so the tabs' hidden panels
+       would all render. This restores hiding for the inactive tabs. */
+    .lesson-rail[hidden] { display: none; }
     .rail-controls { display: flex; gap: 8px; flex: none; }
     @media (max-width: 620px) { .lesson-rail { grid-auto-columns: minmax(168px, 200px); } }
     @media (prefers-reduced-motion: reduce) { .lesson-rail { scroll-snap-type: none; } }
@@ -287,7 +307,6 @@
       body.dashboard main.student-main.lesson-main { padding: 20px 16px 36px; }
       .page-header { align-items: flex-start; }
       .library-header { align-items: flex-start; }
-      .library-toolbar-panel #libraryFilterSelect { flex: 1 1 100%; }
     }
     @media (max-width: 560px) {
       .library-section { padding: 18px; }
@@ -322,89 +341,60 @@
           <h1>My Lessons</h1>
           <p class="page-sub" id="pageSub">Lessons posted to your section, plus everything you have already started.</p>
         </div>
-        <div class="page-head-actions">
-          <button id="refreshLibraryBtn" class="ghost-btn" type="button"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Refresh</button>
-          <button id="browseLessonsBtn" class="btn-hero-primary" type="button"><i class="fa-solid fa-layer-group" aria-hidden="true"></i> Browse lessons</button>
-        </div>
       </section>
 
-      <!-- 2. Find a lesson: narrows all three groups below -->
-      <section class="library-toolbar-panel reveal delay-1" aria-label="Find a lesson">
+      <!-- 2. Search sits above the panel, so it reads as filtering the whole
+           library rather than one tab of it. -->
+      <section class="library-search-row reveal delay-1" aria-label="Find a lesson">
         <div class="search-wrap">
           <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
           <input id="librarySearchInput" type="search" maxlength="120" placeholder="Search lesson title..." aria-label="Search lessons by title">
         </div>
-        <select id="libraryFilterSelect" aria-label="Filter lessons by status">
-          <option value="all">All lessons</option>
-          <option value="not-started">Not started</option>
-          <option value="in-progress">In progress</option>
-          <option value="completed">Completed</option>
-        </select>
-        <span id="libraryCountBadge" class="count-badge" aria-live="polite">0 lessons</span>
       </section>
 
-      <!-- 3. Grouped lessons: new / recent / completed -->
-      <div id="lessonLibrarySection" class="library-groups">
-        <section id="groupNew" class="library-section reveal delay-1" aria-labelledby="groupNewTitle">
-          <div class="library-header">
-            <div>
-              <div class="library-title-row">
-                <h2 id="groupNewTitle"><i class="fa-solid fa-bullhorn" aria-hidden="true"></i> New from your teacher</h2>
-                <span id="countNew" class="count-badge">0</span>
-              </div>
-              <p class="library-sub">Posted to your section and not started yet.</p>
+      <!-- 3. One library panel: the tabs are the status filter, so there is no
+           separate dropdown to disagree with them. -->
+      <section id="lessonLibrarySection" class="library-section reveal delay-1" aria-labelledby="libraryHeading">
+        <div class="library-header">
+          <div>
+            <div class="library-title-row">
+              <h2 id="libraryHeading">Lesson Library</h2>
             </div>
-            <div class="rail-controls">
-              <button class="rail-arrow-btn" type="button" data-rail="listNew" data-dir="-1" aria-label="Scroll new lessons left"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button>
-              <button class="rail-arrow-btn" type="button" data-rail="listNew" data-dir="1" aria-label="Scroll new lessons right"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>
-            </div>
+            <p class="library-sub">Your lessons, grouped by where you are with them.</p>
           </div>
-          <div id="listNew" class="lesson-rail" aria-live="polite"></div>
-        </section>
-
-        <section id="groupRecent" class="library-section reveal delay-1" aria-labelledby="groupRecentTitle">
-          <div class="library-header">
-            <div>
-              <div class="library-title-row">
-                <h2 id="groupRecentTitle"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i> Recent</h2>
-                <span id="countRecent" class="count-badge">0</span>
-              </div>
-              <p class="library-sub">Pick up where you left off.</p>
-            </div>
-            <div class="rail-controls">
-              <button class="rail-arrow-btn" type="button" data-rail="listRecent" data-dir="-1" aria-label="Scroll recent lessons left"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button>
-              <button class="rail-arrow-btn" type="button" data-rail="listRecent" data-dir="1" aria-label="Scroll recent lessons right"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>
-            </div>
+          <div class="rail-controls">
+            <button id="refreshLibraryBtn" class="ghost-btn" type="button"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Refresh</button>
           </div>
-          <div id="listRecent" class="lesson-rail" aria-live="polite"></div>
-        </section>
-
-        <section id="groupCompleted" class="library-section reveal delay-1" aria-labelledby="groupCompletedTitle">
-          <div class="library-header">
-            <div>
-              <div class="library-title-row">
-                <h2 id="groupCompletedTitle"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Completed</h2>
-                <span id="countCompleted" class="count-badge">0</span>
-              </div>
-              <p class="library-sub">Finished lessons, ready to review.</p>
-            </div>
-            <div class="rail-controls">
-              <button class="rail-arrow-btn" type="button" data-rail="listCompleted" data-dir="-1" aria-label="Scroll completed lessons left"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button>
-              <button class="rail-arrow-btn" type="button" data-rail="listCompleted" data-dir="1" aria-label="Scroll completed lessons right"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>
-            </div>
-          </div>
-          <div id="listCompleted" class="lesson-rail" aria-live="polite"></div>
-        </section>
-      </div>
-
-      <div id="assessmentLibraryEmpty" class="empty-state hidden">
-        <div class="empty-head">
-          <i class="fa-solid fa-book-open empty-glyph" aria-hidden="true"></i>
-          <h3 id="libraryEmptyTitle">No Lessons Found</h3>
         </div>
-        <p id="libraryEmptyDesc">Lessons your teacher posts to your section will appear here.</p>
-        <a id="emptyBrowseBtn" class="empty-cta" href="student-home.html"><i class="fa-solid fa-user-group" aria-hidden="true"></i> Join a class</a>
-      </div>
+
+
+        <div class="library-tabs" role="tablist" aria-label="Lesson groups">
+          <button class="lib-tab is-active" type="button" role="tab" data-tab="new" aria-selected="true" aria-controls="listNew" id="tabNew">
+            <i class="fa-solid fa-bullhorn" aria-hidden="true"></i> Available <span id="countNew" class="tab-count">0</span>
+          </button>
+          <button class="lib-tab" type="button" role="tab" data-tab="recent" aria-selected="false" aria-controls="listRecent" id="tabRecent">
+            <i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i> Recent <span id="countRecent" class="tab-count">0</span>
+          </button>
+          <button class="lib-tab" type="button" role="tab" data-tab="completed" aria-selected="false" aria-controls="listCompleted" id="tabCompleted">
+            <i class="fa-solid fa-circle-check" aria-hidden="true"></i> Completed <span id="countCompleted" class="tab-count">0</span>
+          </button>
+        </div>
+
+        <div class="library-panels">
+          <div id="listNew" class="lesson-rail" role="tabpanel" aria-labelledby="tabNew" aria-live="polite"></div>
+          <div id="listRecent" class="lesson-rail" role="tabpanel" aria-labelledby="tabRecent" aria-live="polite" hidden></div>
+          <div id="listCompleted" class="lesson-rail" role="tabpanel" aria-labelledby="tabCompleted" aria-live="polite" hidden></div>
+        </div>
+
+        <div id="assessmentLibraryEmpty" class="empty-state hidden">
+          <div class="empty-head">
+            <i class="fa-solid fa-book-open empty-glyph" aria-hidden="true"></i>
+            <h3 id="libraryEmptyTitle">No Lessons Found</h3>
+          </div>
+          <p id="libraryEmptyDesc">Lessons your teacher posts to your section will appear here.</p>
+          <a id="emptyBrowseBtn" class="empty-cta" href="student-home.html"><i class="fa-solid fa-user-group" aria-hidden="true"></i> Join a class</a>
+        </div>
+      </section>
     </main>
   </div>
 
@@ -414,18 +404,6 @@
   <script src="js/shared-sidebar.js"></script>
   <script src="js/dashboard.js"></script>
   <script src="js/scroll-anim.js"></script>
-  <script src="js/student-lesson-hub-supabase.js?v=20260914e"></script>
-  <script>
-    (function () {
-      // The header's primary action scrolls to the library. The empty state's
-      // CTA is a plain link to the dashboard (where a class is joined), so it
-      // needs no script.
-      var browse = document.getElementById('browseLessonsBtn');
-      var library = document.getElementById('lessonLibrarySection');
-      if (browse && library) browse.addEventListener('click', function () {
-        library.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      });
-    })();
-  </script>
+  <script src="js/student-lesson-hub-supabase.js?v=20260914i"></script>
 </body>
 </html>

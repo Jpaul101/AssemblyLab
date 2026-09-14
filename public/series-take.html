@@ -4,7 +4,7 @@
     <script>try{if(localStorage.getItem('dashboardTheme')==='dark')document.documentElement.classList.add('dark-mode')}catch(e){}</script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Series Path | AssemblyLab</title>
+  <title>Topic Path | AssemblyLab</title>
   <link rel="stylesheet" href="css/dashboard.css">
   <link rel="stylesheet" href="css/shared-sidebar.css">
   <!-- Sidebar preload: restore cached sidebar before first paint to prevent FOUC/CLS -->
@@ -32,58 +32,212 @@
   </script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
   <style>
+    /* =========================================================================
+       Topic path (lesson series). One lesson per node on a winding route.
+       Colour and shape tokens come from css/dashboard.css + DESIGN.md:
+       Signal Blue for the active step, Pass Green for finished, Wash for locked,
+       16px panels, 8px buttons, 999px status pills.
+       The route is ONE coordinate system: the SVG viewBox is 0..100 across, and
+       each node is placed at the same percentage, so line and circles cannot
+       drift apart the way they did when the SVG scaled and the nodes did not.
+       ========================================================================= */
     ::selection { background: #dbeafe; color: #0f172a; }
-    .map-wrap { max-width: 720px; margin: 0 auto; padding: 24px; }
-    .journey-stats { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 8px; font-size: 12px; font-weight: 700; color: #475569; font-variant-numeric: tabular-nums; }
-    .journey-bar { flex: 1 1 120px; min-width: 100px; height: 6px; border-radius: 999px; background: #f1f5f9; overflow: hidden; }
-    .journey-bar > span { display: block; height: 100%; width: 0; background: #16a34a; border-radius: 999px; transition: width .25s ease; }
-    /* Duolingo-style winding path ;  click-only popup */
-    .duo-path { position: relative; max-width: 480px; margin: 20px auto 0; padding: 30px 0 10px; }
-    .duo-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; overflow: visible; }
-    .duo-route-base { fill: none; stroke: #cbd5e1; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1 14; opacity: .95; }
-    .duo-route-progress { fill: none; stroke: #16a34a; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
-    .duo-step { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; margin-bottom: 28px; transform: translateX(var(--ox, 0px)); }
-    .duo-step:last-child { margin-bottom: 6px; }
-    .duo-node { width: 56px; height: 56px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 800; font-family: 'JetBrains Mono', ui-monospace, monospace; cursor: pointer; border: 1px solid transparent; color: #fff; transition: filter .15s ease, transform .15s ease; }
-    .duo-node:focus-visible { outline: 2px solid #3b82f6; outline-offset: 3px; }
-    .duo-node.done { background: #16a34a; border-color: #15803d; box-shadow: 0 5px 0 #15803d, 0 22px 50px rgba(15,23,42,.08); }
-    .duo-node.done:hover { filter: brightness(1.06); }
-    .duo-node.current { width: 64px; height: 64px; font-size: 22px; background: #3b82f6; border-color: #2563eb; box-shadow: 0 6px 0 #1d4ed8, 0 10px 26px rgba(37,99,235,.35); }
-    .duo-node.current:hover { filter: brightness(1.06); }
-    .duo-node.locked { background: #e2e8f0; border-color: #cbd5e1; color: #94a3b8; box-shadow: 0 5px 0 #cbd5e1; }
-    .duo-pop { position: absolute; bottom: calc(100% + 12px); left: 50%; transform: translateX(-50%); width: max-content; max-width: 240px; min-width: 200px; background: transparent; border: none; padding: 4px 8px; z-index: 2; text-align: center; animation: duo-fade .15s ease; }
-    .duo-pop.below { bottom: auto; top: calc(100% + 12px); }
+
+    /* Full-bleed shell: the page runs edge to edge, with fluid gutters only.
+       Overrides .student-theme .student-main's grid. */
+    main.student-main.series-main {
+      display: flex; flex-direction: column; gap: 18px;
+      width: 100%; max-width: none; margin: 0;
+      padding: 24px clamp(20px, 4vw, 56px) 56px;
+      box-sizing: border-box; min-height: 100vh; min-height: 100dvh;
+    }
+
+    .back-link {
+      display: inline-flex; align-items: center; gap: 7px; align-self: flex-start;
+      font-size: 13px; font-weight: 700; color: var(--muted); text-decoration: none;
+      border-radius: 8px; padding: 4px 2px; transition: color .15s ease;
+    }
+    .back-link:hover { color: var(--accent); }
+    .back-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    /* ── Header ─────────────────────────────────────────────────────────── */
+    .series-head {
+      display: flex; align-items: flex-end; justify-content: space-between;
+      gap: 20px; flex-wrap: wrap;
+    }
+    .series-head h1 {
+      margin: 0; font-size: clamp(26px, 3.2vw, 36px); font-weight: 800;
+      letter-spacing: -0.02em; line-height: 1.15; color: var(--ink);
+    }
+    .series-sub { margin: 8px 0 0; font-size: 13px; font-weight: 600; color: var(--muted); }
+    .series-sub strong { color: var(--ink); font-variant-numeric: tabular-nums; }
+    .series-progress { flex: 0 1 260px; min-width: 180px; }
+    .series-progress .bar-label {
+      display: flex; justify-content: space-between; gap: 10px;
+      font-size: 12px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase;
+      color: var(--muted); margin-bottom: 7px;
+    }
+    .journey-bar { display: block; height: 8px; border-radius: 999px; background: #e2e8f0; overflow: hidden; }
+    .journey-bar > span { display: block; height: 100%; width: 0; border-radius: inherit; background: #16a34a; transition: width .3s ease; }
+    html.dark-mode body.dashboard .journey-bar { background: var(--border); }
+
+    .series-feedback {
+      margin: 0; padding: 13px 16px; border-radius: 12px; font-size: 13px; font-weight: 600;
+      background: var(--surface); border: 1px solid var(--border); color: var(--muted);
+    }
+    .series-feedback.is-error {
+      background: #fef2f2; border-color: #fecaca; color: #b91c1c;
+    }
+    html.dark-mode body.dashboard .series-feedback.is-error {
+      background: color-mix(in srgb, #f87171 14%, var(--surface));
+      border-color: color-mix(in srgb, #f87171 32%, var(--border));
+      color: #f87171;
+    }
+
+    /* ── Path panel ─────────────────────────────────────────────────────── */
+    .series-panel {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+      box-shadow: var(--lift); padding: 26px 22px 30px;
+    }
+
+    .duo-path { position: relative; width: 100%; max-width: 520px; margin: 0 auto; }
+    .duo-canvas {
+      position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+      pointer-events: none; overflow: visible; display: block;
+    }
+    .duo-route-base {
+      fill: none; stroke: #cbd5e1; stroke-width: 5; stroke-linecap: round;
+      stroke-linejoin: round; stroke-dasharray: 1 13;
+    }
+    .duo-route-progress { fill: none; stroke: #16a34a; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+    html.dark-mode body.dashboard .duo-route-base { stroke: color-mix(in srgb, var(--muted) 40%, var(--border)); }
+
+    /* Nodes are centred exactly on their route point; the label hangs off to
+       the right so the route never crosses it.
+       `transform` creates a stacking context per step, so the popup's own
+       z-index is trapped inside its step and later steps paint over it. The step
+       holding an open popup is therefore lifted above its siblings. */
+    .duo-step { position: absolute; width: 64px; height: 64px; transform: translate(-50%, -50%); z-index: 1; }
+    .duo-step:has(.duo-pop:not([hidden])) { z-index: 6; }
+    .duo-node-wrap { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
+    .duo-node {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 56px; height: 56px; border-radius: 50%;
+      font-size: 18px; cursor: pointer; padding: 0;
+      border: 2px solid transparent; color: #fff;
+      transition: filter .15s ease, transform .15s ease;
+    }
+    .duo-node:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    /* A solid lower edge gives the raised, pressable feel; no blurred halo
+       (DESIGN.md: light surfaces never glow). */
+    .duo-node.done {
+      background: #16a34a; border-color: color-mix(in srgb, #16a34a 76%, #000);
+      box-shadow: 0 4px 0 color-mix(in srgb, #16a34a 76%, #000);
+    }
+    .duo-node.done:hover { filter: brightness(1.07); transform: translateY(-1px); }
+    .duo-node.current {
+      width: 64px; height: 64px; font-size: 20px;
+      background: #3b82f6; border-color: #2563eb;
+      box-shadow: 0 5px 0 #1d4ed8, 0 0 0 5px color-mix(in srgb, #3b82f6 16%, transparent);
+    }
+    .duo-node.current:hover { filter: brightness(1.07); transform: translateY(-1px); }
+    /* Locked reads as an available-but-empty slot: Wash fill, a definite
+       hairline, and a smaller glyph. Previously near-invisible (#e2e8f0 on
+       #f8fafc) with a full-size lock. */
+    .duo-node.locked {
+      background: #f1f5f9; border-color: #cbd5e1;
+      border-style: dashed; color: var(--muted);
+      box-shadow: 0 4px 0 #e2e8f0; font-size: 16px;
+    }
+    html.dark-mode body.dashboard .duo-node.locked {
+      background: color-mix(in srgb, var(--surface) 72%, var(--border));
+      border-color: var(--border); color: var(--muted);
+      box-shadow: 0 4px 0 var(--surface);
+    }
+
+    /* ── Node label ─────────────────────────────────────────────────────── */
+    .duo-meta {
+      position: absolute; left: calc(100% + 14px); top: 50%; transform: translateY(-50%);
+      width: 170px; text-align: left;
+    }
+    .duo-meta strong {
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+      font-size: 12.5px; font-weight: 700; color: var(--ink); line-height: 1.35;
+    }
+    .duo-meta small { display: block; margin-top: 3px; font-size: 12px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+    .duo-step.done .duo-meta small { color: color-mix(in srgb, #16a34a 80%, var(--ink)); }
+    html.dark-mode body.dashboard .duo-step.done .duo-meta small { color: #4ade80; }
+    .duo-step.current .duo-meta small { color: #2563eb; }
+
+    .duo-pop {
+      position: absolute; bottom: calc(100% + 14px); left: 50%; transform: translateX(-50%);
+      width: 260px; max-width: min(260px, 78vw);
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.10); padding: 14px 15px; z-index: 3; text-align: left;
+    }
+    .duo-pop.below { bottom: auto; top: calc(100% + 14px); }
     .duo-pop[hidden] { display: none; }
-    .duo-pop strong { display: block; font-size: 13px; color: #0f172a; line-height: 1.35; }
-    .duo-pop small { display: block; margin-top: 4px; font-size: 12px; color: #64748b; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-    .duo-lock { display: block; margin-top: 8px; font-size: 12px; font-weight: 700; color: #94a3b8; }
-    .duo-cta { display: flex; align-items: center; justify-content: center; width: 100%; margin-top: 10px; min-height: 40px; border: 1px solid #3b82f6; border-radius: 8px; background: #3b82f6; color: #fff; font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; }
-    .duo-cta:hover { background: #2563eb; border-color: #2563eb; }
+    .duo-pop::after {
+      content: ''; position: absolute; left: 50%; bottom: -6px; width: 10px; height: 10px;
+      transform: translateX(-50%) rotate(45deg);
+      background: var(--surface); border-right: 1px solid var(--border); border-bottom: 1px solid var(--border);
+    }
+    .duo-pop.below::after { bottom: auto; top: -6px; border-right: 0; border-bottom: 0; border-left: 1px solid var(--border); border-top: 1px solid var(--border); }
+    .duo-pop strong { display: block; font-size: 13px; font-weight: 800; color: var(--ink); line-height: 1.35; }
+    .duo-pop small {
+      display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+      margin-top: 6px; font-size: 12px; color: var(--muted); line-height: 1.5;
+    }
+    .duo-lock {
+      display: flex; align-items: center; gap: 7px; margin-top: 10px;
+      font-size: 12px; font-weight: 700; color: var(--muted);
+    }
+    .duo-cta {
+      display: flex; align-items: center; justify-content: center; gap: 7px;
+      width: 100%; margin-top: 12px; min-height: 40px;
+      border: 1px solid #3b82f6; border-radius: 8px; background: #3b82f6;
+      color: #fff; font: inherit; font-size: 13px; font-weight: 800; cursor: pointer;
+      transition: background-color .15s ease, border-color .15s ease, transform .15s ease;
+    }
+    .duo-cta:hover { background: #2563eb; border-color: #2563eb; transform: translateY(-1px); }
     .duo-cta:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; }
-    @keyframes duo-fade { from { opacity: 0; } to { opacity: 1; } }
+    .duo-cta.review { background: var(--surface); border-color: var(--border); color: var(--ink); }
+    .duo-cta.review:hover { border-color: #3b82f6; color: #2563eb; background: var(--surface); }
+
     @media (prefers-reduced-motion: reduce) {
-      .duo-pop { animation: none; }
-      .journey-bar > span { transition: none; }
+      .duo-node, .duo-cta, .journey-bar > span { transition: none; }
+      .duo-node:hover, .duo-cta:hover { transform: none; }
     }
     @media (max-width: 560px) {
-      .duo-path { max-width: 340px; }
-      .duo-pop { max-width: 180px; min-width: 160px; }
+      main.student-main.series-main { gap: 14px; padding-top: 18px; }
+      .series-panel { padding: 20px 14px 24px; }
+      .duo-meta { width: 112px; }
+      .series-progress { flex: 1 1 100%; }
     }
   </style>
 </head>
 <body class="dashboard student-theme" data-role="student">
   <div class="student-app sidebar-collapsed">
     <div id="sharedSidebarMount" data-active-page="lesson" style="display: contents;"></div>
-    <main class="student-main map-wrap">
-      <a href="studentLesson.html" style="font-size:13px; font-weight:700; color:#64748b; text-decoration:none;">← Lesson hub</a>
-      <p class="eyebrow" style="margin-top:8px;">Series path</p>
-      <h1 id="seriesTitle">Loading…</h1>
-      <div class="journey-stats" aria-live="polite">
-        <span id="journeyStats">0 lessons • 0 done</span>
-        <span class="journey-bar" aria-hidden="true"><span id="journeyBarFill"></span></span>
-      </div>
-      <p id="seriesFeedback" class="status-note" style="font-weight:700;"></p>
-      <div id="seriesMap" class="duo-path" style="margin-top:16px;"></div>
+    <main class="student-main series-main">
+      <a class="back-link" href="studentLesson.html"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Lesson hub</a>
+
+      <header class="series-head">
+        <div>
+          <h1 id="seriesTitle">Loading…</h1>
+          <p class="series-sub" id="journeyStats">Loading lessons…</p>
+        </div>
+        <div class="series-progress">
+          <div class="bar-label"><span>Progress</span><span id="journeyPct">0%</span></div>
+          <span class="journey-bar" aria-hidden="true"><span id="journeyBarFill"></span></span>
+        </div>
+      </header>
+
+      <p id="seriesFeedback" class="series-feedback" role="status" hidden></p>
+
+      <section class="series-panel" aria-labelledby="seriesTitle">
+        <div id="seriesMap" class="duo-path"></div>
+      </section>
     </main>
   </div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.29.0/dist/umd/supabase.min.js"></script>
@@ -94,87 +248,181 @@
   <script src="js/dashboard.js"></script>
   <script>
     (function () {
-      function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
-      function xOffset(i) { return Math.round(80 * Math.sin(i * 0.85)); }
-      function nodePoint(i, totalH) {
-        const x = 160 + xOffset(i) * 0.62;
-        const y = 70 + i * 96;
-        return { x: x, y: y };
+      'use strict';
+
+      // ── Geometry ─────────────────────────────────────────────────────────
+      // One coordinate system for the route and the nodes. X is a percentage of
+      // the path container (0-100, matching the SVG viewBox), Y is a pixel
+      // offset inside it. The SVG uses preserveAspectRatio="none" so viewBox
+      // x 0-100 maps exactly to 0-100% of the container, which is what keeps
+      // the line and the circles locked together at any width.
+      var PITCH = 104;     // vertical distance between node centres
+      var TOP = 44;        // centre of the first node
+      // The route is confined to the left band and every label sits to the
+      // right of its node, so the line can never run through a label.
+      var CENTRE = 30;     // path centre, in percent
+      var AMP = 13;        // horizontal swing, in percent, either side of centre
+
+      function nodeX(i) { return CENTRE + AMP * Math.sin(i * 0.9); }
+      function nodeY(i) { return TOP + i * PITCH; }
+      function pathHeight(count) { return TOP + (count - 1) * PITCH + TOP + 6; }
+
+      function esc(s) {
+        return String(s == null ? '' : s)
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
       }
-      function buildRouteCanvas(lessons, maxU) {
-        if (!lessons.length) return '';
-        const totalH = 110 + lessons.length * 96;
-        const pts = lessons.map((_, i) => nodePoint(i, totalH));
-        let d = 'M ' + pts[0].x + ' ' + pts[0].y;
-        for (let i = 0; i < pts.length - 1; i += 1) {
-          const a = pts[i], b = pts[i + 1], midY = (a.y + b.y) / 2;
-          d += ' C ' + a.x + ' ' + midY + ' ' + b.x + ' ' + midY + ' ' + b.x + ' ' + b.y;
+
+      // Route through the node points. `upto` draws the completed portion.
+      function routeD(count, upto) {
+        if (count < 2) return '';
+        var last = Math.min(upto, count - 1);
+        var d = 'M ' + nodeX(0).toFixed(2) + ' ' + nodeY(0).toFixed(2);
+        for (var i = 0; i < last; i += 1) {
+          var y1 = nodeY(i), y2 = nodeY(i + 1), mid = (y1 + y2) / 2;
+          d += ' C ' + nodeX(i).toFixed(2) + ' ' + mid.toFixed(2)
+            + ' ' + nodeX(i + 1).toFixed(2) + ' ' + mid.toFixed(2)
+            + ' ' + nodeX(i + 1).toFixed(2) + ' ' + nodeY(i + 1).toFixed(2);
         }
-        let prog = '';
-        if (maxU >= 0 && pts.length > 1) {
-          const upto = Math.min(maxU, pts.length - 1);
-          let pd = 'M ' + pts[0].x + ' ' + pts[0].y;
-          for (let i = 0; i < upto; i += 1) {
-            const a = pts[i], b = pts[i + 1], midY = (a.y + b.y) / 2;
-            pd += ' C ' + a.x + ' ' + midY + ' ' + b.x + ' ' + midY + ' ' + b.x + ' ' + b.y;
-          }
-          if (upto > 0 || (lessons.length && maxU >= 0)) prog = "<path class='duo-route-progress' d='" + pd + "'></path>";
-          if (maxU < 0) prog = '';
-        }
-        return "<svg class='duo-canvas' viewBox='0 0 320 " + totalH + "' preserveAspectRatio='xMidYMin meet' aria-hidden='true'>"
-          + "<path class='duo-route-base' d='" + d + "'></path>" + prog + '</svg>';
+        return d;
       }
+
+      function buildCanvas(count, maxU) {
+        if (count < 1) return '';
+        var h = pathHeight(count);
+        var base = routeD(count, count - 1);
+        var progress = (maxU >= 1 && count > 1)
+          ? "<path class='duo-route-progress' vector-effect='non-scaling-stroke' d='" + routeD(count, maxU) + "'></path>"
+          : '';
+        var totalRoute = "<path class='duo-route-base' vector-effect='non-scaling-stroke' d='" + base + "'></path>";
+        return "<svg class='duo-canvas' viewBox='0 0 100 " + h + "' preserveAspectRatio='none' aria-hidden='true'>"
+          + totalRoute + progress + '</svg>';
+      }
+
+      function feedback(message, isError) {
+        var el = document.getElementById('seriesFeedback');
+        if (!el) return;
+        if (!message) { el.hidden = true; el.textContent = ''; return; }
+        el.hidden = false;
+        el.textContent = message;
+        el.classList.toggle('is-error', !!isError);
+      }
+
+      function emptyState(title, copy) {
+        return "<div class='dashboard-empty-state dashboard-empty-state--panel'>"
+          + "<span class='dashboard-empty-icon' aria-hidden='true'><i class='fa-solid fa-book-open'></i></span>"
+          + "<strong>" + esc(title) + "</strong>"
+          + "<span class='dashboard-empty-copy'>" + esc(copy) + "</span>"
+          + '</div>';
+      }
+
       async function init() {
-        const q = new URLSearchParams(window.location.search);
-        const seriesId = (q.get('seriesId') || '').trim();
-        if (!seriesId) { document.getElementById('seriesFeedback').textContent = 'Missing seriesId.'; return; }
-        const { data: { session } } = await window.supabase.auth.getSession();
+        var q = new URLSearchParams(window.location.search);
+        var seriesId = (q.get('seriesId') || '').trim();
+        var box = document.getElementById('seriesMap');
+        if (!seriesId) {
+          document.getElementById('seriesTitle').textContent = 'Topic';
+          feedback('This link is missing its topic id, so there is nothing to open.', true);
+          if (box) box.innerHTML = emptyState('No topic selected', 'Open a topic from your lesson hub to see its path.');
+          return;
+        }
+
+        var sessionRes = await window.supabase.auth.getSession();
+        var session = sessionRes && sessionRes.data ? sessionRes.data.session : null;
         if (!session || !session.user) { window.location.href = 'login.html'; return; }
-        const { data: series } = await window.supabase.from('lesson_series').select('*').eq('id', seriesId).maybeSingle();
-        if (!series) { document.getElementById('seriesFeedback').textContent = 'Series not found.'; return; }
-        document.getElementById('seriesTitle').textContent = series.title || 'Untitled Series';
-        const lessons = await window.AssemblyLabSeries.seriesLessons(seriesId, true);
-        const pmap = await window.AssemblyLabSeries.myProgressMap(session.user.id, lessons.map(l => l.id));
-        const maxU = window.AssemblyLabSeries.maxUnlockedIndex(lessons, pmap);
-        const box = document.getElementById('seriesMap');
-        if (!lessons.length) { box.innerHTML = '<p class="status-note">No published lessons in this series yet.</p>'; return; }
-        const doneCount = lessons.filter(l => pmap[l.id] && pmap[l.id].completed).length;
-        const stats = document.getElementById('journeyStats');
-        if (stats) stats.textContent = lessons.length + ' lesson' + (lessons.length === 1 ? '' : 's') + ' • ' + doneCount + ' done';
-        const fill = document.getElementById('journeyBarFill');
-        if (fill) fill.style.width = lessons.length ? Math.round((doneCount / lessons.length) * 100) + '%' : '0%';
-        const currentIdx = Math.min(maxU, lessons.length - 1);
-        const canvas = buildRouteCanvas(lessons, maxU);
-        const cards = lessons.map((l, i) => {
-          const done = !!(pmap[l.id] && pmap[l.id].completed);
-          const unlocked = i <= maxU;
-          const isCurrent = !done && unlocked && i === currentIdx;
-          const cls = done ? 'done' : (isCurrent ? 'current' : 'locked');
-          const ox = xOffset(i);
-          const icon = done ? '<i class="fa-solid fa-check" aria-hidden="true"></i>' : (isCurrent ? '<i class="fa-solid fa-star" aria-hidden="true"></i>' : '<i class="fa-solid fa-lock" aria-hidden="true"></i>');
-          const stateLabel = done ? 'Done' : (isCurrent ? 'Start' : 'Locked');
-          const desc = String(l.description || '').slice(0, 140);
-          const aria = 'Lesson ' + (i + 1) + ': ' + (l.title || 'Untitled') + ' (' + stateLabel.toLowerCase() + (unlocked ? '' : ', complete lesson ' + i + ' to unlock') + ')';
-          const popId = 'bite-pop-' + i;
-          const below = i === 0 ? ' below' : '';
-          const popCls = isCurrent ? ' is-current' : '';
-          let popBody = `<strong id="${popId}-t">Lesson ${i + 1} · ${esc(l.title || 'Untitled')}</strong>`;
-          if ((done || isCurrent) && desc) popBody += `<small>${esc(desc)}</small>`;
-          if (done) popBody += `<button type="button" class="duo-cta" data-goto="${esc(l.id)}">Review</button>`;
-          else if (isCurrent) popBody += `<button type="button" class="duo-cta" data-goto="${esc(l.id)}">${doneCount > 0 ? 'Continue' : 'Start'}</button>`;
-          else popBody += `<span class="duo-lock">Locked ;  complete Lesson ${i} first</span>`;
-          return `<div class="duo-step" style="--ox:${ox}px">` +
-            `<button type="button" class="duo-node ${cls}" data-idx="${i}" aria-label="${esc(aria)}" aria-expanded="false" aria-controls="${popId}"${unlocked ? '' : ' aria-disabled="true"'}>` +
-            `<span aria-hidden="true">${icon}</span></button>` +
-            `<div class="duo-pop${below}${popCls}" id="${popId}" role="dialog" aria-labelledby="${popId}-t" hidden>${popBody}</div>` +
-            `</div>`;
+
+        var seriesRes = await window.supabase.from('lesson_series').select('*').eq('id', seriesId).maybeSingle();
+        var series = seriesRes ? seriesRes.data : null;
+        if (!series) {
+          document.getElementById('seriesTitle').textContent = 'Topic';
+          feedback('We could not find this topic. It may have been removed.', true);
+          if (box) box.innerHTML = emptyState('Topic not found', 'Ask your teacher for the link, or open it again from your lesson hub.');
+          return;
+        }
+
+        document.getElementById('seriesTitle').textContent = series.title || 'Untitled Topic';
+
+        var lessons = await window.AssemblyLabSeries.seriesLessons(seriesId, true);
+        var pmap = await window.AssemblyLabSeries.myProgressMap(session.user.id, lessons.map(function (l) { return l.id; }));
+        var maxU = window.AssemblyLabSeries.maxUnlockedIndex(lessons, pmap);
+
+        if (!lessons.length) {
+          document.getElementById('journeyStats').innerHTML = '<strong>0</strong> lessons';
+          if (box) box.innerHTML = emptyState('No lessons yet', 'Your teacher has not published any lessons in this topic.');
+          return;
+        }
+
+        var doneCount = lessons.filter(function (l) { return pmap[l.id] && pmap[l.id].completed; }).length;
+        var pct = Math.round((doneCount / lessons.length) * 100);
+
+        var stats = document.getElementById('journeyStats');
+        if (stats) {
+          stats.innerHTML = '<strong>' + doneCount + '</strong> of <strong>' + lessons.length
+            + '</strong> lesson' + (lessons.length === 1 ? '' : 's') + ' done';
+        }
+        var pctEl = document.getElementById('journeyPct');
+        if (pctEl) pctEl.textContent = pct + '%';
+        var fill = document.getElementById('journeyBarFill');
+        if (fill) fill.style.width = pct + '%';
+
+        var currentIdx = Math.min(maxU, lessons.length - 1);
+        var h = pathHeight(lessons.length);
+        box.style.height = h + 'px';
+
+        var steps = lessons.map(function (l, i) {
+          var record = pmap[l.id];
+          var done = !!(record && record.completed);
+          var unlocked = i <= maxU;
+          var isCurrent = !done && unlocked && i === currentIdx;
+          var cls = done ? 'done' : (isCurrent ? 'current' : 'locked');
+          var icon = done
+            ? '<i class="fa-solid fa-check" aria-hidden="true"></i>'
+            : (isCurrent ? '<i class="fa-solid fa-star" aria-hidden="true"></i>' : '<i class="fa-solid fa-lock" aria-hidden="true"></i>');
+          var stateLabel = done ? 'Completed' : (isCurrent ? 'Up next' : 'Locked');
+          var desc = String(l.description || '').slice(0, 200);
+          var aria = 'Lesson ' + (i + 1) + ': ' + (l.title || 'Untitled') + ', ' + stateLabel.toLowerCase()
+            + (unlocked ? '' : '. Finish lesson ' + i + ' to unlock this one');
+
+          var popId = 'bite-pop-' + i;
+          var below = i === 0 ? ' below' : '';
+          var pop = "<strong id='" + popId + "-t'>Lesson " + (i + 1) + ' · ' + esc(l.title || 'Untitled') + '</strong>';
+          if ((done || isCurrent) && desc) pop += '<small>' + esc(desc) + '</small>';
+          if (done) {
+            pop += "<button type='button' class='duo-cta review' data-goto='" + esc(l.id) + "'>Review lesson</button>";
+          } else if (isCurrent) {
+            pop += "<button type='button' class='duo-cta' data-goto='" + esc(l.id) + "'>"
+              + (doneCount > 0 ? 'Continue' : 'Start lesson') + '</button>';
+          } else {
+            pop += "<span class='duo-lock'><i class='fa-solid fa-lock' aria-hidden='true'></i> Finish lesson "
+              + i + ' to unlock</span>';
+          }
+
+          var left = nodeX(i).toFixed(2) + '%';
+          var top = nodeY(i) + 'px';
+          return "<div class='duo-step " + cls + "' style='left:" + left + ';top:' + top + "'>"
+            + "<div class='duo-node-wrap'>"
+            + "<button type='button' class='duo-node " + cls + "' data-idx='" + i + "'"
+            + " aria-label='" + esc(aria) + "' aria-expanded='false' aria-controls='" + popId + "'"
+            + (unlocked ? '' : ' aria-disabled="true"') + ">"
+            + '<span aria-hidden="true">' + icon + '</span></button>'
+            + '</div>'
+            // The popup must live INSIDE the step: the click handler looks it up
+            // with st.querySelector('.duo-pop'). Dropping this line leaves the
+            // nodes inert with no visible error.
+            + "<div class='duo-pop" + below + "' id='" + popId + "' role='dialog'"
+            + " aria-labelledby='" + popId + "-t' hidden>" + pop + '</div>'
+            + "<div class='duo-meta' aria-hidden='true'><strong>" + esc(l.title || 'Untitled') + '</strong>'
+            + '<small>' + stateLabel + '</small></div>'
+            + '</div>';
         }).join('');
-        box.innerHTML = canvas + cards;
-        const steps = Array.from(box.querySelectorAll('.duo-step'));
+
+        box.innerHTML = buildCanvas(lessons.length, maxU) + steps;
+
+        var allSteps = Array.prototype.slice.call(box.querySelectorAll('.duo-step'));
         function closeAll(except) {
-          steps.forEach((st, k) => {
-            const pop = st.querySelector('.duo-pop');
-            const btn = st.querySelector('.duo-node');
+          allSteps.forEach(function (st, k) {
+            var pop = st.querySelector('.duo-pop');
+            var btn = st.querySelector('.duo-node');
             if (!pop || pop.hidden) return;
             if (except != null && k === except) return;
             pop.hidden = true;
@@ -182,45 +430,55 @@
           });
         }
         function openAt(idx) {
-          const st = steps[idx];
+          var st = allSteps[idx];
           if (!st) return;
-          const pop = st.querySelector('.duo-pop');
-          const btn = st.querySelector('.duo-node');
+          var pop = st.querySelector('.duo-pop');
+          var btn = st.querySelector('.duo-node');
           if (!pop || !btn) return;
           closeAll(idx);
           pop.hidden = false;
           btn.setAttribute('aria-expanded', 'true');
-          const target = pop.querySelector('.duo-cta') || pop.querySelector('strong');
-          if (target) {
-            if (target.classList && target.classList.contains('duo-cta')) target.focus();
-            else { target.setAttribute('tabindex', '-1'); target.focus(); }
+          var cta = pop.querySelector('.duo-cta');
+          if (cta) cta.focus();
+          else {
+            var head = pop.querySelector('strong');
+            if (head) { head.setAttribute('tabindex', '-1'); head.focus(); }
           }
         }
-        box.querySelectorAll('.duo-node').forEach((b) => {
-          b.addEventListener('click', (e) => {
+
+        box.querySelectorAll('.duo-node').forEach(function (b) {
+          b.addEventListener('click', function (e) {
             e.stopPropagation();
-            const st = b.closest('.duo-step');
-            const idx = steps.indexOf(st);
-            const pop = st ? st.querySelector('.duo-pop') : null;
+            var st = b.closest('.duo-step');
+            var idx = allSteps.indexOf(st);
+            var pop = st ? st.querySelector('.duo-pop') : null;
             if (pop && !pop.hidden) { closeAll(); b.focus(); return; }
             openAt(idx);
           });
         });
-        box.querySelectorAll('.duo-cta').forEach((c) => {
-          c.addEventListener('click', (e) => {
+        box.querySelectorAll('.duo-cta').forEach(function (c) {
+          c.addEventListener('click', function (e) {
             e.stopPropagation();
-            window.location.href = 'lesson-take.html?lessonId=' + encodeURIComponent(c.dataset.goto) + '&seriesId=' + encodeURIComponent(seriesId);
+            window.location.href = 'lesson-take.html?lessonId=' + encodeURIComponent(c.dataset.goto)
+              + '&seriesId=' + encodeURIComponent(seriesId);
           });
         });
-        document.addEventListener('click', (e) => { if (!box.contains(e.target)) closeAll(); });
-        document.addEventListener('keydown', (e) => {
-          if (e.key === 'Escape') {
-            const openIdx = steps.findIndex((st) => { const p = st.querySelector('.duo-pop'); return p && !p.hidden; });
-            closeAll();
-            if (openIdx >= 0 && steps[openIdx]) { const btn = steps[openIdx].querySelector('.duo-node'); if (btn) btn.focus(); }
+
+        document.addEventListener('click', function (e) { if (!box.contains(e.target)) closeAll(); });
+        document.addEventListener('keydown', function (e) {
+          if (e.key !== 'Escape') return;
+          var openIdx = allSteps.findIndex(function (st) {
+            var p = st.querySelector('.duo-pop');
+            return p && !p.hidden;
+          });
+          closeAll();
+          if (openIdx >= 0 && allSteps[openIdx]) {
+            var btn = allSteps[openIdx].querySelector('.duo-node');
+            if (btn) btn.focus();
           }
         });
       }
+
       document.addEventListener('DOMContentLoaded', init);
     })();
   </script>

@@ -32,192 +32,282 @@
   </script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
   <style>
-    /* Skeleton loader for lesson takeover to avoid layout flash */
-    .lesson-skeleton-overlay { position: fixed; inset: 0; z-index: 12000; display:flex; align-items:center; justify-content:center; background: rgba(15,23,42,0.55); padding: 18px; }
-    .lesson-skeleton-overlay.hidden { display:none !important; }
-    .lesson-skeleton-card { width: min(980px, 96%); border-radius: 12px; padding: 20px; background: linear-gradient(180deg, #ffffff 0%, #f3f7ff 100%); box-shadow: 0 30px 60px rgba(2,6,23,0.45); display:grid; gap:12px; }
-    .skeleton-row { height: 12px; background: linear-gradient(90deg, #e6eefb 0%, #f8fbff 50%, #e6eefb 100%); border-radius: 6px; }
+    /* =========================================================================
+       Lesson session. One step at a time: read on the left, answer on the right,
+       steps along the top. Colour, type, shape and elevation all come from
+       css/dashboard.css + DESIGN.md:
+         type  12px label / 16px body+title / 26-36px headline / 12.5px mono
+         shape buttons 8px, inputs 10px, cards 12px, panels 16px, pills 999px
+         colour Signal Blue action, Pass Green done, Wash locked; light surfaces
+         never glow (the machine panel is the only glow in the system).
+       Every element id here is addressed by js/student-lesson.js; the markup is
+       a visual restructure only, so the DOM contract is unchanged.
+       ========================================================================= */
+    ::selection { background: #dbeafe; color: #0f172a; }
+
+    /* Full-bleed workspace shell. Overrides .student-theme .student-main's grid,
+       which would otherwise cap the column at content width. */
+    body.dashboard main.student-main.session-main {
+      display: flex; flex-direction: column; gap: 0;
+      width: 100%; max-width: none; margin: 0;
+      padding: 0; box-sizing: border-box;
+      min-height: 100vh; min-height: 100dvh;
+    }
+
+    /* ── 1. Session bar (flat; replaces the old hero + toolbar card) ─────── */
+    .session-bar {
+      position: sticky; top: 0; z-index: 40;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px clamp(16px, 3vw, 28px) 10px;
+      display: grid; gap: 9px;
+    }
+    .session-bar-top {
+      display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+    }
+    .session-heading { flex: 1 1 240px; min-width: 0; }
+    .session-eyebrow {
+      margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .12em;
+      text-transform: uppercase; color: var(--muted);
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    #lessonWelcome {
+      margin: 2px 0 0; font-size: 16px; font-weight: 700; line-height: 1.35;
+      letter-spacing: -0.01em; color: var(--ink);
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    #lessonWelcome:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+    /* Progress sits at the end of the bar. The step/solved/state pills and the
+       Shortcuts / Focus Mode controls were removed; the controller guards each
+       of those lookups, so their absence is inert. */
+    .session-progress { display: flex; align-items: center; gap: 9px; flex: 0 1 300px; min-width: 160px; }
+    .progress-label { font-size: 12px; font-weight: 700; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+    .lesson-progress { flex: 1 1 auto; height: 8px; border-radius: 999px; background: #e2e8f0; overflow: hidden; }
+    .lesson-progress > span { display: block; height: 100%; width: 0%; border-radius: inherit; background: #16a34a; transition: width .25s ease; }
+    html.dark-mode body.dashboard .lesson-progress { background: var(--border); }
+
+    .status-note { margin: 0; font-size: 12px; color: var(--muted); }
+    .status-note.error { color: #b91c1c; font-weight: 700; }
+    .status-note.success { color: color-mix(in srgb, #16a34a 80%, var(--ink)); font-weight: 700; }
+
+    /* ── 2. Buttons: 8px radius, 1px hairline, Signal Blue primary ───────── */
+    .ghost-btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      border: 1px solid var(--border); background: var(--surface);
+      border-radius: 8px; padding: 9px 14px; min-height: 38px;
+      color: var(--ink); font-size: 13px; font-weight: 700; cursor: pointer;
+      white-space: nowrap; transition: border-color .15s ease, color .15s ease, background-color .15s ease;
+    }
+    .ghost-btn:hover { border-color: var(--accent); color: var(--accent-deep, #2563eb); }
+    .ghost-btn:disabled { opacity: .5; cursor: not-allowed; border-color: var(--border); color: var(--muted); }
+    html.dark-mode body.dashboard .ghost-btn { background: var(--surface); border-color: var(--border); color: var(--ink); }
+    html.dark-mode body.dashboard .ghost-btn:hover { border-color: var(--accent); color: #93c5fd; }
+    .solid-btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      border: 1px solid transparent; border-radius: 8px; padding: 11px 18px; min-height: 44px;
+      font: inherit; font-size: 13px; font-weight: 800; cursor: pointer;
+      transition: background-color .15s ease, filter .15s ease, transform .15s ease;
+    }
+    .solid-btn.primary { background: #2563eb; color: #fff; }
+    .solid-btn.primary:hover { background: #1d4ed8; transform: translateY(-1px); }
+    .solid-btn.tertiary { background: color-mix(in srgb, var(--muted) 12%, var(--surface)); color: var(--ink); border-color: var(--border); }
+    .solid-btn:disabled { opacity: .55; cursor: not-allowed; transform: none; }
+    .ghost-btn:focus-visible, .solid-btn:focus-visible,
+    #challengeOptions label:focus-within, #challengeAnswerInput:focus-visible,
+    .flag-chip:focus-within {
+      outline: 2px solid var(--accent); outline-offset: 2px;
+    }
+
+    /* ── 3. Read / do split ─────────────────────────────────────────────── */
+
+    .session-split {
+      display: grid; gap: 20px; align-items: start;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 400px);
+      padding: 20px clamp(16px, 3vw, 28px) 48px;
+      width: 100%; box-sizing: border-box;
+    }
+    .read-pane, .do-pane {
+      min-width: 0; /* grid items default to min-width:auto, which lets
+                       nowrap children blow the column out of the shell */
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; box-shadow: var(--lift); padding: 22px 24px;
+    }
+    .read-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+    #sectionTitle {
+      margin: 0; font-size: clamp(26px, 3.2vw, 36px); font-weight: 800;
+      line-height: 1.15; letter-spacing: -0.02em; color: var(--ink);
+    }
+    #sectionTitle:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 8px; }
+    .read-chips { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .chip {
+      display: inline-flex; align-items: center; border-radius: 999px; padding: 5px 10px;
+      font-size: 12px; font-weight: 700; letter-spacing: .02em;
+      border: 1px solid var(--border); background: color-mix(in srgb, var(--muted) 8%, var(--surface)); color: color-mix(in srgb, var(--muted) 62%, var(--ink));
+    }
+    .chip.bloom { border-color: #bfdbfe; background: #eff6ff; color: #1d4ed8; }
+    html.dark-mode body.dashboard .chip.bloom { border-color: transparent; background: #25345f; color: #93c5fd; }
+
+    /* Lesson meta + outcomes live behind a disclosure: available, not shouting. */
+    .read-outcomes { margin-top: 16px; border: 1px solid var(--border); border-radius: 12px; background: color-mix(in srgb, var(--surface) 94%, var(--accent)); }
+    .read-outcomes > summary {
+      cursor: pointer; padding: 10px 14px; font-size: 12px; font-weight: 700;
+      letter-spacing: .12em; text-transform: uppercase; color: color-mix(in srgb, var(--muted) 62%, var(--ink));
+      list-style: none;
+    }
+    .read-outcomes > summary::-webkit-details-marker { display: none; }
+    .read-outcomes > summary::after { content: ' ▸'; }
+    .read-outcomes[open] > summary::after { content: ' ▾'; }
+    .read-outcomes > div { padding: 0 14px 14px; }
+    .read-outcomes .status-note { color: color-mix(in srgb, var(--muted) 62%, var(--ink)); }
+    #lessonTitleSide { margin: 0 0 4px; font-size: 16px; font-weight: 700; color: var(--ink); line-height: 1.35; }
+    #lessonOutcomeList { margin: 8px 0 0; padding-left: 18px; color: color-mix(in srgb, var(--muted) 62%, var(--ink)); font-size: 16px; line-height: 1.6; }
+
+    /* Body copy: 16px/1.65 with a real reading measure (DESIGN.md Body). */
+    .reading-from {
+      margin: 18px 0 0; font-size: 12px; font-weight: 700; letter-spacing: .12em;
+      text-transform: uppercase; color: var(--muted);
+    }
+    /* The label already spaces the block, so the body sits close beneath it. */
+    .reading-from:not([hidden]) + .read-body { margin-top: 8px; }
+    .read-body {
+      margin: 18px 0 0; font-size: 16px; line-height: 1.65; color: var(--ink);
+      max-width: 68ch; white-space: pre-wrap;
+    }
+    .read-body p { margin: 0 0 1em; }    .read-body pre { background: #0f172a; color: #e2e8f0; padding: 12px 14px; border-radius: 10px; overflow-x: auto; font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace; font-size: 12.5px; line-height: 1.6; }
+    .read-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--border); }
+
+    /* ── 5. Do pane: the one action per step ────────────────────────────── */
+    .do-pane { position: sticky; top: 104px; padding: 0; overflow: hidden; }
+    .do-head {
+      padding: 14px 20px; border-bottom: 1px solid var(--border);
+      background: color-mix(in srgb, var(--accent) 5%, var(--surface));
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    #challengeTitle { margin: 0; font-size: 16px; font-weight: 700; color: var(--ink); line-height: 1.35; }
+    .do-prompt { margin: 0; padding: 16px 20px 0; font-size: 16px; line-height: 1.6; color: var(--ink); }
+    #challengeTemplate {
+      margin: 12px 20px 0; background: #0f172a; color: #e2e8f0; padding: 12px;
+      border-radius: 10px; overflow-x: auto; font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace; font-size: 12.5px; line-height: 1.6;
+    }
+    .challenge-options { display: grid; gap: 8px; padding: 16px 20px 0; }
+    /* Option rows: the label carries inline flex styles from the renderer, so
+       only the surface properties are set here. */
+    .challenge-options label {
+      padding: 13px 14px; border: 1px solid var(--border); border-radius: 10px;
+      background: var(--surface); cursor: pointer; font-size: 16px; line-height: 1.5; color: var(--ink);
+      transition: border-color .15s ease, background-color .15s ease;
+    }
+    .challenge-options label:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+    .challenge-options label:has(input:checked) {
+      border-color: var(--accent);
+      background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 16%, transparent);
+    }
+    #challengeOptions input[type="radio"] { width: 18px; height: 18px; flex: 0 0 auto; margin-top: 2px; accent-color: var(--accent); cursor: pointer; }
+    #challengeAnswerInput {
+      display: block; width: calc(100% - 40px); margin: 16px 20px 0; box-sizing: border-box;
+      border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; min-height: 44px;
+      background: var(--surface); color: var(--ink); font: inherit; font-size: 16px;
+    }
+    #challengeAnswerInput:focus { border-color: var(--accent); }
+    .flag-grid { display: flex; gap: 8px; flex-wrap: wrap; padding: 16px 20px 0; }
+    .flag-chip {
+      border: 1px solid var(--border); border-radius: 999px; padding: 10px 15px; min-height: 44px;
+      display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; cursor: pointer; color: var(--ink);
+    }
+    .flag-chip:has(input:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--surface)); }
+    #flagGrid input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent); flex: 0 0 auto; }
+    #checkChallengeBtn { width: calc(100% - 40px); margin: 18px 20px 0; }
+    .challenge-feedback { margin: 12px 20px 20px; font-size: 13px; font-weight: 700; color: var(--muted); }
+    .challenge-feedback.success { color: color-mix(in srgb, #16a34a 80%, var(--ink)); }
+    .challenge-feedback.error { color: #b91c1c; }
+    .challenge-feedback.neutral { color: var(--accent-deep, #2563eb); }
+    html.dark-mode body.dashboard .challenge-feedback.success { color: #4ade80; }
+    html.dark-mode body.dashboard .challenge-feedback.error { color: #f87171; }
+    /* When a step has no challenge the pane explains itself instead of
+       rendering an empty card. */
+    .do-idle { margin: 0; padding: 22px 20px; font-size: 16px; line-height: 1.6; color: var(--muted); }
+    .do-pane:has(#challengeBox:not(.hidden)) .do-idle { display: none; }
+
+    /* Start gate. Three states for the pane:
+         no challenge        -> the idle line (above)
+         challenge, gated    -> the gate; #challengeBox stays covered
+         challenge, started  -> the challenge itself
+       The gate is only shown when a challenge actually exists, so concept steps
+       never offer a Start button for nothing. */
+    .do-gate {
+      display: none;
+      padding: 34px 22px; text-align: center;
+      justify-items: center; gap: 10px;
+    }
+    .do-pane.is-gated:has(#challengeBox:not(.hidden)) .do-gate { display: grid; }
+    .do-pane.is-gated:has(#challengeBox:not(.hidden)) #challengeBox { display: none !important; }
+    .do-gate-icon {
+      width: 52px; height: 52px; border-radius: 999px; display: grid; place-items: center;
+      background: color-mix(in srgb, var(--accent) 12%, var(--surface)); color: var(--accent-deep, #2563eb);
+      font-size: 20px;
+    }
+    html.dark-mode body.dashboard .do-gate-icon { background: #25345f; color: #93c5fd; }
+    .do-gate-title { margin: 0; font-size: 16px; font-weight: 700; color: var(--ink); }
+    .do-gate-copy { margin: 0; font-size: 16px; line-height: 1.6; color: color-mix(in srgb, var(--muted) 62%, var(--ink)); max-width: 30ch; }
+    #doStartBtn { width: 100%; max-width: 260px; margin-top: 6px; }
+    #challengePrompt:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+
+    /* ── 6. Skeleton, completion modal, toast ───────────────────────────── */
+    .lesson-skeleton-overlay { position: fixed; inset: 0; z-index: 12000; display: flex; align-items: center; justify-content: center; background: rgba(15,23,42,0.55); padding: 18px; }
+    .lesson-skeleton-card { width: min(980px, 96%); border-radius: 16px; padding: 20px; background: var(--surface); box-shadow: 0 30px 60px rgba(2,6,23,0.45); display: grid; gap: 12px; }
+    .skeleton-row { height: 12px; background: linear-gradient(90deg, color-mix(in srgb, var(--border) 70%, var(--surface)) 0%, var(--surface) 50%, color-mix(in srgb, var(--border) 70%, var(--surface)) 100%); border-radius: 8px; }
     .skeleton-title { width: 55%; height: 20px; }
     .skeleton-sub { width: 30%; height: 12px; }
     .skeleton-block { height: 120px; }
-    /* Fill: stretch short content to the viewport (flex column, never grid
-       rows ;  hidden toggled sections must not leave phantom tracks). Both the
-       toolbar card and the workspace share free space; hidden ones drop out. */
-    body.dashboard main.student-main { padding: 12px 14px 14px; gap: 10px; display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
-    body.dashboard main.student-main > section.panel-card,
-    body.dashboard main.student-main > section#lessonWorkspace { flex: 1 0 auto; min-height: 0; }
-    .hero-panel {
-      background: radial-gradient(circle at 8% 10%, #dbeafe 0%, #eff6ff 35%, #f8fafc 100%);
-      border: 1px solid #bfdbfe;
-    }
-    .panel-card { border: 1px solid var(--border); border-radius: 16px; background: var(--surface); box-shadow: var(--lift); padding: 14px; }
-    .status-note { margin: 0; font-size: 12px; color: var(--muted); }
-    .status-note.error { color: #b91c1c; }
-    .status-note.success { color: #0f766e; }
-    .stats-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
-    .stat-chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; border-radius: 999px; padding: 6px 10px; border: 1px solid #bfdbfe; background: #eff6ff; color: #1d4ed8; }
-    .session-toolbar { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
-    .session-title { margin: 0; font-size: 13px; color: var(--muted); }
-    .session-status { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-    .session-pill {
-      display: inline-flex;
-      align-items: center;
-      border-radius: 999px;
-      padding: 4px 9px;
-      font-size: 11px;
-      font-weight: 700;
-      border: 1px solid #cbd5e1;
-      background: #e2e8f0;
-      color: #334155;
-    }
-    .session-pill[data-state="good"] { border-color: #86efac; background: #ecfdf5; color: #166534; }
-    .session-pill[data-state="warn"] { border-color: #fde68a; background: #fffbeb; color: #92400e; }
-    .session-pill[data-state="info"] { border-color: #93c5fd; background: #eff6ff; color: #1d4ed8; }
-    .shortcut-panel {
-      margin-top: 8px;
-      border: 1px dashed #93c5fd;
-      border-radius: 10px;
-      padding: 10px;
-      background: #f0f9ff;
-      display: none;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 8px;
-    }
-    .shortcut-panel.is-open { display: grid; }
-    .shortcut-item { font-size: 12px; color: #0f172a; }
-    .shortcut-item kbd {
-      display: inline-block;
-      border: 1px solid #cbd5e1;
-      border-bottom-width: 2px;
-      border-radius: 6px;
-      padding: 2px 6px;
-      background: #fff;
-      font-size: 11px;
-      margin-right: 6px;
-    }
-    .solid-btn { border: none; border-radius: 10px; padding: 12px 16px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; cursor: pointer; }
-    .solid-btn.primary { background: linear-gradient(135deg, var(--accent), var(--accent-deep)); color: white; }
-    .solid-btn.tertiary { background: #e2e8f0; color: #1e293b; }
-    .ghost-btn { border: 1px solid var(--border); background: transparent; border-radius: 10px; padding: 12px 16px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; color: var(--ink); cursor: pointer; }
-    .ghost-btn:focus-visible, .solid-btn:focus-visible, .map-node:focus-visible,
-    #challengeOptions input:focus-visible, #challengeAnswerInput:focus-visible,
-    #flagGrid input:focus-visible, .flag-chip:focus-within {
-      outline: 3px solid var(--accent);
-      outline-offset: 2px;
-    }
-    #challengeAnswerInput:focus { border-color: var(--accent); }
-    #challengeOptions input[type="radio"] { width: 20px; height: 20px; flex: 0 0 auto; margin-top: 2px; accent-color: var(--accent); cursor: pointer; }
-    .lesson-shell { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 12px; align-items: start; }
-    .lesson-side { display: grid; gap: 10px; position: sticky; top: 12px; }
-    .lesson-stage { max-width: 900px; }
-    .lesson-subhint { margin: 6px 0 0; font-size: 12px; color: var(--muted); }
-    .chip { display: inline-flex; align-items: center; border-radius: 999px; padding: 4px 10px; font-size: 11px; font-weight: 700; border: 1px solid transparent; }
-    .chip.bloom { background: #eef2ff; color: #4338ca; border-color: #c7d2fe; }
-    .lesson-progress { height: 8px; border-radius: 999px; background: #e2e8f0; overflow: hidden; }
-    .lesson-progress > span { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent), var(--accent-deep)); transition: width 0.2s ease; }
-    .path-list { display: grid; gap: 6px; margin-top: 8px; }
-    .map-step { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; }
-    .map-node {
-      flex: 1;
-      min-width: 0;
-      border: none;
-      border-radius: 8px;
-      padding: 8px 10px;
-      background: transparent;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      cursor: pointer;
-      transition: background .15s ease;
-    }
-    .map-node:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 6%, var(--surface)); }
-    .map-node:disabled { cursor: not-allowed; opacity: .55; }
-    .map-node-index {
-      width: 22px;
-      height: 22px;
-      border-radius: 999px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-weight: 700;
-      font-size: 11px;
-      flex-shrink: 0;
-      transition: background .15s ease, color .15s ease;
-    }
-    .map-node-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-    .map-node-text strong { font-size: 13px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .map-node.locked .map-node-index { background: var(--border); color: var(--muted); }
-    .map-node.locked .map-node-text strong { color: var(--muted); }
-    .map-node.unlocked .map-node-index { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); color: var(--accent); }
-    .map-node.current { background: color-mix(in srgb, var(--accent) 6%, var(--surface)); }
-    .map-node.current .map-node-index { background: var(--accent); color: white; }
-    .map-node.done .map-node-index { background: #16a34a; color: white; }
-    .lesson-content h3 { margin-top: 0; }
-    .lesson-content pre { background: #0f172a; color: #e2e8f0; padding: 10px; border-radius: 8px; overflow-x: auto; }
-    .lesson-content p { white-space: pre-wrap; line-height: 1.6; }
-    .challenge-box { margin-top: 14px; border: 1px solid var(--border); border-radius: 12px; padding: 12px; background: color-mix(in srgb, var(--surface) 92%, var(--accent)); }
-    .challenge-options { display: grid; gap: 6px; margin-top: 8px; }
-    .challenge-feedback { margin-top: 8px; font-size: 12px; color: var(--muted); }
-    .challenge-feedback.success { color: #0f766e; }
-    .challenge-feedback.error { color: #b91c1c; }
-    .challenge-feedback.neutral { color: #1d4ed8; }
-    .flag-grid { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
-    .flag-chip { border: 1px solid var(--border); border-radius: 999px; padding: 8px 14px; min-height: 44px; display: inline-flex; align-items: center; gap: 8px; font-size: 12px; cursor: pointer; }
-    #flagGrid input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent); flex: 0 0 auto; }
-    .shortcut-toggle { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 12px; color: var(--muted); cursor: pointer; }
-    .shortcut-toggle input { width: 18px; height: 18px; accent-color: var(--accent); }
-    .lesson-complete-overlay { position: fixed; inset: 0; background: rgba(15, 23, 42, .5); backdrop-filter: blur(3px); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 1400; }
+
+    .lesson-complete-overlay { position: fixed; inset: 0; background: rgba(15, 23, 42, .5); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 1400; }
     .lesson-complete-overlay.is-open { display: flex; }
-    .lesson-complete-modal { width: min(520px, 100%); border: 1px solid #bfdbfe; border-radius: 18px; background: linear-gradient(180deg, #f8fbff 0%, #eef6ff 100%); box-shadow: 0 20px 50px rgba(15, 23, 42, .28); padding: 18px; display: grid; gap: 10px; }
-    .lesson-complete-title { margin: 0; font-size: 22px; color: #0f172a; }
-    .lesson-complete-copy { margin: 0; color: #475569; font-size: 14px; }
+    .lesson-complete-modal { width: min(520px, 100%); border: 1px solid var(--border); border-radius: 16px; background: var(--surface); box-shadow: 0 30px 60px rgba(15, 23, 42, .2); padding: 22px; display: grid; gap: 12px; }
+    .lesson-complete-title { margin: 0; font-size: clamp(26px, 3.2vw, 36px); font-weight: 800; line-height: 1.15; letter-spacing: -0.02em; color: var(--ink); }
+    .lesson-complete-copy { margin: 0; color: var(--muted); font-size: 16px; line-height: 1.6; }
     .lesson-complete-feedback {
-      width: 100%;
-      min-height: 88px;
-      border: 1px solid #bfdbfe;
-      border-radius: 10px;
-      padding: 10px 12px;
-      background: #f8fbff;
-      color: #0f172a;
-      font: inherit;
-      resize: vertical;
+      width: 100%; min-height: 88px; box-sizing: border-box;
+      border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px;
+      background: var(--surface); color: var(--ink); font: inherit; font-size: 16px; resize: vertical;
     }
+    .lesson-complete-feedback:focus { border-color: var(--accent); outline: none; }
     .modal-feedback-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
     .modal-feedback-status { font-size: 12px; color: var(--muted); margin: 0; }
-    .modal-feedback-status.success { color: #0f766e; }
-    .modal-feedback-status.error { color: #b91c1c; }
-    .lesson-complete-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+    .modal-feedback-status.success { color: color-mix(in srgb, #16a34a 80%, var(--ink)); font-weight: 700; }
+    .modal-feedback-status.error { color: #b91c1c; font-weight: 700; }
+    .lesson-complete-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+
     .save-toast {
-      position: fixed;
-      right: 18px;
-      bottom: 18px;
-      z-index: 1500;
-      border: 1px solid #86efac;
-      border-radius: 10px;
-      background: #ecfdf5;
-      color: #166534;
-      padding: 9px 12px;
-      font-size: 12px;
-      font-weight: 700;
-      box-shadow: 0 12px 26px rgba(15, 23, 42, .14);
-      opacity: 0;
-      transform: translateY(10px);
-      pointer-events: none;
+      position: fixed; right: 18px; bottom: 18px; z-index: 1500;
+      border: 1px solid #86efac; border-radius: 10px; background: #ecfdf5; color: #166534;
+      padding: 10px 14px; font-size: 13px; font-weight: 700;
+      box-shadow: 0 10px 28px rgba(15, 23, 42, .10);
+      opacity: 0; transform: translateY(10px); pointer-events: none;
       transition: opacity .22s ease, transform .22s ease;
     }
     .save-toast.is-visible { opacity: 1; transform: translateY(0); }
-    .hidden { display: none; }
-    .lesson-focus .lesson-shell { grid-template-columns: minmax(0, 1fr); }
-    .lesson-focus .lesson-side { display: none; }
-    .lesson-focus .lesson-stage { max-width: 1020px; }
+
+    .hidden { display: none !important; }
+    .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); }
+
+    /* Focus mode: widen the reading column. */
+    .lesson-focus .session-split { grid-template-columns: minmax(0, 1fr) minmax(0, 420px); padding-top: 16px; }
+
     @media (prefers-reduced-motion: reduce) {
-      .lesson-progress > span { transition: none; }
+      .lesson-progress > span, .solid-btn.primary, .save-toast { transition: none; }
+      .solid-btn.primary:hover { transform: none; }
     }
-    @media (max-width: 980px) {
-      .lesson-shell { grid-template-columns: 1fr; }
-      .lesson-side { position: static; }
-      .map-node { width: 100%; }
-      .shortcut-panel { grid-template-columns: 1fr; }
+    @media (max-width: 1080px) {
+      .session-split { grid-template-columns: minmax(0, 1fr); }
+      .do-pane { position: static; }
+    }
+    @media (max-width: 620px) {
+      .session-bar { padding: 10px 14px 8px; }
+      .session-split { padding: 14px 14px 36px; gap: 14px; }
+      .read-pane { padding: 18px 16px; }
+      .session-progress { flex: 1 1 100%; }
     }
   </style>
 </head>
@@ -225,109 +315,110 @@
   <div class="student-app emulator-app sidebar-collapsed">
     <div id="sharedSidebarMount" data-active-page="lesson" style="display: contents;"></div>
 
-    <main class="student-main">
-      <section class="hero-panel card reveal">
-        <p class="eyebrow">Lesson Session</p>
-        <h1 id="lessonWelcome">Continue Your Lesson</h1>
-      </section>
-
-      <section class="panel-card">
-        <div class="session-toolbar">
-          <p class="session-title" id="currentLessonLabel">Lesson session</p>
-          <div class="session-status">
-            <span id="lessonStepStat" class="session-pill" data-state="info">Step 0/0</span>
-            <span id="lessonSolvedStat" class="session-pill" data-state="info">Solved 0/0</span>
-            <span id="lessonStateStat" class="session-pill" data-state="info">Preparing...</span>
-            <button id="shortcutHintBtn" class="ghost-btn" type="button" aria-expanded="false" aria-controls="shortcutPanel">Shortcuts</button>
-            <button id="focusModeBtn" class="ghost-btn" type="button">Focus Mode</button>
-            <button id="topBackToHubBtn" class="ghost-btn" type="button">Back to Lesson Hub</button>
+    <main class="student-main session-main">
+      <!-- 1. Session bar -->
+      <header class="session-bar">
+        <div class="session-bar-top">
+          <button id="topBackToHubBtn" class="ghost-btn" type="button"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Lesson hub</button>
+          <div class="session-heading">
+            <p class="session-eyebrow" id="currentLessonLabel">Lesson session</p>
+            <h1 id="lessonWelcome" tabindex="-1">Continue Your Lesson</h1>
+          </div>
+          <div class="session-progress">
+            <div class="lesson-progress" id="lessonProgressBar" role="progressbar" aria-label="Lesson progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="lessonProgressFill"></span></div>
+            <span id="lessonProgressText" class="progress-label">0% complete</span>
           </div>
         </div>
-        <div id="shortcutPanel" class="shortcut-panel" aria-hidden="true">
-          <div class="shortcut-item"><kbd>N</kbd>Next step</div>
-          <div class="shortcut-item"><kbd>P</kbd>Previous step</div>
-          <div class="shortcut-item"><kbd>C</kbd>Check challenge</div>
-          <div class="shortcut-item"><kbd>F</kbd>Toggle focus mode</div>
-          <label class="shortcut-toggle"><input type="checkbox" id="shortcutToggle" checked> Enable keyboard shortcuts</label>
-        </div>
+
+        <p id="joinFeedback" class="status-note" role="status" aria-live="polite">Loading lesson...</p>
+        <!-- Legacy by-code controls: hidden, retained because the session
+             controller toggles and reads them. -->
         <input id="lessonCodeInput" type="text" maxlength="12" class="hidden" aria-hidden="true">
         <button id="joinLessonBtn" type="button" class="hidden" aria-hidden="true">Join</button>
-        <p id="joinFeedback" class="status-note" role="status" aria-live="polite">Loading lesson...</p>
-      </section>
+      </header>
 
       <div id="lessonSkeletonOverlay" class="lesson-skeleton-overlay hidden" role="status" aria-live="polite">
-        <span class="sr-only">Loading lesson…</span>
+        <span class="visually-hidden">Loading lesson…</span>
         <div class="lesson-skeleton-card" aria-hidden="true">
           <div class="skeleton-row skeleton-title"></div>
-          <div style="display:flex;gap:10px;align-items:center;"><div class="skeleton-row skeleton-sub"></div><div class="skeleton-row" style="width:18%;height:12px;border-radius:6px;"></div></div>
+          <div style="display:flex;gap:10px;align-items:center;"><div class="skeleton-row skeleton-sub"></div><div class="skeleton-row" style="width:18%;height:12px;border-radius:8px;"></div></div>
           <div class="skeleton-row skeleton-block"></div>
           <div style="display:flex;gap:8px;"><div class="skeleton-row" style="width:20%;height:36px;border-radius:8px;"></div><div class="skeleton-row" style="width:20%;height:36px;border-radius:8px;"></div></div>
         </div>
       </div>
 
-      <section id="lessonWorkspace" class="lesson-shell hidden reveal delay-1">
-        <aside class="lesson-side">
-          <article class="panel-card">
-            <h3 id="lessonTitleSide" style="margin-top:0;">Lesson</h3>
-            <p id="lessonMeta" class="status-note">Bloom level and outcomes</p>
-            <div class="lesson-progress" style="margin-top:10px;" role="progressbar" aria-label="Lesson progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="lessonProgressBar"><span id="lessonProgressFill"></span></div>
-            <p id="lessonProgressText" class="status-note" style="margin-top:8px;">0% complete</p>
-          </article>
-          <article class="panel-card">
-            <h4 style="margin-top:0;">Lesson Path</h4>
-            <p class="status-note">Complete each step to unlock the next one.</p>
-            <div id="lessonPathList" class="path-list"></div>
-          </article>
-          <article class="panel-card">
-            <h4 style="margin-top:0;">Learning Outcomes</h4>
-            <ul id="lessonOutcomeList" style="margin:0; padding-left:18px; color:var(--muted);"></ul>
-          </article>
-        </aside>
-
-        <section class="lesson-stage">
-          <article class="panel-card lesson-content">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+      <section id="lessonWorkspace" class="session-workspace hidden reveal">
+        <!-- Read left (always visible), answer right (gated behind Start). -->
+        <div class="session-split">
+          <article class="read-pane">
+            <div class="read-head">
               <div>
-                <h3 id="sectionTitle" style="margin:0;" tabindex="-1">Section</h3>
-                <p class="lesson-subhint">Tip: Use the left path to jump through unlocked steps.</p>
+                <h2 id="sectionTitle" tabindex="-1">Section</h2>
+                <p id="sectionPosition" class="status-note" style="margin-top:6px;">Section 1 of 1</p>
               </div>
-              <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+              <div class="read-chips">
                 <span id="challengeTypeChip" class="chip">Concept</span>
                 <span id="sectionBloom" class="chip bloom">Remember</span>
               </div>
             </div>
-            <p id="sectionPosition" class="status-note" style="margin-top:6px;">Section 1 of 1</p>
-            <p id="sectionBody" style="margin-top:10px;">Lesson content</p>
+
+            <details class="read-outcomes">
+              <summary>Lesson details</summary>
+              <div>
+                <h3 id="lessonTitleSide">Lesson</h3>
+                <p id="lessonMeta" class="status-note">Bloom level and outcomes</p>
+                <ul id="lessonOutcomeList"></ul>
+              </div>
+            </details>
+
+            <p id="readingFromLabel" class="reading-from" hidden></p>
+            <div id="sectionBody" class="read-body">Lesson content</div>
+
+            <div class="read-actions">
+              <button id="prevSectionBtn" class="ghost-btn" type="button"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Previous</button>
+              <button id="nextSectionBtn" class="ghost-btn" type="button">Next <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button>
+            </div>
+          </article>
+
+          <aside class="do-pane is-gated" aria-label="Your turn">
+            <!-- Start gate: the challenge stays covered until the student commits
+                 to it. Removed once they press Start, and re-armed per step (the
+                 page re-adds .is-gated when the section changes). -->
+            <div class="do-gate" id="doGate">
+              <span class="do-gate-icon" aria-hidden="true"><i class="fa-solid fa-bolt"></i></span>
+              <p class="do-gate-title">Ready to start?</p>
+              <p class="do-gate-copy">Answer this step's challenge to unlock the next one.</p>
+              <button id="doStartBtn" class="solid-btn primary" type="button">Start challenge</button>
+            </div>
+
             <div id="challengeBox" class="challenge-box hidden">
-              <h4 id="challengeTitle">Micro Challenge</h4>
-              <p id="challengePrompt" class="status-note"></p>
-              <pre id="challengeTemplate" class="hidden" style="margin-top:8px;"></pre>
-              <label class="visually-hidden" for="challengeAnswerInput" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);">Your answer to the micro challenge</label>
-              <input id="challengeAnswerInput" class="hidden" type="text" maxlength="500" placeholder="Type your answer" aria-label="Your answer to the micro challenge" style="margin-top:8px;width:100%;border:1px solid var(--border);border-radius:10px;padding:10px 12px;background:color-mix(in srgb, var(--surface) 96%, var(--accent));color:var(--ink);">
+              <div class="do-head">
+                <h3 id="challengeTitle">Micro Challenge</h3>
+              </div>
+              <p id="challengePrompt" class="do-prompt"></p>
+              <pre id="challengeTemplate" class="hidden"></pre>
+              <label class="visually-hidden" for="challengeAnswerInput">Your answer to the micro challenge</label>
+              <input id="challengeAnswerInput" class="hidden" type="text" maxlength="500" placeholder="Type your answer" aria-label="Your answer to the micro challenge">
               <div id="challengeOptions" class="challenge-options hidden"></div>
               <div id="flagGrid" class="flag-grid hidden">
                 <label class="flag-chip"><input type="checkbox" id="flagZfInput"> ZF</label>
                 <label class="flag-chip"><input type="checkbox" id="flagCfInput"> CF</label>
                 <label class="flag-chip"><input type="checkbox" id="flagSfInput"> SF</label>
               </div>
-              <button id="checkChallengeBtn" class="solid-btn primary" type="button" style="margin-top:10px;">Check Answer</button>
+              <button id="checkChallengeBtn" class="solid-btn primary" type="button">Check Answer</button>
               <p id="challengeFeedback" class="challenge-feedback" role="status" aria-live="polite"></p>
             </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
-              <button id="prevSectionBtn" class="ghost-btn" type="button">Previous</button>
-              <button id="nextSectionBtn" class="ghost-btn" type="button">Next</button>
-            </div>
-          </article>
-
-        </section>
+            <p class="do-idle">No challenge on this step — read on, then continue to the next one.</p>
+          </aside>
+        </div>
       </section>
 
       <div id="lessonCompleteOverlay" class="lesson-complete-overlay" role="dialog" aria-modal="true" aria-labelledby="lessonCompleteTitle">
         <div class="lesson-complete-modal">
-          <p class="eyebrow" style="margin:0;">Lesson Milestone</p>
+          <p class="session-eyebrow" style="margin:0;">Lesson milestone</p>
           <h2 id="lessonCompleteTitle" class="lesson-complete-title">Lesson Complete</h2>
           <p id="lessonCompleteCopy" class="lesson-complete-copy">You finished this lesson. Choose your next move.</p>
-          <label class="visually-hidden" for="modalReflectionInput" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);">Optional reflection on what you learned</label>
+          <label class="visually-hidden" for="modalReflectionInput">Optional reflection on what you learned</label>
           <textarea id="modalReflectionInput" maxlength="2000" class="lesson-complete-feedback" aria-label="Optional reflection on what you learned" placeholder="Optional: What did you learn from this lesson?"></textarea>
           <div class="modal-feedback-row">
             <button id="saveModalFeedbackBtn" class="ghost-btn" type="button">Save Feedback</button>
@@ -350,5 +441,43 @@
   <script src="js/shared-sidebar.js"></script>
   <script src="js/dashboard.js"></script>
   <script src="js/student-lesson.js"></script>
+  <script>
+    /* Start gate for the challenge pane, in the spirit of a quiz's ready screen:
+       the question stays covered until the student commits. This is additive —
+       it only adds/removes a class on the pane, so the lesson controller's own
+       show/hide of #challengeBox keeps working untouched.
+
+       The gate re-arms whenever the step changes, so every challenge is entered
+       deliberately rather than appearing already answered. */
+    (function () {
+      var pane = document.querySelector('.do-pane');
+      var startBtn = document.getElementById('doStartBtn');
+      var positionEl = document.getElementById('sectionPosition');
+      if (!pane || !startBtn) return;
+
+      startBtn.addEventListener('click', function () {
+        pane.classList.remove('is-gated');
+        // Move focus to the question so keyboard and screen-reader users land
+        // where the reveal happened.
+        var box = document.getElementById('challengeBox');
+        var target = box && box.querySelector('#challengePrompt');
+        if (target) {
+          target.setAttribute('tabindex', '-1');
+          try { target.focus(); } catch (e) {}
+        }
+      });
+
+      // Re-arm on step change. renderSection() rewrites #sectionPosition, which
+      // is the cheapest reliable signal that a different step is showing.
+      if (positionEl && window.MutationObserver) {
+        var last = positionEl.textContent;
+        new MutationObserver(function () {
+          if (positionEl.textContent === last) return;
+          last = positionEl.textContent;
+          pane.classList.add('is-gated');
+        }).observe(positionEl, { childList: true, characterData: true, subtree: true });
+      }
+    })();
+  </script>
 </body>
 </html>

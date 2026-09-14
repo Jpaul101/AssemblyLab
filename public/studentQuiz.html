@@ -388,6 +388,139 @@
     main.student-main.quiz-dashboard-main > section:last-of-type > #emptyState { flex: 1 0 auto; }
     </style>
 
+    <style>
+    /* =========================================================================
+       Quiz centre shell, aligned with the lesson pages.
+       The gradient hero is gone (the lesson hub and session page use a flat
+       header), and the surfaces here reuse the same tokens: 16px panels, 12px
+       cards, 8px buttons, 10px inputs, 999px pills, and the 12 / 13 / 16 /
+       clamp(26-36) type ramp from DESIGN.md.
+       Additive only: nothing below changes an id the page's own script uses.
+       ========================================================================= */
+    main.student-main.quiz-dashboard-main { gap: 16px; padding: 24px clamp(20px, 4vw, 56px) 48px; width: 100%; max-width: none; box-sizing: border-box; }
+
+    /* ── Header ─────────────────────────────────────────────────────────── */
+    .quiz-header {
+      display: flex; align-items: flex-end; justify-content: space-between;
+      gap: 16px; flex-wrap: wrap; padding: 4px 2px 0;
+    }
+    .quiz-header .page-head-left h1 {
+      margin: 0; font-size: clamp(26px, 3.2vw, 36px); font-weight: 800;
+      letter-spacing: -0.02em; line-height: 1.15; color: var(--ink);
+    }
+    .quiz-header .page-sub { margin: 8px 0 0; font-size: 13px; font-weight: 600; color: var(--muted); }
+    .quiz-head-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    /* Search row above the panel — plain, no card chrome, same as the lesson
+       page. The input carries its own border. */
+    .library-search-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .library-search-row .quiz-search { flex: 1 1 260px; }
+    .quiz-search { position: relative; flex: 0 1 260px; min-width: 200px; }
+    .quiz-search > i { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 13px; pointer-events: none; }
+    .quiz-search input {
+      width: 100%; padding: 11px 14px 11px 40px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--surface); color: var(--ink);
+      font: inherit; font-size: 13px; box-sizing: border-box; min-height: 44px; outline: none;
+    }
+    .quiz-search input:focus-visible, .quiz-code input:focus-visible { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: 2px; }
+    .quiz-code { display: flex; gap: 8px; align-items: stretch; flex-wrap: wrap; }
+    .quiz-code input {
+      width: 132px; padding: 11px 14px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--ink); font: inherit; font-size: 13px;
+      letter-spacing: .12em; text-transform: uppercase; min-height: 44px; outline: none;
+    }
+    .quiz-code input::placeholder { letter-spacing: .04em; text-transform: none; }
+    .quiz-code .join-btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      border-radius: 8px; border: 1px solid transparent; padding: 10px 16px; min-height: 44px;
+      font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; white-space: nowrap;
+    }
+    .quiz-code .join-btn.active { background: #2563eb; color: #fff; }
+    .quiz-code .join-btn.active:hover { background: #1d4ed8; }
+    .quiz-code .join-btn.inactive { background: color-mix(in srgb, var(--muted) 12%, var(--surface)); color: var(--muted); border-color: var(--border); cursor: not-allowed; }
+
+    /* ── Panels + cards ─────────────────────────────────────────────────── */
+    /* Shared library-panel spec (lesson + quiz): 20px panel, 24px padding,
+       global surface/border/lift tokens, plain-text H2 (no header icon, no
+       count pill), 13px sub. Keep in sync with studentLesson.html. */
+    .quiz-library-section {
+      background: var(--surface, #fff); border: 1px solid var(--border, #e2e8f0); border-radius: 20px;
+      box-shadow: var(--lift); padding: 24px;
+    }
+    .quiz-library-section .dashboard-panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+    .quiz-library-section h2 { margin: 0; font-size: 18px; font-weight: 800; color: var(--ink); line-height: 1.35; letter-spacing: -0.01em; }
+    .quiz-library-section .status-note { margin: 6px 0 0; font-size: 13px; color: var(--muted); line-height: 1.5; }
+    .section-head-side { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .panel-link { font-size: 13px; font-weight: 700; color: var(--accent-deep, #2563eb); text-decoration: none; }
+    .panel-link:hover { text-decoration: underline; }
+    .quiz-library-section .ghost-btn {
+      display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--border);
+      background: var(--surface); border-radius: 10px; padding: 10px 14px; min-height: 44px;
+      color: var(--ink); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+    }
+    .quiz-library-section .ghost-btn:hover { border-color: var(--accent); color: var(--accent-deep, #2563eb); }
+    /* Inline metrics reuse the shared status tints. */
+    .quiz-metric-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    .dashboard-metric {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+      box-shadow: var(--lift); padding: 16px 18px; display: flex; gap: 14px; align-items: flex-start; min-width: 0;
+    }
+    .dashboard-metric .metric-text p { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+    .dashboard-metric .metric-text h2 { margin: 5px 0 2px; font-size: 26px; font-weight: 800; line-height: 1; color: var(--ink); font-variant-numeric: tabular-nums; }
+    .dashboard-metric .metric-trend { font-size: 12px; color: var(--muted); }
+    .metric-icon { width: 44px; height: 44px; flex: 0 0 44px; border-radius: 12px; display: grid; place-items: center; font-size: 18px; }
+    .metric-icon-blue { background: #eff6ff; color: #2563eb; border: 1px solid #dbeafe; }
+    .metric-icon-green { background: #ecfdf5; color: #059669; border: 1px solid #d1fae5; }
+    .metric-icon-amber { background: #fffbeb; color: #d97706; border: 1px solid #fef3c7; }
+    html.dark-mode body.dashboard .metric-icon-blue { background: #25345f; color: #93c5fd; border-color: transparent; }
+    html.dark-mode body.dashboard .metric-icon-green { background: #1c463b; color: #6ee7b7; border-color: transparent; }
+    html.dark-mode body.dashboard .metric-icon-amber { background: #4b3920; color: #fcd34d; border-color: transparent; }
+
+    @media (max-width: 900px) { .quiz-metric-grid { grid-template-columns: 1fr; } }
+
+    /* ── Library tabs (same spec as the lesson hub: lesson is source of truth) */
+    .library-title-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .rail-controls { display: flex; gap: 8px; flex: none; }
+    .library-tabs {
+      display: flex; gap: 6px; flex-wrap: wrap;
+      border-bottom: 1px solid var(--border, #e2e8f0); margin: 0 0 16px;
+    }
+    .lib-tab {
+      display: inline-flex; align-items: center; gap: 8px;
+      border: 1px solid transparent; border-bottom: 0; border-radius: 10px 10px 0 0;
+      background: none; cursor: pointer; padding: 10px 14px; min-height: 44px;
+      font: inherit; font-size: 13px; font-weight: 700; color: var(--muted);
+      margin-bottom: -1px;
+    }
+    .lib-tab:hover { color: var(--ink); background: color-mix(in srgb, var(--muted) 8%, var(--surface)); }
+    .lib-tab.is-active {
+      border-color: var(--border); background: var(--surface); color: var(--ink);
+      border-bottom: 1px solid var(--surface);
+    }
+    .lib-tab i { font-size: 13px; color: var(--accent); }
+    .tab-count {
+      display: inline-flex; align-items: center; justify-content: center; min-width: 22px;
+      padding: 1px 7px; border-radius: 999px;
+      background: color-mix(in srgb, var(--muted) 12%, var(--surface));
+      font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--muted);
+    }
+    .lib-tab.is-active .tab-count { background: #eff6ff; color: #1d4ed8; }
+    html.dark-mode body.dashboard .lib-tab.is-active { background: var(--surface); border-color: var(--border); border-bottom-color: var(--surface); color: var(--ink); }
+    html.dark-mode body.dashboard .lib-tab.is-active .tab-count { background: #25345f; color: #93c5fd; }
+    .library-panels { min-width: 0; }
+    /* A quiet line for a tab with nothing in it, instead of a blank area. */
+    .tab-empty { margin: 0; padding: 22px 2px; font-size: 16px; line-height: 1.6; color: var(--muted); }
+    /* The tab decides which cards show; the grid itself stays put. */
+    .quiz-card[data-quiz-hidden="1"] { display: none !important; }
+    #activeSessionBanner { display: block; }
+
+    @media (max-width: 720px) {
+      main.student-main.quiz-dashboard-main { padding: 20px 16px 36px; }
+      .quiz-header { align-items: flex-start; }
+      .quiz-search { flex: 1 1 100%; }
+      .quiz-library-section { padding: 18px 16px; }
+    }
+    </style>
+
     <!-- Quiz styles live in css/student-quiz.css -->
 </head>
 <body class="dashboard student-theme quiz-page" data-role="student">
@@ -407,84 +540,93 @@
         <div id="sharedSidebarMount" data-active-page="quiz" style="display: contents;"></div>
 
         <main class="student-main dashboard-main dashboard-v2 quiz-dashboard-main">
-            <section class="dashboard-heading hero-panel modern-hero reveal delay-1">
-                <div class="modern-hero-top">
-                    <div class="modern-hero-copy">
-                        <p class="modern-eyebrow">Quizzes</p>
-                        <h1>Quiz Center</h1>
-                        <p class="dashboard-subtitle">Track your performance and take available assessments.</p>
-                    </div>
-                    <div class="hero-widgets">
-                        <div class="hero-search">
-                            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-                            <input id="quizSearchInput" type="search" maxlength="120" name="quiz-search" placeholder="Search quizzes…" aria-label="Search quizzes" autocomplete="off">
-                        </div>
-                        <div class="hero-code" data-code-join>
-                            <input id="quizCodeInput" type="text" name="quiz-code" placeholder="Code…" maxlength="12" aria-label="Quiz join code" autocomplete="off" autocapitalize="characters" spellcheck="false" />
-                            <button id="heroJoinBtn" class="join-btn inactive" type="button">Join</button>
-                        </div>
-                    </div>
+            <!-- Flat page header, matching studentLesson.html and lesson-take.html.
+                 The gradient hero and its eyebrow were the last of their kind in
+                 the student workspace. -->
+            <section class="page-header quiz-header reveal delay-1" aria-label="Quiz centre">
+                <div class="page-head-left">
+                    <h1>Quiz Center</h1>
+                    <p class="page-sub" id="quizPageSub">Track your performance and take available assessments.</p>
                 </div>
             </section>
 
-            <section class="dashboard-metric-grid quiz-metric-grid reveal delay-2" aria-label="Quiz overview">
-                <article class="dashboard-metric">
-                    <div class="metric-icon metric-icon-blue"><i class="fa-solid fa-bolt" aria-hidden="true"></i></div>
-                    <div class="metric-text"><p>Available</p><h2 id="availableQuizStatDup">0</h2><span class="metric-trend" id="trendAvailable">Live now</span></div>
-                </article>
-                <article class="dashboard-metric">
-                    <div class="metric-icon metric-icon-green"><i class="fa-solid fa-circle-check" aria-hidden="true"></i></div>
-                    <div class="metric-text"><p>Completed</p><h2 id="completedQuizStatDup">0</h2><span class="metric-trend" id="trendCompleted">No attempts yet</span></div>
-                </article>
-                <article class="dashboard-metric">
-                    <div class="metric-icon metric-icon-amber"><i class="fa-solid fa-chart-line" aria-hidden="true"></i></div>
-                    <div class="metric-text"><p>Average score</p><h2 id="avgScoreStatDup">; </h2><span class="metric-trend" id="trendAvg">No graded attempts</span></div>
-                </article>
-            </section>
-
-            <section id="activeSessionBanner" class="hidden reveal" aria-live="polite" aria-label="Active quiz session">
-                <article class="quiz-card resume-card" style="--d:0ms">
-                    <div class="resume-media">
-                        <div class="quiz-cover cover-0" id="resumeCover" aria-hidden="true"><i class="fa-solid fa-clipboard-list"></i><span class="cover-qs" id="resumeQs"></span></div>
-                        <span class="live-pill"><span class="live-dot" aria-hidden="true"></span>In progress</span>
-                        <button id="dismissSessionBtn" class="resume-dismiss" type="button" aria-label="Dismiss resume card"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
-                    </div>
-                    <div class="quiz-body">
-                        <h3 id="activeSessionTitle">Quiz in progress</h3>
-                        <p class="quiz-author" id="resumeAuthorWrap">By <span id="resumeAuthor"></span></p>
-                        <p class="resume-started" id="activeSessionMeta">; </p>
-                        <div class="time-bar"><span id="resumeTimeFill"></span><b id="activeSessionMins">; </b></div>
-                        <button id="resumeSessionBtn" class="resume-btn" type="button">Resume Quiz <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button>
-                    </div>
-                </article>
-            </section>
-
-            <section class="quiz-library-section reveal delay-2" aria-label="My section">
-                <div class="quiz-list-meta dashboard-panel-head">
-                    <div><h2>My Section feed</h2><p class="status-note">Section: <strong id="mySectionLabel">Loading…</strong> • Prof: <strong id="myProfLabel">; </strong></p></div>
+            <!-- Search in its own row above the panel, matching the lesson page. -->
+            <section class="library-search-row reveal delay-1" aria-label="Find a quiz">
+                <div class="search-wrap quiz-search">
+                    <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                    <input id="quizSearchInput" type="search" maxlength="120" name="quiz-search" placeholder="Search quizzes…" aria-label="Search quizzes" autocomplete="off">
                 </div>
-                <div id="sectionFeedQuizzes"></div>
-                <div id="sectionFeedLessons" class="hidden"></div>
+                <div class="hero-code quiz-code" data-code-join>
+                    <input id="quizCodeInput" type="text" name="quiz-code" placeholder="Code…" maxlength="12" aria-label="Quiz join code" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+                    <button id="heroJoinBtn" class="join-btn inactive" type="button">Join</button>
+                </div>
             </section>
 
-            <section class="quiz-library-section reveal delay-2" aria-labelledby="availableQuizzesTitle">
+            <!-- One library panel with tabs, matching the lesson hub. The metric
+                 strip and the section feed were removed: the lesson page has
+                 neither, and the tabs carry the status the metrics used to. -->
+            <section class="quiz-library-section reveal delay-2" aria-labelledby="quizLibraryTitle">
                 <div class="quiz-list-meta dashboard-panel-head">
-                    <div><h2 id="availableQuizzesTitle">Recent Activity</h2></div>
+                    <div>
+                        <div class="library-title-row">
+                            <h2 id="quizLibraryTitle">Quiz Library</h2>
+                        </div>
+                        <p class="status-note">Your quizzes, grouped by where you are with them.</p>
+                    </div>
                     <div class="section-head-side">
-                        <p id="quizListCount" aria-live="polite">Loading quizzes…</p>
-                        <a id="seeAllQuizzesBtn" class="panel-link" href="quizzes.html">See all <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
                         <button id="refreshQuizzesBtn" class="ghost-btn" type="button" title="Reload available quizzes" aria-label="Reload available quizzes"><i class="fa-solid fa-rotate" aria-hidden="true"></i><span>Refresh</span></button>
                     </div>
                 </div>
 
-                <div class="quiz-carousel">
-                    <div id="quizGridContainer" class="quiz-grid" tabindex="0" role="region" aria-label="Available quizzes carousel">
-                        <div class="skeleton-card" aria-hidden="true"><div class="skeleton-cover"></div><div class="skeleton-body"><div class="skeleton-line w-80"></div><div class="skeleton-line"></div><div class="skeleton-line w-55"></div></div></div>
-                        <div class="skeleton-card" aria-hidden="true"><div class="skeleton-cover"></div><div class="skeleton-body"><div class="skeleton-line w-80"></div><div class="skeleton-line"></div><div class="skeleton-line w-55"></div></div></div>
-                        <div class="skeleton-card" aria-hidden="true"><div class="skeleton-cover"></div><div class="skeleton-body"><div class="skeleton-line w-80"></div><div class="skeleton-line"></div><div class="skeleton-line w-55"></div></div></div>
+                <div class="library-tabs" role="tablist" aria-label="Quiz groups">
+                    <button class="lib-tab is-active" type="button" role="tab" data-quiz-tab="available" aria-selected="true" aria-controls="panelAvailable" id="tabAvailable">
+                        <i class="fa-solid fa-bolt" aria-hidden="true"></i> Available <span id="countAvailable" class="tab-count">0</span>
+                    </button>
+                    <button class="lib-tab" type="button" role="tab" data-quiz-tab="inprogress" aria-selected="false" aria-controls="panelInProgress" id="tabInProgress">
+                        <i class="fa-solid fa-hourglass-half" aria-hidden="true"></i> In progress <span id="countInProgress" class="tab-count">0</span>
+                    </button>
+                    <button class="lib-tab" type="button" role="tab" data-quiz-tab="completed" aria-selected="false" aria-controls="panelCompleted" id="tabCompleted">
+                        <i class="fa-solid fa-circle-check" aria-hidden="true"></i> Completed <span id="countCompleted" class="tab-count">0</span>
+                    </button>
+                </div>
+
+                <div class="library-panels">
+                    <!-- Available and Completed share ONE grid: the active tab
+                         decides which cards are visible, so no card is ever
+                         rendered twice. -->
+                    <div id="panelGrid">
+                        <div class="quiz-carousel">
+                            <div id="quizGridContainer" class="quiz-grid" tabindex="0" role="region" aria-label="Quizzes">
+                                <div class="skeleton-card" aria-hidden="true"><div class="skeleton-cover"></div><div class="skeleton-body"><div class="skeleton-line w-80"></div><div class="skeleton-line"></div><div class="skeleton-line w-55"></div></div></div>
+                                <div class="skeleton-card" aria-hidden="true"><div class="skeleton-cover"></div><div class="skeleton-body"><div class="skeleton-line w-80"></div><div class="skeleton-line"></div><div class="skeleton-line w-55"></div></div></div>
+                                <div class="skeleton-card" aria-hidden="true"><div class="skeleton-cover"></div><div class="skeleton-body"><div class="skeleton-line w-80"></div><div class="skeleton-line"></div><div class="skeleton-line w-55"></div></div></div>
+                            </div>
+                        </div>
+                        <p id="availableEmpty" class="tab-empty" hidden>No quizzes waiting — everything published has been attempted.</p>
+                        <p id="completedEmpty" class="tab-empty" hidden>Nothing completed yet. Finish a quiz and it will appear here.</p>
                     </div>
-                    <button id="quizCarouselPrev" class="carousel-arrow prev" type="button" aria-label="Scroll quizzes left"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button>
-                    <button id="quizCarouselNext" class="carousel-arrow next" type="button" aria-label="Scroll quizzes right"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>
+
+                    <!-- In progress: the resume card lives here rather than in its
+                         own banner above the library. -->
+                    <div id="panelInProgress" role="tabpanel" aria-labelledby="tabInProgress" hidden>
+                        <section id="activeSessionBanner" aria-live="polite" aria-label="Active quiz session">
+                            <article class="quiz-card resume-card" style="--d:0ms">
+                                <div class="resume-media">
+                                    <div class="quiz-cover cover-0" id="resumeCover" aria-hidden="true"><i class="fa-solid fa-clipboard-list"></i><span class="cover-qs" id="resumeQs"></span></div>
+                                    <span class="live-pill"><span class="live-dot" aria-hidden="true"></span>In progress</span>
+                                    <button id="dismissSessionBtn" class="resume-dismiss" type="button" aria-label="Dismiss resume card"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+                                </div>
+                                <div class="quiz-body">
+                                    <h3 id="activeSessionTitle">Quiz in progress</h3>
+                                    <p class="quiz-author" id="resumeAuthorWrap">By <span id="resumeAuthor"></span></p>
+                                    <p class="resume-started" id="activeSessionMeta"></p>
+                                    <div class="time-bar"><span id="resumeTimeFill"></span><b id="activeSessionMins"></b></div>
+                                    <button id="resumeSessionBtn" class="resume-btn" type="button">Resume Quiz <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button>
+                                </div>
+                            </article>
+                        </section>
+                        <p id="inProgressEmpty" class="tab-empty">No quiz in progress. Start one from the Available tab.</p>
+                    </div>
                 </div>
 
                 <div id="emptyState" class="empty-state hidden">
@@ -647,7 +789,6 @@
             const emptyTitle = document.getElementById('emptyStateTitle');
             const emptyDesc = document.getElementById('emptyStateDesc');
             const clearBtn = document.getElementById('clearSearchBtn');
-            const quizListCount = document.getElementById('quizListCount');
 
             function revealQuizPage() {
                 // Start the page reveal after async quiz content has settled so the
@@ -715,9 +856,7 @@
                     return q.title.toLowerCase().includes(search) || q.description.toLowerCase().includes(search);
                 });
 
-                if (quizListCount) {
-                    quizListCount.textContent = filtered.length + ' of ' + quizData.length + ' quiz' + (quizData.length === 1 ? '' : 'zes');
-                }
+                // (Header count pill removed — tab counts carry the numbers.)
 
                 if (filtered.length === 0) {
                     container.innerHTML = '';
@@ -747,8 +886,69 @@
 
                 window.QuizCards.bindCards(container);
 
+                // Tag each card with its state so the tabs can filter in place.
+                var cardEls = container.querySelectorAll('.quiz-card');
+                ordered.forEach(function (q, i) {
+                    if (!cardEls[i]) return;
+                    cardEls[i].setAttribute('data-quiz-state', effLastMs(q.id) > 0 ? 'completed' : 'available');
+                });
+                applyQuizTab();
+
                 try { if (typeof window.__updateQuizCarousel === 'function') window.__updateQuizCarousel(); } catch (e) { /* ignore */ }
             }
+
+            /* Tabs: Available / In progress / Completed.
+               Available and Completed share ONE grid — the active tab decides
+               which cards are visible, so no quiz is rendered twice. */
+            var quizTab = 'available';
+            function applyQuizTab() {
+                var container = document.getElementById('quizGridContainer');
+                var counts = { available: 0, completed: 0, shown: 0 };
+                if (container) {
+                    container.querySelectorAll('.quiz-card').forEach(function (card) {
+                        var state = card.getAttribute('data-quiz-state') || 'available';
+                        if (state !== 'available') state = 'completed';
+                        counts[state] += 1;
+                        var hide = (quizTab === 'inprogress') || state !== quizTab;
+                        card.setAttribute('data-quiz-hidden', hide ? '1' : '0');
+                        if (!hide) counts.shown += 1;
+                    });
+                }
+                // Direct DOM writes: `set` is declared further down this script,
+                // so depending on it here would be an ordering trap.
+                function setText(id, v) { var el = document.getElementById(id); if (el) el.textContent = v; }
+                setText('countAvailable', String(counts.available));
+                setText('countCompleted', String(counts.completed));
+
+                var banner = document.getElementById('activeSessionBanner');
+                var hasSession = !!(banner && !banner.classList.contains('hidden'));
+                setText('countInProgress', hasSession ? '1' : '0');
+
+                var panelGrid = document.getElementById('panelGrid');
+                var panelInProgress = document.getElementById('panelInProgress');
+                if (panelGrid) panelGrid.hidden = quizTab === 'inprogress';
+                if (panelInProgress) panelInProgress.hidden = quizTab !== 'inprogress';
+
+                var inEmpty = document.getElementById('inProgressEmpty');
+                if (inEmpty) inEmpty.hidden = hasSession;
+                var availEmpty = document.getElementById('availableEmpty');
+                if (availEmpty) availEmpty.hidden = !(quizTab === 'available' && counts.shown === 0);
+                var doneEmpty = document.getElementById('completedEmpty');
+                if (doneEmpty) doneEmpty.hidden = !(quizTab === 'completed' && counts.shown === 0);
+
+                document.querySelectorAll('.lib-tab[data-quiz-tab]').forEach(function (tab) {
+                    var on = tab.getAttribute('data-quiz-tab') === quizTab;
+                    tab.classList.toggle('is-active', on);
+                    tab.setAttribute('aria-selected', on ? 'true' : 'false');
+                });
+            }
+            document.querySelectorAll('.lib-tab[data-quiz-tab]').forEach(function (tab) {
+                tab.addEventListener('click', function () {
+                    quizTab = tab.getAttribute('data-quiz-tab') || 'available';
+                    applyQuizTab();
+                    try { if (typeof window.__updateQuizCarousel === 'function') window.__updateQuizCarousel(); } catch (e) { /* ignore */ }
+                });
+            });
 
             function syncHubStats() {
                 try {

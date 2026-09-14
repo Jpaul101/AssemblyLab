@@ -9,16 +9,34 @@
 //   { mode: "questions", content, code?, count? }
 //       -> { questions: [{ type:"quiz", quizQuestion, options[3], correctIndex }
 //                        | { type:"code", codeTask, codeExpected }] }
+//   { mode: "quiz",      material, plan:{ total, types:{mc,tf,sa,code}, codeMode, topics:[{name,count}] } }
+//       -> { questions: [{ type:"mc", prompt, options[4], correctIndex, topic }
+//                        | { type:"tf", prompt, answer:boolean, topic }
+//                        | { type:"sa", prompt, answer, topic }
+//                        | { type:"code", prompt, starterCode, code, expectedOutput, sampleInput, topic }
+//                        | { type:"io", prompt, code, cases:[{input,output,visible}], topic }] }
+//   { mode: "testcases", code, context?, count? }
+//       -> { cases: [{ input, output, visible }] }
 // Ported to backend/server.js as POST /api/ai-lesson.
 
 const { handleOptions, sendJson, supabase } = require("./_supabase");
 const { askAI, aiConfigured, extractJson, resolveProvider, resolveModel } = require("./_ai");
+const {
+  SYSTEM_QUIZ,
+  SYSTEM_TESTCASES,
+  normalizePlan,
+  buildQuizUserPayload,
+  buildTestCasesUserPayload,
+  sanitizeQuizItems,
+  sanitizeCases,
+} = require("./_quiz-plan");
+const { verifyCodingItems, gradeIO, DEFAULT_MAX_STEPS } = require("./_judge-engine");
 
 const MAX_MATERIAL_CHARS = 12000;
 const TIMEOUT_MS = 55000;
 
 const SHARED_RULES = [
-  "You are an expert computer-architecture professor preparing micro-lessons for undergraduate students learning 8086 assembly (emu8086 syntax).",
+  "You are an expert computer-architecture teacher preparing micro-lessons for undergraduate students learning 8086 assembly (emu8086 syntax).",
   "Goal: make the material SHORT, SIMPLE and TEACHABLE. Rewrite everything in plain English a beginner understands. Never copy raw source text.",
   "One idea per bite. title: max 8 words, plain language, no 'Part 1/2' numbering.",
   "points: 2 to 4 bullets. Each is ONE complete sentence of max 140 characters. No bullet markers inside the text.",
@@ -49,7 +67,7 @@ function systemLesson(questionsPerBite) {
 }
 
 const SYSTEM_QUESTIONS = [
-  "You are an expert 8086 assembly professor writing quick-check questions for a micro-lesson the student just read.",
+  "You are an expert 8086 assembly teacher writing quick-check questions for a micro-lesson the student just read.",
   "Every question must be answerable from the material alone.",
   '- Type "quiz": a direct question (e.g. "What does MOV AX, 5 do?"), EXACTLY 3 options, one clearly correct, plausible but wrong distractors. No "all of the above".',
   "- correctIndex: 0-based index of the correct option. Vary it across questions.",
@@ -122,9 +140,9 @@ module.exports = async (req, res) => {
   if (handleOptions(req, res)) return;
   if (req.method !== "POST") return sendJson(res, 405, { error: "Method not allowed" });
 
-  if (!aiConfigured()) {
+  if (!aiConfigured("lesson")) {
     return sendJson(res, 501, {
-      error: "AI not configured. Set AI_PROVIDER and AI_API_KEY in .env (see .env.example).",
+      error: "AI lesson generation not configured. Set AI_API_KEY (or LESSON_API_KEY) in .env (see .env.example).",
       code: "not_configured",
     });
   }
@@ -170,11 +188,11 @@ module.exports = async (req, res) => {
         "Create up to " + maxBites + " bites" + (withQuestions ? " with " + questionsPerBite + " questions each." : ".") +
         "\n\nMATERIAL (may be messy — extract the teachable ideas):\n\"\"\"\n" + material + "\n\"\"\"";
 
-      const raw = await askAI({ system: system, user: userPayload, temperature: 0.4, maxOutputTokens: 8192, timeoutMs: TIMEOUT_MS });
+      const raw = await askAI({ ns: "lesson", system: system, user: userPayload, temperature: 0.4, maxOutputTokens: 8192, timeoutMs: TIMEOUT_MS });
       const parsed = extractJson(raw);
       const bites = sanitizeBites(parsed, { maxBites: maxBites, withQuestions: withQuestions, questionsPerBite: questionsPerBite });
       if (!bites.length) return sendJson(res, 502, { error: "AI returned an unusable response — try again." });
-      return sendJson(res, 200, { success: true, mode: mode, provider: resolveProvider(), model: resolveModel(), bites: bites });
+      return sendJson(res, 200, { success: true, mode: mode, provider: resolveProvider("lesson"), model: resolveModel("lesson"), bites: bites });
     }
 
     if (mode === "questions") {
@@ -187,14 +205,91 @@ module.exports = async (req, res) => {
         "Write exactly " + count + " question items.\n\nMATERIAL:\n\"\"\"\n" + content +
         (code ? "\n\nCODE EXAMPLE:\n" + code : "") + "\n\"\"\"";
 
-      const raw = await askAI({ system: SYSTEM_QUESTIONS, user: userPayload, temperature: 0.4, maxOutputTokens: 4096, timeoutMs: TIMEOUT_MS });
+      const raw = await askAI({ ns: "lesson", system: SYSTEM_QUESTIONS, user: userPayload, temperature: 0.4, maxOutputTokens: 4096, timeoutMs: TIMEOUT_MS });
       const parsed = extractJson(raw);
       const questions = sanitizeQuestions(Array.isArray(parsed) ? parsed : (parsed && parsed.questions), count);
       if (!questions.length) return sendJson(res, 502, { error: "AI returned an unusable response — try again." });
-      return sendJson(res, 200, { success: true, mode: mode, provider: resolveProvider(), model: resolveModel(), questions: questions });
+      return sendJson(res, 200, { success: true, mode: mode, provider: resolveProvider("lesson"), model: resolveModel("lesson"), questions: questions });
     }
 
-    return sendJson(res, 400, { error: "Unknown mode. Use 'lesson', 'bites' or 'questions'." });
+    if (mode === "quiz") {
+      const plan = normalizePlan(body.plan);
+      if (!plan) return sendJson(res, 400, { error: "Set at least one question type before generating." });
+      const material = String(body.material || "").trim().slice(0, MAX_MATERIAL_CHARS);
+      if (material.length < 200) return sendJson(res, 400, { error: "Material too short — need at least a few paragraphs." });
+
+      const raw = await askAI({ ns: "lesson", system: SYSTEM_QUIZ, user: buildQuizUserPayload(material, plan), temperature: 0.4, maxOutputTokens: 8192, timeoutMs: TIMEOUT_MS });
+      const parsed = extractJson(raw);
+      const questions = sanitizeQuizItems(parsed && Array.isArray(parsed) ? parsed : (parsed && parsed.questions), plan);
+      if (!questions.length) return sendJson(res, 502, { error: "AI returned an unusable response — try again." });
+
+      // Run every coding item's reference answer through the real 8086 engine
+      // and drop the ones it does not satisfy. A generated question whose own
+      // correct answer fails is unpassable, so it must never reach the builder.
+      let verified = questions;
+      let droppedUnverified = 0;
+      try {
+        const check = await verifyCodingItems(questions, DEFAULT_MAX_STEPS);
+        verified = check.items;
+        droppedUnverified = check.dropped.length;
+        if (droppedUnverified) {
+          console.warn("ai-lesson quiz: dropped " + droppedUnverified + " coding item(s):",
+            check.dropped.map((d) => d.reason));
+        }
+      } catch (e) {
+        console.warn("ai-lesson quiz: coding verification skipped:", (e && e.message) || e);
+      }
+      if (!verified.length) {
+        return sendJson(res, 502, { error: "AI returned coding questions whose reference answers did not work — try again." });
+      }
+      return sendJson(res, 200, {
+        success: true, mode: mode,
+        provider: resolveProvider("lesson"), model: resolveModel("lesson"),
+        questions: verified, droppedUnverified: droppedUnverified
+      });
+    }
+
+    if (mode === "testcases") {
+      const code = String(body.code || "").replace(/\r/g, "").trim().slice(0, 20000);
+      if (!code) return sendJson(res, 400, { error: "Write the correct program first, then generate test cases." });
+      const context = asText(body.context, 1200);
+      const count = clampInt(body.count, 1, 6, 3);
+
+      const raw = await askAI({ ns: "lesson", system: SYSTEM_TESTCASES, user: buildTestCasesUserPayload(code, context, count), temperature: 0.3, maxOutputTokens: 2048, timeoutMs: TIMEOUT_MS });
+      const parsed = extractJson(raw);
+      const cases = sanitizeCases(parsed && parsed.cases, count);
+      if (!cases.length) return sendJson(res, 502, { error: "AI returned no usable test cases — try again." });
+
+      // The model predicts the output by tracing the program, which is not
+      // always right. Run every case against the reference program here and
+      // keep only the ones it actually passes: a wrong expected output makes
+      // the question unpassable for students.
+      let verifiedCases = cases;
+      let droppedCases = 0;
+      try {
+        const run = await gradeIO({ source: code, cases: cases, maxSteps: DEFAULT_MAX_STEPS });
+        verifiedCases = cases.filter(function (c, i) {
+          return !!(run.perCase[i] && run.perCase[i].pass);
+        });
+        droppedCases = cases.length - verifiedCases.length;
+      } catch (e) {
+        console.warn("ai-lesson testcases: verification skipped:", (e && e.message) || e);
+      }
+      if (!verifiedCases.length) {
+        return sendJson(res, 502, { error: "The AI's test cases did not match what your program actually prints — try again or add them by hand." });
+      }
+      // Exactly one example is shown to students.
+      verifiedCases = verifiedCases.map(function (c, i) {
+        return { input: c.input, output: c.output, visible: i === 0 };
+      });
+      return sendJson(res, 200, {
+        success: true, mode: mode,
+        provider: resolveProvider("lesson"), model: resolveModel("lesson"),
+        cases: verifiedCases, droppedCases: droppedCases
+      });
+    }
+
+    return sendJson(res, 400, { error: "Unknown mode. Use 'lesson', 'bites', 'questions', 'quiz' or 'testcases'." });
   } catch (err) {
     console.error("ai-lesson error:", err);
     const msg = err && err.code === "not_configured" ? "AI not configured." : (err && err.message) || "AI request failed";

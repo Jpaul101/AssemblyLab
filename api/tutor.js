@@ -5,6 +5,9 @@
 // Returns { success: true, reply } where reply is plain text (or JSON text
 // when jsonMode is set). Requires a signed-in Supabase user (any role);
 // rate-limited per IP + per user. Returns 501 when AI is not configured.
+// Token defaults: plain chat 1500 (cap 4096) so complete .COM programs are
+// never truncated mid-instruction; structured jsonMode replies default 1024
+// (cap 1024) and stay within one response_format block.
 // Ported to backend/server.js as POST /api/tutor.
 
 const { handleOptions, sendJson, supabase } = require("./_supabase");
@@ -12,7 +15,7 @@ const { askAI, aiConfigured } = require("./_ai");
 
 const MAX_SYS_CHARS = 4000;
 const MAX_USER_CHARS = 6000;
-const TIMEOUT_MS = 20000;
+const TIMEOUT_MS = 30000; // 120b reasons longer than 20b; keep headroom under Vercel limits
 
 // ── In-memory rate limits (per serverless instance; best-effort shield) ──
 // 30 requests / 10 min per bucket is generous for a chat tutor while still
@@ -77,7 +80,7 @@ module.exports = async (req, res) => {
     return sendJson(res, 401, { error: "Sign in to use the AI tutor.", code: "auth" });
   }
 
-  if (!aiConfigured()) {
+  if (!aiConfigured("tutor")) {
     return sendJson(res, 501, { error: "AI tutor not configured.", code: "not_configured" });
   }
 
@@ -94,11 +97,13 @@ module.exports = async (req, res) => {
   const body = req.body || {};
   const sys = asText(body.sys != null ? body.sys : body.system, MAX_SYS_CHARS);
   const userMsg = asText(body.userMsg != null ? body.userMsg : body.user, MAX_USER_CHARS);
-  const maxTokens = Math.max(
-    64,
-    Math.min(2048, Number(body.maxTokens) > 0 ? Math.floor(Number(body.maxTokens)) : 800)
-  );
   const jsonMode = body.jsonMode === true;
+  const maxTokens = jsonMode
+    ? Math.max(64, Math.min(1024, Number(body.maxTokens) > 0 ? Math.floor(Number(body.maxTokens)) : 1024))
+    : Math.max(
+        64,
+        Math.min(4096, Number(body.maxTokens) > 0 ? Math.floor(Number(body.maxTokens)) : 1500)
+      );
 
   if (!userMsg.trim()) return sendJson(res, 400, { error: "Missing user message." });
 
@@ -108,6 +113,7 @@ module.exports = async (req, res) => {
 
   try {
     const reply = await askAI({
+      ns: "tutor",
       system: system,
       user: userMsg,
       temperature: 0.4,
