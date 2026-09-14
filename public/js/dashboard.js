@@ -457,9 +457,9 @@ function updateThemeMenuState() {
   if (typeof window.syncSidebarTheme === 'function') {
     try { window.syncSidebarTheme(isDark); } catch (e) {}
   } else {
-    var icon = document.getElementById('sidebarThemeIcon');
+    // No sidebar script yet — it renders landing-style SVG icons and syncs
+    // its own label via shared-sidebar.js, so nothing to swap here.
     var btn = document.getElementById('sidebarThemeToggle');
-    if (icon) icon.className = isDark ? 'fa-regular fa-sun' : 'fa-regular fa-moon';
     if (btn) {
       btn.setAttribute('aria-label', isDark ? 'Switch to light mode' : 'Switch to dark mode');
       btn.setAttribute('title', isDark ? 'Switch to light mode' : 'Switch to dark mode');
@@ -1166,6 +1166,7 @@ function renderStudentDashboard(data) {
       + "</div>";
   }
   setDashboardHtml("studentActivityRail", railHtml);
+  wireHomeLibRailControls();
 
   ["studentContinueCard", "studentDueList", "studentGradesList", "studentActivityRail"].forEach(function (id) {
     var el = document.getElementById(id);
@@ -1283,22 +1284,44 @@ function homeLibRailWheelTo(track, target) {
 }
 
 function wireHomeLibRailControls() {
+  // Professor rail (arrows) + student rail (native swipe/drag/wheel only).
+  // Both share .home-lib-rail drag/wheel wiring; arrows are professor-only.
+  var studentTrack = document.getElementById("studentActivityRail");
+  if (studentTrack) wireHomeLibRailTrack(studentTrack, null, null);
   const track = document.getElementById("professorLibRail");
   const prev = document.getElementById("libRailPrev");
   const next = document.getElementById("libRailNext");
   if (!track || !prev || !next) return;
-  homeLibRail.track = track;
-  homeLibRail.prev = prev;
-  homeLibRail.next = next;
+  wireHomeLibRailTrack(track, prev, next);
+}
 
-  if (__homeLibRailWired.prev !== prev) {
+function wireHomeLibRailTrack(track, prev, next) {
+  if (!track) return;
+  if (track.dataset.libRailWired === "true") {
+    // Re-render replaced innerHTML: re-point shared state, refresh arrows.
+    if (track.id === "professorLibRail") {
+      homeLibRail.track = track;
+      homeLibRail.prev = prev || homeLibRail.prev;
+      homeLibRail.next = next || homeLibRail.next;
+      homeLibRailUpdate();
+    }
+    return;
+  }
+  track.dataset.libRailWired = "true";
+  if (track.id === "professorLibRail") {
+    homeLibRail.track = track;
+    homeLibRail.prev = prev;
+    homeLibRail.next = next;
+  }
+
+  if (__homeLibRailWired.prev !== prev && prev) {
     __homeLibRailWired.prev = prev;
     prev.addEventListener("click", function () {
       if (homeLibRail.track) homeLibRailWheelTo(homeLibRail.track, homeLibRail.track.scrollLeft - homeLibRailStep());
       setTimeout(homeLibRailUpdate, 350);
     });
   }
-  if (__homeLibRailWired.next !== next) {
+  if (__homeLibRailWired.next !== next && next) {
     __homeLibRailWired.next = next;
     next.addEventListener("click", function () {
       if (homeLibRail.track) homeLibRailWheelTo(homeLibRail.track, homeLibRail.track.scrollLeft + homeLibRailStep());
@@ -1306,7 +1329,13 @@ function wireHomeLibRailControls() {
     });
   }
 
+  // Per-track listeners use the closure `track` (never the shared singleton),
+  // so the student rail scrolls its own cards even though the professor
+  // arrows drive homeLibRail.track. Shared drag state still routes through
+  // homeLibRail, but only while THIS track is the drag source.
+  var isProfTrack = track.id === "professorLibRail";
   track.addEventListener("scroll", function () {
+    if (!isProfTrack) return;
     if (homeLibRail.ticking) return;
     homeLibRail.ticking = true;
     requestAnimationFrame(function () { homeLibRail.ticking = false; homeLibRailUpdate(); });
@@ -1324,7 +1353,7 @@ function wireHomeLibRailControls() {
     if (now - homeLibRail.lastWheelTs > 400) homeLibRail.wheelAccum = 0;
     if (homeLibRail.wheelAccum && (homeLibRail.wheelAccum > 0) !== (delta > 0)) homeLibRail.wheelAccum = 0;
     const dir = delta > 0 ? 1 : -1;
-    const base = homeLibRail.wheelAnim ? homeLibRail.wheelTarget : track.scrollLeft;
+    const base = track.scrollLeft;
     // At either end, hand the wheel back to the page instead of swallowing it.
     if ((dir > 0 && base >= max - 1) || (dir < 0 && base <= 1)) return;
     homeLibRail.lastWheelTs = now;
@@ -1335,31 +1364,34 @@ function wireHomeLibRailControls() {
     const threshold = 60;
     if (Math.abs(homeLibRail.wheelAccum) < threshold) return;
     homeLibRail.wheelAccum -= dir * threshold;
-    const target = Math.max(0, Math.min(max, base + dir * homeLibRailCardStep()));
+    const wheelCard = track.querySelector(".home-lib-card");
+    const wheelStep = wheelCard ? Math.max(140, Math.round(wheelCard.getBoundingClientRect().width + 12)) : 220;
+    const target = Math.max(0, Math.min(max, base + dir * wheelStep));
     homeLibRailWheelTo(track, target);
   }, { passive: false });
 
   track.addEventListener("pointerdown", function (e) {
     if (e.pointerType !== "mouse" || e.button !== 0) return;
-    if (homeLibRail.wheelAnim) { cancelAnimationFrame(homeLibRail.wheelAnim); homeLibRail.wheelAnim = 0; }
-    homeLibRail.wheelTarget = track.scrollLeft;
     homeLibRail.dragging = true;
     homeLibRail.moved = false;
     homeLibRail.startX = e.clientX;
     homeLibRail.startLeft = track.scrollLeft;
+    homeLibRail.dragTrack = track;
   });
 
   track.addEventListener("click", function (e) {
-    if (homeLibRail.moved) {
+    if (homeLibRail.moved && homeLibRail.dragTrack === track) {
       e.stopPropagation();
       e.preventDefault();
       homeLibRail.moved = false;
     }
   }, true);
 
-  homeLibRailUpdate();
-  if (window.requestAnimationFrame) {
-    window.requestAnimationFrame(function () { homeLibRailUpdate(); });
+  if (isProfTrack) {
+    homeLibRailUpdate();
+    if (window.requestAnimationFrame) {
+      window.requestAnimationFrame(function () { homeLibRailUpdate(); });
+    }
   }
 }
 
@@ -1370,18 +1402,19 @@ var __homeLibRailWired = { prev: null, next: null };
   window.__homeLibRailGlobal = true;
   window.addEventListener("pointermove", function (e) {
     const rail = homeLibRail;
-    if (!rail.dragging || !rail.track) return;
+    if (!rail.dragging || !rail.dragTrack) return;
     const dx = e.clientX - rail.startX;
     if (Math.abs(dx) > 6) {
       rail.moved = true;
-      rail.track.classList.add("dragging");
+      rail.dragTrack.classList.add("dragging");
     }
-    if (rail.moved) rail.track.scrollLeft = rail.startLeft - dx;
+    if (rail.moved) rail.dragTrack.scrollLeft = rail.startLeft - dx;
   });
   window.addEventListener("pointerup", function () {
     const rail = homeLibRail;
     rail.dragging = false;
-    if (rail.track) rail.track.classList.remove("dragging");
+    if (rail.dragTrack) rail.dragTrack.classList.remove("dragging");
+    rail.dragTrack = null;
   });
   window.addEventListener("resize", function () { homeLibRailUpdate(); });
 })();
@@ -1640,6 +1673,68 @@ async function loadProfessorStats(userId, supabaseClient) {
 }
 
 // Initialize dashboard with Supabase session
+/* Panel-carousel page dots (professor home): one dot per panel in
+   #profPanelCarousel. Active dot follows swipe position; tapping a dot
+   scroll-snaps to that panel. Dots hide themselves when the rail can't
+   scroll (desktop uses display:contents there, so this only runs on
+   mobile widths). */
+function wirePanelCarouselDots() {
+  var carousel = document.getElementById("profPanelCarousel");
+  var dotsWrap = document.getElementById("profPanelCarouselDots");
+  if (!carousel || !dotsWrap || carousel.dataset.carouselWired === "true") return;
+
+  var pages = Array.prototype.slice.call(carousel.children);
+  if (pages.length < 2) return;
+
+  function maxScroll() { return carousel.scrollWidth - carousel.clientWidth; }
+  function currentIndex() {
+    var max = maxScroll();
+    if (max <= 2) return 0;
+    var idx = Math.round((carousel.scrollLeft / max) * (pages.length - 1));
+    return Math.max(0, Math.min(pages.length - 1, idx));
+  }
+  function render() {
+    var idx = currentIndex();
+    dots.forEach(function (dot, i) {
+      var active = i === idx;
+      dot.classList.toggle("active", active);
+      dot.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+  }
+  function syncVisibility() {
+    var scrollable = maxScroll() > 2;
+    dotsWrap.hidden = !scrollable;
+  }
+
+  carousel.dataset.carouselWired = "true";
+  dotsWrap.innerHTML = "";
+  var dots = pages.map(function (_, i) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "panel-carousel-dot" + (i === 0 ? " active" : "");
+    b.setAttribute("aria-pressed", i === 0 ? "true" : "false");
+    b.setAttribute("aria-label", "Show panel " + (i + 1) + " of " + pages.length);
+    b.addEventListener("click", function () {
+      var max = maxScroll();
+      var target = pages.length > 1 ? (max * i) / (pages.length - 1) : 0;
+      try { carousel.scrollTo({ left: target, behavior: "smooth" }); }
+      catch (e) { carousel.scrollLeft = target; }
+    });
+    dotsWrap.appendChild(b);
+    return b;
+  });
+
+  var ticking = false;
+  carousel.addEventListener("scroll", function () {
+    if (ticking) return;
+    ticking = true;
+    window.requestAnimationFrame(function () { ticking = false; render(); });
+  }, { passive: true });
+  window.addEventListener("resize", function () { syncVisibility(); render(); });
+  syncVisibility();
+  render();
+}
+
 async function initDashboard() {
   const path = (window.location.pathname || "").toLowerCase();
   const isDashboardPage = path.indexOf("student-home.html") !== -1 || path.indexOf("professor-home.html") !== -1 || path.indexOf("student-dashboard.html") !== -1 || path.indexOf("professor-dashboard.html") !== -1;
@@ -1647,6 +1742,8 @@ async function initDashboard() {
   if (!isDashboardPage && !isProtectedPage) {
     return;
   }
+
+  wirePanelCarouselDots();
 
   try {
     const supabaseClient = window.supabase;

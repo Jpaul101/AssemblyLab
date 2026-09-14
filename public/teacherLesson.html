@@ -288,8 +288,8 @@
     .home-action-feedback {
       position: fixed;
       left: 50%;
-      bottom: 24px;
-      transform: translate(-50%, 12px);
+      top: 18px;
+      transform: translate(-50%, -14px);
       z-index: 1000;
       margin: 0;
       border-radius: 12px;
@@ -1167,21 +1167,12 @@
       <!-- 3. Series are managed in the map builder (one entry point) -->
 
       <!-- 4. Toolbar -->
-      <section class="lesson-toolbar" aria-label="Search, filter and view">
+      <section class="lesson-toolbar" aria-label="Search and view">
         <label class="toolbar-search" for="teacherLessonSearch">
           <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
           <input id="teacherLessonSearch" type="search" maxlength="120" placeholder="Search for lesson" autocomplete="off">
         </label>
         <div class="toolbar-right">
-          <label class="toolbar-select" for="teacherLessonStatusFilter">
-            <i class="fa-solid fa-filter" aria-hidden="true"></i>
-            <select id="teacherLessonStatusFilter">
-              <option value="all">All statuses</option>
-              <option value="draft">Draft</option>
-              <option value="published">Published</option>
-              <option value="archived">Archived</option>
-            </select>
-          </label>
           <div class="view-toggle" role="group" aria-label="Change lesson layout">
             <button id="viewGridBtn" type="button" aria-pressed="false"><i class="fa-solid fa-table-cells-large" aria-hidden="true"></i>Grid</button>
             <button id="viewTableBtn" type="button" class="is-active" aria-pressed="true"><i class="fa-solid fa-table-list" aria-hidden="true"></i>Table</button>
@@ -1301,16 +1292,11 @@
 
       function applyFilter() {
         var searchEl = document.getElementById('teacherLessonSearch');
-        var statusEl = document.getElementById('teacherLessonStatusFilter');
         var q = normalize(searchEl && searchEl.value);
-        var s = normalize(statusEl && statusEl.value);
-        var needle = (s === 'all') ? '' : s;
         document.querySelectorAll('.lesson-home-item, .ltable-row').forEach(function (card) {
           var text = normalize(card.textContent);
           var matchesText = !q || text.indexOf(q) !== -1;
-          var cardStatus = normalize(card.getAttribute('data-status') || '');
-          var matchesStatus = !needle || cardStatus === needle || (!cardStatus && text.indexOf(needle) !== -1);
-          card.style.display = (matchesText && matchesStatus) ? '' : 'none';
+          card.style.display = matchesText ? '' : 'none';
         });
       }
 
@@ -1392,9 +1378,7 @@
 
       function initQuickFilter() {
         var searchEl = document.getElementById('teacherLessonSearch');
-        var statusEl = document.getElementById('teacherLessonStatusFilter');
         if (searchEl) searchEl.addEventListener('input', applyFilter);
-        if (statusEl) statusEl.addEventListener('change', applyFilter);
         var root = document.querySelector('main.student-main');
         if (root && 'MutationObserver' in window) {
           var mo = new MutationObserver(function () { applyFilter(); });

@@ -58,7 +58,6 @@
     leaveQuizBtn: document.getElementById("leaveQuizBtn"),
     joinWithCodeBtn: document.getElementById("joinWithCodeBtn"),
     joinWithLinkBtn: document.getElementById("joinWithLinkBtn"),
-    quizCodeInput: document.getElementById("quizCodeInput"),
     quizLinkInput: document.getElementById("quizLinkInput"),
     joinFeedback: document.getElementById("joinFeedback"),
     questionNavigator: document.getElementById("questionNavigator"),
@@ -671,7 +670,6 @@
       answers: state.answers,
       startedAtMs: state.startedAtMs,
       currentQuestionIndex: state.currentQuestionIndex || 0,
-      shareCode: source.joinCode || "",
       quizTitle: state.currentQuiz.title || "",
       durationMinutes: state.currentQuiz.durationMinutes || 60,
       sessionRowId: state.sessionRowId || null,
@@ -965,7 +963,6 @@
             key: key,
             quizId: qid,
             title: String(payload.quizTitle || ""),
-            shareCode: String(payload.shareCode || ""),
             startedAtMs: Number(payload.startedAtMs) || 0,
             durationMs: Math.max(0, Math.floor((Number(payload.durationMinutes) || 0) * 60000)),
             sessionRowId: payload.sessionRowId || null,
@@ -999,7 +996,6 @@
             key: null,
             quizId: s.quizId,
             title: s.title,
-            shareCode: "",
             startedAtMs: s.startedMs,
             durationMs: 0,
             sessionRowId: s.id,
@@ -2495,72 +2491,7 @@
     setElementText(elements.quizSubtitle, "Join with code or invite link to begin.");
   }
 
-  async function joinUsingCode(codeRaw) {
-    if (state.joinLoading) {
-      return;
-    }
-
-    state.lastJoinPopupKey = "";
-    const code = String(codeRaw || "").trim().toUpperCase();
-    if (!code) {
-      notifyJoinFailure("Please enter a quiz code.");
-      return;
-    }
-
-    setJoinLoading(true, "Checking quiz code…");
-    showJoinFeedback("Checking code…", "neutral");
-
-    try {
-      // Teachers publish quizzes with a share_code; join directly by code.
-      const { data: quizRow, error } = await window.supabase
-        .from("quizzes")
-        .select("*")
-        .eq("share_code", code)
-        .limit(1)
-        .maybeSingle();
-
-      if (error || !quizRow) {
-        console.warn("joinUsingCode: no quiz matched code", code, error);
-        notifyJoinFailure("Code not found. Check with your teacher.");
-        return;
-      }
-
-      const quiz = normalizeQuizDocument(quizRow.id, quizRow, { kind: "direct", joinCode: code });
-      const availability = evaluateQuizAvailability(quiz, { kind: "direct", joinCode: code });
-      if (!availability.ok) {
-        notifyJoinFailure(availability.reason);
-        return;
-      }
-      const codeGate = await checkStartPermission(quiz);
-      if (!codeGate.allowed) {
-        notifyJoinFailure(codeGate.reason || "You cannot start this quiz right now.");
-        return;
-      }
-      if (codeGate.resumeRow) {
-        state.pendingResumeRowId = codeGate.resumeRow.id;
-      }
-      const isTakeMode = Boolean(window.__QUIZ_TAKE_MODE);
-      // If not in take mode, open the take page instead of applying inline
-      if (!isTakeMode) {
-        const params = new URLSearchParams();
-        params.set("code", code);
-        window.location.href = "quiz-take.html?" + params.toString();
-        return;
-      }
-
-      const joinedDueMs = getQuizDueAtMs(quiz, quiz.source || {});
-      const joinedDueText = joinedDueMs != null
-        ? ("Joined successfully. Deadline: " + formatDueLabelFromMs(joinedDueMs) + ".")
-        : "Joined successfully. No deadline for this quiz.";
-      showJoinFeedback(joinedDueText, "success");
-      applyQuiz(quiz);
-    } catch (error) {
-      console.error("Error joining with code:", error);
-      notifyJoinFailure("Unable to join using this code right now.");
-    } finally {
-      setJoinLoading(false);
-    }
-  }
+  
 
   async function joinUsingQuizId(quizId) {
     if (!quizId) {
@@ -2653,10 +2584,9 @@
     }
 
     if (parsed.mode === "code") {
-      // Hand off to code join flow so users see the expected
-      // "Checking quiz code..." loading step exactly once.
+      // Code links are no longer supported: quizzes open by id now.
       setJoinLoading(false);
-      await joinUsingCode(parsed.code);
+      notifyJoinFailure("This invite link uses an old join code. Open the quiz from your Quiz page.");
       return;
     }
 
@@ -2687,11 +2617,6 @@
 
     // Reload button removed from UI; skipping its event attachment
 
-    if (elements.joinWithCodeBtn) {
-      elements.joinWithCodeBtn.addEventListener("click", function () {
-        joinUsingCode(elements.quizCodeInput ? elements.quizCodeInput.value : "");
-      });
-    }
 
     if (elements.joinWithLinkBtn) {
       elements.joinWithLinkBtn.addEventListener("click", function () {
@@ -2787,15 +2712,11 @@
 
   function readPreFilledInviteFromQuery() {
     const params = new URLSearchParams(window.location.search);
-    const code = params.get("code");
     const invite = params.get("invite");
 
-    if (code) {
-      elements.quizCodeInput.value = code;
-      return { type: "code", value: code };
-    }
-
-    if (invite) {
+    // The code branch was removed: quizzes are opened by id now. A stale ?code=
+    // link simply falls through to the id/quiz routes below.
+    if (invite && elements.quizLinkInput) {
       elements.quizLinkInput.value = invite;
       return { type: "link", value: invite };
     }
@@ -2856,9 +2777,7 @@
 
     const prefilled = readPreFilledInviteFromQuery();
     if (prefilled) {
-      if (prefilled.type === "code") {
-        await joinUsingCode(prefilled.value);
-      } else if (prefilled.type === "quiz") {
+      if (prefilled.type === "quiz") {
         await joinUsingQuizId(prefilled.value);
       } else {
         await joinUsingLink(prefilled.value);
@@ -2929,7 +2848,6 @@
     applyQuiz: applyQuiz,
     leaveQuiz: leaveQuiz,
     saveDraft: saveDraftToStorage,
-    joinUsingCode: joinUsingCode,
     joinUsingLink: joinUsingLink,
     requestExitQuiz: requestExitQuiz,
     checkStartPermission: checkStartPermission,

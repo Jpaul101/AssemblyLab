@@ -513,11 +513,16 @@
     .quiz-card[data-quiz-hidden="1"] { display: none !important; }
     #activeSessionBanner { display: block; }
 
-    @media (max-width: 720px) {
+            @media (max-width: 720px) {
       main.student-main.quiz-dashboard-main { padding: 20px 16px 36px; }
       .quiz-header { align-items: flex-start; }
       .quiz-search { flex: 1 1 100%; }
       .quiz-library-section { padding: 18px 16px; }
+    }
+    /* Same 560px pass as the lesson hub: actions fill the row. */
+    @media (max-width: 560px) {
+      .page-head-actions { width: 100%; }
+      .page-head-actions .btn-hero-primary, .page-head-actions .ghost-btn { flex: 1 1 auto; }
     }
     </style>
 
@@ -555,10 +560,6 @@
                 <div class="search-wrap quiz-search">
                     <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
                     <input id="quizSearchInput" type="search" maxlength="120" name="quiz-search" placeholder="Search quizzes…" aria-label="Search quizzes" autocomplete="off">
-                </div>
-                <div class="hero-code quiz-code" data-code-join>
-                    <input id="quizCodeInput" type="text" name="quiz-code" placeholder="Code…" maxlength="12" aria-label="Quiz join code" autocomplete="off" autocapitalize="characters" spellcheck="false" />
-                    <button id="heroJoinBtn" class="join-btn inactive" type="button">Join</button>
                 </div>
             </section>
 
@@ -810,7 +811,7 @@
                     }
                     const { data, error } = await window.supabase
                         .from('quizzes')
-                        .select('id, title, description, type, difficulty, "durationMinutes", questions, share_code, dueAt, publishDueAt, createdByName, createdByEmail')
+                        .select('id, title, description, type, difficulty, "durationMinutes", questions, dueAt, publishDueAt, createdByName, createdByEmail')
                         .eq('status', 'published')
                         .order('createdAt', { ascending: false })
                         .limit(60);
@@ -834,7 +835,6 @@
                             difficulty: diff,
                             timeMinutes: Number(row.durationMinutes) || 60,
                             color: difficultyColors[diff] || '#2563eb',
-                            shareCode: row.share_code || '',
                             author: cleanName(row.createdByName) || nameFromEmail(row.createdByEmail) || ''
                         };
                     });
@@ -1146,10 +1146,8 @@
 
             if (resumeBtn) resumeBtn.addEventListener('click', function () {
                 if (!current) return;
-                var target = current.s.shareCode
-                    ? 'quiz-take.html?code=' + encodeURIComponent(current.s.shareCode)
-                    : 'quiz-take.html?quiz=' + encodeURIComponent(current.s.quizId);
-                window.location.href = target;
+                // Resume by quiz id: no share codes in the flow any more.
+                window.location.href = 'quiz-take.html?quiz=' + encodeURIComponent(current.s.quizId);
             });
             if (dismissBtn) dismissBtn.addEventListener('click', function () {
                 try { if (current) sessionStorage.setItem(dismissKey(current.s), '1'); } catch (e) {}
@@ -1163,37 +1161,8 @@
             setInterval(refreshBanner, 30000);
             })();
 
-            // Join button logic
-            (function() {
-            const codeInput = document.getElementById('quizCodeInput');
-            const joinBtn = document.getElementById('heroJoinBtn');
-
-            function updateJoinBtn() {
-                const code = (codeInput.value || '').replace(/[^A-Z0-9]/gi, '').toUpperCase().slice(0, 12);
-                codeInput.value = code;
-                if (code.length >= 4) {
-                    joinBtn.className = 'join-btn active';
-                    joinBtn.disabled = false;
-                } else {
-                    joinBtn.className = 'join-btn inactive';
-                    joinBtn.disabled = true;
-                }
-            }
-
-            codeInput.addEventListener('input', updateJoinBtn);
-            codeInput.addEventListener('keydown', function(e) {
-                if (e.key === 'Enter' && !joinBtn.disabled) joinBtn.click();
-            });
-
-            joinBtn.addEventListener('click', function() {
-                const code = codeInput.value;
-                if (code.length >= 4 && window.StudentQuiz && typeof window.StudentQuiz.joinUsingCode === 'function') {
-                    window.StudentQuiz.joinUsingCode(code);
-                }
-            });
-
-            updateJoinBtn();
-            })();
+            // Join-by-code logic removed: quizzes reach a student through their
+            // section, and the card links straight to the quiz by id.
 
             // Quiz carousel: arrow buttons, edge states, mouse drag-to-scroll
             (function() {

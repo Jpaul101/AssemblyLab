@@ -131,7 +131,7 @@
             async function loadQuizzes() {
                 var res = await window.supabase
                     .from('quizzes')
-                    .select('id, title, description, type, difficulty, "durationMinutes", questions, share_code, dueAt, publishDueAt, createdByName, createdByEmail')
+                    .select('id, title, description, type, difficulty, "durationMinutes", questions, dueAt, publishDueAt, createdByName, createdByEmail')
                     .eq('status', 'published')
                     .order('createdAt', { ascending: false })
                     .limit(100);
@@ -146,7 +146,6 @@
                         id: row.id,
                         title: row.title || 'Untitled Quiz',
                         questions: Array.isArray(row.questions) ? row.questions.length : 0,
-                        shareCode: row.share_code || '',
                         author: cleanName(row.createdByName) || nameFromEmail(row.createdByEmail) || ''
                     };
                 });

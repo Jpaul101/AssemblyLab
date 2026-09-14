@@ -1695,6 +1695,58 @@ a.dashboard-metric:focus-visible { outline: 3px solid color-mix(in srgb, var(--a
 .dashboard-metric p { margin: 0; color: var(--muted); font-size: 12px; font-weight: 700; }.dashboard-metric .metric-value, .dashboard-metric h2 { margin: 5px 0 3px; color: var(--ink); font-size: 28px; line-height: 1; font-weight: 800; font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }.dashboard-metric span { color: var(--muted); font-size: 12px; }
 
 .dashboard-content-grid { display: grid; grid-template-columns: 1.15fr .85fr; gap: 14px; align-items: start; }
+
+/* Panel carousel (professor home): Library + Activity become a swipeable
+   one-panel-per-view rail on phones, with page dots underneath. On desktop
+   the wrapper is display:contents so the grid layout is unchanged. */
+.panel-carousel { display: contents; }
+.panel-carousel-dots { display: none; }
+@media (max-width: 620px) {
+  /* One column below the carousel — the 1.15fr/.85fr split would otherwise
+     trap the rail in a ~55%-wide track (the "half-size panel" bug). */
+  .professor-dashboard-content { grid-template-columns: 1fr; }
+  .panel-carousel {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 100%;
+    gap: 12px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    margin: 0 -2px;
+    padding: 2px 2px 6px;
+  }
+  .panel-carousel::-webkit-scrollbar { display: none; }
+  .panel-carousel > .dashboard-panel { scroll-snap-align: center; min-width: 0; }
+  .panel-carousel-dots {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 0 4px;
+    grid-column: 1 / -1;
+  }
+  .panel-carousel-dots[hidden] { display: none !important; }
+  .panel-carousel-dot {
+    appearance: none;
+    border: 0;
+    padding: 0;
+    margin: 0;
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ink) 16%, transparent);
+    cursor: pointer;
+    transition: background-color .18s ease, transform .18s ease;
+  }
+  .panel-carousel-dot.active { background: var(--accent); transform: scale(1.2); }
+  .panel-carousel-dot:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  html.dark-mode .panel-carousel-dot { background: color-mix(in srgb, var(--ink) 24%, transparent); }
+  html.dark-mode .panel-carousel-dot.active { background: var(--accent); }
+}
 .dashboard-panel { min-width: 0; padding: 20px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 7px 22px rgba(15, 23, 42, 0.06); }
 .dashboard-panel-muted { background: #f1f5f9; }
 /* Dashboard 2026-09-10 trim: two-column metric collapses, Up Next and professor single list span full width */
@@ -1860,13 +1912,17 @@ html.dark-mode body.dashboard .kbd-hint--on-dark kbd { background: rgba(255, 255
 .join-class-input[aria-invalid="true"]:focus-visible { outline: 3px solid rgba(220, 38, 38, 0.28); outline-offset: 2px; border-color: #dc2626; }
 .join-class-btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
 .join-class-btn:disabled:hover { transform: none; }
-.join-toast { flex-basis: 100%; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; margin-top: 8px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--ink); font-size: 12px; line-height: 1.55; box-shadow: var(--lift); }
+.join-toast { position: fixed; top: 18px; right: 18px; z-index: 9999; display: flex; align-items: center; gap: 10px; max-width: min(360px, calc(100vw - 36px)); padding: 12px 12px 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: #0f172a; color: #fff; font-size: 13px; line-height: 1.5; box-shadow: 0 16px 40px -12px rgba(15,23,42,0.45); animation: join-toast-in 0.22s ease; }
 .join-toast span { font-weight: 700; }
+.join-toast.is-leaving { opacity: 0; transform: translateY(-6px); transition: opacity 0.25s ease, transform 0.25s ease; }
+@keyframes join-toast-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+@media (max-width: 620px) { .join-toast { top: 12px; right: 12px; left: 12px; max-width: none; } }
+@media (prefers-reduced-motion: reduce) { .join-toast { animation: none; } .join-toast.is-leaving { transition: none; } }
 .join-toast-action { border: 1px solid transparent; border-radius: 8px; background: var(--accent); color: #fff; padding: 9px 12px; min-height: 44px; font-size: 12px; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
 .join-toast-action:hover { background: var(--accent-deep); }
 .join-toast-action:focus-visible, .join-toast-dismiss:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: 2px; }
-.join-toast-dismiss { border: 1px solid var(--border); border-radius: 8px; background: transparent; color: var(--muted); min-width: 44px; min-height: 44px; font-size: 16px; font-weight: 800; line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
-.join-toast-dismiss:hover { color: var(--ink); border-color: var(--border-strong); }
+.join-toast-dismiss { border: 1px solid rgba(255,255,255,0.28); border-radius: 8px; background: transparent; color: #e2e8f0; min-width: 44px; min-height: 44px; font-size: 16px; font-weight: 800; line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.join-toast-dismiss:hover { color: #fff; border-color: rgba(255,255,255,0.6); }
 
 /* Distill P2: queue owns the viewport. Recent assessments + submissions collapse
    into native disclosures; Quick actions stays visible beside them. IDs,
@@ -1993,7 +2049,7 @@ html.dark-mode body.dashboard .dash-avatar { background: #2a2d33; }
 .wg-type strong { font-size: 14px; font-weight: 800; letter-spacing: -0.01em; }
 .wg-type > span:last-child { font-size: 12px; color: var(--muted); line-height: 1.5; }
 @media (max-width: 900px) { .wg-top { grid-template-columns: 1fr; } .wg-types { grid-template-columns: repeat(2, minmax(0, 1fr)); } .wg-hello-machine { display: none; } }
-@media (max-width: 620px) { .wg-rail { grid-auto-columns: minmax(172px, 200px); } .wg-join-row { flex-direction: column; } .wg-join-btn { width: 100%; } .professor-dashboard-main .wg-types--actions { grid-template-columns: 1fr; } }
+@media (max-width: 620px) { .wg-rail { grid-auto-columns: minmax(172px, 200px); } .wg-join-row { flex-direction: column; } .wg-join-btn { width: 100%; } .professor-dashboard-main .wg-types--actions, .student-dashboard-main .wg-types--actions { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .wg-types--actions .wg-type { padding: 14px 6px; gap: 4px; border-radius: 10px; } .wg-types--actions .wg-type-icon { width: 40px; height: 40px; border-radius: 10px; } .wg-types--actions .wg-type-icon svg { width: 18px; height: 18px; } .wg-types--actions .wg-type strong { font-size: 12.5px; } .wg-types--actions .wg-type > span:last-child { font-size: 10.5px; } }
 @media (prefers-reduced-motion: reduce) { .wg-rail { scroll-behavior: auto; scroll-snap-type: none; } .wg-card:hover, .wg-type:hover { transform: none; } }
 html.dark-mode body.dashboard .wg-join-card { box-shadow: 0 7px 22px rgba(0,0,0,0.35); }
 html.dark-mode body.dashboard .wg-hello-card { border-color: rgba(255,255,255,0.1); box-shadow: 0 7px 22px rgba(0,0,0,0.35); }
@@ -2013,7 +2069,7 @@ html.dark-mode body.dashboard .wg-card, html.dark-mode body.dashboard .wg-type {
 .student-hero-side #joinClassFeedback.join-feedback-error { color: #fecaca; }
 .student-dashboard-main .wg-types--actions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (max-width: 900px) { .student-dashboard-main .wg-teacher-hero { grid-template-columns: 1fr; gap: 16px; align-items: start; } }
-@media (max-width: 620px) { .student-dashboard-main .wg-types--actions { grid-template-columns: 1fr; } }
+@media (max-width: 620px) { .student-dashboard-main .wg-types--actions { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
 /* Continue-learning uses the SAME card size as the Recent-activity quiz cards
    (same rail column width, 92px cover, 16px radius, compact body) so both
@@ -2115,4 +2171,108 @@ html.dark-mode body.dashboard .home-lib-card .home-cover::before { background-im
 .list-row-avatar { width: 32px; height: 32px; flex: 0 0 32px; border-radius: 50%; object-fit: cover; border: 1px solid var(--border); background: var(--surface); }
 .list-row-avatar-initials { display: grid; place-items: center; font-size: 11px; font-weight: 700; color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); text-transform: uppercase; }
 html.dark-mode .list-row-avatar-initials { background: color-mix(in srgb, var(--accent) 22%, var(--surface)); color: #60a5fa; }
+
+/* ============================================================
+   MOBILE PRIMITIVES (shared responsive toolkit)
+   Opt-in utilities + tokens used across pages. Nothing here
+   changes desktop rendering; every rule is behind a breakpoint.
+   ============================================================ */
+
+/* Mobile tokens: pages read these instead of hard-coding sizes. */
+@media (max-width: 768px) {
+  :root {
+    --pad-shell: 16px;        /* page gutter */
+    --radius-panel: 14px;     /* panel corner radius */
+    --panel-pad: 16px;        /* panel inner padding */
+  }
+}
+
+/* Header action rows: let Create/Join/Refresh buttons wrap + fill
+   instead of overflowing on ~360px screens. Pages with their own
+   mobile rules keep them (same specificity, but they load later). */
+@media (max-width: 620px) {
+  .page-head-actions { flex-wrap: wrap; }
+  .page-head-actions > * { flex: 1 1 auto; }
+}
+
+/* .responsive-table — turns a real <table> into stacked label/value
+   cards on small screens. Usage: <table class="responsive-table">
+   with <td data-label="Score">. Desktop: renders as a normal table. */
+.responsive-table { width: 100%; border-collapse: collapse; }
+@media (max-width: 620px) {
+  .responsive-table { display: block; }
+  .responsive-table thead { display: none; }
+  .responsive-table tbody { display: block; }
+  .responsive-table tr {
+    display: block;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface);
+    padding: 6px 14px;
+    margin-bottom: 10px;
+  }
+  .responsive-table td {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+    text-align: right;
+  }
+  .responsive-table td:last-child { border-bottom: 0; }
+  .responsive-table td::before {
+    content: attr(data-label);
+    flex: 0 0 auto;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+    text-align: left;
+  }
+}
+
+/* .scroll-rail — horizontal card rail with snap + momentum. The
+   partial next card acts as the "there is more" affordance. */
+.scroll-rail {
+  display: grid;
+  grid-auto-flow: column;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  padding-bottom: 4px;
+}
+.scroll-rail::-webkit-scrollbar { display: none; }
+.scroll-rail > * { scroll-snap-align: start; }
+
+/* .mobile-action-bar — sticky bottom action strip for take surfaces
+   (lesson/quiz/series). Hidden on desktop; pages opt in by adding
+   <div class="mobile-action-bar">…</div> at the end of <main>. */
+.mobile-action-bar { display: none; }
+@media (max-width: 620px) {
+  .mobile-action-bar {
+    display: flex;
+    position: sticky;
+    bottom: 0;
+    z-index: 900;
+    gap: 10px;
+    padding: 12px max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    background: color-mix(in srgb, var(--surface, #fff) 92%, transparent);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+    border-top: 1px solid var(--border);
+  }
+  .mobile-action-bar > * { flex: 1 1 auto; }
+  html.dark-mode .mobile-action-bar {
+    background: color-mix(in srgb, var(--surface, #232629) 92%, transparent);
+  }
+}
+
+/* Touch targets: interactive controls reach 44px on mobile. */
+@media (max-width: 768px) {
+  .lib-tab { min-height: 44px; }
+}
 

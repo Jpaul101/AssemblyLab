@@ -308,6 +308,11 @@
       .session-split { padding: 14px 14px 36px; gap: 14px; }
       .read-pane { padding: 18px 16px; }
       .session-progress { flex: 1 1 100%; }
+      /* Thumb targets + safe area on the sticky actions. Size stays on the
+         documented ramp (the base .solid-btn is already 13px). */
+      .solid-btn { min-height: 44px; padding: 11px 16px; }
+      .do-pane .solid-btn.primary { width: 100%; justify-content: center; }
+      .session-bar { padding-bottom: max(8px, env(safe-area-inset-bottom)); }
     }
   </style>
 </head>
@@ -331,10 +336,6 @@
         </div>
 
         <p id="joinFeedback" class="status-note" role="status" aria-live="polite">Loading lesson...</p>
-        <!-- Legacy by-code controls: hidden, retained because the session
-             controller toggles and reads them. -->
-        <input id="lessonCodeInput" type="text" maxlength="12" class="hidden" aria-hidden="true">
-        <button id="joinLessonBtn" type="button" class="hidden" aria-hidden="true">Join</button>
       </header>
 
       <div id="lessonSkeletonOverlay" class="lesson-skeleton-overlay hidden" role="status" aria-live="polite">

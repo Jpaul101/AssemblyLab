@@ -177,8 +177,8 @@ const isProfessor = role === "professor" || role === "teacher";
       '  </nav>',
       '',
       '  <div class="student-side-actions">',
-      '    <button id="sidebarThemeToggle" class="sidebar-theme-toggle" type="button" onclick="toggleSidebarTheme(event)" aria-label="Toggle dark mode" title="Toggle theme">',
-      '      <i class="fa-regular fa-moon" id="sidebarThemeIcon" aria-hidden="true"></i>',
+      '    <button id="sidebarThemeToggle" class="sidebar-theme-toggle" type="button" onclick="toggleSidebarTheme(event)" aria-label="Toggle dark mode" aria-pressed="false" title="Toggle theme">',
+      '      <span class="sidebar-theme-svg" aria-hidden="true"><svg class="icon moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg><svg class="icon sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path></svg></span>',
       '    </button>',
       '    <button id="profileMenuTrigger" class="student-profile card student-profile-btn" type="button" onclick="toggleProfileMenu(event)" aria-label="Open account menu">',
       '      <div class="student-profile-avatar" id="sidebarAvatar" data-has-photo="false" aria-hidden="true"><i class="fa-solid fa-user" aria-hidden="true"></i></div>',
@@ -191,7 +191,7 @@ const isProfessor = role === "professor" || role === "teacher";
       '',
       '    <div class="profile-menu" id="profileMenu">',
       '      <button type="button" class="profile-menu-item" onclick="openProfileModalFromMenu()">',
-      '        <i class="fa-regular fa-user"></i>',
+      '        <i class="fa-solid fa-user"></i>',
       '        <span>Edit profile</span>',
       '      </button>',
       canSwitchWorkspace
@@ -229,6 +229,12 @@ const isProfessor = role === "professor" || role === "teacher";
       }
       // Invalidate caches rendered before the Dashboard -> Home rename.
       if (cachedSidebar && cachedSidebar.indexOf('>Dashboard</span>') !== -1) {
+        localStorage.removeItem(cacheKey);
+        cachedSidebar = null;
+      }
+      // Invalidate caches rendered before the top-right theme toggle move
+      // (sidebar no longer owns the button; the row + bottom stack are gone).
+      if (cachedSidebar && cachedSidebar.indexOf('sidebar-bottom-stack') !== -1) {
         localStorage.removeItem(cacheKey);
         cachedSidebar = null;
       }
@@ -270,6 +276,8 @@ const isProfessor = role === "professor" || role === "teacher";
     // when the cached version is already current). Also update cache.
     // Defensive: the retired entrance-animation class must never survive,
     // whether it came from cache, preload, or a stale template.
+    // The global top-right theme toggle is injected separately (below) so it
+    // exists on every page exactly once, even with a cached sidebar.
     try {
       var animated = mount.querySelector('.student-sidebar.reveal');
       if (animated) animated.classList.remove('reveal');
@@ -415,6 +423,44 @@ const isProfessor = role === "professor" || role === "teacher";
         setMenuState(!document.body.classList.contains('mobile-nav-open'));
       });
       backdrop.addEventListener('click', function () { setMenuState(false); });
+
+      // Swipe-left anywhere on the drawer closes it (mobile affordance).
+      (function attachSwipeClose() {
+        var drawer = mount.querySelector('.student-sidebar');
+        if (!drawer) return;
+        var startX = 0, startY = 0, tracking = false;
+        drawer.addEventListener('touchstart', function (e) {
+          if (e.touches.length !== 1) { tracking = false; return; }
+          tracking = true;
+          startX = e.touches[0].clientX;
+          startY = e.touches[0].clientY;
+        }, { passive: true });
+        drawer.addEventListener('touchend', function (e) {
+          if (!tracking) return;
+          tracking = false;
+          var t = e.changedTouches[0];
+          var dx = t.clientX - startX, dy = t.clientY - startY;
+          if (dx < -60 && Math.abs(dx) > Math.abs(dy) * 1.5) setMenuState(false);
+        }, { passive: true });
+      })();
+
+      // Focus trap: while the drawer is open, Tab cycles inside the sidebar.
+      document.addEventListener('keydown', function (e) {
+        if (e.key !== 'Tab' || !document.body.classList.contains('mobile-nav-open')) return;
+        var panel = mount.querySelector('.student-sidebar');
+        if (!panel) return;
+        var focusables = panel.querySelectorAll(
+          'a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])'
+        );
+        if (!focusables.length) return;
+        var first = focusables[0], last = focusables[focusables.length - 1];
+        if (!panel.contains(document.activeElement)) {
+          e.preventDefault(); first.focus(); return;
+        }
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      });
+
       document.addEventListener('keydown', function (e) {
         if (e.key === 'Escape' || e.key === 'Esc') setMenuState(false);
       });
@@ -504,12 +550,11 @@ const isProfessor = role === "professor" || role === "teacher";
     injectSharedSidebar();
   }
 
-  // ── Sidebar theme quick-toggle (1-click, works on every page) ──────────
-  // Centralizes the same `dashboardTheme` + `body.dark-mode` contract that
-  // dashboard.js, emulator, login etc. rely on, so the sidebar button works
-  // even on pages that don't load dashboard.js. When dashboard.js is present
-  // we delegate to its `setTheme`/`pulseThemeTransition` for a single write
-  // path and consistent cross-fade.
+  // ── Theme toggle lives in the sidebar, right above the profile button ──
+  // Same icon language as the landing header (inline moon + sun SVGs, CSS
+  // shows the right glyph) so the icon never drifts across surfaces. It is
+  // part of the shared sidebar markup now — no per-page injection, nothing
+  // floats over content. _syncSidebarThemeUI keeps its aria/title state.
   var _sidebarThemingTimer = null;
 
   function _getSidebarTheme() {
@@ -551,9 +596,9 @@ const isProfessor = role === "professor" || role === "teacher";
 
   function _syncSidebarThemeUI(isDark) {
     if (typeof isDark !== 'boolean') isDark = document.documentElement.classList.contains('dark-mode');
-    var icon = document.getElementById('sidebarThemeIcon');
+    // Sidebar theme toggle above the profile (landing-style SVG): both moon +
+    // sun stay mounted; CSS (.sidebar-theme-toggle .sun/.moon) shows the glyph.
     var btn = document.getElementById('sidebarThemeToggle');
-    if (icon) icon.className = isDark ? 'fa-regular fa-sun' : 'fa-regular fa-moon';
     if (btn) {
       btn.setAttribute('aria-label', isDark ? 'Switch to light mode' : 'Switch to dark mode');
       btn.setAttribute('title', isDark ? 'Switch to light mode' : 'Switch to dark mode');

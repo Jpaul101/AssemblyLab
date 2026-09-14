@@ -40,8 +40,6 @@
     xpChip: document.getElementById("xpChip"),
     streakChip: document.getElementById("streakChip"),
     solvedChip: document.getElementById("solvedChip"),
-    lessonCodeInput: document.getElementById("lessonCodeInput"),
-    joinLessonBtn: document.getElementById("joinLessonBtn"),
     joinFeedback: document.getElementById("joinFeedback"),
     currentLessonLabel: document.getElementById("currentLessonLabel"),
     lessonStepStat: document.getElementById("lessonStepStat"),
@@ -631,26 +629,6 @@ function renderLessonPath() {
     };
   }
 
-  async function findLessonByCode(rawCode) {
-    const code = String(rawCode || "").trim().toUpperCase();
-    if (!code) return null;
-    const cacheKey = "al_lesson_code_" + code;
-    try {
-      const cached = JSON.parse(localStorage.getItem(cacheKey) || "null");
-      if (cached && cached.ts && Date.now() - cached.ts < LESSON_CACHE_TTL && cached.data) return hydrateLesson(cached.data.id, cached.data);
-    } catch (e) {}
-    const { data, error } = await window.supabase
-      .from("lessons")
-      .select("*")
-      .eq("share_code", code)
-      .eq("status", "published")
-      .limit(1)
-      .maybeSingle();
-    if (error || !data) return null;
-    if (data.is_active === false) return null;
-    try { localStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), data })); } catch (e) {}
-    return hydrateLesson(data.id, data);
-  }
 
   async function findLessonById(lessonId) {
     const cacheKey = "al_lesson_id_" + String(lessonId || "").trim();
@@ -1139,37 +1117,6 @@ function renderLessonPath() {
     await markLessonComplete({ autoTriggered: true });
   }
 
-  async function joinLessonByCode() {
-    if (state.joinLoading) return;
-
-    const code = String(elements.lessonCodeInput.value || "").trim();
-    if (!code) {
-      notifyLessonJoinFailure("Enter a lesson code first.");
-      return;
-    }
-
-    setLessonJoinLoading(true, "Checking lesson code...");
-    setJoinFeedback("Looking up lesson...", "");
-    try {
-      const lesson = await findLessonByCode(code);
-      if (!lesson) {
-        notifyLessonJoinFailure("Lesson not found or not published.");
-        return;
-      }
-      if (!lesson.sections.length) {
-        notifyLessonJoinFailure("This lesson has no published content yet.");
-        return;
-      }
-
-      await startLessonSession(lesson, "Lesson joined successfully.");
-      await loadAssessmentLibrary();
-    } catch (error) {
-      console.error("Unable to join lesson:", error);
-      notifyLessonJoinFailure("Unable to join lesson right now.");
-    } finally {
-      setLessonJoinLoading(false);
-    }
-  }
 
   async function markLessonComplete(options) {
     options = options || {};
@@ -1329,10 +1276,7 @@ function renderLessonPath() {
       return;
     }
 
-    const code = String(params.get("code") || "").trim();
-    if (!code) return;
-    elements.lessonCodeInput.value = code;
-    joinLessonByCode();
+    // No ?code= hand-off: lessons open by id (see findLessonById).
   }
 
   function toggleFocusMode() {
@@ -1399,7 +1343,6 @@ function renderLessonPath() {
   }
 
   function attachEvents() {
-    elements.joinLessonBtn.addEventListener("click", joinLessonByCode);
     if (elements.refreshLibraryBtn) {
       elements.refreshLibraryBtn.addEventListener("click", function () {
         loadAssessmentLibrary().catch(function () {

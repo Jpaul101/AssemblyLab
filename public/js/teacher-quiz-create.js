@@ -30,15 +30,6 @@
     return window.teacherQuizQuestions;
   }
 
-  function generateJoinCode() {
-    var alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-    var code = "";
-    for (var i = 0; i < 6; i++) {
-      code += alphabet.charAt(Math.floor(Math.random() * alphabet.length));
-    }
-    return code;
-  }
-
   // Stored question -> builder item. Starts from the stored record so the
   // auto-grading payloads survive: gradingKind / cases / expectedOutput /
   // starterCode / expectedCode / sampleInput / backend / testCases must not be
@@ -306,19 +297,21 @@
   }
 
   function setFeedback(message, isError) {
-    // Errors surface through the styled info dialog; native alert stays only
-    // as an utter last resort when no dialog helper exists on the page.
-    if (isError && message) {
+    // Everything surfaces as the shared top-middle notification, so popups on
+    // this page match the rest of the builder. The styled dialog stays as the
+    // fallback when that module is not loaded.
+    if (window.AssemblyLabNotify) {
+      window.AssemblyLabNotify.show(message || "", { error: !!isError });
+    } else if (isError && message) {
       try {
         if (typeof window.showQuizInfo === "function") window.showQuizInfo("Something went wrong", String(message));
-        else window.alert(message);
       } catch (e) { /* ignore */ }
     }
     try {
       var el = document.getElementById("builderFeedback");
       if (el) {
-        el.textContent = message || "";
-        el.style.color = isError ? "#b91c1c" : "#0f766e";
+        el.textContent = "";
+        el.style.color = "";
       }
     } catch (e) { /* ignore */ }
   }
@@ -346,8 +339,9 @@
     var difficulty = String(diffEl ? diffEl.value : "").trim() || "medium";
     var durationMinutes = Math.max(1, Math.min(300, Number(durEl ? durEl.value : 60) || 60));
     var dueAt = parseDueTimestampFromInput(dueEl ? dueEl.value : "");
-    var joinCode = generateJoinCode();
 
+    // No share code: quizzes reach students through their section assignment,
+    // so publishing no longer mints a code or a join link.
     var payload = {
       title: title,
       description: description,
@@ -364,9 +358,7 @@
       generated_via: "manual",
       dueAt: dueAt,
       publishDueAt: String(dueEl ? dueEl.value : "").trim(),
-      updatedAt: new Date().toISOString(),
-      share_code: joinCode,
-      share_link: window.location.origin + "/studentQuiz.html?code=" + joinCode
+      updatedAt: new Date().toISOString()
     };
 
     if (!state.editQuizId) {
@@ -397,20 +389,6 @@
       var quizId = state.editQuizId;
 
       if (state.editQuizId) {
-        // Preserve existing share code/link when editing
-        var { data: existingData, error: fetchError } = await window.supabase
-          .from("quizzes")
-          .select("share_code, share_link")
-          .eq("id", state.editQuizId)
-          .single();
-
-        if (fetchError) throw fetchError;
-
-        if (existingData) {
-          if (existingData.share_code) payload.share_code = existingData.share_code;
-          if (existingData.share_link) payload.share_link = existingData.share_link;
-        }
-
         var { error: updateError } = await window.supabase
           .from("quizzes")
           .update(payload)
@@ -430,13 +408,46 @@
 
       if (status === "published") {
         try {
-          sessionStorage.setItem("teacherQuizPublishNotice", "Quiz published. Join code: " + payload.share_code);
+          sessionStorage.setItem("teacherQuizPublishNotice", "Quiz published. It is now available to your classes.");
         } catch (e) { /* ignore */ }
       } else {
         try {
           sessionStorage.setItem("teacherQuizDraftNotice", "Draft saved successfully.");
         } catch (e) { /* ignore */ }
       }
+      // Publishing asks where it should go and assigns it directly, so the
+      // teacher never has to walk over to the Sections page and re-find it.
+      if (status === "published") {
+        var classIds = null;
+        try {
+          if (window.AssemblyLabAssignModal && quizId) {
+            classIds = await window.AssemblyLabAssignModal.pickClasses({
+              uid: state.user.uid,
+              title: "Assign this quiz",
+              subtitle: 'Choose the classes that should receive "' + (payload.title || "this quiz") + '".'
+            });
+          }
+        } catch (e) { classIds = null; }
+        if (classIds && classIds.length) {
+          var failures = 0;
+          for (var ci = 0; ci < classIds.length; ci += 1) {
+            try {
+              var up = await window.supabase.from("quiz_assignments").upsert(
+                { class_id: classIds[ci], quiz_id: quizId, created_by: state.user.uid },
+                { onConflict: "class_id,quiz_id" });
+              if (up && up.error) throw up.error;
+            } catch (e) { failures += 1; }
+          }
+          if (failures) setFeedback("Assigned to " + (classIds.length - failures) + " of " + classIds.length + " classes; some failed.", true);
+          else if (window.AssemblyLabNotify) window.AssemblyLabNotify.show("Assigned to " + classIds.length + " class" + (classIds.length === 1 ? "" : "es") + ".");
+        }
+      }
+
+      // Land on the tab that matches what was just saved, so the teacher sees
+      // the quiz they were working on rather than the default tab.
+      try {
+        sessionStorage.setItem("al_quiz_tab", status === "published" ? "ongoing" : "draft");
+      } catch (e) { /* ignore */ }
       // The working copy is safely stored now: drop the recovery draft and let
       // the navigation through without the unsaved-changes guard firing.
       if (typeof window.clearQuizDraft === "function") window.clearQuizDraft();

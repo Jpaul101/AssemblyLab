@@ -44,6 +44,10 @@
     catch (e) { console.warn('section feed unavailable', e); return; }
 
     const cls = data.classes || [];
+    // Which classes the student is already in, captured before any join, so the
+    // join handler can tell a first join from a repeat.
+    memberClassIds = {};
+    cls.forEach(function (c) { if (c && c.id) memberClassIds[String(c.id)] = true; });
     const profNames = [...new Set(Object.values(data.profMap || {}))].join(', ');
     const secLabel = document.getElementById('mySectionLabel');
     if (secLabel) secLabel.textContent = cls.length ? cls.map(c => c.title).join(', ') : 'No section yet .  ask your teacher to enroll you.';
@@ -93,7 +97,36 @@
   function isJoinCodeValid(v) { return JOIN_CODE_RE.test(normalizeJoinCode(v)); }
 
   var JOIN_UNDO_MS = 10000;
+  var JOIN_NOTICE_MS = 3800;
+  var JOIN_SUCCESS_MS = 1800;
   var joinUndoState = null; // { classId, title } .  mirrors professor __professorUndoState
+  // Class ids the student already belongs to; refreshed by render().
+  var memberClassIds = {};
+  var _joinNoticeTimer = null;
+
+  function clearJoinNoticeTimer() {
+    if (_joinNoticeTimer) { try { clearTimeout(_joinNoticeTimer); } catch (e) {} _joinNoticeTimer = null; }
+    clearJoinUndoTimer();
+  }
+
+  // Message-only popup notification. Fixed-position toast outside the hero panel,
+  // auto-vanishes after JOIN_NOTICE_MS. Used for "already enrolled" and for
+  // success (before redirect). Never rendered inline.
+  function showJoinNotice(text) {
+    var toast = document.getElementById('joinToast');
+    if (!toast) return;
+    joinUndoState = null;
+    clearJoinNoticeTimer();
+    toast.classList.remove('hidden', 'is-leaving');
+    // restart CSS entry animation when toast is shown repeatedly
+    void toast.offsetWidth;
+    toast.innerHTML = '<span>' + esc(text) + '</span>'
+      + '<button type="button" class="join-toast-dismiss" id="joinToastDismissBtn" aria-label="Dismiss notification">&times;</button>';
+    var dismissBtn = document.getElementById('joinToastDismissBtn');
+    if (dismissBtn) dismissBtn.addEventListener('click', hideJoinToast);
+    _joinNoticeTimer = setTimeout(hideJoinToast, JOIN_NOTICE_MS);
+  }
+
   function clearJoinUndoTimer() {
     if (showJoinToast._t) { try { clearTimeout(showJoinToast._t); } catch (e) {} showJoinToast._t = null; }
   }
@@ -105,6 +138,8 @@
     fb.classList.toggle('join-feedback-ok', Boolean(!isErr && msg));
   }
 
+  // Success toast: auto-vanishing, simple, no view/leave buttons.
+  // Shows "Joined X ." with a dismiss button, auto-dismisses after JOIN_SUCCESS_MS.
   function showJoinToast(title, classId) {
     var toast = document.getElementById('joinToast');
     if (!toast) return;
@@ -112,37 +147,18 @@
     var cid = '';
     if (classId && typeof classId === 'object') cid = String(classId.class_id || classId.classId || classId.id || '').trim();
     else cid = String(classId == null ? '' : classId).trim();
-    // Time-boxed Undo path (mirrors professor showPriorityUndo): 10s, role=status
-    // is on #joinToast in HTML, restore + reload happens in handleJoinLeave.
-    joinUndoState = cid ? { classId: cid, title: String(title || 'class') } : null;
-    toast.classList.remove('hidden');
-    var leaveHtml = cid
-      ? '<button type="button" class="dashboard-error-copy" id="joinToastLeaveBtn" aria-label="Leave ' + safe + '">Leave</button>'
-      : '';
+    // Time-boxed: auto-dismisses after JOIN_SUCCESS_MS. No undo/leave path from here;
+    // leave is handled via handleJoinLeave and a separate path.
+    joinUndoState = null;
+    clearJoinNoticeTimer();
+    toast.classList.remove('hidden', 'is-leaving');
+    void toast.offsetWidth;
+    // Do NOT render view/leave buttons; just plain success text + dismiss
     toast.innerHTML = '<span>Joined ' + safe + ' . </span>'
-      + '<button type="button" class="join-toast-action" id="joinToastViewBtn">View section</button>'
-      + leaveHtml
-      + '<button type="button" class="join-toast-dismiss" id="joinToastDismissBtn" aria-label="Dismiss join confirmation">×</button>';
-    var viewBtn = document.getElementById('joinToastViewBtn');
-    if (viewBtn) viewBtn.addEventListener('click', function () {
-      var label = document.getElementById('mySectionLabel');
-      var target = label && label.closest ? (label.closest('section') || label) : label;
-      var reduceMotion = false;
-      try { reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
-      try {
-        if (target && target.scrollIntoView) target.scrollIntoView({ block: 'center', behavior: reduceMotion ? 'auto' : 'smooth' });
-        if (label) {
-          if (!label.hasAttribute('tabindex')) label.setAttribute('tabindex', '-1');
-          try { label.focus({ preventScroll: true }); } catch (e2) { try { label.focus(); } catch (e3) {} }
-        }
-      } catch (e) {}
-    });
-    var leaveBtn = document.getElementById('joinToastLeaveBtn');
-    if (leaveBtn) leaveBtn.addEventListener('click', handleJoinLeave);
+      + '<button type="button" class="join-toast-dismiss" id="joinToastDismissBtn" aria-label="Dismiss notification">&times;</button>';
     var dismissBtn = document.getElementById('joinToastDismissBtn');
     if (dismissBtn) dismissBtn.addEventListener('click', hideJoinToast);
-    clearJoinUndoTimer();
-    showJoinToast._t = setTimeout(hideJoinToast, JOIN_UNDO_MS);
+    showJoinToast._t = setTimeout(hideJoinToast, JOIN_SUCCESS_MS);
   }
   function hideJoinToast() {
     clearJoinUndoTimer();
@@ -257,11 +273,24 @@
         }
         try { btn.disabled = true; } catch (e) {}
         const r = await window.AssemblyLabSections.joinClassByCode(code);
+        const classId = String((r && (r.class_id || r.classId || r.id)) || '').trim();
+        const title = (r && (r.title || r.class_title)) || 'this class';
         input.value = '';
         syncValidity();
         say('', false);
-        showJoinToast((r && (r.title || r.class_title)) || 'class', r && (r.class_id || r.classId || r.id));
-        await render();
+
+        // Already a member: notify only, do not redirect and do not offer
+        // View / Leave. The join RPC is idempotent, so a repeat appears to
+        // succeed; membership captured by render() is what distinguishes it.
+        if (classId && memberClassIds[classId]) {
+          showJoinNotice('You are already enrolled in ' + title + '.');
+          await render();
+          return;
+        }
+
+        // First join: go straight into the class instead of leaving a
+        // confirmation panel sitting under the banner.
+        window.location.href = 'my-class.html';
       } catch (e) { say((e && e.message) || 'Could not join .  check the code and try again.', true); try { btn.disabled = !isJoinCodeValid(input.value); } catch (e2) {} }
     });
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); if (!btn.disabled) btn.click(); else syncValidity(); } });

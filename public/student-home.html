@@ -67,7 +67,6 @@
             </div>
             <span id="joinClassFeedback" class="status-note" role="status" aria-live="polite"></span>
             <p id="joinClassHelp" class="wg-join-help">Use the class code your teacher gave you (6 letters/numbers). <a href="my-class.html">Open My Class &rarr;</a></p>
-            <div id="joinToast" class="join-toast hidden" role="status" aria-live="polite"></div>
           </div>
         </section>
 
@@ -99,6 +98,10 @@
         </section>
     </main>
   </div>
+
+  <!-- Floating popup notification (already-enrolled / success). Fixed-position,
+       auto-dismisses — never rendered inside the hero panel. -->
+  <div id="joinToast" class="join-toast hidden" role="status" aria-live="polite"></div>
 
   <!-- Supabase Client -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.29.0/dist/umd/supabase.min.js"></script>

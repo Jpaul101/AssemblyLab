@@ -73,6 +73,22 @@
        grid rows — hidden toggled sections must not leave phantom tracks). */
     body.dashboard main.student-main { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
     body.dashboard main.student-main > section.card { flex: 1 0 auto; min-height: 0; }
+
+    /* ===== Mobile (<=620px) ===== */
+    @media (max-width: 620px) {
+      main.student-main.p-6 { padding: 14px; }
+      section.card.p-6 { padding: 16px 14px; }
+      /* Search + selects fill the row; selects get 44px touch height */
+      #resultsSearch { min-height: 44px; }
+      #resultsStatus, #resultsSort, #clearFiltersBtn { min-height: 44px; }
+      #loadMoreResultsBtn { width: 100%; min-height: 44px; }
+    }
+    /* Very narrow: grade chip drops under the title instead of squeezing it */
+    @media (max-width: 480px) {
+      .quiz-page .result-item { grid-template-columns: auto minmax(0, 1fr); row-gap: 4px; }
+      .quiz-page .result-meta { grid-column: 2; justify-self: start; }
+      .quiz-page .result-item.open .result-details { grid-column: 1 / -1; }
+    }
   </style>
 </head>
 <body class="dashboard student-theme quiz-page">

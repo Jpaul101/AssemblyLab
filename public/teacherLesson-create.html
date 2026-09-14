@@ -692,6 +692,7 @@
   <script src="js/generator.js"></script>
   <script src="js/lesson-import.js"></script>
   <script src="js/ai-client.js?v=20260913v"></script>
+  <script src="js/assign-class-modal.js?v=20260914a"></script>
   <script src="js/shared-sidebar.js"></script>
   <script src="js/dashboard.js"></script>
 
@@ -1176,10 +1177,13 @@
       // ---- Bridge: slides[] -> Supabase lessons.lesson_content ----
       const BLOOM_WEIGHT = { remember:0.8, understand:1.0, apply:1.3, analyze:1.6, evaluate:1.8, create:2.0 };
       function normBloom(v){ const k=String(v||'remember').toLowerCase(); return BLOOM_WEIGHT[k]!=null?k:'remember'; }
-      function genCode(){ const a='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let c=''; for(let i=0;i<6;i++) c+=a[Math.floor(Math.random()*a.length)]; return c; }
       function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+      // Feedback goes to the shared top-middle notification so every popup on
+      // the page appears in the same place for the same 5s.
       function setFb(msg, isErr){
         const el=document.getElementById('builderFeedback');
+        if(el){ el.textContent=''; el.dataset.tone=''; }
+        if(window.AssemblyLabNotify){ window.AssemblyLabNotify.show(msg||'', { error: !!isErr }); return; }
         if(el){ el.textContent=msg||''; el.dataset.tone=isErr?'error':'ok'; }
       }
       function slidesToLessonContent(){
@@ -1289,10 +1293,6 @@
         const mapped=lessonContentToSlides(data.lesson_content);
         if(mapped&&mapped.length){ slides.length=0; mapped.forEach(s=>slides.push(s)); activeIndex=0; }
         syncLessonStatusChip(String((data&&data.status)||'').toLowerCase()==='published');
-        if(data.share_code){
-          const box=document.getElementById('lessonCodeBox');
-          box.classList.remove('hidden'); box.innerHTML='<strong>Published Code</strong><br>Code: <strong>'+esc(data.share_code)+'</strong>';
-        }
         return data;
       }
       async function saveLesson(status){
@@ -1318,16 +1318,14 @@
           const seriesId=seriesIdFromUrl();
           const payload={ title, description, status, is_active:status==='published', bloom_taxonomy:{primaryLevel:'apply',outcomes:[]}, lesson_content:content, created_by:user.uid, created_by_email:user.email, created_by_name:user.name, updated_at:new Date().toISOString() };
           if(seriesId) payload.series_id=seriesId;
-          let finalId=lessonId;
-          if(lessonId){
-            const {data:ex}=await window.supabase.from('lessons').select('share_code').eq('id',lessonId).single();
-            const oldCode=ex&&ex.share_code?String(ex.share_code):'';
-            if(status==='published'&&!oldCode) payload.share_code=genCode(); else if(oldCode) payload.share_code=oldCode;
-            const {error}=await window.supabase.from('lessons').update(payload).eq('id',lessonId);
-            if(error) throw error;
-          } else {
-            if(status==='published') payload.share_code=genCode();
-            payload.created_at=new Date().toISOString();
+        let finalId=lessonId;
+        if(lessonId){
+          // No share code any more: a lesson reaches students through its topic
+          // and the section it is assigned to.
+          const {error}=await window.supabase.from('lessons').update(payload).eq('id',lessonId);
+          if(error) throw error;
+        } else {
+          payload.created_at=new Date().toISOString();
             // Series-only: append at end of the topic map when created from builder.
             if(seriesId){
               try {
@@ -1344,10 +1342,10 @@
             }
           }
           if(status==='published'){
-            const {data}=await window.supabase.from('lessons').select('share_code').eq('id',finalId).single();
-            const code=(data&&data.share_code)||payload.share_code||'';
+            // No join code to show: the lesson is live for the sections it is
+            // assigned to, so the confirmation is just that.
             const box=document.getElementById('lessonCodeBox');
-            box.classList.remove('hidden'); box.innerHTML='<strong>Lesson Published</strong><br>Code: <strong>'+esc(code)+'</strong>';
+            box.classList.remove('hidden'); box.innerHTML='<strong>Lesson Published</strong><br>Your classes can open it now.';
             document.getElementById('lessonStatusText').textContent='Lesson published and ready.';
             syncLessonStatusChip(true);
             setFb('Lesson published successfully.', false);
@@ -1358,6 +1356,44 @@
             setFb('Draft saved successfully.', false);
             try { document.getElementById('autosaveIndicator').textContent='● Draft saved'; } catch (e) {}
           }
+          // Publishing asks where it should go and assigns it directly, so the
+          // teacher never has to walk over to the Sections page and re-find it.
+          if (status === 'published') {
+            var classIds = null;
+            try {
+              if (window.AssemblyLabAssignModal && user && finalId) {
+                classIds = await window.AssemblyLabAssignModal.pickClasses({
+                  uid: user.uid,
+                  title: 'Assign this lesson',
+                  subtitle: 'Choose the classes that should receive "' + (title || 'this lesson') + '".'
+                });
+              }
+            } catch (e) { classIds = null; }
+            if (classIds && classIds.length) {
+              var failures = 0;
+              for (var ci = 0; ci < classIds.length; ci += 1) {
+                try {
+                  var ins = await window.supabase.from('lesson_assignments')
+                    .insert({ class_id: classIds[ci], created_by: user.uid, lesson_id: finalId });
+                  if (ins && ins.error) throw ins.error;
+                } catch (e) { failures += 1; }
+              }
+              if (failures) { setFb('Assigned to ' + (classIds.length - failures) + ' of ' + classIds.length + ' classes; some failed.', true); }
+              else if (window.AssemblyLabNotify) {
+                window.AssemblyLabNotify.show('Assigned to ' + classIds.length + ' class' + (classIds.length === 1 ? '' : 'es') + '.');
+              }
+            }
+          }
+          // Opened from a topic builder: stay put, so adding several lessons to
+          // one topic is not interrupted. Opened standalone: go to the lesson
+          // list on the tab matching what was just saved.
+          try {
+            if (seriesId) { /* stay in the topic flow */ }
+            else {
+              sessionStorage.setItem('al_lesson_tab', status === 'published' ? 'published' : 'draft');
+              window.location.href = 'teacherLesson.html';
+            }
+          } catch (e) {}
           return true;
         }catch(e){ console.error(e); setFb('Unable to save right now.', true); return false; }
         finally{ const sb=document.getElementById('saveDraftBtn'); if(sb) sb.disabled=false; const pb=document.getElementById('publishLessonBtn'); if(pb) pb.disabled=false; }

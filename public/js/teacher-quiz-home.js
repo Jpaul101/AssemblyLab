@@ -47,12 +47,14 @@
     retakeModalConfirmBtn: document.getElementById("retakeModalConfirmBtn")
   };
 
-  const state = {
-    user: null,
-    quizzes: [],
-    assignments: [],
-    rosterQuizId: "",
-    rosterToken: 0,
+const state = {
+  user: null,
+  quizzes: [],
+  assignments: [],
+  rosterQuizId: "",
+  rosterToken: 0,
+  // Quiz whose detail drawer is open (null when closed).
+  drawerQuizId: null,
     retakeTarget: null,
     quizView: null,
     quizSelecting: false,
@@ -213,7 +215,9 @@
           if (cb) { cb.checked = !cb.checked; cb.dispatchEvent(new Event('change', { bubbles: true })); }
           return;
         }
-        window.location.href = "teacherQuiz-create.html?quizId=" + encodeURIComponent(id);
+        // Card click opens the detail drawer (parity with a topic card), which
+        // carries Edit / Publish / Assign / Archive.
+        openQuizDrawer(id);
       }
       card.addEventListener("click", goEdit);
       card.addEventListener("keydown", function (e) {
@@ -843,7 +847,9 @@
       var assignmentCodes = linked.map(function (entry) {
         return String(entry.joinCode || "").trim().toUpperCase();
       }).filter(Boolean);
-      var joinCodes = Array.from(new Set(assignmentCodes.concat(quiz.shareCode ? [quiz.shareCode] : [])));
+      // Class/assignment codes only: the quiz's own share code is gone, so it is
+    // no longer appended here.
+    var joinCodes = Array.from(new Set(assignmentCodes.filter(Boolean)));
 
       var isArchived = quiz.status === "archived" || quiz.is_archived === true || quiz.isArchived === true;
       var derivedStatus = "draft";
@@ -885,6 +891,137 @@
     state.assignments = [];
   }
 
+  // ---- Quiz detail drawer -------------------------------------------------
+  // Mirrors the topic drawer on Lesson Management: a quiz card opens details
+  // and actions instead of jumping straight into the editor.
+  var quizDrawerEls = function () {
+    return {
+      drawer: document.getElementById("quizDetailDrawer"),
+      backdrop: document.getElementById("quizDrawerBackdrop"),
+      title: document.getElementById("quizDrawerTitle"),
+      pillRow: document.getElementById("quizDrawerPillRow"),
+      meta: document.getElementById("quizDrawerMeta"),
+      roster: document.getElementById("quizDrawerRoster"),
+      publish: document.getElementById("quizDrawerPublishBtn"),
+      archive: document.getElementById("quizDrawerArchiveBtn"),
+      edit: document.getElementById("quizDrawerEditBtn"),
+      assign: document.getElementById("quizDrawerAssignBtn"),
+      close: document.getElementById("quizDrawerCloseBtn")
+    };
+  };
+
+  function quizStatusPillClass(status) {
+    var s = String(status || "draft").toLowerCase();
+    if (s === "published") return "published";
+    if (s === "pending" || s === "pending_review" || s === "in_progress") return "pending";
+    if (s === "archived") return "archived";
+    return "draft";
+  }
+
+  function showQuizDrawer(open) {
+    var d = quizDrawerEls();
+    if (d.drawer) {
+      d.drawer.classList.toggle("is-open", !!open);
+      d.drawer.setAttribute("aria-hidden", open ? "false" : "true");
+    }
+    if (d.backdrop) d.backdrop.classList.toggle("is-open", !!open);
+    if (open && d.close) d.close.focus();
+  }
+
+  function closeQuizDrawer() {
+    state.drawerQuizId = null;
+    showQuizDrawer(false);
+  }
+
+  function currentDrawerQuiz() {
+    if (!state.drawerQuizId) return null;
+    return (state.quizzes || []).filter(function (q) {
+      return String(q.id) === String(state.drawerQuizId);
+    })[0] || null;
+  }
+
+  function openQuizDrawer(id) {
+    state.drawerQuizId = id;
+    renderQuizDrawer();
+    showQuizDrawer(true);
+  }
+
+  function renderQuizDrawer() {
+    var quiz = currentDrawerQuiz();
+    var d = quizDrawerEls();
+    if (!quiz) { closeQuizDrawer(); return; }
+    var status = String(quiz.status || "draft");
+    if (d.title) d.title.textContent = quiz.title || "Untitled Quiz";
+    if (d.pillRow) {
+      d.pillRow.innerHTML = "<span class='status-pill " + quizStatusPillClass(status) + "'>"
+        + escapeHtml(status.charAt(0).toUpperCase() + status.slice(1)) + "</span>";
+    }
+    if (d.publish) {
+      var label = d.publish.querySelector("span");
+      if (label) label.textContent = status.toLowerCase() === "published" ? "Unpublish" : "Publish";
+    }
+    if (d.archive) {
+      d.archive.innerHTML = status.toLowerCase() === "archived"
+        ? "<i class='fa-solid fa-trash' aria-hidden='true'></i>Delete"
+        : "<i class='fa-solid fa-box-archive' aria-hidden='true'></i>Archive";
+    }
+    if (d.meta) {
+      var bits = [];
+      bits.push(quiz.questionCount + " question" + (quiz.questionCount === 1 ? "" : "s"));
+      if (quiz.durationMinutes) bits.push(quiz.durationMinutes + " min");
+      if (quiz.type) bits.push(escapeHtml(quiz.type));
+      d.meta.innerHTML = "<p class='status-note'>" + bits.join(" \u00b7 ") + "</p>";
+    }
+    // Quiz assignments are not loaded on this page yet, so the roster pane
+    // states that plainly rather than implying an empty roster.
+    if (d.roster) {
+      d.roster.innerHTML = "<p class='status-note'>Not posted to any section yet. Post it from the Sections page to see students here.</p>";
+    }
+  }
+
+  async function setQuizStatus(id, status) {
+    var res = await window.supabase.from("quizzes").update({ status: status }).eq("id", id);
+    if (res && res.error) throw res.error;
+    await loadQuizzes();
+    renderHome();
+    if (state.drawerQuizId) renderQuizDrawer();
+  }
+
+  function wireQuizDrawer() {
+    var d = quizDrawerEls();
+    if (d.backdrop) d.backdrop.addEventListener("click", closeQuizDrawer);
+    if (d.close) d.close.addEventListener("click", closeQuizDrawer);
+    document.addEventListener("keydown", function (e) {
+      if (e.key !== "Escape") return;
+      var drawer = document.getElementById("quizDetailDrawer");
+      if (drawer && drawer.classList.contains("is-open")) closeQuizDrawer();
+    });
+    if (d.edit) d.edit.addEventListener("click", function () {
+      if (!state.drawerQuizId) return;
+      window.location.href = "teacherQuiz-create.html?quizId=" + encodeURIComponent(state.drawerQuizId);
+    });
+    if (d.assign) d.assign.addEventListener("click", function () {
+      window.location.href = "professor-sections.html";
+    });
+    if (d.publish) d.publish.addEventListener("click", async function () {
+      var quiz = currentDrawerQuiz();
+      if (!quiz) return;
+      var next = String(quiz.status).toLowerCase() === "published" ? "draft" : "published";
+      try { await setQuizStatus(quiz.id, next); setActionFeedback(next === "published" ? "Quiz published." : "Quiz unpublished.", "ok"); }
+      catch (e) { setActionFeedback("Could not change status.", "error"); }
+    });
+    if (d.archive) d.archive.addEventListener("click", async function () {
+      var quiz = currentDrawerQuiz();
+      if (!quiz) return;
+      var archived = String(quiz.status).toLowerCase() === "archived";
+      try {
+        await setQuizStatus(quiz.id, archived ? "draft" : "archived");
+        setActionFeedback(archived ? "Quiz restored to draft." : "Quiz archived.", "ok");
+        closeQuizDrawer();
+      } catch (e) { setActionFeedback("Could not archive this quiz.", "error"); }
+    });
+  }
+
   async function loadQuizzes() {
     var { data: quizzes, error } = await window.supabase
       .from("quizzes")
@@ -908,7 +1045,6 @@
         status: data.status || "draft",
         durationMinutes: Math.max(1, Number(data.durationMinutes || data.duration_minutes || 60) || 60),
         questionCount: Array.isArray(data.questions) ? data.questions.length : 0,
-        shareCode: String(data.share_code || data.shareCode || "").trim().toUpperCase(),
         dueAtMs: getTimeMs(data.dueAt || data.publishDueAt || data.deadline || null),
         createdAt: data.createdAt || null
       };
@@ -942,6 +1078,8 @@
   }
 
   function attachEvents() {
+    wireQuizDrawer();
+
     if (elements.createQuizBtn) {
       elements.createQuizBtn.addEventListener("click", function () {
         window.location.href = "teacherQuiz-create.html";

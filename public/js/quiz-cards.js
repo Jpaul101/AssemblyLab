@@ -34,7 +34,7 @@
     return '<div class="acc-bar ' + cls + '"><span style="width:' + acc + '%"></span><b>' + acc + '% accuracy</b></div>';
   }
 
-  // One quiz card. q: {id,title,questions,shareCode,author}; acc: number|null.
+  // One quiz card. q: {id,title,questions,author}; acc: number|null.
   // Cover is hashed from the quiz id (not the row index) so re-sorting the
   // row never reshuffles artwork; i is only the entrance-stagger order.
   function card(q, i, acc) {
@@ -43,7 +43,10 @@
     for (var hi = 0; hi < hs.length; hi++) { hid = ((hid << 5) - hid + hs.charCodeAt(hi)) | 0; }
     var cover = 'cover-' + (Math.abs(hid) % 4);
     var qsLabel = q.questions === 1 ? '1 Q' : q.questions + ' Qs';
-    var startHref = q.shareCode ? 'quiz-take.html?code=' + encodeURIComponent(q.shareCode) : '';
+    // Open by quiz id. Codes are no longer part of the flow: a quiz reaches a
+    // student through their section, and student-quiz.js already accepts
+    // ?quiz=<id>, so the card must not depend on a share code to be openable.
+    var startHref = q.id ? 'quiz-take.html?quiz=' + encodeURIComponent(q.id) : '';
     return ''
       + '<article class="quiz-card" data-id="' + escapeHtml(q.id) + '"'
       + (startHref ? ' data-start-href="' + escapeHtml(startHref) + '" tabindex="0" role="button" aria-label="Start ' + escapeHtml(q.title) + '"' : ' aria-disabled="true"')
@@ -53,7 +56,7 @@
       + '<h3>' + escapeHtml(q.title) + '</h3>'
       + (q.author ? '<p class="quiz-author">By ' + escapeHtml(q.author) + '</p>' : '')
       + accuracyBar(acc)
-      + (startHref ? '' : '<p class="quiz-nocode">Ask your teacher for the join code</p>')
+      + (startHref ? '' : '<p class="quiz-nocode">This quiz is not available right now</p>')
       + '</div>'
       + '</article>';
   }

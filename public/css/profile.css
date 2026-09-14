@@ -63,4 +63,10 @@ body.dashboard.dark-mode .profile-toast { box-shadow: 0 14px 30px rgba(0, 0, 0, 
   .profile-page-main { padding: 12px 10px 12px; }
   .profile-page-savebar { position: fixed; left: 0; right: 0; bottom: 0; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--border); margin-top: 0; }
   .profile-page-savebar .solid-btn { flex: 1; min-height: 44px; }
+  /* Form fields stack; keep the savebar clear of the last row. */
+  .profile-form-grid { grid-template-columns: 1fr; }
+  .profile-form-grid .profile-field.full { grid-column: auto; }
+  .profile-photo-actions { flex-wrap: wrap; }
+  .profile-photo-actions > * { flex: 1 1 auto; min-height: 44px; }
+  .profile-page-wrap { padding-bottom: 84px; }
 }

@@ -45,6 +45,15 @@
     html.dark-mode body.dashboard .status-note { color:#9aa1a8; }
     html.dark-mode body.dashboard .status-note.is-ok { color:#4ade80; }
     html.dark-mode body.dashboard .status-note.is-err { color:#f87171; }
+
+    /* Small screens: trim vertical rhythm so the card + topbar fit */
+    @media (max-width: 480px) {
+      body.dashboard main.join-main { padding: 24px 14px 36px; }
+      .join-card { padding: 20px 16px; border-radius: 16px; }
+      .join-title { font-size: 19px; }
+      .join-actions > * { flex: 1 1 auto; justify-content: center; }
+      .invite-link-box input { min-width: 0; }
+    }
   </style>
 </head>
 <body class="dashboard student-theme" data-role="student">

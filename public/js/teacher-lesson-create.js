@@ -77,55 +77,13 @@
   }
 
   // Publish modal utilities
-  function ensurePublishModalStyle() {
-    if (document.getElementById('alPublishModalStyle')) return;
-    const css = "#alPublishOverlay{position:fixed;inset:0;background:rgba(2,6,23,0.5);display:flex;align-items:center;justify-content:center;z-index:9999}" +
-      "#alPublishModal{background:var(--surface);border-radius:12px;padding:18px;max-width:520px;width:92%;box-shadow:var(--lift);color:var(--ink)}" +
-      "#alPublishModal h2{margin:0 0 8px;font-size:18px}" +
-      "#alPublishModal p{margin:8px 0;color:var(--muted)}" +
-      "#alPublishModal .al-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}";
-    const s = document.createElement('style');
-    s.id = 'alPublishModalStyle';
-    s.appendChild(document.createTextNode(css));
-    document.head && document.head.appendChild(s);
-  }
+  
 
-  function showPublishModal(code) {
-    try {
-      ensurePublishModalStyle();
-      hidePublishModal();
-      const overlay = document.createElement('div');
-      overlay.id = 'alPublishOverlay';
-      overlay.innerHTML = "<div id='alPublishModal' role='dialog' aria-modal='true' aria-labelledby='alPublishTitle'>" +
-        "<h2 id='alPublishTitle'>Lesson Published</h2>" +
-        "<p><strong>Code:</strong> " + escapeHtml(code || '') + "</p>" +
-        "<p class='status-note'>Share the code with students; the lesson is accessible by code only.</p>" +
-        "<div class='al-actions'><button id='alPublishGo' class='solid-btn primary'>Go to lessons</button><button id='alPublishClose' class='ghost-btn'>Close</button></div>" +
-        "</div>";
-      document.body && document.body.appendChild(overlay);
+  
 
-      const closeBtn = document.getElementById('alPublishClose');
-      const goBtn = document.getElementById('alPublishGo');
-      if (closeBtn) closeBtn.addEventListener('click', function () { hidePublishModal(); });
-      if (goBtn) goBtn.addEventListener('click', function () { hidePublishModal(); window.location.href = 'teacherLesson.html'; });
-    } catch (e) {
-      console.error('Publish modal failed', e);
-    }
-  }
+  
 
-  function hidePublishModal() {
-    const existing = document.getElementById('alPublishOverlay');
-    if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
-  }
-
-  function generateJoinCode() {
-    const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-    let code = "";
-    for (let i = 0; i < 6; i += 1) {
-      code += alphabet.charAt(Math.floor(Math.random() * alphabet.length));
-    }
-    return code;
-  }
+  
 
   function parseLessonId() {
     const params = new URLSearchParams(window.location.search);
@@ -522,32 +480,15 @@
         payload.created_at = new Date().toISOString();
       }
 
-      if (state.lessonId) {
-        const { data: existing, error: fetchError } = await window.supabase
-          .from("lessons")
-          .select("share_code")
-          .eq("id", state.lessonId)
-          .single();
-
-        const oldShareCode = (existing && existing.share_code) ? String(existing.share_code).trim() : "";
-
-        if (status === "published" && !oldShareCode) {
-          payload.share_code = generateJoinCode();
-        } else if (oldShareCode) {
-          payload.share_code = oldShareCode;
-        }
-
-        const { error: updateError } = await window.supabase
+    if (state.lessonId) {
+      const { error: updateError } = await window.supabase
           .from("lessons")
           .update(payload)
           .eq("id", state.lessonId);
 
-        if (updateError) throw updateError;
-      } else {
-        if (status === "published") {
-          payload.share_code = generateJoinCode();
-        }
-        const { data: newLesson, error: insertError } = await window.supabase
+      if (updateError) throw updateError;
+    } else {
+      const { data: newLesson, error: insertError } = await window.supabase
           .from("lessons")
           .insert(payload)
           .select("id")
@@ -558,26 +499,15 @@
       }
 
       if (status === "published") {
-        const { data: lessonData, error: fetchErr } = await window.supabase
-          .from("lessons")
-          .select("share_code")
-          .eq("id", state.lessonId)
-          .single();
-
-        const code = (lessonData && lessonData.share_code) || payload.share_code || "";
-
+        // No join code to show: a published lesson is live for the sections it
+        // is assigned to.
         if (elements.lessonCodeBox) {
           elements.lessonCodeBox.classList.remove("hidden");
           elements.lessonCodeBox.innerHTML = ""
             + "<strong>Lesson Published</strong><br>"
-            + "Code: <strong>" + escapeHtml(code) + "</strong>";
+            + "Your classes can open it now.";
         }
         if (elements.lessonStatusText) elements.lessonStatusText.textContent = "Lesson published and ready for student access.";
-        try {
-          showPublishModal(String(code));
-        } catch (e) {
-          console.error('Could not show publish modal', e);
-        }
       } else {
         if (elements.lessonCodeBox) elements.lessonCodeBox.classList.add("hidden");
         if (elements.lessonStatusText) elements.lessonStatusText.textContent = "Draft saved.";
@@ -637,11 +567,7 @@
       };
     });
 
-    if (data.share_code) {
-      if (elements.lessonCodeBox) {
-        elements.lessonCodeBox.classList.remove("hidden");
-        elements.lessonCodeBox.innerHTML = "" + "<strong>Published Code</strong><br>" + "Code: <strong>" + escapeHtml(data.share_code || "") + "</strong>";
-      }
+    if (String(data.status || "").toLowerCase() === "published") {
       if (elements.lessonStatusText) elements.lessonStatusText.textContent = "Lesson published and ready for student access.";
     }
 

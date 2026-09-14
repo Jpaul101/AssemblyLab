@@ -131,6 +131,10 @@
       align-self: start !important;
       height: auto !important;
       min-height: 0 !important;
+      /* The selection view makes main a height-constrained flex column with
+         overflow:hidden. A flex item shrinks by default, so a tall Quiz Items
+         panel squeezed this bar thinner. It keeps its intrinsic height. */
+      flex: 0 0 auto !important;
     }
     .bar-left { display: flex; align-items: center; gap: 14px; min-width: 0; flex: 1 1 auto; flex-wrap: wrap; }
 
@@ -1427,7 +1431,8 @@
   <script src="js/8086-emulator.js"></script>
   <script src="js/code-io-judge.js?v=20260913q"></script>
   <script src="js/code-runner.js"></script>
-<script src="js/shared-sidebar.js"></script>
+<script src="js/assign-class-modal.js?v=20260914a"></script>
+  <script src="js/shared-sidebar.js"></script>
   <script src="js/dashboard.js"></script>
   <script src="js/teacher-quiz-create.js?v=20260913w"></script>
 
@@ -2149,8 +2154,16 @@
           clearQuizDraft();
           return false;
         }
-        if (!d.questions.length && !String(d.title || '').trim()) { clearQuizDraft(); return false; }
-        createdQuestions.length = 0;
+      if (!d.questions.length) {
+        // A draft with no items is not unsaved work. Restoring it would show
+        // "Restored 0 unsaved items" and, worse, flag __quizDraftRestored so the
+        // saved quiz load was skipped — blanking a real quiz. Keep only the
+        // title, and leave the restore flag alone.
+        var titleOnly = document.getElementById('quizTitleInput');
+        if (titleOnly && d.title && !String(titleOnly.value || '').trim()) titleOnly.value = String(d.title);
+        return false;
+      }
+      createdQuestions.length = 0;
         d.questions.forEach(function (q) { createdQuestions.push(q); });
         var titleEl = document.getElementById('quizTitleInput');
         if (titleEl && d.title) titleEl.value = String(d.title);

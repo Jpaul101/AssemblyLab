@@ -61,7 +61,7 @@
     .topic-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; box-shadow: 0 22px 50px rgba(15,23,42,.08); padding: 20px; }
     .map-card { background: transparent; border: none; box-shadow: none; padding: 0; }
     /* Top Action Bar ;  lives here at series level so lessons stay clean.
-       Sticky full-width card: back + topic title + status + lifecycle actions. */
+       Sticky full-width card: topic title + status + lifecycle actions. */
     .top-action-bar {
       position: sticky;
       top: 12px;
@@ -81,18 +81,6 @@
       box-shadow: 0 22px 50px rgba(15,23,42,.08);
     }
     .bar-left { display: flex; align-items: center; gap: 14px; min-width: 0; flex: 1 1 auto; flex-wrap: wrap; }
-    .back-link {
-      color: #64748b;
-      font-size: 13px;
-      font-weight: 700;
-      text-decoration: none;
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      white-space: nowrap;
-    }
-    .back-link:hover { color: var(--primary); }
-    .back-link:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; border-radius: 6px; }
     .topic-title-header { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1 1 auto; flex-wrap: wrap; }
     .topic-title-input {
       font-size: 20px;
@@ -357,7 +345,6 @@
       <!-- Top Action Bar ,  series level owns topic identity + lifecycle so lessons stay clean -->
       <header class="top-action-bar" aria-label="Topic actions">
         <div class="bar-left">
-          <a href="teacherLesson.html" class="back-link" id="studioBackLink"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>Lessons</a>
           <div class="topic-title-header">
             <input id="topicTitleInput" class="topic-title-input" maxlength="200" placeholder="e.g. Assembly Introduction" aria-label="Topic title" autocomplete="off">
             <span class="topic-status draft" id="topicStatusChip">Draft<span id="dirtyDot" class="hidden" aria-hidden="true"> •</span></span>
@@ -366,14 +353,12 @@
         <div class="header-actions">
           <button id="saveTopicBtn" class="btn-primary" type="button"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i>Save</button>
           <button id="publishTopicBtn" class="btn-secondary" type="button"><i class="fa-solid fa-paper-plane" aria-hidden="true"></i><span>Publish</span></button>
-          <button id="genQuizSeriesBtn" class="btn-secondary" type="button"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>Generate Quiz</button>
-          <button id="postSeriesBtn" class="btn-secondary" type="button"><i class="fa-solid fa-users" aria-hidden="true"></i>Assign to Class</button>
         </div>
       </header>
       <p id="buildFeedback" class="toast" role="status" aria-live="polite"></p>
-      <section class="map-card" aria-label="Lesson sequence">
+      <section class="map-card" aria-label="Learning path">
         <div class="studio-grid">
-          <aside class="studio-side" aria-label="Sequence tools">
+          <aside class="studio-side" aria-label="Learning path tools">
             <div class="control-station">
               <div class="cs-section">
                 <p class="cs-label">Lesson overview</p>
@@ -391,6 +376,7 @@
                 <p class="cs-label">Primary actions</p>
                 <button id="addBiteBtn" class="btn-primary btn-block" type="button"><i class="fa-solid fa-plus" aria-hidden="true"></i>Add lesson</button>
                 <button id="aiToggleBtn" class="btn-secondary btn-block" type="button" aria-expanded="false" aria-controls="aiModal" aria-haspopup="dialog"><i class="fa-solid fa-upload" aria-hidden="true"></i>Upload file</button>
+                <button id="genQuizSeriesBtn" class="btn-secondary btn-block" type="button"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>Generate Quiz</button>
               <div class="cs-divider" aria-hidden="true"></div>
               <div class="cs-section">
                 <p class="cs-label">Quick lesson navigator</p>
@@ -401,7 +387,7 @@
           <div class="studio-canvas">
             <div class="canvas-head">
               <div>
-                <h2>Lesson sequence</h2>
+                <h2>Learning path</h2>
                 <p id="canvasHint">Select a node to inspect · drag the grip or use ↑ ↓ to reorder</p>
               </div>
               <span class="canvas-tools">
@@ -488,6 +474,7 @@
   <script src="js/quiz-plan.js?v=20260913u"></script>
   <script src="js/sections.js"></script>
   <script src="js/series.js"></script>
+  <script src="js/assign-class-modal.js?v=20260914a"></script>
   <script src="js/shared-sidebar.js"></script>
   <script src="js/dashboard.js"></script>
   <script>
@@ -520,7 +507,17 @@
       }
       function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
       function escA(s) { return esc(s).replace(/"/g, '&quot;'); }
-      function fb(m, e) { const n = el('buildFeedback'); if (!n) return; n.textContent = m || ''; n.classList.toggle('ok', !!m && !e); n.classList.toggle('err', !!e); }
+      // Feedback goes to the shared top-middle notification so every popup on
+      // the page appears in the same place for the same 5s.
+      function fb(m, e) {
+        const n = el('buildFeedback');
+        if (n) { n.textContent = ''; n.classList.remove('ok', 'err'); }
+        if (window.AssemblyLabNotify) { window.AssemblyLabNotify.show(m || '', { error: !!e }); return; }
+        if (!n) return;
+        n.textContent = m || '';
+        n.classList.toggle('ok', !!m && !e);
+        n.classList.toggle('err', !!e);
+      }
       // Publish is only meaningful with unpublished changes: draft → Publish,
       // published+edited → Publish changes, published+clean → hidden (chip shows status).
       function refreshTopicButtons() {
@@ -555,9 +552,8 @@
       }
       let suppressUnloadWarn = false;
       // Destination captured when the exit guard is triggered from a sidebar
-      // link. Null means the back link (Library) started the flow.
+      // link; the fallback destination is the Lesson library.
       let pendingNav = null;
-      function goLibrary() { suppressUnloadWarn = true; window.location.href = 'teacherLesson.html'; }
       function goPendingNav() {
         suppressUnloadWarn = true;
         var dest = pendingNav || 'teacherLesson.html';
@@ -610,41 +606,50 @@
         const s = el('exitSaveBtn');
         if (s) s.focus();
       }
-      function closeExitModal(returnFocus) {
+      function closeExitModal() {
         const m = el('exitModal');
         if (!m || m.hidden) return;
         m.hidden = true;
         document.body.classList.remove('modal-open');
-        if (returnFocus) { const b = el('studioBackLink'); if (b) b.focus(); }
       }
       function exitModalOpen() { const m = el('exitModal'); return !!m && !m.hidden; }
-      async function handleBackRequest() {
-        // New/fresh-auto topics always confirm (even pristine) ,  the user
-        // explicitly asked to be asked on every back. Only clean EXISTING
-        // topics exit directly.
-        pendingNav = null;
-        if (state.isNew || hasUnsavedWork()) { openExitModal(); return; }
-        goLibrary();
-      }
       async function init() {
         const q = new URLSearchParams(window.location.search);
         state.seriesId = (q.get('seriesId') || '').trim();
         state.isNew = (q.get('new') || '') === '1';
         state.sessionStart = new Date().toISOString();
         if (!state.seriesId) {
-          fb('Missing seriesId. Create the topic from Lesson Home first.', true);
-          mapError('Missing topic. Create the topic from Lesson Home first.');
-          const n = el('buildFeedback');
-          if (n) {
-            const a = document.createElement('a');
-            a.href = 'teacherLesson.html';
-            a.textContent = 'Back to Lesson Home';
-            a.className = 'btn-secondary';
-            a.style.cssText = 'display:inline-flex;margin-top:8px;text-decoration:none;';
-            n.appendChild(document.createElement('br'));
-            n.appendChild(a);
+          // Standalone entry (e.g. the dashboard "Write a lesson" tile):
+          // auto-create a draft topic and continue, mirroring Lesson Home's
+          // createTopicAndGo(). Falls back to the old hint on failure.
+          try {
+            const { data: { session: bootSession } } = await window.supabase.auth.getSession();
+            if (!bootSession || !bootSession.user) { window.location.href = 'login.html'; return; }
+            state.user = bootSession.user;
+            const created = await window.AssemblyLabSeries.createSeries(bootSession.user.id, {
+              title: 'Untitled Topic', description: '', status: 'draft', email: bootSession.user.email || ''
+            });
+            state.seriesId = created.id;
+            state.isNew = true;
+            try {
+              history.replaceState(null, '', 'teacherSeries-build.html?seriesId=' + encodeURIComponent(created.id) + '&new=1');
+            } catch (e) {}
+          } catch (err) {
+            console.error(err);
+            fb('Missing seriesId. Create the topic from Lesson Home first.', true);
+            mapError('Missing topic. Create the topic from Lesson Home first.');
+            const n = el('buildFeedback');
+            if (n) {
+              const a = document.createElement('a');
+              a.href = 'teacherLesson.html';
+              a.textContent = 'Back to Lesson Home';
+              a.className = 'btn-secondary';
+              a.style.cssText = 'display:inline-flex;margin-top:8px;text-decoration:none;';
+              n.appendChild(document.createElement('br'));
+              n.appendChild(a);
+            }
+            return;
           }
-          return;
         }
         const { data: { session } } = await window.supabase.auth.getSession();
         if (!session || !session.user) { window.location.href = 'login.html'; return; }
@@ -669,9 +674,8 @@
         el('aiModal').addEventListener('click', (e) => {
           if (e.target === el('aiModal')) closeAiModal();
         });
-        el('studioBackLink').addEventListener('click', (e) => { e.preventDefault(); handleBackRequest(); });
-        // Sidebar guard: sidebar links bypass the back-link flow, so route
-        // them through the same exit modal. Otherwise leaving via the
+        // Sidebar guard: sidebar links are the only way out of the studio, so
+        // route them through the exit modal. Otherwise leaving via the
         // sidebar silently keeps the auto-created draft topic (and any
         // AI-generated draft lessons) in the library.
         document.addEventListener('click', (e) => {
@@ -691,24 +695,25 @@
             openExitModal();
           }
         }, true);
-        el('exitModalClose').addEventListener('click', () => { pendingNav = null; closeExitModal(true); });
-        el('exitCancelBtn').addEventListener('click', () => { pendingNav = null; closeExitModal(true); });
+        el('exitModalClose').addEventListener('click', () => { pendingNav = null; closeExitModal(); });
+        el('exitCancelBtn').addEventListener('click', () => { pendingNav = null; closeExitModal(); });
         el('exitModal').addEventListener('click', (e) => {
-          if (e.target === el('exitModal')) { pendingNav = null; closeExitModal(false); }
+          if (e.target === el('exitModal')) { pendingNav = null; closeExitModal(); }
         });
         document.addEventListener('keydown', (e) => {
-          if (e.key === 'Escape' && exitModalOpen()) { pendingNav = null; closeExitModal(true); }
+          if (e.key === 'Escape' && exitModalOpen()) { pendingNav = null; closeExitModal(); }
         });
         el('exitSaveBtn').addEventListener('click', async () => {
-          await saveTopic(null);
-          if (!state.dirty) { closeExitModal(false); goPendingNav(); }
+          // Exit guard save: stay here, the guard navigates to its own target.
+          await saveTopic(null, { stay: true });
+          if (!state.dirty) { closeExitModal(); goPendingNav(); }
         });
         el('exitDiscardBtn').addEventListener('click', async () => {
           if (state.isNew) {
             try { await discardNewSessionRows(); }
-            catch (err) { closeExitModal(false); fb('Could not remove the draft: ' + ((err && err.message) || 'try again'), true); return; }
+            catch (err) { closeExitModal(); fb('Could not remove the draft: ' + ((err && err.message) || 'try again'), true); return; }
           }
-          closeExitModal(false);
+          closeExitModal();
           goPendingNav();
         });
         window.addEventListener('beforeunload', (e) => {
@@ -718,7 +723,9 @@
           window.location.href = 'teacherLesson-create.html?seriesId=' + encodeURIComponent(state.seriesId) + '&lessonId=new';
         });
         el('genQuizSeriesBtn').addEventListener('click', genQuiz);
-        el('postSeriesBtn').addEventListener('click', () => { window.location.href = 'professor-sections.html?seriesId=' + encodeURIComponent(state.seriesId); });
+        // "Assign to Class" was removed from the bar: publishing now asks
+        // whether to assign, so a separate button was a second path to the same
+        // thing.
         el('aiGenBitesBtn').addEventListener('click', genBites);
         el('reorderModeBtn').addEventListener('click', () => {
           if (state.reordering) discardReorder();
@@ -1171,6 +1178,11 @@
         } else {
           renderMap(state.lessons);
         }
+        // A reload reads what is actually persisted, so it re-establishes the
+        // "saved" baseline. Without this a topic created empty (baseline "")
+        // stayed permanently unsaved once AI generation added lessons, and the
+        // unload guard warned on every refresh and on every click into a lesson.
+        state.initialLessonIds = lessonIdsKey();
       }
       // Render the node map for a given lesson order without refetching counts.
       // Normal mode passes state.lessons; reorder mode passes state.staged.
@@ -1432,7 +1444,9 @@
           if (document.fonts && document.fonts.ready) document.fonts.ready.then(drawRoute).catch(() => {});
         }
       }
-      async function saveTopic(status) {
+      async function saveTopic(status, opts) {
+        // The exit guard saves before navigating; that path must not redirect.
+        const stayHere = !!(opts && opts.stay);
         try {
           // Save preserves the live status; Publish pushes (or re-pushes) edits live.
           const next = status || (state.series ? state.series.status : 'draft') || 'draft';
@@ -1449,6 +1463,41 @@
           syncTopicChip();
           refreshTopicButtons();
           fb(next === 'published' ? 'Topic published.' : 'Topic saved.');
+
+          if (stayHere) return;
+          // Publishing asks where it should go and assigns it directly, so the
+          // teacher never has to walk over to the Sections page and re-find it.
+          const published = String(next).toLowerCase() === 'published';
+          if (published) {
+            let classIds = null;
+            try {
+              if (window.AssemblyLabAssignModal) {
+                classIds = await window.AssemblyLabAssignModal.pickClasses({
+                  uid: state.user && state.user.id,
+                  title: 'Assign this topic',
+                  subtitle: 'Choose the classes that should receive "' + (el('topicTitleInput').value || 'this topic') + '".'
+                });
+              }
+            } catch (e) { classIds = null; }
+            if (classIds && classIds.length) {
+              const uid = state.user && state.user.id;
+              let failures = 0;
+              for (const cid of classIds) {
+                try {
+                  await window.AssemblyLabSections.assignLesson(cid, uid, { series_id: state.seriesId });
+                } catch (e) { failures += 1; }
+              }
+              if (failures) {
+                fb('Assigned to ' + (classIds.length - failures) + ' of ' + classIds.length + ' classes; some failed.', true);
+                return;
+              }
+              if (window.AssemblyLabNotify) {
+                window.AssemblyLabNotify.show('Assigned to ' + classIds.length + ' class' + (classIds.length === 1 ? '' : 'es') + '.');
+              }
+            }
+          }
+          try { sessionStorage.setItem('al_lesson_tab', published ? 'published' : 'draft'); } catch (e) {}
+          window.location.href = 'teacherLesson.html';
         } catch (e) { fb(e.message, true); }
       }
       function quizMaterial(content) {
