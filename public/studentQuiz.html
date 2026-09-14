@@ -216,14 +216,15 @@
             border: 1px solid var(--border);
             padding: 1.5rem;
             cursor: pointer;
-            transition: all 0.25s ease;
+            transition: transform .2s ease, box-shadow .2s ease, background-color .2s ease, border-color .2s ease, filter .2s ease, opacity .2s ease, color .2s ease;
             position: relative;
             overflow: hidden;
             background: var(--surface);
         }
         .quiz-card:hover {
             transform: translateY(-4px);
-            box-shadow: var(--lift);
+            border-color: rgba(59,130,246,0.35);
+            box-shadow: 0 18px 36px -10px rgba(15,23,42,0.14);
         }
         .quiz-card .accent-bar {
             position: absolute;
@@ -380,7 +381,7 @@
     <link rel="stylesheet" href="css/student-quiz.css">
     <style>
     /* Fill: stretch short content to the viewport (flex column, never grid
-       rows — hidden toggled sections must not leave phantom tracks). The
+       rows ;  hidden toggled sections must not leave phantom tracks). The
        fixed #toastContainer is excluded from flexing on purpose. */
     main.student-main.quiz-dashboard-main { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
     main.student-main.quiz-dashboard-main > section:last-of-type { flex: 1 0 auto; min-height: 0; display: flex; flex-direction: column; }
@@ -416,7 +417,7 @@
                     <div class="hero-widgets">
                         <div class="hero-search">
                             <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-                            <input id="quizSearchInput" type="search" name="quiz-search" placeholder="Search quizzes…" aria-label="Search quizzes" autocomplete="off">
+                            <input id="quizSearchInput" type="search" maxlength="120" name="quiz-search" placeholder="Search quizzes…" aria-label="Search quizzes" autocomplete="off">
                         </div>
                         <div class="hero-code" data-code-join>
                             <input id="quizCodeInput" type="text" name="quiz-code" placeholder="Code…" maxlength="12" aria-label="Quiz join code" autocomplete="off" autocapitalize="characters" spellcheck="false" />
@@ -437,7 +438,7 @@
                 </article>
                 <article class="dashboard-metric">
                     <div class="metric-icon metric-icon-amber"><i class="fa-solid fa-chart-line" aria-hidden="true"></i></div>
-                    <div class="metric-text"><p>Average score</p><h2 id="avgScoreStatDup">—</h2><span class="metric-trend" id="trendAvg">No graded attempts</span></div>
+                    <div class="metric-text"><p>Average score</p><h2 id="avgScoreStatDup">; </h2><span class="metric-trend" id="trendAvg">No graded attempts</span></div>
                 </article>
             </section>
 
@@ -451,8 +452,8 @@
                     <div class="quiz-body">
                         <h3 id="activeSessionTitle">Quiz in progress</h3>
                         <p class="quiz-author" id="resumeAuthorWrap">By <span id="resumeAuthor"></span></p>
-                        <p class="resume-started" id="activeSessionMeta">—</p>
-                        <div class="time-bar"><span id="resumeTimeFill"></span><b id="activeSessionMins">—</b></div>
+                        <p class="resume-started" id="activeSessionMeta">; </p>
+                        <div class="time-bar"><span id="resumeTimeFill"></span><b id="activeSessionMins">; </b></div>
                         <button id="resumeSessionBtn" class="resume-btn" type="button">Resume Quiz <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button>
                     </div>
                 </article>
@@ -460,7 +461,7 @@
 
             <section class="quiz-library-section reveal delay-2" aria-label="My section">
                 <div class="quiz-list-meta dashboard-panel-head">
-                    <div><h2>My Section feed</h2><p class="status-note">Section: <strong id="mySectionLabel">Loading…</strong> • Prof: <strong id="myProfLabel">—</strong></p></div>
+                    <div><h2>My Section feed</h2><p class="status-note">Section: <strong id="mySectionLabel">Loading…</strong> • Prof: <strong id="myProfLabel">; </strong></p></div>
                 </div>
                 <div id="sectionFeedQuizzes"></div>
                 <div id="sectionFeedLessons" class="hidden"></div>
@@ -489,7 +490,7 @@
                 <div id="emptyState" class="empty-state hidden">
                     <div class="empty-icon"><i class="fa-regular fa-folder-open" aria-hidden="true"></i></div>
                     <h3 id="emptyStateTitle">No Quizzes Available</h3>
-                    <p id="emptyStateDesc">Your professors haven't assigned any quizzes yet. Check back later or ask your instructor to create one.</p>
+                    <p id="emptyStateDesc">Your teachers haven't assigned any quizzes yet. Check back later or ask your instructor to create one.</p>
                     <button id="clearSearchBtn" class="clear-btn hidden" type="button">Clear filters</button>
                 </div>
             </section>
@@ -727,7 +728,7 @@
                         clearBtn.classList.remove('hidden');
                     } else {
                         emptyTitle.textContent = 'No Quizzes Available';
-                        emptyDesc.textContent = "Your professors haven't published any quizzes yet. Check back later or join with a code below.";
+                        emptyDesc.textContent = "Your teachers haven't published any quizzes yet. Check back later or join with a code below.";
                         clearBtn.classList.add('hidden');
                     }
                     return;
@@ -770,7 +771,7 @@
                         if (el) { el.textContent = v; el.classList.toggle('up', !!up); }
                     };
                     set('completedQuizStatDup', String(cleared));
-                    set('avgScoreStatDup', avg == null ? '—' : avg + '%');
+                    set('avgScoreStatDup', avg == null ? '; ' : avg + '%');
                     setTrend('trendCompleted', thisWeek > 0 ? '+' + thisWeek + ' this week' : 'No new attempts', thisWeek > 0);
                     setTrend('trendAvg', scored.length ? 'Across ' + scored.length + ' graded' : 'No graded attempts', false);
                     // Persist last-known attempts so the next visit paints arranged instantly.

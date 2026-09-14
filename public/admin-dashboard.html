@@ -25,7 +25,7 @@
         <div id="modalReasonWrap" class="modal-reason-wrap hidden">
           <label for="modalReasonInput" class="modal-reason-label">Reason <small>(optional — saved with the
               decision)</small></label>
-          <textarea id="modalReasonInput" class="modal-reason-input" rows="3"
+          <textarea id="modalReasonInput" class="modal-reason-input" rows="3" maxlength="500"
             placeholder="e.g., Insufficient faculty credentials"></textarea>
         </div>
         <div class="modal-actions">
@@ -292,7 +292,7 @@
             <div class="queue-toolbar">
               <div class="search-wrap">
                 <i class="fas fa-search search-icon"></i>
-                <input id="searchInput" class="queue-search" type="search" placeholder="Search by name or email  ( / )"
+                <input id="searchInput" class="queue-search" type="search" maxlength="120" placeholder="Search by name or email  ( / )"
                   aria-label="Search requests by name or email" />
               </div>
               <select id="sortSelect" class="queue-sort" aria-label="Sort teacher requests">
@@ -350,7 +350,7 @@
 
             <p class="import-help">Upload an Excel (.xlsx) or CSV file containing student details. Credential emails
               are sent when the email option below is enabled.</p>
-            <p class="import-help" style="margin-top:8px;border:1px solid #fcd34d;background:#fffbeb;border-radius:8px;padding:8px 10px;font-size:12px;line-height:1.55;color:#92400e;" role="note"><strong>Data privacy:</strong> import only the official class roster under your school's Data Sharing Agreement. The file contains personal data (email, names, school student ID) — do not share it outside the admin team. Temporary passwords are single-use; students must change them on first login. See <a href="privacy.html" style="font-weight:700;">Privacy Notice</a>.</p>
+            <p class="import-help" style="margin-top:8px;border:1px solid #fcd34d;background:#fffbeb;border-radius:8px;padding:8px 10px;font-size:12px;line-height:1.55;color:#92400e;" role="note"><strong>Data privacy:</strong> import only the official class list under your school's Data Sharing Agreement. The file contains personal data (email, names, school student ID) — do not share it outside the admin team. Temporary passwords are single-use; students must change them on first login. See <a href="privacy.html" style="font-weight:700;">Privacy Notice</a>.</p>
 
             <div class="import-format-box">
               <small>Required columns:</small>
@@ -423,13 +423,13 @@
             <div class="queue-toolbar users-toolbar">
               <div class="search-wrap">
                 <i class="fas fa-search search-icon"></i>
-                <input id="usersSearchInput" class="queue-search" type="search"
+                <input id="usersSearchInput" class="queue-search" type="search" maxlength="120"
                   placeholder="Search by name, email, or ID" aria-label="Search users by name, email, or student ID" />
               </div>
               <select id="usersRoleFilter" class="queue-sort" aria-label="Filter users by role">
                 <option value="all">All roles</option>
                 <option value="student">Students</option>
-                <option value="educator">Teachers / Professors</option>
+                <option value="educator">Teachers</option>
                 <option value="teacher_pending">Pending teachers</option>
                 <option value="admin">Admins</option>
               </select>

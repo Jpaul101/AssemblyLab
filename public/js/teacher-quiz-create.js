@@ -1,6 +1,9 @@
 ﻿(function () {
   const DAY_MS = 24 * 60 * 60 * 1000;
-  const DEADLINE_MAX_DAYS = 31; // quizzes are short-lived: cap deadlines at 1 month
+  const DEADLINE_MAX_DAYS = 365; // cap deadlines at 1 year
+
+  // Test hook for scripts/emu-conformance/quiz-draft-guard-spec.cjs.
+  if (typeof window !== "undefined") window.__quizCreateInternals = {};
 
   const state = {
     user: null,
@@ -35,6 +38,57 @@
     }
     return code;
   }
+
+  // Stored question -> builder item. Starts from the stored record so the
+  // auto-grading payloads survive: gradingKind / cases / expectedOutput /
+  // starterCode / expectedCode / sampleInput / backend / testCases must not be
+  // dropped, or re-editing a code question silently breaks its grading.
+  // Exposed as window.__builderItemFromStored for the round-trip spec.
+  function builderItemFromStored(raw, index) {
+    raw = raw || {};
+    var item = Object.assign({}, raw);
+    item.id = String(raw.id || ("q" + ((index || 0) + 1)));
+    item.type = String(raw.type || "short-answer");
+    item.prompt = String(raw.prompt || "");
+    item.points = Math.max(1, Number(raw.points || 1) || 1);
+    item.code = String(raw.code || raw.starterCode || "");
+    item.options = Array.isArray(raw.options) ? raw.options.slice() : [];
+    item.correctIndex = Number.isInteger(raw.correctIndex) ? raw.correctIndex : 0;
+    item.answer = String(raw.correctAnswer || raw.answer || "");
+    item.correctAnswer = String(raw.correctAnswer || raw.answer || "");
+    item.gradingMode = String((raw.gradingRule && raw.gradingRule.mode) || (raw.type === "multiple-choice" ? "exact" : "keyword"));
+    item.passThreshold = Number((raw.gradingRule && raw.gradingRule.passThreshold) || 70);
+    item.regex = String((raw.gradingRule && raw.gradingRule.regex) || "");
+    if (item.type === "code-output") {
+      // Keep the starter scaffold (with its "____" blanks) distinct from the
+      // reference solution; fall back to the reference for older records.
+      item.starterCode = String(raw.starterCode != null && String(raw.starterCode).trim() !== ""
+        ? raw.starterCode
+        : (raw.code || ""));
+      if (raw.gradingKind === "io") {
+        item.gradingKind = "io";
+        item.gradingMode = "io";
+        item.cases = (Array.isArray(raw.cases) ? raw.cases : []).map(function (c, ci) {
+          c = c || {};
+          return {
+            id: String(c.id || ("c" + (ci + 1))),
+            input: String(c.input == null ? "" : c.input),
+            output: String(c.output == null ? "" : c.output),
+            visible: !!c.visible
+          };
+        });
+      } else if (raw.gradingKind === "completion") {
+        item.gradingKind = "completion";
+        item.gradingMode = "completion";
+        item.expectedCode = String(raw.expectedCode || raw.code || "");
+        item.expectedOutput = String(raw.expectedOutput || "");
+        item.sampleInput = String(raw.sampleInput == null ? "" : raw.sampleInput);
+        item.sampleOutput = item.expectedOutput;
+      }
+    }
+    return item;
+  }
+  if (typeof window !== "undefined") window.__quizCreateInternals.builderItemFromStored = builderItemFromStored;
 
   function normalizeQuestionsForSave() {
     var questions = getQuestions();
@@ -75,10 +129,35 @@
       }
       if (question.type === "code-output") {
         normalized.code = String(question.code || question.starterCode || "").trim();
-        normalized.starterCode = normalized.code;
-        normalized.testCases = Array.isArray(question.testCases) ? question.testCases : [];
-        normalized.gradingRule = { mode: "testcases", passThreshold: 100 };
-        normalized.correctAnswer = "auto: " + normalized.testCases.length + " cases";
+        // Keep starter distinct from the reference solution so scaffolds with
+        // ____ blanks survive round-trip edits.
+        normalized.starterCode = String(question.starterCode != null && String(question.starterCode).trim() !== "" ? question.starterCode : question.code || "").trim();
+        normalized.gradingRule = question.gradingKind === "io"
+          ? { mode: "code-io", passThreshold: 100 }
+          : question.gradingKind === "completion"
+            ? { mode: "code-completion", passThreshold: 100 }
+            : { mode: "testcases", passThreshold: 100 };
+        if (question.gradingKind === "io") {
+          normalized.gradingKind = "io";
+          normalized.gradingMode = "io";
+          normalized.cases = (Array.isArray(question.cases) ? question.cases : []).map(function (c, i) {
+            return { id: String(c.id || ("c" + (i + 1))), input: String(c.input == null ? "" : c.input), output: String(c.output == null ? "" : c.output), visible: !!c.visible };
+          }).filter(function (c) { return c.id && String(c.output).trim() !== ""; });
+          normalized.answer = "auto: " + normalized.cases.length + " cases";
+          normalized.backend = "8086";
+        } else if (question.gradingKind === "completion") {
+          normalized.gradingKind = "completion";
+          normalized.gradingMode = "completion";
+          normalized.expectedCode = String(question.expectedCode || question.code || "").trim();
+          normalized.expectedOutput = String(question.expectedOutput || "").trim();
+          normalized.sampleInput = String(question.sampleInput == null ? "" : question.sampleInput);
+          normalized.sampleOutput = normalized.expectedOutput;
+          normalized.answer = "auto: completion";
+          normalized.backend = "8086";
+        } else {
+          normalized.testCases = Array.isArray(question.testCases) ? question.testCases : [];
+          normalized.correctAnswer = "auto: " + normalized.testCases.length + " cases";
+        }
       } else if (question.type === "code-snippet") normalized.code = String(question.code || "").trim();
       return normalized;
     }).filter(function (question) { return Boolean(question.prompt); });
@@ -111,6 +190,21 @@
         if (tfAnswer !== "true" && tfAnswer !== "false") {
           errors.push(label + ": select True or False as the correct answer.");
         }
+      } else if (question.type === "code-output") {
+        if (question.gradingKind === "io") {
+          var ioCases = Array.isArray(question.cases) ? question.cases : [];
+          if (!ioCases.length) errors.push(label + ": add at least one input/output test case.");
+          ioCases.forEach(function (c, ci) {
+            if (!String(c.output || "").trim()) errors.push(label + ": case " + (ci + 1) + " needs an expected output.");
+            // Echo-collision guard: the emulator's stdin echo is stripped before
+            // comparing, so a case whose expected output equals its input
+            // cannot be graded reliably (the strip removes both).
+            if (String(c.output || "").trim() === String(c.input || "").trim())
+              errors.push(label + ": case " + (ci + 1) + " expected output equals its input — the emulator echoes stdin and the judge strips it, so that case cannot be graded reliably; change the input or expected output.");
+          });
+        } else if (question.gradingKind === "completion") {
+          if (!String(question.expectedOutput || "").trim()) errors.push(label + ": expected output is required.");
+        }
       }
     });
     return errors;
@@ -126,7 +220,8 @@
 
   function showError(message) {
     try {
-      window.alert(message);
+      if (typeof window.showQuizInfo === "function") window.showQuizInfo("Something went wrong", String(message));
+      else window.alert(message);
     } catch (e) { /* ignore */ }
   }
 
@@ -148,7 +243,7 @@
     if (dueMs <= nowMs) {
       errors.push("Deadline must be in the future.");
     } else if (dueMs > nowMs + DEADLINE_MAX_DAYS * DAY_MS) {
-      errors.push("Deadline cannot be more than 1 month (" + DEADLINE_MAX_DAYS + " days) ahead.");
+      errors.push("Deadline cannot be more than 1 year (" + DEADLINE_MAX_DAYS + " days) ahead.");
     }
   }
 
@@ -183,7 +278,9 @@
     var titleEl = document.getElementById("quizConfirmTitle");
     var bodyEl = document.getElementById("quizConfirmBody");
     var okBtn = document.getElementById("quizConfirmOkBtn");
+    var cancelBtn = document.getElementById("quizConfirmCancelBtn");
     if (!modal || !titleEl || !bodyEl || !okBtn || confirmModalState.open) return;
+    if (cancelBtn) cancelBtn.style.display = "";
 
     confirmModalState.open = true;
     confirmModalState.onConfirm = options.onConfirm || null;
@@ -209,9 +306,13 @@
   }
 
   function setFeedback(message, isError) {
-    // Try to find any feedback element; fallback to alert for errors
+    // Errors surface through the styled info dialog; native alert stays only
+    // as an utter last resort when no dialog helper exists on the page.
     if (isError && message) {
-      try { window.alert(message); } catch (e) { /* ignore */ }
+      try {
+        if (typeof window.showQuizInfo === "function") window.showQuizInfo("Something went wrong", String(message));
+        else window.alert(message);
+      } catch (e) { /* ignore */ }
     }
     try {
       var el = document.getElementById("builderFeedback");
@@ -336,6 +437,10 @@
           sessionStorage.setItem("teacherQuizDraftNotice", "Draft saved successfully.");
         } catch (e) { /* ignore */ }
       }
+      // The working copy is safely stored now: drop the recovery draft and let
+      // the navigation through without the unsaved-changes guard firing.
+      if (typeof window.clearQuizDraft === "function") window.clearQuizDraft();
+      window.__quizNavigatingAway = true;
       window.location.href = "teacherQuiz.html";
     } catch (error) {
       console.error("Unable to save quiz:", error);
@@ -381,7 +486,7 @@
         title: "Publish this quiz?",
         body: body,
         confirmText: '<i class="fa-solid fa-paper-plane"></i> Publish Quiz',
-        confirmBackground: "#10b981",
+        confirmBackground: "#2563eb",
         onConfirm: function () { saveQuiz("published"); }
       });
     } else {
@@ -430,6 +535,15 @@
     var titleEl = document.getElementById("quizTitleInput");
     if (titleEl) titleEl.value = String(data.title || "");
 
+    // Reflect loaded status on the header chip (create = Draft).
+    var statusChip = document.getElementById("quizStatusChip");
+    if (statusChip) {
+      var isPub = String(data.status || "").toLowerCase() === "published";
+      statusChip.textContent = isPub ? "Published" : "Draft";
+      statusChip.classList.toggle("published", isPub);
+      statusChip.classList.toggle("draft", !isPub);
+    }
+
     // Populate hidden standard fields
     var descEl = document.getElementById("quizDescriptionInput");
     var typeEl = document.getElementById("quizTypeInput");
@@ -445,22 +559,7 @@
 
     // Convert stored questions to builder format and push into the inline script's array
     var rawQuestions = Array.isArray(data.questions) ? data.questions : [];
-    var builderQuestions = rawQuestions.map(function (raw, index) {
-      return {
-        id: String(raw.id || ("q" + (index + 1))),
-        type: String(raw.type || "short-answer"),
-        prompt: String(raw.prompt || ""),
-        points: Math.max(1, Number(raw.points || 1) || 1),
-        code: String(raw.code || ""),
-        options: Array.isArray(raw.options) ? raw.options.slice() : [],
-        correctIndex: Number.isInteger(raw.correctIndex) ? raw.correctIndex : 0,
-        answer: String(raw.correctAnswer || raw.answer || ""),
-        correctAnswer: String(raw.correctAnswer || raw.answer || ""),
-        gradingMode: String((raw.gradingRule && raw.gradingRule.mode) || (raw.type === "multiple-choice" ? "exact" : "keyword")),
-        passThreshold: Number((raw.gradingRule && raw.gradingRule.passThreshold) || 70),
-        regex: String((raw.gradingRule && raw.gradingRule.regex) || "")
-      };
-    });
+    var builderQuestions = rawQuestions.map(builderItemFromStored);
 
     // Populate inline script's questions array and re-render. The inline
     // builder script initializes window.teacherQuizQuestions on DOMContentLoaded;
@@ -471,11 +570,20 @@
   function applyBuilderQuestions(builderQuestions, attempt) {
     attempt = attempt || 0;
     if (Array.isArray(window.teacherQuizQuestions)) {
+      // Restored unsaved items are newer than this database copy, so they win.
+      // The baseline still moves to the database state, which keeps the
+      // "unsaved changes" guard honest.
+      if (typeof window.__quizMarkBaseline === "function") window.__quizMarkBaseline();
+      if (window.__quizDraftRestored) {
+        if (typeof window.renderBuilderQuestions === "function") window.renderBuilderQuestions();
+        return;
+      }
       window.teacherQuizQuestions.length = 0;
       builderQuestions.forEach(function (q) { window.teacherQuizQuestions.push(q); });
       if (typeof window.renderBuilderQuestions === "function") {
         window.renderBuilderQuestions();
       }
+      if (typeof window.__quizMarkBaseline === "function") window.__quizMarkBaseline();
       return;
     }
     // The inline builder script initializes the array inside its own
@@ -551,7 +659,7 @@
 
     var role = String(userData.role || "student").toLowerCase();
     if (role !== "teacher" && role !== "professor") {
-      window.location.href = role === "student" ? "student-dashboard.html" : "/";
+      window.location.href = role === "student" ? "student-home.html" : "/";
       return;
     }
 

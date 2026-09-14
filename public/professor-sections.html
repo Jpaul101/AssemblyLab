@@ -127,6 +127,10 @@
       background: var(--card, #ffffff); border: 1px solid var(--card-border, #e2e8f0);
       border-radius: var(--card-radius, 20px); box-shadow: var(--card-shadow, 0 4px 20px -2px rgba(15,23,42,0.04));
       overflow: visible;
+      /* Fill the remaining viewport height so the panel doesn't leave a big
+         empty gutter under the class list. */
+      flex: 1 1 auto;
+      min-height: 0;
     }
     .tab-bar {
       display: flex; gap: 8px; padding: 14px 16px 0;
@@ -172,9 +176,11 @@
     .class-row:hover { background: #f8fafc; border-left-color: #3b82f6; }
     .class-row:hover .class-main small { color: #5b6b7f; }
     .class-row:hover .class-menu-btn { color: var(--ink); }
-    .class-row:focus-within {
-      outline: 2px solid var(--accent, #3b82f6);
-      outline-offset: -2px;
+    /* Keyboard focus only (not mouse clicks): a soft accent wash + left bar
+       instead of a hard blue outline across the whole row. */
+    .class-row:has(:focus-visible) {
+      background: color-mix(in srgb, var(--accent, #3b82f6) 7%, #ffffff);
+      border-left-color: var(--accent, #3b82f6);
     }
     .class-row:focus-within .class-main,
     .class-row:focus-within .class-menu-btn,
@@ -346,7 +352,7 @@
     html.dark-mode body.dashboard .class-code-chip.is-empty { color: var(--muted); }
     html.dark-mode body.dashboard .class-list { box-shadow: none; }
     html.dark-mode body.dashboard .class-row:hover { background: color-mix(in srgb, var(--accent) 16%, transparent); }
-    html.dark-mode body.dashboard .class-row:focus-within { outline-color: var(--accent, #60a5fa); }
+    html.dark-mode body.dashboard .class-row:has(:focus-visible) { background: color-mix(in srgb, var(--accent, #60a5fa) 18%, transparent); border-left-color: var(--accent, #60a5fa); }
     html.dark-mode body.dashboard .class-menu-btn:hover { background: color-mix(in srgb, var(--accent) 16%, transparent); }
     html.dark-mode body.dashboard .class-menu { box-shadow: 0 16px 32px -12px rgba(0, 0, 0, 0.6); }
     html.dark-mode body.dashboard .class-menu button:hover { background: color-mix(in srgb, var(--accent) 16%, transparent); }
@@ -470,8 +476,10 @@
     html.dark-mode body.dashboard .tabbed-manager-card { background: #232629; border-color: #36393e; }
     html.dark-mode body.dashboard .toolbar-search { background: #1a1c1f; border-color: #36393e; }
     html.dark-mode body.dashboard .toolbar-search input { color: #e5e6e8; }
+    html.dark-mode { --ink-2: #cbd3da; }
     html.dark-mode body.dashboard .tab-btn { background: #1a1c1f; border-color: #36393e; color: #9aa1a8; }
-    html.dark-mode body.dashboard .tab-btn.is-active { background: #3b82f6; border-color: #3b82f6; color: #fff; }
+    html.dark-mode body.dashboard .tab-btn.is-active { background: #3b82f6; border-color: #3b82f6; color: #fff; box-shadow: none; }
+    html.dark-mode body.dashboard .btn-hero-primary, html.dark-mode body.dashboard .btn-hero-primary:hover { box-shadow: none; }
     html.dark-mode body.dashboard .class-row { background: #232629; border-color: #36393e; }
     html.dark-mode body.dashboard .class-row:hover { background: #2a2d33; }
   </style>
@@ -482,8 +490,8 @@
     <main class="student-main">
       <section class="page-header" aria-label="Class library">
         <div class="page-head-left">
-          <h1><span class="page-title-icon"><i class="fa-solid fa-user-group" aria-hidden="true"></i></span>Your classes <span class="count-badge" id="secCount">Classes</span></h1>
-          <p class="page-sub">Create a class, share its invite code, and students join from their dashboard. No approval step.</p>
+          <h1>Your classes</h1>
+          <p class="page-sub">Create a class, share its invite code, and students join from their home. No approval step.</p>
         </div>
         <div class="page-head-actions">
           <button id="newClassBtn" class="btn-hero-primary" type="button"><i class="fa-solid fa-plus" aria-hidden="true"></i>New class</button>
@@ -493,7 +501,7 @@
       <section class="lesson-toolbar" aria-label="Search and filter classes">
         <label class="toolbar-search" for="secFilterInput">
           <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-          <input id="secFilterInput" type="text" placeholder="Search classes by name, program, year, or code" autocomplete="off" aria-controls="secList" aria-describedby="secFilterCount">
+          <input id="secFilterInput" type="text" maxlength="120" placeholder="Search classes by name, program, year, or code" autocomplete="off" aria-controls="secList" aria-describedby="secFilterCount">
         </label>
         <div class="toolbar-right">
           <button id="secFilterClear" class="ghost-btn sec-filter-clear" type="button" hidden>Clear</button>
@@ -522,10 +530,10 @@
     <div class="modal-box">
       <h2 id="newClassTitle" class="modal-title">New class</h2>
       <p class="modal-body">Name the class. Students join later with the invite code.</p>
-      <label class="sec-field" for="secTitleInput">Class name<input id="secTitleInput" class="sec-input" placeholder="BSIT 3-A" autocomplete="off" aria-describedby="newClassError"></label>
+      <label class="sec-field" for="secTitleInput">Class name<input id="secTitleInput" class="sec-input" maxlength="120" placeholder="BSIT 3-A" autocomplete="off" aria-describedby="newClassError"></label>
       <div class="sec-field-row">
-        <label class="sec-field" for="secProgramInput">Program<input id="secProgramInput" class="sec-input" placeholder="BSIT" autocomplete="off"></label>
-        <label class="sec-field" for="secYearInput">Year<input id="secYearInput" class="sec-input" placeholder="3rd" autocomplete="off"></label>
+        <label class="sec-field" for="secProgramInput">Program<input id="secProgramInput" class="sec-input" maxlength="120" placeholder="BSIT" autocomplete="off"></label>
+        <label class="sec-field" for="secYearInput">Year<input id="secYearInput" class="sec-input" maxlength="20" placeholder="3rd" autocomplete="off"></label>
       </div>
       <p id="newClassError" class="field-error" role="alert" hidden></p>
       <div class="modal-actions">

@@ -452,23 +452,50 @@
     animation-delay: 0.36s;
   }
 
-  /* Main Layout */
+  /* Main Layout — VS Code-like resizable with gutters */
   .layout {
     display: grid;
-    grid-template-columns: 300px minmax(0, 1fr) 340px;
+    grid-template-columns: var(--emu-left, 300px) 6px minmax(0, 1fr) 6px var(--emu-right, 340px);
     flex-grow: 1;
     min-height: 0;
     overflow: hidden;
     background: color-mix(in srgb, var(--panel-border) 72%, transparent);
-    gap: 1px;
+    gap: 0;
   }
+  .emu-gutter {
+    background: var(--bg-surface);
+    position: relative;
+    z-index: 5;
+    flex: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .emu-gutter--h {
+    height: 6px;
+    cursor: row-resize;
+    border-top: 1px solid var(--panel-border);
+    border-bottom: 1px solid var(--panel-border);
+  }
+  .emu-gutter--v {
+    width: 6px;
+    cursor: col-resize;
+    border-left: 1px solid var(--panel-border);
+    border-right: 1px solid var(--panel-border);
+    align-self: stretch;
+  }
+  .emu-gutter:hover, .emu-gutter.is-dragging, .emu-gutter:focus-visible {
+    background: color-mix(in srgb, var(--brand-purple) 10%, transparent);
+    border-color: var(--brand-purple);
+    outline: none;
+  }
+  .emu-gutter:focus-visible { outline: 2px solid #93c5fd; outline-offset: -1px; }
 
-  /* Collapsible side panels: rails shrink to an icon strip while the editor
-     flex-fills. State classes are toggled by toggleEmuPanel() in JS. */
-  /* One icon-button language for panel tools and collapse rails. */
+  /* Collapsible side panels: minimized panels vanish entirely (display:none)
+     while the editor flex-fills. Restore via the editor-header toggle
+     buttons. State classes are toggled by toggleEmuPanel() in JS. */
+  /* One icon-button language for panel tools. */
   .panel-tools { display: inline-flex; gap: 6px; }
-  .tool-btn,
-  .rail-expand {
+  .tool-btn {
     width: 32px;
     height: 32px;
     display: inline-grid;
@@ -481,32 +508,35 @@
     cursor: pointer;
     transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
   }
-  .tool-btn:hover, .rail-expand:hover {
+  .tool-btn:hover {
     color: var(--brand-purple);
     border-color: var(--brand-purple);
     background: var(--accent-soft);
   }
-  .tool-btn:focus-visible, .rail-expand:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
+  .tool-btn:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
   .tool-btn[aria-pressed="false"] { opacity: 0.45; }
-  .rail-expand {
-    display: none;
-    width: 32px;
-    height: 32px;
+  .layout.hide-left { grid-template-columns: 0px 0px minmax(0, 1fr) 6px var(--emu-right, 340px); }
+  .layout.hide-left > .panel-cpu { display: none; }
+  .layout.hide-left #gutter-v-left { display: none; }
+  .layout.hide-right { grid-template-columns: var(--emu-left, 300px) 6px minmax(0, 1fr) 0px 0px; }
+  .layout.hide-right > .panel-side { display: none; }
+  .layout.hide-right #gutter-v-right { display: none; }
+  .layout.hide-left.hide-right { grid-template-columns: 0px 0px minmax(0, 1fr) 0px 0px; }
+  .layout.hide-left.hide-right #gutter-v-left,
+  .layout.hide-left.hide-right #gutter-v-right { display: none; }
+  /* Explicit cell placement (wide desktop): collapsed gutters leave 0px
+     tracks behind, and grid auto-placement would otherwise drop the editor
+     into one of them (blank page when panels are minimized). Pin every
+     child to its own column. */
+  @media (min-width: 1401px) {
+    .layout > .panel-cpu { grid-column: 1; grid-row: 1; }
+    .layout > #gutter-v-left { grid-column: 2; grid-row: 1; }
+    .layout > .panel-editor { grid-column: 3; grid-row: 1; }
+    .layout > #gutter-v-right { grid-column: 4; grid-row: 1; }
+    .layout > .panel-side { grid-column: 5; grid-row: 1; }
   }
-  .layout.hide-left { grid-template-columns: 44px minmax(0, 1fr) 340px; }
-  .layout.hide-right { grid-template-columns: 300px minmax(0, 1fr) 44px; }
-  .layout.hide-left.hide-right { grid-template-columns: 44px minmax(0, 1fr) 44px; }
-  /* Rail collapsing is desktop/tablet only -- phones use the bottom tab bar,
+  /* Hiding is desktop/tablet only -- phones use the bottom tab bar,
      where hiding content would strand the active view. */
-  @media (min-width: 769px) {
-    .layout.hide-left > .panel-cpu .panel-header,
-    .layout.hide-left > .panel-cpu .panel-body { display: none; }
-    .layout.hide-left > .panel-cpu { align-items: center; justify-content: center; padding: 8px 0; }
-    .layout.hide-left #rail-left { display: grid; }
-    .layout.hide-right > .panel-side .right-content { display: none; }
-    .layout.hide-right > .panel-side { align-items: center; justify-content: center; padding: 8px 0; }
-    .layout.hide-right #rail-right { display: grid; }
-  }
   @media (prefers-reduced-motion: no-preference) {
     .layout { transition: grid-template-columns 0.22s ease; }
   }
@@ -675,10 +705,11 @@
      wells teach the next action instead of sitting blank. Flat workspace
      tokens only; no new palette. ASCII copy only. */
   .empty-teach {
-    border: 1px dashed var(--panel-border);
-    border-radius: 8px;
-    padding: 12px;
-    background: transparent;
+    border: 1px solid color-mix(in srgb, var(--panel-border) 85%, transparent);
+    border-radius: 10px;
+    padding: 14px;
+    background: color-mix(in srgb, var(--bg-surface) 96%, transparent);
+    box-sizing: border-box;
   }
   .empty-teach-title {
     display: flex;
@@ -713,7 +744,9 @@
   /* Terminal is always dark, so teaching copy there uses fixed light
      tokens from the allowlist (white title, pale body, green icon). */
   .terminal .empty-teach {
-    border-style: dashed;
+    border: 1px solid rgba(255,255,255,0.08);
+    background: rgba(255,255,255,0.04);
+    border-radius: 8px;
   }
   .terminal .empty-teach-title {
     color: #ffffff;
@@ -736,6 +769,22 @@
     flex: 1;
     overflow: hidden;
     padding: 10px;
+    min-height: 0;
+  }
+  /* VS Code-like output height — controlled by --emu-output-height via gutter drag */
+  .out-pane {
+    height: var(--emu-output-height, 220px);
+    min-height: 120px;
+    max-height: 60vh;
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+  }
+  .out-pane[hidden] { display: none !important; }
+  .out-pane .terminal {
+    flex: 1;
+    min-height: 0;
+    height: auto;
   }
 
   /* Wrapper is a pure flex container: CodeMirror itself carries the
@@ -1237,22 +1286,6 @@
   .btn-group .btn { flex: 1 1 auto; white-space: nowrap; }
   .btn-group-end { margin-left: auto; }
   #btn-speed { font-variant-numeric: tabular-nums; }
-  /* Recommended-path cue: quiet order-adjacent lead into the stepping
-     cluster. Text-only so Run stays the sole filled primary. Flat
-     workspace tokens only; 12px matches the Steps legend so neither
-     reads as fine print; wraps onto its own line when the toolbar
-     wraps on narrow screens. */
-  .step-cue {
-    display: inline-flex;
-    align-items: center;
-    align-self: center;
-    font-family: 'Inter', 'Segoe UI', sans-serif;
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--text-muted);
-    white-space: nowrap;
-    padding: 0 2px;
-  }
 
   .editor-label {
     font-size: 11px;
@@ -1285,9 +1318,10 @@
     white-space: pre-wrap;
     font-size: 12.5px;
     line-height: 1.55;
-    min-height: 140px;
-    max-height: 320px;
-    resize: vertical;
+    min-height: 100px;
+    max-height: none;
+    resize: none;
+    overflow: auto;
   }
   .terminal[tabindex] { cursor: text; }
   .terminal[tabindex]:focus { outline: none; }
@@ -1304,6 +1338,13 @@
   @media (prefers-reduced-motion: reduce) {
     .terminal.term-waiting::after { animation: none; }
   }
+  /* The "No output yet" card is first-run guidance for a terminal that has not
+     run yet. While the program is blocked on input it contradicts the caption
+     ("waiting for input") and, being a block, pushes the block cursor onto its
+     own line. Hide it for the duration of the wait: reads that print nothing
+     (INT 21h AH=08h never echoes) would otherwise leave it on screen forever.
+     Dropping .term-waiting brings it back if the program still printed nothing. */
+  .terminal.term-waiting .empty-teach { display: none; }
 
   /* Input-wait escape hatch: visible only while the program waits for input.
      Plain secondary-button language; wraps instead of overflowing. */
@@ -1434,8 +1475,6 @@
   }
   html.dark-mode .tab-badge { color: #93c5fd; }
   .tab-badge[hidden] { display: none; }
-  /* Steps legend: one-line quiet mapping for first-timers (clarify).
-     Amber = about to run, blue = just changed. Flat tokens only. */
   .steps-legend {
     font-size: 12px;
     font-weight: 500;
@@ -1447,12 +1486,37 @@
     text-overflow: ellipsis;
     min-width: 0;
   }
+  .side-tab {
+    padding: 6px 12px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 12px;
+    font-weight: 700;
+    font-family: 'Inter', 'Segoe UI', sans-serif;
+    cursor: pointer;
+    line-height: 1;
+  }
+  .side-tab.is-active {
+    background: color-mix(in srgb, var(--brand-purple) 14%, transparent);
+    color: var(--brand-purple);
+    border-color: color-mix(in srgb, var(--brand-purple) 35%, transparent);
+  }
+  .side-tab:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
+  #panel-side { display: flex; flex-direction: column; min-height: 0; }
+  #panel-side .panel-header { flex: none; }
+  #tab-steps, #tab-tutor { flex: 1; min-height: 0; overflow-y: auto; }
+  #tab-tutor { gap: 0; display: none; }
+  #tab-tutor[hidden] { display: none !important; }
+  #tutor-thread { flex: 1; overflow-y: auto; min-height: 0; }
   /* Narrow phones: let the legend wrap to 2 lines instead of ellipsizing. */
   @media (max-width: 420px) {
     .steps-legend {
       white-space: normal;
       display: -webkit-box;
       -webkit-line-clamp: 2;
+      line-clamp: 2;
       -webkit-box-orient: vertical;
       overflow: hidden;
       text-overflow: clip;
@@ -1763,15 +1827,25 @@
       right: 22px;
       bottom: 78px;
       z-index: 1200;
-      width: min(400px, calc(100vw - 44px));
-      height: min(560px, calc(100vh - 110px));
+      width: min(560px, calc(100vw - 44px));
+      height: min(680px, calc(100vh - 110px));
+      min-width: 320px;
+      min-height: 400px;
+      resize: none;
+      overflow: hidden;
       display: none;
       flex-direction: column;
-      overflow: hidden;
       background: var(--bg-surface);
       border: 1px solid var(--panel-border);
       border-radius: 14px;
       box-shadow: 0 16px 48px rgba(0, 0, 0, 0.28);
+    }
+    .tutor-panel.tutor-expanded {
+      width: min(860px, 92vw);
+      height: 82vh;
+      min-width: 0;
+      min-height: 0;
+      resize: none;
     }
     .tutor-panel.open { display: flex; }
     .tutor-panel.open ~ .fab-tutor { display: none; }
@@ -1810,7 +1884,8 @@
     }
     #tutor-clear:hover { color: #ef4444; border-color: #ef4444; background: rgba(239, 68, 68, 0.08); }
     #tutor-clear:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
-    #tutor-close {
+    #tutor-close,
+    #tutor-expand {
       display: inline-grid;
       place-items: center;
       width: 32px;
@@ -1823,8 +1898,10 @@
       cursor: pointer;
       transition: color 0.15s ease, border-color 0.15s ease;
     }
-    #tutor-close:hover { color: var(--brand-purple); border-color: var(--brand-purple); }
-    #tutor-close:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
+    #tutor-close:hover,
+    #tutor-expand:hover { color: var(--brand-purple); border-color: var(--brand-purple); }
+    #tutor-close:focus-visible,
+    #tutor-expand:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
     /* The thread is the scrollable area (flex-fills), as before. */
     #tutor-panel #tutor-thread {
       flex: 1 1 auto;
@@ -1832,18 +1909,76 @@
       overflow-y: auto;
       padding: 10px 12px 4px;
     }
+    /* Code blocks from the tutor render with a bar + Copy/Insert buttons. */
+    .tutor-codeblock {
+      margin: 8px 0;
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      overflow: hidden;
+      background: rgb(28, 30, 34);
+    }
+    html.dark-mode .tutor-codeblock { background: #16181b; }
+    .tutor-codebar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 5px 8px;
+      background: rgba(148, 163, 184, 0.12);
+      border-bottom: 1px solid var(--panel-border);
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+    .tutor-codebtns { display: inline-flex; gap: 4px; }
+    .tutor-mini {
+      border: 1px solid var(--panel-border);
+      background: transparent;
+      color: var(--text-muted);
+      border-radius: 6px;
+      padding: 3px 8px;
+      font-size: 11px;
+      font-family: inherit;
+      cursor: pointer;
+      transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+    }
+    .tutor-mini:hover { color: var(--brand-purple); border-color: var(--brand-purple); background: color-mix(in srgb, var(--brand-purple) 10%, transparent); }
+    .tutor-mini:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
+    html.dark-mode .tutor-mini:hover { color: #93c5fd; border-color: #93c5fd; }
+    .tutor-codeblock pre {
+      margin: 0;
+      padding: 10px 12px;
+      overflow-x: auto;
+      max-height: 320px;
+      overflow-y: auto;
+    }
+    .tutor-codeblock code {
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.55;
+      color: #e2e8f0;
+      white-space: pre;
+      display: block;
+    }
+    .tutor-list { margin: 4px 0; padding-left: 20px; }
+    .tutor-list li { margin-bottom: 4px; }
+    .tutor-continue { cursor: pointer; }
     @media (max-width: 768px) {
       .fab-tutor {
         right: 14px;
         bottom: calc(70px + env(safe-area-inset-bottom));
         padding: 12px 16px;
       }
-      .tutor-panel {
+      .tutor-panel,
+      .tutor-panel.tutor-expanded {
         right: 10px;
         left: 10px;
         bottom: calc(70px + env(safe-area-inset-bottom));
         width: auto;
         height: calc(100vh - 110px);
+        resize: none;
+        min-width: 0;
+        min-height: 0;
       }
     }
 
@@ -2167,11 +2302,15 @@
     html.dark-mode .chip-concept { background: rgba(251, 146, 60, 0.14); color: #fdba74; border-color: rgba(251, 146, 60, 0.4); }
 
     @media (min-width: 1025px) and (max-width: 1400px) {
-      /* Laptop middle ground: editor keeps room, side panels share a row.
-         (Below 1024px everything stacks single-column.) */
+      /* Laptop middle ground: CPU + editor share row 1, the side panel takes
+         a full-width row 2. Gutters are hidden here so auto-placement can't
+         strand panels in collapsed tracks (same blank-page bug as desktop). */
       .layout { grid-template-columns: minmax(0, 280px) minmax(0, 1fr); }
-      .layout > .panel:nth-child(3) { grid-column: 1 / -1; }
-      .layout.hide-left { grid-template-columns: 44px minmax(0, 1fr); }
+      .layout #gutter-v-left, .layout #gutter-v-right { display: none; }
+      .layout > .panel-cpu { grid-column: 1; grid-row: 1; }
+      .layout > .panel-editor { grid-column: 2; grid-row: 1; }
+      .layout > .panel-side { grid-column: 1 / -1; grid-row: 2; }
+      .layout.hide-left { grid-template-columns: 0px minmax(0, 1fr); }
       .layout.hide-right > .panel-side { display: none; }
     }
 
@@ -2292,6 +2431,9 @@
       .layout {
         grid-template-columns: 1fr;
       }
+      /* No side-by-side tracks here, so the resize gutters would only render
+         as stray strips between the stacked panels. */
+      .layout #gutter-v-left, .layout #gutter-v-right { display: none; }
       /* Grid blowout guard: without min-width:0 the editor column refuses to
          shrink and CodeMirror measures a ~20px sizer (the 1-char-wide bug). */
       .layout > *, .editor-wrap, .panel-body { min-width: 0; }
@@ -2309,26 +2451,23 @@
       .btn-row .btn-group { flex: 1 1 100%; }
       .btn-row .btn-group .btn { flex: 1; }
       .btn-row .btn-group-end { margin-left: 0; }
-      /* Narrow toolbar: the Step cue takes its own centered line so the
-         Run group and stepping cluster never squeeze it into overflow. */
-      .step-cue { flex: 1 1 100%; justify-content: center; white-space: normal; text-align: center; }
       .statusbar { flex-wrap: wrap; height: auto; min-height: 30px; row-gap: 2px; padding: 4px 12px; }
       /* On phones the editor comes first -- CPU state and steps follow. */
       .layout > .panel:nth-child(2) { order: -1; }
     }
 
-    /* Tablets keep collapse-to-hide (phones use bottom tabs instead). */
+    /* Tablets keep collapse-to-hide entirely (phones use bottom tabs instead). */
     @media (min-width: 769px) and (max-width: 1024px) {
       .layout.hide-left > .panel-cpu { display: none; }
       .layout.hide-right > .panel-side { display: none; }
     }
 
-    /* Bottom tab bar exists only on phones (desktop/tablet use rails). */
+    /* Bottom tab bar exists only on phones (desktop/tablet use header toggles). */
     .m-viewbar { display: none; }
 
     /* Phones (=768px): bottom-tab app layout. One view on screen --
        Code (editor+output), CPU state, or Steps -- instead of an endless
-       stack. The rail-collapse system is desktop/tablet only down here. */
+       stack. Hiding panels is desktop/tablet only down here. */
     @media (max-width: 768px) {
       .layout { display: block; }
       .layout > .panel { display: none; border-bottom: 1px solid var(--panel-border); }
@@ -2398,6 +2537,54 @@
       /* Taller console for small screens. */
       .terminal { min-height: 200px; }
     }
+
+    /* First-run guided tour: dim layer + spotlight cutout + step card.
+       Colors come from the page tokens so both themes work. */
+    .tour-dim {
+      position: fixed; inset: 0; z-index: 9000;
+      background: rgba(15, 23, 42, 0.55);
+    }
+    html.dark-mode .tour-dim { background: rgba(0, 0, 0, 0.65); }
+    .tour-spot {
+      position: fixed; z-index: 9001; pointer-events: none;
+      border-radius: 12px;
+      box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.55), 0 0 0 2px var(--brand-purple);
+    }
+    html.dark-mode .tour-spot { box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.65), 0 0 0 2px var(--brand-purple); }
+    .tour-card {
+      position: fixed; z-index: 9002;
+      width: min(340px, calc(100vw - 24px));
+      background: var(--bg-surface);
+      border: 1px solid var(--panel-border);
+      border-radius: 14px;
+      box-shadow: 0 24px 60px rgba(2, 6, 23, 0.35);
+      padding: 18px;
+      color: var(--text-main);
+    }
+    .tour-kicker {
+      margin: 0 0 6px; font-size: 11px; font-weight: 800;
+      letter-spacing: 0.1em; text-transform: uppercase;
+      color: var(--brand-purple);
+    }
+    .tour-title { margin: 0 0 8px; font-size: 17px; font-weight: 800; letter-spacing: -0.01em; }
+    .tour-body { margin: 0 0 14px; font-size: 13.5px; line-height: 1.6; color: var(--text-muted); }
+    .tour-body kbd {
+      display: inline-block; min-width: 22px; text-align: center;
+      background: var(--panel-soft); border: 1px solid var(--panel-border);
+      border-bottom-width: 2px; border-radius: 6px;
+      padding: 1px 6px; font-family: var(--mono); font-size: 11px; font-weight: 700;
+      color: var(--text-main);
+    }
+    .tour-foot { display: flex; align-items: center; gap: 8px; }
+    .tour-count { font-size: 12px; font-weight: 700; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+    .tour-foot .spacer { flex: 1; }
+    .tour-foot .btn { min-height: 40px; padding: 8px 14px; font-size: 13px; }
+    .tour-skip { background: none; border: none; padding: 8px 4px; font: inherit; font-size: 13px; font-weight: 700; color: var(--text-muted); cursor: pointer; border-radius: 8px; }
+    .tour-skip:hover { color: var(--text-main); text-decoration: underline; }
+    .tour-skip:focus-visible, .tour-card .btn:focus-visible { outline: 2px solid var(--brand-purple); outline-offset: 2px; }
+    @media (prefers-reduced-motion: reduce) {
+      .tour-dim, .tour-spot, .tour-card { transition: none !important; animation: none !important; }
+    }
 </style>
 </head>
 <body class="dashboard student-theme" data-mview="code">
@@ -2430,7 +2617,7 @@
     <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 12px;" id="input-prompt">enter a number:</div>
     <div id="input-line-state" style="font-size: 12px; font-weight: 600; color: var(--text-dark); margin-bottom: 12px; font-family: var(--mono);"></div>
     <label for="input-field" id="input-field-label" style="display:block;font-size:12px;font-weight:600;color:var(--text-dark);margin-bottom:6px;">Program input value</label>
-    <input type="text" id="input-field" value="" autocomplete="off" spellcheck="false" aria-describedby="input-prompt" style="width: 100%; padding: 8px 12px; border: 1px solid var(--panel-border); border-radius: 4px; font-size: 12px; margin-bottom: 12px;"/>
+    <input type="text" id="input-field" maxlength="2000" value="" autocomplete="off" spellcheck="false" aria-describedby="input-prompt" style="width: 100%; padding: 8px 12px; border: 1px solid var(--panel-border); border-radius: 4px; font-size: 12px; margin-bottom: 12px;"/>
     <div style="display: flex; gap: 8px; justify-content: flex-end;">
       <button id="input-ok" onclick="resolveInput()" class="btn primary" style="flex: 0 1 auto; padding: 8px 16px;" title="Send the Enter key">Enter</button>
     </div>
@@ -2485,18 +2672,17 @@
         <div id="mem-view"><div class="empty-teach"><div class="empty-teach-title"><i class="fa-solid fa-microchip"></i> No memory writes yet</div><div class="empty-teach-body">Stores appear here after a store runs. Press Step (F10) - watch AX and ZF update first.</div></div></div>
       </div>
     </div>
-    <button class="rail-expand" id="rail-left" onclick="toggleEmuPanel('left')" title="Show CPU state" aria-label="Show CPU state panel"><i class="fa-solid fa-angles-right"></i></button>
   </div>
+  <div class="emu-gutter emu-gutter--v" id="gutter-v-left" role="separator" aria-orientation="vertical" aria-label="Resize CPU panel" tabindex="0" aria-valuenow="300" aria-valuemin="180" aria-valuemax="480"></div>
   <div class="panel panel-editor reveal delay-2" id="panel-code" role="tabpanel" aria-labelledby="mview-tab-code" tabindex="0">
-    <div class="panel-header"><span>Assembly Editor</span><span style="color: var(--text-muted);">emu8086 syntax</span><span class="panel-tools"><button class="tool-btn" id="toggle-left" onclick="toggleEmuPanel('left')" title="Toggle CPU state panel" aria-label="Toggle CPU state panel" aria-pressed="true"><i class="fa-solid fa-microchip"></i></button><button class="tool-btn" id="toggle-right" onclick="toggleEmuPanel('right')" title="Toggle steps panel" aria-label="Toggle steps panel" aria-pressed="true"><i class="fa-solid fa-table-columns"></i></button></span><span class="panel-tools-always"><button class="tool-btn" id="toggle-examples" onclick="toggleExamplesPanel()" title="Browse examples" aria-label="Browse example programs" aria-expanded="false" aria-controls="examples-panel"><i class="fa-solid fa-book-open"></i></button></span></div>
+    <div class="panel-header"><span>Assembly Editor</span><span style="color: var(--text-muted);">emu8086 syntax</span><span class="panel-tools"><button class="tool-btn" id="toggle-left" onclick="toggleEmuPanel('left')" title="Toggle CPU state panel" aria-label="Toggle CPU state panel" aria-pressed="true"><i class="fa-solid fa-microchip"></i></button><button class="tool-btn" id="toggle-right" onclick="toggleEmuPanel('right')" title="Toggle steps panel" aria-label="Toggle steps panel" aria-pressed="true"><i class="fa-solid fa-table-columns"></i></button></span><span class="panel-tools-always"><button class="tool-btn" id="toggle-examples" onclick="toggleExamplesPanel()" title="Browse examples" aria-label="Browse example programs" aria-expanded="false" aria-controls="examples-panel"><i class="fa-solid fa-book-open"></i></button><button class="tool-btn" id="tour-replay" onclick="startEmulatorTour(true)" title="Replay guided tour" aria-label="Replay guided tour"><i class="fa-solid fa-circle-question"></i></button></span></div>
     <div class="editor-wrap">
       <div class="btn-row" role="toolbar" aria-label="Execution controls">
         <span class="btn-group">
           <button class="btn primary" id="btn-run" onclick="runFull()" title="Run (Ctrl+Enter)"><i class="fa-solid fa-play"></i> Run</button>
         </span>
-        <span class="step-cue" id="step-cue">Start here: Step (F10)</span>
         <span class="btn-group" aria-label="Stepping controls">
-          <button class="btn" id="btn-step" onclick="stepOnce()" title="Step (F10)" aria-describedby="step-cue"><i class="fa-solid fa-forward-step"></i> Step</button>
+          <button class="btn" id="btn-step" onclick="stepOnce()" title="Step (F10)"><i class="fa-solid fa-forward-step"></i> Step</button>
           <button class="btn" id="btn-back" onclick="gotoStep(stepCount-1)" title="Step back to the previous instruction"><i class="fa-solid fa-backward-step"></i> Back</button>
         </span>
         <span class="btn-group">
@@ -2505,8 +2691,8 @@
         </span>
         <span class="btn-group btn-group-end">
           <button class="btn" id="btn-undo" onclick="undoEditor()" title="Undo last edit (Ctrl+Z)" aria-label="Undo last edit"><i class="fa-solid fa-rotate-left"></i> Undo</button>
-          <button class="btn" id="btn-redo" onclick="redoEditor()" title="Redo last edit (Ctrl+Y)" aria-label="Redo last edit"><i class="fa-solid fa-repeat"></i> Redo</button>
-          <button class="btn" id="btn-reset" onclick="resetAll()"><i class="fa-solid fa-rotate-right"></i> Reset</button>
+          <button class="btn" id="btn-redo" onclick="redoEditor()" title="Redo last edit (Ctrl+Y)" aria-label="Redo last edit"><i class="fa-solid fa-rotate-right"></i> Redo</button>
+          <button class="btn" id="btn-reset" onclick="resetAll()"><i class="fa-solid fa-repeat"></i> Reset</button>
         </span>
       </div>
       <div id="asm-editor"></div>
@@ -2517,6 +2703,7 @@
         </div>
         <div class="error-list" id="error-list"></div>
       </div>
+      <div class="emu-gutter emu-gutter--h" id="gutter-h-output" role="separator" aria-orientation="horizontal" aria-label="Resize output" tabindex="0" aria-valuenow="220" aria-valuemin="120" aria-valuemax="600"></div>
       <div class="out-tabs" role="tablist" aria-label="Program output views">
         <button type="button" class="otab active" data-otab="output" onclick="switchOutTab('output',this)" role="tab" aria-selected="true" tabindex="0">Output</button>
         <button type="button" class="otab" data-otab="log" onclick="switchOutTab('log',this)" role="tab" aria-selected="false" tabindex="-1">Log</button>
@@ -2541,10 +2728,25 @@
       </div>
     </div>
   </div>
+  <div class="emu-gutter emu-gutter--v" id="gutter-v-right" role="separator" aria-orientation="vertical" aria-label="Resize side panel" tabindex="0" aria-valuenow="340" aria-valuemin="220" aria-valuemax="520"></div>
   <div class="panel panel-side reveal delay-3" id="panel-side" role="tabpanel" aria-labelledby="mview-tab-side" tabindex="0">
-    <div class="panel-header"><span>Steps</span><span class="steps-legend">Amber = about to run, blue = just changed</span><span class="tab-badge" id="tab-badge-steps" hidden></span></div>
-    <div class="right-content" id="tab-steps"><div id="step-list" style="color: var(--text-muted); font-family: var(--mono); font-size: 12px;"><div class="empty-teach"><div class="empty-teach-title"><i class="fa-solid fa-list-check"></i> No steps yet</div><div class="empty-teach-body">Each Step runs one instruction and explains it here. Start with the sample MOV/ADD program.</div></div></div></div>
-    <button class="rail-expand" id="rail-right" onclick="toggleEmuPanel('right')" title="Show side panel" aria-label="Show side panel"><i class="fa-solid fa-angles-left"></i></button>
+    <div class="panel-header" role="tablist" aria-label="Side views" style="gap: 4px; padding: 6px 8px;">
+      <button type="button" class="side-tab is-active" role="tab" id="side-tab-steps" aria-selected="true" aria-controls="tab-steps" data-side-tab="steps" onclick="switchSideTab('steps')">Steps</button>
+      <button type="button" class="side-tab" role="tab" id="side-tab-tutor" aria-selected="false" aria-controls="tab-tutor" data-side-tab="tutor" onclick="switchSideTab('tutor')"><i class="fa-solid fa-robot" aria-hidden="true"></i> AI Tutor</button>
+    </div>
+    <div class="right-content" id="tab-steps" role="tabpanel" aria-labelledby="side-tab-steps"><div id="step-list" style="color: var(--text-muted); font-family: var(--mono); font-size: 12px;"><div class="empty-teach"><div class="empty-teach-title"><i class="fa-solid fa-list-check"></i> No steps yet</div><div class="empty-teach-body">Each Step runs one instruction and explains it here. Start with the sample MOV/ADD program.</div></div></div></div>
+    <div class="right-content" id="tab-tutor" role="tabpanel" aria-labelledby="side-tab-tutor" hidden style="display:none; flex-direction: column; min-height:0; flex:1;">
+      <div id="tutor-thread" style="flex:1; overflow-y:auto; min-height:120px; padding:8px;"></div>
+      <div class="tutor-chips" style="padding:8px; display:flex; gap:6px; flex-wrap:wrap;">
+        <button class="tutor-chip" type="button" onclick="tutorQuick('step')">Explain current step</button>
+        <button class="tutor-chip" type="button" onclick="tutorQuick('program')">Explain my whole program</button>
+        <button id="tutor-clear" type="button" class="tutor-chip" onclick="clearTutorChat()" title="Clear conversation"><i class="fa-solid fa-eraser"></i> Clear</button>
+      </div>
+      <div class="tutor-inputrow" style="padding:8px; border-top:1px solid var(--panel-border); display:flex; gap:6px;">
+        <input id="tutor-input" type="text" maxlength="2000" placeholder="Ask the AI tutor..." aria-label="Ask the AI tutor" onkeydown="if(event.key==='Enter'){event.preventDefault();sendTutorMessage();}" style="flex:1; min-height:44px;">
+        <button id="tutor-send" type="button" onclick="sendTutorMessage()" style="min-height:44px;">Send</button>
+      </div>
+    </div>
   </div>
 </div>
 <div class="m-viewbar" role="tablist" aria-label="Emulator views">
@@ -2559,29 +2761,7 @@
   <div>Memory Writes: <span id="sb-mem">0</span></div>
 </div>
 
-<section id="tutor-panel" class="tutor-panel" aria-hidden="true" aria-label="AI Tutor chat">
-  <header class="tutor-panel-head">
-    <span class="tutor-panel-title"><i class="fa-solid fa-robot"></i> AI Tutor</span>
-    <span class="tutor-panel-tools">
-      <button id="tutor-clear" type="button" onclick="clearTutorChat()" title="Clear conversation" aria-label="Clear conversation"><i class="fa-solid fa-eraser"></i> Clear</button>
-      <button id="tutor-close" type="button" onclick="toggleTutorPanel(false)" title="Close AI Tutor" aria-label="Close AI Tutor"><i class="fa-solid fa-xmark"></i></button>
-    </span>
-  </header>
-  <div id="tutor-thread"></div>
-  <div class="tutor-chips">
-    <button class="tutor-chip" type="button" onclick="tutorQuick('step')">Explain current step</button>
-    <button class="tutor-chip" type="button" onclick="tutorQuick('program')">Explain my whole program</button>
-  </div>
-  <div class="tutor-inputrow">
-    <input id="tutor-input" type="text" placeholder="Ask the AI tutor..." aria-label="Ask the AI tutor" onkeydown="if(event.key==='Enter'){event.preventDefault();sendTutorMessage();}">
-    <button id="tutor-send" type="button" onclick="sendTutorMessage()">Send</button>
-  </div>
-  <p class="tutor-disclaimer" style="font-size:10px;color:var(--text-muted);margin:8px 0 0;line-height:1.5;">AI tutor answers can be wrong -- verify against your lesson. Do not paste passwords or personal data.</p>
-</section>
 
-<button id="fab-tutor" type="button" class="fab-tutor" onclick="toggleTutorPanel()" aria-expanded="false" aria-controls="tutor-panel" aria-label="Open AI Tutor">
-  <i class="fa-solid fa-robot"></i><span>Ask AI</span>
-</button>
 
 <section id="examples-panel" class="examples-panel" aria-hidden="true" aria-label="Example programs">
   <header class="tutor-panel-head">
@@ -2591,7 +2771,7 @@
     </span>
   </header>
   <div class="examples-quickref" id="examples-quickref">
-    <div class="qr-label">Instruction quick list - Core 12, week 1</div>
+    <div class="qr-label">Instruction quick list</div>
     <div class="qr-grid">
       <div class="qr-item"><code>MOV</code><span>copy, flags unchanged</span></div>
       <div class="qr-item"><code>ADD</code><span>add, updates flags</span></div>
@@ -2620,6 +2800,7 @@
      its globals (splitArgs and the window.EMU_TABLES opcode tables) instead
      of keeping drift-prone copies. -->
 <script src="js/8086-emulator.js?v=20260911-1"></script>
+<script src="js/emulator-tour.js?v=20260912-1"></script>
 
 <script>
   // Assembly syntax validator for real-time error detection
@@ -2629,8 +2810,14 @@
     // defeats the `;` comment strip and fuses comments into operands.
     code = String(code || '').replace(/\r\n?/g, '\n');
     const lines = code.split('\n');
-    const usedLabels = new Set();
+    const usedLabels = new Map();    // name -> first line that USES it
     const definedLabels = new Set();
+    const definedCounts = new Map(); // name -> [0-based lines that define it]
+    const entryRefs = new Set();     // `end <label>` entry-point references
+    const defineSymbol = (nm, lineNum) => {
+      if (!definedCounts.has(nm)) definedCounts.set(nm, []);
+      definedCounts.get(nm).push(lineNum);
+    };
     // Set inside the loop below: nothing after `end` is compiled.
     // Opcode tables come straight from the assembler core (window.EMU_TABLES,
     // exposed by 8086-emulator.js which loads before this script) -- one
@@ -2643,6 +2830,27 @@
     const validRegisters = /^(ax|bx|cx|dx|si|di|sp|bp|ip|ah|al|bh|bl|ch|cl|dh|dl|ds|es|ss|cs|flags|cf|pf|af|zf|sf|of|df|if|tf|nt|iopl|vm|rf|ac|id)$/i;
     
     let pastEnd = false;
+    // User-macro pre-scan (mirrors the collector in expandEmu8086Macros,
+    // 8086-emulator.js): `name MACRO ... name ENDM` blocks are erased before
+    // pass 2, so their lines carry no syntax to check here either. Collect
+    // the names so invocations stay clean below.
+    const userMacroNames = new Set();
+    const macroSkipped = new Set();
+    for (let mi = 0; mi < lines.length; mi++) {
+      const mc = lines[mi].replace(/;.*$/, '').trim();
+      const mm = mc.match(/^([A-Za-z_]\w*)\s+macro\b(.*)$/i);
+      if (!mm) continue;
+      const mname = mm[1].toLowerCase();
+      userMacroNames.add(mname);
+      let mj = mi + 1;
+      const endRe = new RegExp('^(' + mname + '\\s+)?endm\\b', 'i');
+      while (mj < lines.length) {
+        if (endRe.test(lines[mj].replace(/;.*$/, '').trim())) break;
+        mj++;
+      }
+      for (let mk = mi; mk <= Math.min(mj, lines.length - 1); mk++) macroSkipped.add(mk);
+      mi = mj;
+    }
     lines.forEach((line, lineNum) => {
       const trimmed = line.replace(/;.*$/, '').trim();
       if (!trimmed) return;
@@ -2654,6 +2862,8 @@
         return;
       }
       if (pastEnd) return;
+      // Macro definition blocks never reach the assembler (see pre-scan).
+      if (macroSkipped.has(lineNum)) return;
       // `#make_com#`-style loader directives carry no syntax to check.
       if (/^#/.test(trimmed)) return;
 
@@ -2662,11 +2872,20 @@
       const equMatch = trimmed.match(/^([a-zA-Z_]\w*)\s+EQU\s+/i) || trimmed.match(/^([a-zA-Z_]\w*)\s*=\s*.+$/i);
       if (equMatch) {
         definedLabels.add(equMatch[1].toLowerCase());
+        defineSymbol(equMatch[1].toLowerCase(), lineNum);
         return;
       }
 
-      // EXE-template structure lines are structural, not instructions.
-      if (/^([a-zA-Z_]\w*\s+)?(SEGMENT|ENDS)\b/i.test(trimmed)) return;
+      // EXE-template structure lines are structural, not instructions — but
+      // the segment NAME is a legal symbol value (`mov ax, data` in EXE
+      // skeletons), so register it like any other definition.
+      const segMatch = trimmed.match(/^([a-zA-Z_]\w*)\s+(?:SEGMENT|ENDS)\b/i);
+      if (segMatch) {
+        definedLabels.add(segMatch[1].toLowerCase());
+        defineSymbol(segMatch[1].toLowerCase(), lineNum);
+        return;
+      }
+      if (/^(SEGMENT|ENDS)\b/i.test(trimmed)) return;
       if (/^ASSUME\b/i.test(trimmed)) return;
       
       // Check for label definition
@@ -2674,6 +2893,7 @@
       if (labelMatch) {
         const nm = labelMatch[1].toLowerCase();
         definedLabels.add(nm);
+        defineSymbol(nm, lineNum);
         // Normalize: also register name without leading dot for local labels
         if (nm.startsWith('.')) definedLabels.add(nm.slice(1));
         const rest = labelMatch[2].trim();
@@ -2685,6 +2905,7 @@
       if (dataMatch) {
         const nm = dataMatch[1].toLowerCase();
         definedLabels.add(nm);
+        defineSymbol(nm, lineNum);
         if (nm.startsWith('.')) definedLabels.add(nm.slice(1));
         return; // data declarations are OK
       }
@@ -2694,6 +2915,7 @@
       const procMatch = trimmed.match(/^([a-zA-Z_]\w*)\s+PROC\b/i);
       if (procMatch) {
         definedLabels.add(procMatch[1].toLowerCase());
+        defineSymbol(procMatch[1].toLowerCase(), lineNum);
         return;
       }
       if (/^(?:[a-zA-Z_]\w*\s+)?ENDP\b/i.test(trimmed)) return;
@@ -2709,21 +2931,38 @@
       // Check for directive (directives are OK with any format)
       if (/^(include|org|\.model|\.stack|\.data|\.code|\.exit|\.startup|end|db|dw|dd|dq)$/i.test(inst)) {
         if (inst === 'end' && tokens[1]) {
-          usedLabels.add(tokens[1].toLowerCase());
+          // Entry-point reference: exempt from the undefined-label error
+          // (the assembler defaults the entry to the origin when absent).
+          entryRefs.add(tokens[1].toLowerCase());
         }
         return;
       }
       
-      // Check if it's a valid instruction
+      // Check if it's a valid instruction. Pass 2 of the assembler rejects
+      // anything else in this position (no identifier exemption there), so
+      // flag it here instead of waiting for Run. The only silence-keepers
+      // are the forms the emu8086 pre-pass consumes before pass 2 runs.
       if (!validInstructions.test(inst)) {
-        // Check if it's a valid identifier (might be a label reference)
-        if (!/^[a-zA-Z_]\w*$/.test(inst)) {
-          errors.push({
-            line: lineNum,
-            message: `Unknown instruction: "${inst}"`,
-            severity: 'error'
-          });
-        }
+        const lineRest = (labelMatch ? labelMatch[2] : trimmed).trim();
+        const restText = tokens.slice(1).join(' ').trim();
+        const fullLine = restText ? inst + ' ' + restText : inst;
+        // print/printn "..." text macros (require the quoted string, like
+        // the core -- a bare `print hello` stays an error, just flagged here).
+        if (/^PRINTN?\s+("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')\s*$/i.test(fullLine)) return;
+        // putc/gotoxy/cursoroff/cursoron BIOS macros (need their operands).
+        if (/^PUTC\s+.+$/i.test(fullLine)) return;
+        if (/^GOTOXY\s+.+,.+$/i.test(fullLine)) return;
+        if (/^(CURSOROFF|CURSORON)$/i.test(fullLine)) return;
+        // DEFINE_* headers are consumed as directives (pass-2 skip list).
+        if (/^DEFINE_/i.test(inst)) return;
+        // User-macro invocations (same proc/macro/endm/endp/ends guard as
+        // the core -- a same-named structural line is not a call).
+        if (userMacroNames.has(inst.toLowerCase()) && !/\b(proc|macro|endm|endp|ends)\b/i.test(lineRest)) return;
+        errors.push({
+          line: lineNum,
+          message: `Unknown instruction: "${inst}"`,
+          severity: 'error'
+        });
         return;
       }
       
@@ -2827,25 +3066,38 @@
             if (['byte', 'word', 'dword', 'qword', 'ptr', 'offset', 'short', 'near', 'far'].includes(name)) continue;
             // Segment constants (@data/@code) resolve in the core -- not labels.
             if (match[1] === '@') continue;
-            usedLabels.add(name);
+            if (!usedLabels.has(name)) usedLabels.set(name, lineNum);
           }
         });
       }
     });
     
-    // Check for undefined labels (macro-provided procedures are defined by
-    // the assembler's emu8086 pre-pass, so they are never undefined).
+    // Undefined labels are hard errors, exactly like emu8086's compiler:
+    // the assembler would otherwise silently assemble an unknown symbol as
+    // address 0 (evalExpr's unknown-atom rule). The error points at the line
+    // that USES the label. (Macro-provided procedures are defined by the
+    // assembler's emu8086 pre-pass, so they are never undefined. `end
+    // <label>` entry references stay exempt; a jump/call target must exist.)
     const EMU_MACRO_LABELS = ['print_string', 'print_num', 'print_num_uns', 'get_string', 'scan_num', 'pthis', 'clear_screen'];
-    usedLabels.forEach(label => {
-      if (!definedLabels.has(label) && label !== 'start' && !EMU_MACRO_LABELS.includes(label)) {
-        const lineNum = lines.findIndex(l => l.toLowerCase().includes(label));
-        if (lineNum >= 0) {
-          errors.push({
-            line: lineNum,
-            message: `Undefined label: "${label}"`,
-            severity: 'warning'
-          });
-        }
+    usedLabels.forEach((useLine, label) => {
+      if (!definedLabels.has(label) && !entryRefs.has(label) && !EMU_MACRO_LABELS.includes(label)) {
+        errors.push({
+          line: useLine,
+          message: `Undefined label: "${label}"`,
+          severity: 'error'
+        });
+      }
+    });
+
+    // Duplicate definitions are hard errors too (emu8086: "symbol already
+    // defined"); the assembler would silently keep only the last one.
+    definedCounts.forEach((defLines, name) => {
+      if (defLines.length >= 2) {
+        errors.push({
+          line: defLines[1],
+          message: `Duplicate definition of "${name}" (first defined on line ${defLines[0] + 1})`,
+          severity: 'error'
+        });
       }
     });
     
@@ -3214,6 +3466,201 @@
       localStorage.getItem('studentDashboardSidebarCollapsed');
     const shouldCollapse = savedState === null ? true : savedState === 'true';
     setEmulatorSidebarState(shouldCollapse);
+  })();
+</script>
+<script>
+  // Side panel now hosts both Steps and AI Tutor as tabs (left side together)
+  function switchSideTab(tab) {
+    const isTutor = tab === 'tutor';
+    const stepsTab = document.getElementById('side-tab-steps');
+    const tutorTab = document.getElementById('side-tab-tutor');
+    const stepsPane = document.getElementById('tab-steps');
+    const tutorPane = document.getElementById('tab-tutor');
+    if (stepsTab) { stepsTab.setAttribute('aria-selected', isTutor ? 'false' : 'true'); stepsTab.classList.toggle('is-active', !isTutor); }
+    if (tutorTab) { tutorTab.setAttribute('aria-selected', isTutor ? 'true' : 'false'); tutorTab.classList.toggle('is-active', isTutor); }
+    if (stepsPane) { stepsPane.hidden = isTutor; stepsPane.style.display = isTutor ? 'none' : ''; }
+    if (tutorPane) { tutorPane.hidden = !isTutor; tutorPane.style.display = isTutor ? 'flex' : 'none'; }
+    // ensure right panel is visible when switching to tutor
+    const layout = document.getElementById('emuLayout');
+    if (isTutor && layout && layout.classList.contains('hide-right')) {
+      try { toggleEmuPanel('right'); } catch (e) {}
+    }
+    if (isTutor && window.innerWidth <= 768) {
+      try { setEmuMobileView('side'); } catch (e) {}
+    }
+    if (isTutor) {
+      setTimeout(() => { try { document.getElementById('tutor-input')?.focus(); } catch (e) {} }, 50);
+    }
+  }
+  function openTutorTab() {
+    switchSideTab('tutor');
+    const panel = document.getElementById('panel-side');
+    if (panel && getComputedStyle(panel).display === 'none') {
+      try { if (document.getElementById('emuLayout')?.classList.contains('hide-right')) toggleEmuPanel('right'); } catch (e) {}
+    }
+  }
+  // Back-compat for existing callers (fab, tutorQuick, etc.)
+  window.switchSideTab = switchSideTab;
+  window.openTutorTab = openTutorTab;
+  window.toggleTutorPanel = function(show) {
+    if (show === false) { switchSideTab('steps'); return; }
+    openTutorTab();
+  };
+  window.toggleTutorPanelExpand = openTutorTab;
+  // Deep-link tutorQuick should also open the tab
+  const _origTutorQuick = window.tutorQuick;
+  if (typeof _origTutorQuick === 'function') {
+    window.tutorQuick = function(kind) { openTutorTab(); return _origTutorQuick(kind); };
+  }
+</script>
+<script>
+  // VS Code-like resizable gutters — horizontal output + vertical side panels
+  (function() {
+    const root = document.documentElement;
+    const layout = document.getElementById('emuLayout');
+    const hGutter = document.getElementById('gutter-h-output');
+    const vLeft = document.getElementById('gutter-v-left');
+    const vRight = document.getElementById('gutter-v-right');
+    const outPane = document.querySelector('.out-pane#out-output') || document.querySelector('.out-pane');
+
+    // Restore persisted sizes
+    try {
+      const oh = localStorage.getItem('emuOutputHeight');
+      if (oh) root.style.setProperty('--emu-output-height', parseInt(oh,10) + 'px');
+      const lh = localStorage.getItem('emuLeftWidth');
+      if (lh) root.style.setProperty('--emu-left', parseInt(lh,10) + 'px');
+      const rh = localStorage.getItem('emuRightWidth');
+      if (rh) root.style.setProperty('--emu-right', parseInt(rh,10) + 'px');
+    } catch (e) {}
+
+    function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+    function setH(h) {
+      h = clamp(h, 120, 600);
+      root.style.setProperty('--emu-output-height', h + 'px');
+      if (hGutter) hGutter.setAttribute('aria-valuenow', String(h));
+      try { localStorage.setItem('emuOutputHeight', String(h)); } catch (e) {}
+      if (outPane) outPane.style.height = h + 'px';
+    }
+    function setLeft(w) {
+      w = clamp(w, 180, 480);
+      root.style.setProperty('--emu-left', w + 'px');
+      if (vLeft) vLeft.setAttribute('aria-valuenow', String(w));
+      try { localStorage.setItem('emuLeftWidth', String(w)); } catch (e) {}
+    }
+    function setRight(w) {
+      w = clamp(w, 220, 520);
+      root.style.setProperty('--emu-right', w + 'px');
+      if (vRight) vRight.setAttribute('aria-valuenow', String(w));
+      try { localStorage.setItem('emuRightWidth', String(w)); } catch (e) {}
+    }
+
+    // Apply initial CSS var to actual element for browsers without var support on grid
+    try {
+      const initH = parseInt(getComputedStyle(root).getPropertyValue('--emu-output-height')) || 220;
+      if (outPane) outPane.style.height = initH + 'px';
+    } catch (e) {}
+
+    function makeDrag(gutter, axis, onMove, onReset) {
+      if (!gutter) return;
+      let startPos = 0, startVal = 0, dragging = false;
+      function onDown(e) {
+        // ignore right-click
+        if (e.button !== undefined && e.button !== 0) return;
+        const isTouch = e.type === 'touchstart';
+        const pt = isTouch ? e.touches[0] : e;
+        startPos = axis === 'x' ? pt.clientX : pt.clientY;
+        if (axis === 'x') {
+          const v = gutter.id === 'gutter-v-left'
+            ? (parseInt(getComputedStyle(root).getPropertyValue('--emu-left')) || 300)
+            : (parseInt(getComputedStyle(root).getPropertyValue('--emu-right')) || 340);
+          startVal = v;
+        } else {
+          startVal = parseInt(getComputedStyle(root).getPropertyValue('--emu-output-height')) || 220;
+          if (outPane) startVal = parseInt(outPane.style.height) || startVal;
+        }
+        dragging = true;
+        gutter.classList.add('is-dragging');
+        gutter.setPointerCapture?.(e.pointerId);
+        e.preventDefault();
+      }
+      function onMoveWrap(e) {
+        if (!dragging) return;
+        const isTouch = e.type === 'touchmove';
+        const pt = isTouch ? e.touches[0] : e;
+        const cur = axis === 'x' ? pt.clientX : pt.clientY;
+        const delta = cur - startPos;
+        if (axis === 'x') {
+          if (gutter.id === 'gutter-v-left') onMove(startVal + delta);
+          else onMove(startVal - delta); // right gutter: dragging left increases width
+        } else {
+          onMove(startVal - delta); // dragging up increases height
+        }
+      }
+      function onUp(e) {
+        if (!dragging) return;
+        dragging = false;
+        gutter.classList.remove('is-dragging');
+        try { gutter.releasePointerCapture?.(e.pointerId); } catch (ex) {}
+      }
+      // Pointer events (covers mouse + touch + pen)
+      gutter.addEventListener('pointerdown', onDown);
+      window.addEventListener('pointermove', onMoveWrap);
+      window.addEventListener('pointerup', onUp);
+      // Fallback touch
+      gutter.addEventListener('touchstart', onDown, { passive: false });
+      window.addEventListener('touchmove', onMoveWrap, { passive: false });
+      window.addEventListener('touchend', onUp);
+      // Keyboard
+      gutter.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+          if (axis !== 'y') return;
+          e.preventDefault();
+          const step = e.shiftKey ? 40 : 20;
+          const cur = parseInt(gutter.getAttribute('aria-valuenow')) || startVal;
+          onMove(e.key === 'ArrowUp' ? cur + step : cur - step);
+        } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+          if (axis !== 'x') return;
+          e.preventDefault();
+          const step = e.shiftKey ? 40 : 20;
+          const cur = parseInt(gutter.getAttribute('aria-valuenow')) || startVal;
+          const isLeft = gutter.id === 'gutter-v-left';
+          if (e.key === 'ArrowRight') onMove(isLeft ? cur + step : cur - step);
+          else onMove(isLeft ? cur - step : cur + step);
+        } else if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault(); onReset();
+        } else if (e.key === 'Escape' && dragging) {
+          dragging = false; gutter.classList.remove('is-dragging');
+        }
+      });
+      gutter.addEventListener('dblclick', (e) => { e.preventDefault(); onReset(); });
+    }
+
+    makeDrag(hGutter, 'y', setH, () => setH(220));
+    makeDrag(vLeft, 'x', setLeft, () => setLeft(300));
+    makeDrag(vRight, 'x', setRight, () => setRight(340));
+
+    // Keep output visible when collapsed/expanded toggles
+    const ro = new ResizeObserver(() => {
+      // clamp on window resize
+      try {
+        const lh = parseInt(getComputedStyle(root).getPropertyValue('--emu-left')) || 300;
+        const rh = parseInt(getComputedStyle(root).getPropertyValue('--emu-right')) || 340;
+        if (lh < 180 || lh > 480) setLeft(clamp(lh, 180, 480));
+        if (rh < 220 || rh > 520) setRight(clamp(rh, 220, 520));
+      } catch (e) {}
+    });
+    try { ro.observe(document.body); } catch (e) {}
+
+    // Hide horizontal gutter when output is collapsed (toggleOutPanes)
+    const origToggle = window.toggleOutPanes;
+    if (typeof origToggle === 'function') {
+      window.toggleOutPanes = function() {
+        const res = origToggle.apply(this, arguments);
+        const collapsed = document.querySelector('.editor-wrap.out-collapsed');
+        if (hGutter) hGutter.style.display = collapsed ? 'none' : '';
+        return res;
+      };
+    }
   })();
 </script>
 

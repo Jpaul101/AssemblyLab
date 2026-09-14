@@ -15,6 +15,50 @@
   const timerEl = document.getElementById("focusTimer");
   const subtitle = document.getElementById("focusSubtitle");
   const leaveBtn = document.getElementById("focusLeaveBtn");
+  const focusConfirmModal = document.getElementById("focusConfirmModal");
+  const focusConfirmTitle = document.getElementById("focusConfirmTitle");
+  const focusConfirmBody = document.getElementById("focusConfirmBody");
+  const focusConfirmOk = document.getElementById("focusConfirmOkBtn");
+  const focusConfirmCancel = document.getElementById("focusConfirmCancelBtn");
+  let focusConfirmMode = null;
+  let focusConfirmAction = null;
+  function closeFocusConfirm() {
+    if (focusConfirmModal) focusConfirmModal.classList.add("hidden");
+    if (focusConfirmCancel) focusConfirmCancel.style.display = "";
+    focusConfirmMode = null;
+    focusConfirmAction = null;
+  }
+  function openFocusConfirm(opts) {
+    if (!focusConfirmModal || !focusConfirmTitle || !focusConfirmBody || !focusConfirmOk) return false;
+    focusConfirmMode = opts.mode === "confirm" ? "confirm" : "info";
+    focusConfirmAction = typeof opts.onConfirm === "function" ? opts.onConfirm : null;
+    focusConfirmTitle.textContent = opts.title || (focusConfirmMode === "confirm" ? "Are you sure?" : "Notice");
+    focusConfirmBody.textContent = opts.body || "";
+    focusConfirmOk.textContent = opts.confirmText || (focusConfirmMode === "confirm" ? "Confirm" : "OK");
+    if (focusConfirmCancel) focusConfirmCancel.style.display = focusConfirmMode === "confirm" ? "" : "none";
+    focusConfirmModal.classList.remove("hidden");
+    try { focusConfirmOk.focus(); } catch (e) {}
+    return true;
+  }
+  function showFocusInfo(title, body) {
+    if (!openFocusConfirm({ mode: "info", title: title, body: body, confirmText: "OK" })) {
+      try { window.alert(String(title ? title + ". " : "") + String(body || "")); } catch (e) {}
+    }
+  }
+  if (focusConfirmOk) focusConfirmOk.addEventListener("click", function () {
+    if (focusConfirmMode === "confirm") {
+      const action = focusConfirmAction;
+      closeFocusConfirm();
+      if (typeof action === "function") action();
+    } else if (focusConfirmMode === "info") {
+      closeFocusConfirm();
+    }
+  });
+  if (focusConfirmCancel) focusConfirmCancel.addEventListener("click", function () { if (focusConfirmMode) closeFocusConfirm(); });
+  if (focusConfirmModal) focusConfirmModal.addEventListener("click", function (e) { if (e.target === focusConfirmModal && focusConfirmMode) closeFocusConfirm(); });
+  document.addEventListener("keydown", function (e) {
+    if ((e.key === "Escape" || e.key === "Esc") && focusConfirmMode) closeFocusConfirm();
+  });
 
   let totalMs = (Number.isFinite(durationParam) && durationParam > 0 ? durationParam : defaultMinutes) * 60 * 1000;
   let endAt = null;
@@ -124,9 +168,16 @@
 
     if (leaveBtn && leaveBtn.addEventListener) {
       leaveBtn.addEventListener("click", function () {
-        if (!confirm("Leave focus mode? Your current attempt will be saved.")) return;
-        try { window.StudentQuiz && window.StudentQuiz.leaveQuiz && window.StudentQuiz.leaveQuiz(); } catch (e) {}
-        window.location.href = "student-dashboard.html";
+        openFocusConfirm({
+          mode: "confirm",
+          title: "Leave focus mode?",
+          body: "Your current attempt will be saved.",
+          confirmText: "Leave",
+          onConfirm: function () {
+            try { window.StudentQuiz && window.StudentQuiz.leaveQuiz && window.StudentQuiz.leaveQuiz(); } catch (e) {}
+            window.location.href = "student-home.html";
+          }
+        });
       });
     }
   }
@@ -198,11 +249,11 @@
         attachAntiCheat();
       }).catch(function (err) {
         console.error("Could not initialize focus-mode after join:", err);
-        alert("Unable to start focus mode for this quiz.");
+        showFocusInfo("Cannot start focus mode", "Unable to start focus mode for this quiz.");
       });
     }).catch(function (err) {
       console.error("Join failed:", err);
-      alert("Unable to join quiz in focus mode: " + (err && err.message));
+      showFocusInfo("Cannot join quiz", "Unable to join quiz in focus mode: " + (err && err.message));
     });
   }
 

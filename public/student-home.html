@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <script>try{if(localStorage.getItem('dashboardTheme')==='dark')document.documentElement.classList.add('dark-mode')}catch(e){}</script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Student Home | AssemblyLab</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <link rel="stylesheet" href="css/dashboard.css?v=20260913q">
+  <link rel="stylesheet" href="css/shared-sidebar.css?v=20260913q">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+  <!-- Sidebar preload: restore cached sidebar before first paint to prevent FOUC/CLS -->
+  <script>
+  (function(){
+    try{
+      var r=(localStorage.getItem('userRole')||'student').toLowerCase();
+      var ws=localStorage.getItem('assemblyLabActiveWorkspace');
+      if(r==='professor'||r==='teacher') r=ws==='student'?'student':'professor';
+      var key='cachedSharedSidebar_'+r;
+      var html=localStorage.getItem(key);
+      if(!html) return;
+      var inject=function(){
+        var m=document.getElementById('sharedSidebarMount');
+        if(m && !m.innerHTML.trim()){ m.innerHTML=html; }
+      };
+      if(document.readyState==='loading'){
+        document.addEventListener('DOMContentLoaded', inject);
+        var obs=new MutationObserver(function(){ var m=document.getElementById('sharedSidebarMount'); if(m && !m.innerHTML.trim()) inject(); });
+        obs.observe(document.documentElement,{childList:true,subtree:true});
+        setTimeout(function(){ try{obs.disconnect();}catch(e){} },3000);
+      } else { inject(); }
+    }catch(e){}
+  })();
+  </script>
+</head>
+
+<body class="dashboard student-theme" data-role="student">
+  <!-- Confirmation modal -->
+  <div id="confirmModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-box">
+      <h3 id="modalTitle" class="modal-title">Sign Out?</h3>
+      <p id="modalBody" class="modal-body">Are you sure you want to sign out?</p>
+      <div class="modal-actions">
+        <button id="modalCancelBtn" class="ghost-btn" type="button">Cancel</button>
+        <button id="modalConfirmBtn" class="solid-btn modal-confirm-danger" type="button">Sign Out</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="student-app emulator-app sidebar-collapsed">
+    <div id="sharedSidebarMount" data-active-page="dashboard" class="sidebar-mount-contents"></div>
+
+    <main class="student-main dashboard-main dashboard-v2 student-dashboard-main">
+        <section class="wg-teacher-hero hero-panel reveal delay-1" aria-label="Getting started">
+          <div class="wg-teacher-greet">
+            <h1><span id="welcomeName">Welcome back, Student</span>, let&rsquo;s get started.</h1>
+            <p id="welcomeLine" class="dashboard-subtitle">Join a lesson or quiz, review your progress, or check on your classes.</p>
+          </div>
+          <div class="student-hero-side">
+            <label class="wg-join-label" for="joinClassInput">Join a class with your class code</label>
+            <div class="wg-join-row">
+              <input id="joinClassInput" class="wg-join-input" maxlength="12" placeholder="Enter your class code" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text" aria-describedby="joinClassHelp joinClassFeedback" aria-invalid="false">
+              <button id="joinClassBtn" class="solid-btn primary wg-join-btn" type="button" disabled>Join class</button>
+            </div>
+            <span id="joinClassFeedback" class="status-note" role="status" aria-live="polite"></span>
+            <p id="joinClassHelp" class="wg-join-help">Use the class code your teacher gave you (6 letters/numbers). <a href="my-class.html">Open My Class &rarr;</a></p>
+            <div id="joinToast" class="join-toast hidden" role="status" aria-live="polite"></div>
+          </div>
+        </section>
+
+        <section class="dashboard-content-grid student-dashboard-content reveal delay-2">
+          <article class="dashboard-panel">
+            <div class="dashboard-panel-head"><div><p class="panel-kicker">Deadlines</p><h2>Ongoing</h2></div><a href="studentQuiz.html" class="panel-link">All quizzes</a></div>
+            <div id="studentDueList" class="dashboard-list" aria-live="polite" aria-busy="true">
+              <div class="skel-row"><span class="skel skel-ic" aria-hidden="true"></span><span class="skel skel-ln" aria-hidden="true"></span></div>
+              <div class="skel-row"><span class="skel skel-ic" aria-hidden="true"></span><span class="skel skel-ln" aria-hidden="true"></span></div>
+              <div class="skel-row"><span class="skel skel-ic" aria-hidden="true"></span><span class="skel skel-ln" aria-hidden="true"></span></div>
+            </div>
+            <p id="studentDueHint" class="dashboard-hint">Dated work first, overdue at the top.</p>
+          </article>
+
+          <article class="dashboard-panel">
+            <div class="dashboard-panel-head"><div><p class="panel-kicker">Pick up where you left off</p><h2>Continue learning</h2></div><span class="panel-head-icon" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 4 15 12 5 20 5 4"></polygon><line x1="19" y1="5" x2="19" y2="19"></line></svg></span></div>
+            <div id="studentContinueCard" class="continue-card" aria-live="polite" aria-busy="true"><div class="skel-row"><span class="skel skel-ic" aria-hidden="true"></span><span class="skel skel-ln" aria-hidden="true"></span></div><span class="sr-only">Loading your next lesson...</span></div>
+          </article>
+
+          <article class="dashboard-panel dashboard-panel-wide wg-rail-panel">
+            <div class="dashboard-panel-head"><div><p class="panel-kicker">Browse</p><h2>Recent activity</h2></div><a href="pastResults.html" class="panel-link">See all</a></div>
+            <div id="studentActivityRail" class="home-lib-rail" aria-live="polite" aria-busy="true">
+              <div class="home-lib-card skel" aria-hidden="true"><span class="home-cover"></span><div class="home-card-body"><span class="skel skel-ln"></span><span class="skel skel-ln skel-short"></span></div></div>
+              <div class="home-lib-card skel" aria-hidden="true"><span class="home-cover"></span><div class="home-card-body"><span class="skel skel-ln"></span><span class="skel skel-ln skel-short"></span></div></div>
+              <div class="home-lib-card skel" aria-hidden="true"><span class="home-cover"></span><div class="home-card-body"><span class="skel skel-ln"></span><span class="skel skel-ln skel-short"></span></div></div>
+              <span class="sr-only">Loading recent activity...</span>
+            </div>
+          </article>
+        </section>
+    </main>
+  </div>
+
+  <!-- Supabase Client -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.29.0/dist/umd/supabase.min.js"></script>
+  <script src="supabase-config.min.js"></script>
+  <script src="js/sections.js"></script>
+<script src="js/shared-sidebar.js"></script>
+  <script src="js/dashboard.js?v=20260913q"></script>
+  <script src="js/section-feed.js?v=20260913q"></script>
+</body>
+
+</html>

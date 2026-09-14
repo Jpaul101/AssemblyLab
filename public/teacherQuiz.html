@@ -5,8 +5,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Quiz Library | AssemblyLab</title>
-  <link rel="stylesheet" href="css/dashboard.css">
-  <link rel="stylesheet" href="css/shared-sidebar.css">
+  <link rel="stylesheet" href="css/dashboard.css?v=20260913n">
+  <link rel="stylesheet" href="css/shared-sidebar.css?v=20260913n">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -81,7 +81,7 @@
     .quiz-home-page .reveal.delay-4 { animation-delay: 0.48s; }
 
     /* Fill: stretch short content to the viewport (flex column, never grid
-       rows — hidden toggled sections must not leave phantom tracks). */
+       rows ;  hidden toggled sections must not leave phantom tracks). */
     body.dashboard main.student-main {
       width: 100%;
       max-width: none;
@@ -97,6 +97,41 @@
     }
     body.dashboard main.student-main > section:last-of-type { flex: 1 0 auto; min-height: 0; display: flex; flex-direction: column; }
     body.dashboard main.student-main > section:last-of-type > article.quiz-home-panel { flex: 1 0 auto; min-height: 0; }
+    /* Viewport-fit + inner scroll (desktop): header/toolbar stay fixed while
+       the quiz manager owns the scroll. Mobile keeps page scroll (see the
+       shared-sidebar <=768px rules). */
+    @media (min-width: 769px) {
+      body.dashboard main.student-main {
+        height: 100dvh !important;
+        min-height: 0 !important;
+        overflow: hidden !important;
+        padding-bottom: 24px !important;
+      }
+      body.dashboard main.student-main > .page-header,
+      body.dashboard main.student-main > .quick-toolbar,
+      body.dashboard main.student-main > .bulk-bar,
+      body.dashboard main.student-main > #homeActionFeedback { flex: none; }
+      body.dashboard main.student-main > section:last-of-type {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow: hidden;
+      }
+      body.dashboard main.student-main > section:last-of-type > article.quiz-home-panel {
+        flex: 1 1 auto;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+      body.dashboard main.student-main .quiz-tab-bar { flex: none; }
+      body.dashboard main.student-main .quiz-tab-panels {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior-y: contain;
+      }
+      body.dashboard main.student-main .quiz-tab-panel.is-active { min-height: 0; }
+    }
 
     /* 1. Compact header + stats strip (mirrors Lesson Library) */
     .page-header {
@@ -147,6 +182,21 @@
 
     .home-action-feedback.is-visible {
       display: block;
+    }
+    .home-action-feedback.is-err {
+      border-color: #fca5a5;
+      background: #fef2f2;
+      color: #b91c1c;
+    }
+    html.dark-mode .home-action-feedback {
+      background: rgba(34, 197, 94, 0.12);
+      border-color: rgba(34, 197, 94, 0.35);
+      color: #4ade80;
+    }
+    html.dark-mode .home-action-feedback.is-err {
+      background: rgba(239, 68, 68, 0.12);
+      border-color: rgba(239, 68, 68, 0.35);
+      color: #f87171;
     }
 
     /* =========================================================
@@ -266,17 +316,20 @@
     .is-selecting .select-box { display: inline-flex; }
     .quiz-card { position: relative; }
     .quiz-card .select-box { position: absolute; top: 12px; left: 12px; z-index: 2; background: #fff; border-radius: 6px; }
+    .t-quiz-card { position: relative; }
+    .t-quiz-card .select-box { position: absolute; top: 10px; left: 10px; z-index: 2; background: #fff; border-radius: 6px; }
     .quiz-table-row .select-box { align-self: center; }
     /* Table view (mirrors lesson ltable) */
     .quiz-table { display: grid; }
     .quiz-table-head, .quiz-table-row {
       display: grid; align-items: center; gap: 12px;
-      grid-template-columns: minmax(0, 2.2fr) minmax(0, 0.8fr) minmax(0, 1fr) 100px;
+      grid-template-columns: minmax(0, 2.2fr) minmax(0, 0.8fr) minmax(0, 1fr) 140px;
       padding: 14px 18px;
     }
     .is-selecting .quiz-table-head, .is-selecting .quiz-table-row {
-      grid-template-columns: 34px minmax(0, 2.2fr) minmax(0, 0.8fr) minmax(0, 1fr) 100px;
+      grid-template-columns: 34px minmax(0, 2.2fr) minmax(0, 0.8fr) minmax(0, 1fr) 140px;
     }
+    .quiz-table-row .c-actions { display:flex; gap:6px; justify-content:flex-end; flex-wrap:wrap; }
     .quiz-table .c-check { display: none; }
     .is-selecting .quiz-table .c-check { display: block; }
     .quiz-table-head {
@@ -309,15 +362,26 @@
     html.dark-mode .quiz-table-row { background: #232629; border-color: #36393e; }
     html.dark-mode .quiz-table-row:hover { background: #2a2d33; }
     html.dark-mode .quiz-card .select-box { background: #232629; }
-    html.dark-mode .t-quiz-card { background: #232629; border-color: #36393e; box-shadow: none; }
-    html.dark-mode .t-quiz-card:hover { border-color: #3b82f6; }
-    html.dark-mode .quiz-cover { opacity: 0.85; }
+    html.dark-mode .t-quiz-card { background: #2b3038; border-color: #454e59; box-shadow: 0 10px 28px -10px rgba(0,0,0,0.55); }
+    html.dark-mode .t-quiz-card:hover { border-color: rgba(59,130,246,0.55); box-shadow: 0 14px 32px -10px rgba(59,130,246,0.28); }
+    html.dark-mode .quiz-cover { opacity: 1; }
     html.dark-mode .quiz-body h3 { color: #e5e6e8; }
     html.dark-mode .quiz-body .quiz-meta { color: #9aa1a8; }
+    html.dark-mode .t-quiz-card h3 { color: #e5e6e8; }
+    html.dark-mode .t-quiz-card .quiz-meta { color: #9aa1a8; }
     html.dark-mode .quiz-home-panel { background: #232629; border-color: #36393e; }
     html.dark-mode .quiz-tab-btn { background: #1a1c1f; border-color: #36393e; color: #9aa1a8; }
     html.dark-mode .quiz-tab-btn:hover { border-color: #3b82f6; color: #93c5fd; }
-    html.dark-mode .quiz-tab-btn.is-active { background: #3b82f6; border-color: #3b82f6; color: #fff; }
+    html.dark-mode {
+      --paper: #1a1c1f;
+      --card: #232629;
+      --card-border: #36393e;
+      --ink: #e5e6e8;
+      --ink-2: #cbd3da;
+      --muted: #9aa1a8;
+    }
+    html.dark-mode .quiz-tab-btn.is-active { background: #3b82f6; border-color: #3b82f6; color: #fff; box-shadow: none; }
+    html.dark-mode .btn-hero-primary, html.dark-mode .btn-hero-primary:hover { box-shadow: none; }
     html.dark-mode .ghost-btn { background: #1a1c1f; border-color: #36393e; color: #cbd3da; }
     html.dark-mode .ghost-btn:hover { border-color: #3b82f6; color: #93c5fd; }
     html.dark-mode .drawer-btn { background: #1a1c1f; border-color: #36393e; color: #e5e6e8; }
@@ -325,8 +389,12 @@
     html.dark-mode .drawer-btn.danger { color: #f87171; }
     html.dark-mode .drawer-btn.danger:hover { border-color: #7f1d1d; background: rgba(239,68,68,0.12); color: #f87171; }
     html.dark-mode .bulk-select-all { color: #e5e6e8; }
-    html.dark-mode .empty-illustration { border-color: #36393e; color: #9aa1a8; }
+    html.dark-mode .empty-illustration { background: #1a1c1f; border-color: #36393e; color: #9aa1a8; }
+    html.dark-mode .empty-illustration h4 { color: #e5e6e8; }
+    html.dark-mode .empty-illustration p { color: #9aa1a8; }
     html.dark-mode .status-note { color: #9aa1a8; }
+    html.dark-mode .page-head-left h1 { color: #e5e6e8; }
+    html.dark-mode .page-sub { color: #9aa1a8; }
 
     /* 4. PANELS AND CARDS GRID
        ========================================================= */
@@ -372,86 +440,101 @@
       gap: 10px;
     }
 
-    /* Quiz cards — same anatomy as the student library (cover + body),
-       tall saturated artwork distinguishes them from lesson tiles */
-    #draftList, #ongoingList, #closedList, #allQuizList {
+    /* Quiz cards — unified with Student Quiz Center (student-quiz.css) */
+    #ongoingList, #endedList, #draftList, #archiveList {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
-      gap: 14px;
+      width: 100%;
+      box-sizing: border-box;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 16px;
     }
-    .t-quiz-card {
-      animation: q-rise .45s ease both;
-      animation-delay: var(--d, 0ms);
-      border: 1px solid #e2e8f0;
+    .t-quiz-card,
+    .quiz-card {
+      position: relative;
+      border: 1px solid var(--border, #e2e8f0);
       border-radius: 16px;
-      background: #fff;
-      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
-      transition: transform .16s ease, border-color .16s ease, box-shadow .16s ease;
-      padding: 0;
+      background: var(--surface, #ffffff);
+      box-shadow: 0 2px 8px rgba(15,23,42,0.03);
       overflow: hidden;
+      padding: 0;
       display: flex;
       flex-direction: column;
+      cursor: pointer;
+      transition: transform .2s ease, box-shadow .2s ease, background-color .2s ease, border-color .2s ease, filter .2s ease, opacity .2s ease, color .2s ease;
+      min-height: 0;
+      animation: q-rise .45s ease backwards;
     }
-    .t-quiz-card:hover {
-      transform: translateY(-2px);
-      border-color: #93c5fd;
-      box-shadow: 0 12px 26px rgba(28, 44, 76, .08);
+    .t-quiz-card:hover,
+    .quiz-card:hover {
+      transform: translateY(-4px);
+      border-color: rgba(59,130,246,0.35);
+      box-shadow: 0 18px 36px -10px rgba(15,23,42,0.14);
     }
-    .t-quiz-card:focus-within {
-      border-color: #3b82f6;
-      box-shadow: 0 0 0 3px rgba(59, 130, 246, .14);
+    @keyframes q-rise { from { opacity:0; transform: translateY(8px);} to {opacity:1; transform:none;}}
+    /* Keyboard focus only: same lift + tint as hover plus a soft ring, instead
+       of a hard outline when a card is clicked. */
+    .t-quiz-card:has(:focus-visible),
+    .quiz-card:has(:focus-visible) {
+      transform: translateY(-4px);
+      border-color: rgba(59,130,246,0.55);
+      box-shadow: 0 18px 36px -10px rgba(15,23,42,0.14), 0 0 0 3px rgba(59,130,246,0.22);
     }
-    @keyframes q-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+    .t-quiz-card.is-selecting, .quiz-card.is-selecting { cursor: pointer; }
     .quiz-cover {
       position: relative;
       height: 92px;
       overflow: hidden;
+      display: flex;
+      align-items: flex-end;
+      padding: 12px;
       flex: none;
+      border-bottom: none;
+      border-radius: 0;
+      margin: 0;
     }
     .quiz-cover::before {
       content: "";
       position: absolute;
       inset: 0;
-      background-image: radial-gradient(circle, rgba(15, 23, 42, .12) 1px, transparent 1.5px);
+      background-image: radial-gradient(circle, rgba(15,23,42,.12) 1px, transparent 1.5px);
       background-size: 14px 14px;
-      mask-image: linear-gradient(115deg, #000 30%, transparent 75%);
+      mask-image: linear-gradient(115deg,#000 30%, transparent 75%);
     }
-    .quiz-cover > i {
-      position: absolute;
-      right: -10px;
-      bottom: -20px;
-      font-size: 96px;
-      line-height: 1;
-      color: rgba(255, 255, 255, .55);
-    }
-    .quiz-cover.cover-0 { background: linear-gradient(135deg, #E0E7FF, #C7D2FE); }
-    .quiz-cover.cover-1 { background: linear-gradient(135deg, #CFFAFE, #A5F3FC); }
-    .quiz-cover.cover-2 { background: linear-gradient(135deg, #FEF3C7, #FDE68A); }
-    .quiz-cover.cover-3 { background: linear-gradient(135deg, #D1FAE5, #A7F3D0); }
+    .quiz-cover > i { display: block; position: absolute; right: -10px; bottom: -20px; font-size: 96px; line-height: 1; color: rgba(255,255,255,.55); }
+    .quiz-cover .cover-glyph { position: absolute; right: -10px; bottom: -20px; font-size: 96px; line-height: 1; color: rgba(255,255,255,.55); }
+    .quiz-cover.cover-0 { background: linear-gradient(135deg,#E0E7FF,#C7D2FE); }
+    .quiz-cover.cover-1 { background: linear-gradient(135deg,#CFFAFE,#A5F3FC); }
+    .quiz-cover.cover-2 { background: linear-gradient(135deg,#FEF3C7,#FDE68A); }
+    .quiz-cover.cover-3 { background: linear-gradient(135deg,#D1FAE5,#A7F3D0); }
+    .quiz-cover.cover-0::before, .quiz-cover.cover-1::before, .quiz-cover.cover-2::before, .quiz-cover.cover-3::before { background-image: radial-gradient(circle, rgba(15,23,42,.12) 1px, transparent 1.5px); }
     .quiz-cover .cover-qs {
       position: absolute;
       left: 12px;
       bottom: 12px;
-      background: rgba(255, 255, 255, .94);
+      z-index: 1;
+      background: rgba(255,255,255,.94);
       color: #0f172a;
       font-size: 11px;
       font-weight: 800;
       padding: 4px 10px;
       border-radius: 999px;
-      box-shadow: 0 2px 8px rgba(15, 23, 42, .12);
+      border: 1px solid rgba(255,255,255,.6);
+      box-shadow: 0 2px 8px rgba(15,23,42,.12);
     }
     .quiz-body {
       padding: 12px 14px 14px;
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 6px;
       flex: 1;
+      background: transparent;
     }
     .quiz-body h3 {
       margin: 0;
       font-size: 14px;
       line-height: 1.4;
-      letter-spacing: -.005em;
+      font-weight: 700;
+      letter-spacing: -0.005em;
       color: #0f172a;
       overflow-wrap: break-word;
       display: -webkit-box;
@@ -460,21 +543,47 @@
       overflow: hidden;
       min-height: calc(1.4em * 2);
     }
-    .quiz-body .quiz-meta {
+    .quiz-body .quiz-meta,
+    .quiz-body .quiz-author {
       margin: 0;
       color: #64748b;
       font-size: 12px;
-      font-weight: 500;
-      line-height: 1.4;
+      line-height: 1.5;
+      font-weight: 600;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
     .quiz-body .quiz-actions {
-      margin-top: 8px;
+      margin-top: 6px;
       display: flex;
       gap: 8px;
       flex-wrap: wrap;
     }
+    /* legacy overrides for t-quiz-card h3/meta — align to student scale */
+    .t-quiz-card h3 {
+      margin: 0;
+      font-size: 14px;
+      line-height: 1.4;
+      font-weight: 700;
+      letter-spacing: -0.005em;
+      color: #0f172a;
+      min-height: calc(1.4em * 2);
+    }
+    .t-quiz-card .quiz-meta { font-size: 12px; color: #64748b; line-height: 1.5; }
+    .topic-icon, .card-arrow { display: none !important; }
+    .ghost-add-quiz {
+      display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; gap:8px;
+      background:transparent; border:1.5px dashed #93c5fd; box-shadow:none; color:#1d4ed8; font:inherit; cursor:pointer;
+      min-height: 160px; border-radius:16px; padding:14px;
+    }
+    .ghost-add-quiz:hover { background:#f8fbff; border-color:#3b82f6; transform:translateY(-2px); box-shadow:0 8px 20px -4px rgba(15,23,42,0.10); }
+    .ghost-add-quiz i { font-size:20px; }
+    .ghost-add-quiz span { font-size:13px; font-weight:800; }
+    .is-selecting .ghost-add-quiz { display:none; }
     @media (prefers-reduced-motion: reduce) {
-      .t-quiz-card { animation: none; }
+      .t-quiz-card:hover, .quiz-card:hover { transform:none; }
+      .t-quiz-card, .quiz-card { animation: none; }
     }
 
     .status-note {
@@ -484,33 +593,61 @@
     }
 
     .empty-illustration {
-      min-height: 164px;
-      border: 1px dashed var(--border, #cbd5e1);
-      border-radius: 12px;
+      grid-column: 1 / -1;
+      border: 1.5px dashed #cbd5e1;
+      border-radius: 16px;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       gap: 8px;
       text-align: center;
+      padding: 34px 20px;
+      background: #f8fafc;
+      min-height: 200px;
       color: var(--muted, #64748b);
       font-size: 13px;
-      padding: 16px;
-      margin-top: 8px;
-      background: color-mix(in srgb, var(--surface, #ffffff) 95%, var(--accent, #2563eb));
+    }
+    .empty-illustration > i:not(.empty-icon-badge) {
+      width: 52px;
+      height: 52px;
+      border-radius: 16px;
+      display: grid;
+      place-items: center;
+      font-size: 20px;
+      color: #2563eb;
+      background: #eff6ff;
+      border: 1px solid #dbeafe;
+      margin-bottom: 4px;
+    }
+    .empty-illustration h4 { margin:0; font-size:16px; font-weight:800; color:var(--ink); }
+    .empty-illustration p { margin:0; font-size:13px; color:var(--muted); line-height:1.6; max-width:44ch; }
+    .empty-illustration .empty-cta {
+      margin-top:10px; border:1px solid transparent; border-radius:10px; padding:10px 16px; min-height:44px;
+      background:linear-gradient(135deg,#3b82f6,#2563eb); color:#fff; font-weight:800; font-size:13px; cursor:pointer;
+      display:inline-flex; align-items:center; gap:8px; font-family:inherit;
     }
 
-    .empty-illustration i {
-      width: 34px;
-      height: 34px;
-      border-radius: 999px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 14px;
-      color: var(--blue-primary);
-      background: #dbeafe;
-    }
+    /* Grid breakpoints — mirrors Lesson Library */
+    @media (max-width: 1500px) { #ongoingList, #endedList, #draftList, #archiveList { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+    @media (max-width: 1200px) { #ongoingList, #endedList, #draftList, #archiveList { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (max-width: 900px) { #ongoingList, #endedList, #draftList, #archiveList { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 640px) { #ongoingList, #endedList, #draftList, #archiveList { grid-template-columns: 1fr; } }
+    html.dark-mode .t-quiz-card, html.dark-mode .quiz-card { background:#2b3038 !important; border-color:#454e59 !important; box-shadow:0 10px 28px -10px rgba(0,0,0,0.55) !important; }
+    html.dark-mode .t-quiz-card:hover, html.dark-mode .quiz-card:hover { border-color:rgba(59,130,246,0.55) !important; box-shadow:0 14px 32px -10px rgba(59,130,246,0.28) !important; }
+    /* Keep cover colors identical in dark mode — only shell darkens */
+    html.dark-mode .quiz-cover.cover-0 { background:linear-gradient(135deg,#E0E7FF,#C7D2FE) !important; }
+    html.dark-mode .quiz-cover.cover-1 { background:linear-gradient(135deg,#CFFAFE,#A5F3FC) !important; }
+    html.dark-mode .quiz-cover.cover-2 { background:linear-gradient(135deg,#FEF3C7,#FDE68A) !important; }
+    html.dark-mode .quiz-cover.cover-3 { background:linear-gradient(135deg,#D1FAE5,#A7F3D0) !important; }
+    html.dark-mode .quiz-cover::before { background-image:radial-gradient(circle, rgba(255,255,255,0.18) 1px, transparent 1.5px) !important; }
+    html.dark-mode .quiz-cover .cover-qs { background:#232629; color:#e5e6e8; border-color:#36393e; }
+    html.dark-mode .quiz-cover > i, html.dark-mode .quiz-cover .cover-glyph { color: rgba(255,255,255,.55) !important; }
+    html.dark-mode .quiz-body h3, html.dark-mode .t-quiz-card h3 { color:#e5e6e8; }
+    html.dark-mode .quiz-body .quiz-meta, html.dark-mode .quiz-body .quiz-author, html.dark-mode .t-quiz-card .quiz-meta { color:#9aa1a8; }
+    html.dark-mode .ghost-add-quiz { background:transparent; border-color:#3b82f6; color:#93c5fd; }
+    html.dark-mode .ghost-add-quiz:hover { background:rgba(59,130,246,0.08); }
+    html.dark-mode .empty-illustration { background:#1a1c1f; border-color:#36393e; }
 
     /* Quiz manager tabs (mirrors Lesson Library tab-bar) */
     .quiz-tab-bar {
@@ -754,21 +891,22 @@
       <p id="homeActionFeedback" class="home-action-feedback" aria-live="polite"></p>
 
       <!-- Search, filter, view & select bar (mirrors Lesson Library) -->
-      <section class="quick-toolbar reveal delay-1" aria-label="Search, filter and view">
-        <label class="field field-search" for="teacherQuizSearch">
-          <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-          <input id="teacherQuizSearch" type="search" placeholder="Search quizzes, join codes, and students..." />
-        </label>
-        <div class="toolbar-right">
-          <label class="field field-select" for="teacherQuizStatusFilter">
-            <i class="fa-solid fa-filter" aria-hidden="true"></i>
-            <select id="teacherQuizStatusFilter">
-              <option value="all">All statuses</option>
-              <option value="draft">Draft</option>
-              <option value="ongoing">Ongoing</option>
-              <option value="deadline_reached">Deadline reached</option>
-            </select>
+        <section class="quick-toolbar reveal delay-1" aria-label="Search, filter and view">
+          <label class="field field-search" for="teacherQuizSearch">
+            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+            <input id="teacherQuizSearch" type="search" maxlength="120" placeholder="Search for quiz" />
           </label>
+          <div class="toolbar-right">
+            <label class="field field-select" for="teacherQuizStatusFilter">
+              <i class="fa-solid fa-filter" aria-hidden="true"></i>
+              <select id="teacherQuizStatusFilter">
+                <option value="all">All statuses</option>
+                <option value="ongoing">Ongoing</option>
+                <option value="ended">Ended</option>
+                <option value="draft">Draft</option>
+                <option value="archive">Archive</option>
+              </select>
+            </label>
           <div class="view-toggle" role="group" aria-label="Change quiz layout">
             <button id="quizViewGridBtn" type="button" class="is-active" aria-pressed="true"><i class="fa-solid fa-table-cells-large" aria-hidden="true"></i>Grid</button>
             <button id="quizViewTableBtn" type="button" aria-pressed="false"><i class="fa-solid fa-table-list" aria-hidden="true"></i>Table</button>
@@ -781,6 +919,7 @@
       <section class="bulk-bar hidden" id="quizBulkBar" aria-label="Bulk actions">
         <label class="bulk-select-all"><input type="checkbox" id="quizSelectAllBox"> <span id="quizSelectCount">0 selected</span></label>
         <div class="bulk-actions">
+          <button id="quizBulkArchiveBtn" class="drawer-btn" type="button"><i class="fa-solid fa-box-archive" aria-hidden="true"></i> Archive selected</button>
           <button id="quizBulkDeleteBtn" class="drawer-btn danger" type="button">Delete selected</button>
           <button id="quizBulkCancelBtn" class="drawer-btn" type="button">Cancel</button>
         </div>
@@ -802,14 +941,20 @@
       <section aria-label="Quiz manager">
         <article class="quiz-home-panel full-span">
           <div class="quiz-tab-bar" role="tablist" aria-label="Filter quizzes by status">
-            <button class="quiz-tab-btn is-active" type="button" role="tab" aria-selected="true" data-tab="all" id="quizTabBtnAll">All Quizzes <span class="tab-count" id="quizTabCountAll">0</span></button>
+            <button class="quiz-tab-btn is-active" type="button" role="tab" aria-selected="true" data-tab="ongoing" id="quizTabBtnOngoing">Ongoing <span class="tab-count" id="quizTabCountOngoing">0</span></button>
+            <button class="quiz-tab-btn" type="button" role="tab" aria-selected="false" data-tab="ended" id="quizTabBtnEnded">Ended <span class="tab-count" id="quizTabCountEnded">0</span></button>
             <button class="quiz-tab-btn" type="button" role="tab" aria-selected="false" data-tab="draft" id="quizTabBtnDraft">Draft <span class="tab-count" id="quizTabCountDraft">0</span></button>
-            <button class="quiz-tab-btn" type="button" role="tab" aria-selected="false" data-tab="ongoing" id="quizTabBtnOngoing">Ongoing <span class="tab-count" id="quizTabCountOngoing">0</span></button>
-            <button class="quiz-tab-btn" type="button" role="tab" aria-selected="false" data-tab="closed" id="quizTabBtnClosed">Deadline Reached <span class="tab-count" id="quizTabCountClosed">0</span></button>
+            <button class="quiz-tab-btn" type="button" role="tab" aria-selected="false" data-tab="archive" id="quizTabBtnArchive">Archive <span class="tab-count" id="quizTabCountArchive">0</span></button>
           </div>
-          <div class="quiz-tab-panels">
-            <div class="quiz-tab-panel is-active" data-panel="all" role="tabpanel" aria-label="All quizzes">
-              <div id="allQuizList" class="skeleton-stack" aria-live="polite">
+          <div class="quiz-tab-panels" tabindex="0" role="region" aria-label="Quiz list">
+            <div class="quiz-tab-panel is-active" data-panel="ongoing" role="tabpanel" aria-label="Ongoing quizzes">
+              <div id="ongoingList" class="skeleton-stack" aria-live="polite">
+                <div class="skeleton-card"><div class="skeleton-line w-55"></div><div class="skeleton-line w-80"></div><div class="skeleton-line w-40"></div></div>
+                <div class="skeleton-card"><div class="skeleton-line w-55"></div><div class="skeleton-line w-80"></div><div class="skeleton-line w-40"></div></div>
+              </div>
+            </div>
+            <div class="quiz-tab-panel" data-panel="ended" role="tabpanel" aria-label="Ended quizzes">
+              <div id="endedList" class="skeleton-stack" aria-live="polite">
                 <div class="skeleton-card"><div class="skeleton-line w-55"></div><div class="skeleton-line w-80"></div><div class="skeleton-line w-40"></div></div>
                 <div class="skeleton-card"><div class="skeleton-line w-55"></div><div class="skeleton-line w-80"></div><div class="skeleton-line w-40"></div></div>
               </div>
@@ -820,14 +965,8 @@
                 <div class="skeleton-card"><div class="skeleton-line w-55"></div><div class="skeleton-line w-80"></div><div class="skeleton-line w-40"></div></div>
               </div>
             </div>
-            <div class="quiz-tab-panel" data-panel="ongoing" role="tabpanel" aria-label="Ongoing quizzes">
-              <div id="ongoingList" class="skeleton-stack" aria-live="polite">
-                <div class="skeleton-card"><div class="skeleton-line w-55"></div><div class="skeleton-line w-80"></div><div class="skeleton-line w-40"></div></div>
-                <div class="skeleton-card"><div class="skeleton-line w-55"></div><div class="skeleton-line w-80"></div><div class="skeleton-line w-40"></div></div>
-              </div>
-            </div>
-            <div class="quiz-tab-panel" data-panel="closed" role="tabpanel" aria-label="Deadline reached quizzes">
-              <div id="closedList" class="skeleton-stack" aria-live="polite">
+            <div class="quiz-tab-panel" data-panel="archive" role="tabpanel" aria-label="Archived quizzes">
+              <div id="archiveList" class="skeleton-stack" aria-live="polite">
                 <div class="skeleton-card"><div class="skeleton-line w-55"></div><div class="skeleton-line w-80"></div><div class="skeleton-line w-40"></div></div>
                 <div class="skeleton-card"><div class="skeleton-line w-55"></div><div class="skeleton-line w-80"></div><div class="skeleton-line w-40"></div></div>
               </div>
@@ -904,9 +1043,10 @@
       }
 
       function statusNeedle(status) {
-        if (status === 'all') return '';
+        if (!status || status === 'all') return '';
         if (status === 'pending_review') return 'pending review';
-        if (status === 'deadline_reached') return 'deadline_reached';
+        if (status === 'deadline_reached' || status === 'ended') return 'ended';
+        if (status === 'archive' || status === 'archived') return 'archive';
         return status;
       }
 
@@ -951,6 +1091,7 @@
         document.querySelectorAll('.quiz-tab-panel').forEach(function (panel) {
           panel.classList.toggle('is-active', panel.getAttribute('data-panel') === name);
         });
+        try { var qp = document.querySelector('.quiz-tab-panels'); if (qp) qp.scrollTop = 0; } catch (e2) {}
         try { sessionStorage.setItem('al_quiz_tab', name); } catch (e) {}
       }
 

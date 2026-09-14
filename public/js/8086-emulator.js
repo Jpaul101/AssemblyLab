@@ -374,7 +374,7 @@ function splitArgs(s){
 }
 
 // ═══════════════════════════════════════════════
-// OPCODE CLASSIFICATION — single source of truth
+// OPCODE CLASSIFICATION .  single source of truth
 // ═══════════════════════════════════════════════
 // Shared by assemble(), analyzeRuleIssues(), and the inline editor linter in
 // emulator.html (via window.EMU_TABLES) so the three can never drift apart.
@@ -428,7 +428,7 @@ function analyzeRuleIssues(src){
   for(let i=0;i<cleaned.length;i++){
     const line=cleaned[i];
     if(!line) continue;
-    // Nothing after `end` is compiled (hello.asm prose) — don't lint it.
+    // Nothing after `end` is compiled (hello.asm prose) .  don't lint it.
     if(/^end(\s|$)/i.test(line)) break;
 
     let work=line;
@@ -537,7 +537,7 @@ function analyzeRuleIssues(src){
     const last=codeLines.length?codeLines[codeLines.length-1]:'';
     hasTopRet=/^(ret|retn|retf)\b/i.test(last);
     // A trailing unconditional jump back is a deliberate endless loop
-    // (device controllers like traffic_lights run forever by design) —
+    // (device controllers like traffic_lights run forever by design) . 
     // not a forgotten end marker.
     lastIsLoop=/^jmp\s+(\$|[A-Za-z_]\w*)\s*$/i.test(last);
   }
@@ -579,7 +579,7 @@ function reportRuleIssues(issues){
 // Expands the standard emu8086.inc procedures (print_string, print_num,
 // print_num_uns, get_string, scan_num, pthis) into plain instructions the
 // core already executes, so class activity programs run unchanged. Bodies
-// use only INT 21h AH=01h/02h/09h plus core arithmetic — nothing new to
+// use only INT 21h AH=01h/02h/09h plus core arithmetic .  nothing new to
 // verify. Step-through shows the real instructions (better for teaching
 // than emu8086's black-box macros).
 // ═══════════════════════════════════════════════
@@ -898,7 +898,7 @@ function expandEmu8086Macros(src){
     const code=raw.replace(/;.*$/,'').trim();
     if(macroSkip.has(i))continue;
     // User-macro invocation. A same-named PROC/MACRO/ENDP/ENDM/ENDS line is
-    // structural (e.g. bin2dec's `print PROC`), not a call — leave it.
+    // structural (e.g. bin2dec's `print PROC`), not a call .  leave it.
     {
       const parts=splitLabelPrefix(code);
       const wm=parts.rest.match(/^([A-Za-z_]\w*)\b(.*)$/);
@@ -930,7 +930,7 @@ function expandEmu8086Macros(src){
 
     // putc / gotoxy / cursoroff / cursoron (emu8086.inc direct macros):
     // lowered to plain INT 10h BIOS calls so examples run unchanged.
-    // (A user procedure literally named `putc`/`gotoxy` — `putc proc`,
+    // (A user procedure literally named `putc`/`gotoxy` .  `putc proc`,
     //  `putc macro`, `putc endm`, `putc endp` — is left alone.)
     {
       const parts=splitLabelPrefix(code);
@@ -986,7 +986,7 @@ function expandEmu8086Macros(src){
     // print "..." / printn "..." text macros (emu8086.inc): jump over an
     // inline $-terminated string, then print it with INT 21h/09h, AX/DX
     // preserved exactly like the real macros. printn appends CR LF.
-    // (A user procedure named `print` — `print proc`, `print macro`,
+    // (A user procedure named `print` .  `print proc`, `print macro`,
     //  `print endm`, `print endp` — is left alone for the assembler.)
     {
       const parts=splitLabelPrefix(code);
@@ -1094,15 +1094,49 @@ function emuSrcLine(expandedIdx){
   return expandedIdx+1;
 }
 
-// Initial register state of the current run (captured at assemble/reset) —
+// Initial register state of the current run (captured at assemble/reset) . 
 // more reliable than the first step record, which long runs evict via the
 // STEP_RECORD_CAP splice.
 let runStartRegs=null;
+// Segment names declared with `name segment` — legal symbol values in EXE
+// templates (`mov ax, data`). Reset per assemble alongside the other tables.
+const asmSegmentNames=new Set();
+// Pass-2 symbol audit: throws on any identifier the assembler cannot
+// resolve. evalExpr contributes 0 for unknown atoms (its lenient rule exists
+// for pass-1 fixpointing, where forward references resolve in later rounds),
+// so without this `jmp nowhere` would silently assemble as a jump to 0 —
+// emu8086 reports "undefined symbol" and refuses to compile instead.
+function auditInstructionSymbols(args, lineIdx){
+  const SYM_REGS=/^(ax|bx|cx|dx|si|di|sp|bp|ip|ah|al|bh|bl|ch|cl|dh|dl|ds|es|ss|cs|flags)$/i;
+  const SYM_KEYWORDS=/^(byte|word|dword|qword|ptr|offset|short|near|far|seg|dup|rep|repe|repz|repne|repnz|not|and|or|xor|mod|shl|shr)$/i;
+  for(const rawArg of args){
+    // Quoted spans ('Hello' / "chars") are data, never symbols.
+    let arg=String(rawArg||'').replace(/'[^']*'/g,"''").replace(/"[^"]*"/g,'""');
+    // emu8086 size prefixes: `b.temp` / `w. week` / `w.[0072h]` mean a
+    // byte/word access to the operand that follows.
+    arg=arg.replace(/^[bwd]\s*\.\s*/i,'');
+    const refPattern=/(^|[^0-9A-Za-z_$.])([A-Za-z_]\w*)/g;
+    let m;
+    while((m=refPattern.exec(arg))!==null){
+      const name=m[2], lower=name.toLowerCase();
+      if(m[1]==='@')continue; // @data/@code segment constants resolve in the core
+      if(SYM_REGS.test(name))continue;
+      if(SYM_KEYWORDS.test(name))continue;
+      if(asmSegmentNames.has(lower))continue; // `mov ax, data` (segment value)
+      if(labels[lower]!==undefined)continue;
+      if(dataLabels[lower]!==undefined)continue;
+      if(dataVars[lower]!==undefined)continue;
+      if(equConsts[lower]!==undefined)continue;
+      throw new Error(`Line ${emuSrcLine(lineIdx)}: Undefined symbol "${name}"`);
+    }
+  }
+}
+
 function assemble(src){
   try {
     lastAssembledSrc=String(src||'');
     // Fresh program (not a time-travel replay): drop history, inputs and
-    // furthest-step bookkeeping. (Playback is stopped by its callers —
+    // furthest-step bookkeeping. (Playback is stopped by its callers . 
     // Run/Reset/manual-step — never here, or autoplay would die on its
     // very first tick when stepOnce assembles.)
     if(!replaying){
@@ -1112,7 +1146,7 @@ function assemble(src){
     consoleTypeahead='';
     consoleLine='';
     src=expandEmu8086Macros(src);
-    instructions=[];labels={};dataVars={};memWrites={};
+    instructions=[];labels={};dataVars={};memWrites={};asmSegmentNames.clear();
     equConsts={};ioPorts={};dosFiles={};dosHandles={};dosNextHandle=5;dosVectors={};
     cursorRow=0;cursorCol=0;
     mem.fill(0);
@@ -1170,12 +1204,15 @@ function assemble(src){
     const preset=line.match(/^#([A-Za-z]{2})=([0-9A-Fa-f]+)#$/);
     if(preset&&isReg(preset[1].toUpperCase())){ try{setReg(preset[1],parseInt(preset[2],16));}catch(e){} continue; }
     // emu8086 project meta-lines: `name "hi-world"` header and `#make_COM#`-style
-    // compiler directives. Neither is real code — skip them or every emu8086
+    // compiler directives. Neither is real code .  skip them or every emu8086
     // example fails with `Unknown instruction "NAME"`.
     if(/^(include|\.model|define_|end\b|name(\s+["']|\s*$)|#)/i.test(line))continue;
     // EXE-template structure: `stack segment` / `data segment` / `ends` /
-    // `assume cs:code,...` carry no executable meaning in flat emulation.
-    if(/^([A-Za-z_]\w*\s+)?(SEGMENT|ENDS)\b/i.test(line))continue;
+    // `assume cs:code,...` carry no executable meaning in flat emulation —
+    // but the segment NAME is a legal symbol value (`mov ax, data`).
+    const segDecl=line.match(/^([A-Za-z_]\w*)\s+(?:SEGMENT|ENDS)\b/i);
+    if(segDecl){asmSegmentNames.add(segDecl[1].toLowerCase());continue;}
+    if(/^(SEGMENT|ENDS)\b/i.test(line))continue;
     if(/^ASSUME\b/i.test(line))continue;
     // `NAME = value` constants assemble anywhere a literal is accepted.
     const equm=line.match(/^([A-Za-z_]\w*)\s+EQU\s+(.+)$/i);
@@ -1262,7 +1299,9 @@ function assemble(src){
       continue;
     }
     if(sawEnd2)continue;
-    if(/^([A-Za-z_]\w*\s+)?(SEGMENT|ENDS)\b/i.test(line))continue;
+    const segDecl2=line.match(/^([A-Za-z_]\w*)\s+(?:SEGMENT|ENDS)\b/i);
+    if(segDecl2){asmSegmentNames.add(segDecl2[1].toLowerCase());continue;}
+    if(/^(SEGMENT|ENDS)\b/i.test(line))continue;
     if(/^ASSUME\b/i.test(line))continue;
     if(/^[A-Za-z_]\w*\s+EQU\s+/i.test(line))continue;
     if(/^[A-Za-z_]\w*\s*=\s*.+$/i.test(line))continue;
@@ -1303,7 +1342,7 @@ function assemble(src){
     let op=tokens[0].toUpperCase();
     let args=splitArgs(tokens.slice(1).join(' '));
     // Size/address prefixes emu8086 accepts: `jmp short done`,
-    // `call far ptr target`. They carry no meaning here — drop them.
+    // `call far ptr target`. They carry no meaning here .  drop them.
     while(args.length&&/^(short|near|far|ptr)$/i.test(args[0]))args=args.slice(1);
     // `rep movsb` style: fold the repeat prefix into the string instruction.
     let rep=null;
@@ -1344,6 +1383,12 @@ function assemble(src){
   // Final label pass with real addresses
   for(let i=0;i<instructions.length;i++){
     if(instructions[i].label)labels[instructions[i].label.toLowerCase()]=instructions[i].addr;
+  }
+  // Symbol audit — runs AFTER all labels are final (forward references like
+  // `jmp done` on line 2 with `done:` on line 10 resolve only once the whole
+  // pass-2 sweep has run). See auditInstructionSymbols.
+  for(let i=0;i<instructions.length;i++){
+    auditInstructionSymbols(instructions[i].args, instructions[i].srcLine);
   }
   // `end <label>` names the entry point like emu8086 (default: origin).
   if(endPoint&&labels[endPoint]!==undefined)codeAddr=labels[endPoint];
@@ -1425,7 +1470,7 @@ async function execOne(inst){
     case 'MUL':{
       // Single-operand form: AX (or AL) is the implicit multiplicand, the
       // operand is the multiplier (dv). (Previously used sv, which is 0 for
-      // single-operand form and zeroed every MUL — e.g. Factorial gave 0.)
+      // single-operand form and zeroed every MUL .  e.g. Factorial gave 0.)
       if(bits===16){const r=regs.AX*dv;regs.AX=r&0xFFFF;regs.DX=(r>>16)&0xFFFF;flags.CF=flags.OF=regs.DX?1:0;}
       else{const r=(regs.AX&0xFF)*dv;regs.AX=r&0xFFFF;flags.CF=flags.OF=(r>0xFF)?1:0;}
       break;
@@ -1720,7 +1765,7 @@ async function execOne(inst){
             // characters accumulate visibly, Backspace erases, Enter ends.
             let line='';
             // Replay-log base: a cancel mid-line discards the whole line, so
-            // truncate the chars this line already logged — otherwise resume
+            // truncate the chars this line already logged .  otherwise resume
             // re-logs them and time-travel replay would diverge. Type-ahead
             // and the open line belong to the discarded line too.
             const inputLogBase=inputLog.length;
@@ -1796,7 +1841,7 @@ async function execOne(inst){
       } else if(intNum===0x33) {
         regs.AX=0; // no mouse driver installed (mouse examples can't point)
       } else if(intNum===0x19) {
-        termLine('INT 19h reboot requested — halting instead.','t-err');
+        termLine('INT 19h reboot requested .  halting instead.','t-err');
         halted = true;
       } else {
         // Other interrupt numbers are unsupported in this teaching emulator.
@@ -1907,7 +1952,7 @@ async function readConsoleChar(promptLabel){
   } else {
     // The program is about to block on input. Refresh the UI NOW so the
     // VGA screen paints (and auto-switches to the Screen tab on first
-    // touch) while we wait — during Run the loop is record-only and never
+    // touch) while we wait .  during Run the loop is record-only and never
     // calls updateUI mid-flight, so without this the screen stays blank
     // until the read resolves.
     try{updateUI([]);}catch(e){}
@@ -1922,7 +1967,7 @@ async function readConsoleChar(promptLabel){
     else { consoleTypeahead+=val.slice(1); ch=val.charAt(0); }
   }
   // Log every delivered console char for time-travel replay (skipped while
-  // replaying — the replay itself consumes this log in order).
+  // replaying .  the replay itself consumes this log in order).
   if(!replaying){
     try{inputLog.push(ch);}catch(e){}
   }
@@ -1932,7 +1977,7 @@ async function readConsoleChar(promptLabel){
 }
 function refreshInputLineState(){
   // Static caption while waiting. The program's own prompt text (menus,
-  // questions) is printed on the screen itself — echoing it here too is
+  // questions) is printed on the screen itself .  echoing it here too is
   // what produced the runaway caption.
   try{
     const cap=document.getElementById('terminal-caption');
@@ -2015,19 +2060,19 @@ function setTermWaitingUI(on){
     if(on){
       if(term){
         term.classList.add('term-waiting');
-        term.setAttribute('aria-label','Program output. Waiting for input — click here and type.');
+        term.setAttribute('aria-label','Program output. Waiting for input .  click here and type.');
         try{term.focus({preventScroll:false});}catch(e){try{term.focus();}catch(_){}}
       }
       if(cap)cap.dataset.waiting='1';
       refreshInputLineState();
       // Escape hatch visibility: show once per wait (multi-key line reads
-      // re-enter this function per keystroke — only announce the transition
+      // re-enter this function per keystroke .  only announce the transition
       // so screen readers are not spammed).
       try{
         const row=document.getElementById('input-wait-actions');
         if(row&&row.hasAttribute('hidden')){
           row.removeAttribute('hidden');
-          announceInputWait('Program is waiting for input. Type in the output console, or press Cancel or Escape to pause — the program stays paused with no state lost.');
+          announceInputWait('Program is waiting for input. Type in the output console, or press Cancel or Escape to pause .  the program stays paused with no state lost.');
         }
       }catch(_){}
     } else {
@@ -2044,7 +2089,7 @@ function setTermWaitingUI(on){
   }catch(e){}
 }
 // Idle auto-clear: when reads stop arriving, the waiting chrome fades shortly
-// after — unless another read arrives first (input loops reuse the state
+// after .  unless another read arrives first (input loops reuse the state
 // with no flicker).
 function settleInputResolve(value){
   const r=inputResolve; inputResolve=null;
@@ -2090,7 +2135,7 @@ function resolveInput(){
   settleInputResolve('\r');
 }
 // Explicit Enter key: submits an empty line, which readConsoleChar delivers
-// as the CR terminator — no typing needed to finish a line.
+// as the CR terminator .  no typing needed to finish a line.
 function resolveInputEnter(){
   settleInputResolve('\r');
 }
@@ -2143,7 +2188,7 @@ try{
   }
 }catch(e){}
 // Collapsible output console: hides the panes and gives the room back to
-// the editor. Pure view state — execution and logging continue underneath.
+// the editor. Pure view state .  execution and logging continue underneath.
 function toggleOutPanes(){
   try{
     const wrap=document.querySelector('.editor-wrap');
@@ -2433,6 +2478,15 @@ async function playTick(){
 }
 function togglePlay(){
   if(isPlaying()){stopPlayback();return;}
+  // emu8086-style pre-gate: never start autoplay on a program the editor
+  // linter rejects, or on a stale image after mid-run source edits. (When
+  // halted, Play first resets — the fresh run assembles from the editor.)
+  if(blockOnEditorErrors('Play'))return;
+  if(!halted&&stepCount>0&&lastAssembledSrc&&typeof getEditorValue==='function'&&getEditorValue().trim()!==lastAssembledSrc){
+    logLine('✗ Program changed since this run started. Press Reset, then Play again.','err');
+    setMachState('error');
+    return;
+  }
   // At the end of a program, Play restarts from the top like Run does.
   if(halted){resetAll();}
   startPlayTimer();
@@ -2576,7 +2630,7 @@ function addStepEntry(inst,changedRegs,beforeRegs,afterRegs,changedFlags,beforeF
   stickToBottomIfFollowing(stepScroller, stepFollow);
 }
 // Build (but do not attach) a step-list entry from a stored record. The
-// entry jumps to its step when clicked — the scrubber for time travel.
+// entry jumps to its step when clicked .  the scrubber for time travel.
 function renderStepRecord(rec){
   const d=document.createElement('div');
   d.className='step-entry current';
@@ -2637,13 +2691,13 @@ function rebuildStepList(){
 // (resetTutorThread lives in the AI TUTOR CHAT module below.)
 // Jump to an earlier step by silently replaying from scratch with the
 // recorded console inputs (deterministic core ⇒ identical states).
-// Forward motion after a jump continues live — no replay needed.
+// Forward motion after a jump continues live .  no replay needed.
 async function gotoStep(k){
   k=Math.max(0,Math.min(Math.floor(k)||0,maxStep));
   if(replaying)return;
   if(isPlaying())stopPlayback();
   if(typeof running!=='undefined'&&running)return;
-  if(typeof inputResolve!=='undefined'&&inputResolve){logLine('program is waiting for input — press Esc or Cancel below the output to pause first','info');return;}
+  if(typeof inputResolve!=='undefined'&&inputResolve){logLine('program is waiting for input .  press Esc or Cancel below the output to pause first','info');return;}
   if(k===stepCount&&stepRecords.length)return;
   if(!lastAssembledSrc){logLine('nothing to rewind to yet','info');return;}
   // Same cooperative pattern as runFull: Reset sets runCancel as its
@@ -2657,7 +2711,7 @@ async function gotoStep(k){
     let count=0, guard=0;
     const REPLAY_YIELD_EVERY=500;
     while(count<k&&!halted&&guard++<200000){
-      // A Reset during a yield owns the UI now — stand down without painting.
+      // A Reset during a yield owns the UI now .  stand down without painting.
       if(runCancel)return;
       const inst=instAtIP();
       if(!inst){halted=true;break;}
@@ -2669,7 +2723,7 @@ async function gotoStep(k){
         changedFlags:getChangedFlags(beforeFlags),beforeFlags,afterFlags:{...flags},
         output:(r&&r.output)||''});
       count++;
-      // Replay otherwise runs on microtasks only — yield periodically so
+      // Replay otherwise runs on microtasks only .  yield periodically so
       // long replays never freeze the tab.
       if(count%REPLAY_YIELD_EVERY===0)await new Promise(function(resolve){setTimeout(resolve,0);});
     }
@@ -2693,13 +2747,13 @@ function renderTimeTravelState(){
     if(text)termAppend(text);
   }finally{termTypewriterOn=wasTW;}
   rebuildStepList();
-  resetTutorThread('Time travel reset the AI tutor thread — ask anything about the step you jumped to.');
+  resetTutorThread('Time travel reset the AI tutor thread .  ask anything about the step you jumped to.');
   const inst=instAtIP();
   if(inst&&typeof window.highlightExecutionLine==='function')window.highlightExecutionLine(inst.srcLine);
   halted=(haltStep!==null&&stepCount>=haltStep);
   endedNoticeShown=halted;
-  if(halted){logLine('— jumped to step '+stepCount+' (halted) —','dim');setMachState('halted');}
-  else{logLine('— jumped to step '+stepCount+' —','dim');setMachState('ready');}
+  if(halted){logLine('.  jumped to step '+stepCount+' (halted) . ','dim');setMachState('halted');}
+  else{logLine('.  jumped to step '+stepCount+' . ','dim');setMachState('ready');}
 }
 
 // ═══════════════════════════════════════════════
@@ -2710,7 +2764,7 @@ function renderTimeTravelState(){
 // The AI tutor is a same-origin proxy: POST /api/tutor (also mounted on the
 // local Express backend at backend/server.js). The provider API key lives ONLY
 // in the server environment (AI_PROVIDER / AI_API_KEY / AI_MODEL), so it never
-// appears in DevTools — not in Network headers, not in localStorage — and every
+// appears in DevTools .  not in Network headers, not in localStorage — and every
 // signed-in visitor uses the same shared server key, exactly like /api/ai-lesson.
 function tutorApiUrl(){
   return ((window.SUPABASE_CONFIG&&window.SUPABASE_CONFIG.apiBase)||'')+'/api/tutor';
@@ -2886,15 +2940,15 @@ function localStepExplain(inst, changedRegs){
     INC:{what:'Adds 1 to the operand.',why:'The ALU increments the value and updates flags except CF.',tip:'INC is the idiomatic loop-counter step.'},
     DEC:{what:'Subtracts 1 from the operand.',why:'The ALU decrements the value and updates flags except CF.',tip:'LOOP combines DEC CX with a conditional jump.'},
     NEG:{what:'Negates the operand (two\u2019s complement).',why:'The CPU computes 0 minus the value and sets CF unless the result is zero.',tip:'NEG flips the sign of signed numbers.'},
-    MUL:{what:'Multiplies AL or AX by the operand.',why:'Byte form widens AL into AX; word form widens AX into DX:AX, setting CF/OF on overflow.',tip:'Check DX after word MUL — the high half hides there.'},
+    MUL:{what:'Multiplies AL or AX by the operand.',why:'Byte form widens AL into AX; word form widens AX into DX:AX, setting CF/OF on overflow.',tip:'Check DX after word MUL .  the high half hides there.'},
     AND:{what:'Bitwise AND of destination with source.',why:'Each result bit is 1 only if both input bits are 1; CF and OF are cleared.',tip:'Use TEST instead when you only need the flags.'},
     OR:{what:'Bitwise OR of destination with source.',why:'Each result bit is 1 if either input bit is 1; CF and OF are cleared.',tip:'OR with 0FFh forces all bits on.'},
     XOR:{what:'Bitwise XOR of destination with source.',why:'Each result bit is 1 when the input bits differ; CF and OF are cleared.',tip:'XOR AX,AX is the classic zeroing idiom.'},
     TEST:{what:'ANDs operands to set flags without storing.',why:'Like AND, but the destination keeps its value.',tip:'TEST AL,1 is the standard odd/even check.'},
-    NOT:{what:'Flips every bit of the operand.',why:'Each 1 becomes 0 and vice versa; flags are unchanged.',tip:'NOT is one\u2019s complement — pair with INC for two\u2019s complement.'},
+    NOT:{what:'Flips every bit of the operand.',why:'Each 1 becomes 0 and vice versa; flags are unchanged.',tip:'NOT is one\u2019s complement .  pair with INC for two\u2019s complement.'},
     SHL:{what:'Shifts bits left, filling with zero.',why:'Each shift doubles unsigned values; the last shifted-out bit lands in CF.',tip:'SHL by 1 is a fast multiply-by-2.'},
     SAL:{what:'Shifts bits left, filling with zero.',why:'SAL is identical to SHL on 8086.',tip:'Use SAL/SHL for unsigned doubling.'},
-    SHR:{what:'Shifts bits right, filling with zero.',why:'Each shift halves unsigned values; the last shifted-out bit lands in CF.',tip:'SHR treats the value as unsigned — see SAR for signed.'},
+    SHR:{what:'Shifts bits right, filling with zero.',why:'Each shift halves unsigned values; the last shifted-out bit lands in CF.',tip:'SHR treats the value as unsigned .  see SAR for signed.'},
     SAR:{what:'Shifts bits right, preserving the sign bit.',why:'The top bit is duplicated so negative numbers stay negative.',tip:'SAR by 1 is a fast signed divide-by-2.'},
     CALL:{what:'Calls a procedure or labeled routine.',why:'The return address is pushed on the stack and IP jumps to the target.',tip:'RET at the end returns to the instruction after CALL.'},
     RET:{what:'Returns from a procedure to the caller.',why:'The return address is popped off the stack into IP.',tip:'Every CALL needs its RET.'},
@@ -2948,7 +3002,7 @@ function summarizeRun(){
     lastAfter[rec.inst.srcLine]=rec.afterRegs;
     output+=rec.output||'';
   });
-  // Sparse arrays (time travel / tests) can hold null slots — only real
+  // Sparse arrays (time travel / tests) can hold null slots .  only real
   // records count toward the summary.
   const real=stepRecords.filter(function(r){return r&&r.inst;});
   if(!real.length)return null;
@@ -3138,7 +3192,7 @@ function localProgramExplain(code,run){
         step+=' ('+reg+' = '+toH4(after[reg]||0)+')';
       }
     }
-    if(count>1)step+=' — ran '+count+' times';
+    if(count>1)step+=' .  ran '+count+' times';
     steps.push(step+'.');
   });
   const instCap=run?5:4;
@@ -3600,7 +3654,7 @@ function loadExample(element){
   if(textarea && cmEditor){
     cmEditor.setValue(textarea.value);
   }
-  // It's a picker, not a persistent workspace — close it after loading.
+  // It's a picker, not a persistent workspace .  close it after loading.
   try{toggleExamplesPanel(false);}catch(e){}
 }
 
@@ -3650,26 +3704,56 @@ function toggleDarkMode(){
 
 window.addEventListener('DOMContentLoaded',()=>{
   applySavedTheme();
+  tutorPanelInitSize();
 });
 
 // ═══════════════════════════════════════════════
 // AI TUTOR CHAT
 // ═══════════════════════════════════════════════
-let tutorHistory=[];      // {role:'user'|'ai', text} — transcript sent for context
+let tutorHistory=[];      // {role:'user'|'ai', text} .  transcript sent for context
 let tutorBusy=false;
 let tutorController=null;
-const TUTOR_CACHE_KEY='8086_tutor_cache';
+const TUTOR_CACHE_KEY='8086_tutor_cache_v2';
 const TUTOR_CACHE_TTL=24*60*60*1000;
+const TUTOR_TIMEOUT_MS=30000;
+// Conversation persistence: the chat survives Refresh and Reset. One key
+// holds {t, turns:[{role,text}]} with a 7-day TTL and a 50-turn cap; the
+// eraser (Clear) button is the only true wipe.
+const TUTOR_CHAT_KEY='8086_tutor_chat_v1';
+const TUTOR_CHAT_TTL=7*24*60*60*1000;
+const TUTOR_CHAT_MAX_TURNS=50;
+function tutorRememberTurn(role,text){
+  tutorHistory.push({role:role,text:String(text==null?'':text)});
+  if(tutorHistory.length>60)tutorHistory.splice(0,tutorHistory.length-50);
+  tutorHistoryPersist();
+}
+function tutorUndoTurn(){
+  tutorHistory.pop();
+  tutorHistoryPersist();
+}
+function tutorHistoryPersist(){
+  try{localStorage.setItem(TUTOR_CHAT_KEY,JSON.stringify({t:Date.now(),turns:tutorHistory.slice(-TUTOR_CHAT_MAX_TURNS)}));}catch(e){}
+}
+function tutorHistoryLoadPersisted(){
+  try{
+    const data=JSON.parse(localStorage.getItem(TUTOR_CHAT_KEY)||'null');
+    if(!data||!Array.isArray(data.turns))return null;
+    if(Date.now()-(data.t||0)>TUTOR_CHAT_TTL)return null;
+    return data.turns.filter(function(t){return t&&(t.role==='user'||t.role==='ai')&&typeof t.text==='string';}).slice(-TUTOR_CHAT_MAX_TURNS);
+  }catch(e){return null;}
+}
+function tutorHistoryClearPersisted(){try{localStorage.removeItem(TUTOR_CHAT_KEY);}catch(e){}}
+
 // Tutor persona: a general 8086 chat tutor. It answers anything about
 // assembly, and only leans on the live machine snapshot when the question is
 // actually about the current run/step (see isStateQuestion in the chat
 // module). Accuracy rules still hold for every answer.
-const TUTOR_SYS='You are a friendly, knowledgeable 8086 assembly tutor chatbot inside an 8086 emulator. You can help with anything: what instructions do (MOV, ADD, CMP, JMP, CALL, INT, LOOP and so on), registers and flags, jumps and branching, loops, the stack, PUSH/POP, interrupts (DOS INT 21h vs BIOS INT 10h), addressing modes, two\'s complement, hex/dec/bin conversions, debugging code, and general questions about how the CPU works. Greet the student warmly and then guide them. If the student writes in another language, reply in that language. Chat naturally and keep it beginner-friendly — 2-4 sentences for a quick answer, a bit more for how-to or concept questions. Plain text (no markdown). If the request includes a "Machine context" block AND the student is asking about the current run (this instruction, these registers, these flags, why did X change, would a jump branch right now), ground your answer strictly in that context: the line labeled "Current step (last executed)" is the instruction that JUST ran and whose results the registers/flags show — explain IT and its register/flag changes, never a neighboring line and never the separately labeled "Next up:" line. If no step has executed yet, the block labels the upcoming instruction "Current instruction (next to execute)" — describe what it will do without claiming it already changed the registers. regs.IP always points at the NEXT instruction to execute, never the one to explain. If the student is NOT asking about the current run, that context block is just background — answer directly from your general 8086 knowledge. Accuracy rules that always hold: CMP compares operand1-operand2 and updates flags only; DIV uses DX:AX as dividend for a 16-bit divisor and stores quotient in AX and remainder in DX; JE/JZ jump only when ZF=1; JNE/JNZ jump only when ZF=0; MOV copies data and does not update arithmetic flags; HLT stops execution. CALL pushes ONLY the return address (IP) — it never saves AX, BX, CX, DX, SI, DI, BP or SP; procedures preserve registers with their own PUSH/POP. LEA loads the offset (address) of its memory operand into the destination register without reading memory. Register changes happen because of the instruction executed, not because of later ones. Value grounding: when explaining a step or the current run, only state register/flag values that appear in the provided data (machine context, recorded step data, or execution results) — never invent or guess values. Brevity: if an instruction changed nothing (e.g. HLT, NOP), say so in one short sentence; never enumerate unchanged registers one by one.';
+const TUTOR_SYS='You are a friendly, knowledgeable 8086 assembly tutor chatbot inside an 8086 emulator. You can help with anything: what instructions do (MOV, ADD, CMP, JMP, CALL, INT, LOOP and so on), registers and flags, jumps and branching, loops, the stack, PUSH/POP, interrupts (DOS INT 21h vs BIOS INT 10h), addressing modes, two\'s complement, hex/dec/bin conversions, debugging code, and general questions about how the CPU works. Greet the student warmly and then guide them. If the student writes in another language, reply in that language. Chat naturally and keep it beginner-friendly — 2-4 sentences for a quick answer, a bit more for how-to or concept questions. Plain text (no markdown) except code blocks: when you show example code, wrap the code in a single fenced block with ```asm. If the request includes a "Machine context" block AND the student is asking about the current run (this instruction, these registers, these flags, why did X change, would a jump branch right now), ground your answer strictly in that context: the line labeled "Current step (last executed)" is the instruction that JUST ran and whose results the registers/flags show .  explain IT and its register/flag changes, never a neighboring line and never the separately labeled "Next up:" line. If no step has executed yet, the block labels the upcoming instruction "Current instruction (next to execute)" — describe what it will do without claiming it already changed the registers. regs.IP always points at the NEXT instruction to execute, never the one to explain. If the student is NOT asking about the current run, that context block is just background — answer directly from your general 8086 knowledge. Accuracy rules that always hold: CMP compares operand1-operand2 and updates flags only; DIV uses DX:AX as dividend for a 16-bit divisor and stores quotient in AX and remainder in DX; JE/JZ jump only when ZF=1; JNE/JNZ jump only when ZF=0; MOV copies data and does not update arithmetic flags; HLT stops execution. CALL pushes ONLY the return address (IP) — it never saves AX, BX, CX, DX, SI, DI, BP or SP; procedures preserve registers with their own PUSH/POP. LEA loads the offset (address) of its memory operand into the destination register without reading memory. Register changes happen because of the instruction executed, not because of later ones. Value grounding: when explaining a step or the current run, only state register/flag values that appear in the provided data (machine context, recorded step data, or execution results) — never invent or guess values. Brevity: if an instruction changed nothing (e.g. HLT, NOP), say so in one short sentence; never enumerate unchanged registers one by one. Code-output rules: when a student asks for example code or a full program (e.g. "write a program that asks for a name"), reply with a complete, runnable emu8086-style .COM program using `org 100h`, at most ~60 lines, wrapped in a single ```asm fenced block. Never truncate the code: if the program would go over ~60 lines, end the program with the comment `; ...continued -- ask "continue"` instead of cutting off mid-instruction, and keep any explanation brief (before or after the block).';
 function tutorThreadEl(){return document.getElementById('tutor-thread');}
 function tutorScrollerEl(){return document.getElementById('tutor-thread');}
 function hashStr(s){let h=5381;for(let i=0;i<s.length;i++){h=((h<<5)+h+s.charCodeAt(i))|0;}return 'h'+(h>>>0).toString(36);}
 // Reply cache: identical (system prompt + full request) pairs never re-hit
-// the AI endpoint — protects the Workers AI free neuron quota in classrooms.
+// the AI endpoint .  protects the Workers AI free neuron quota in classrooms.
 function tutorCacheGet(k){
   try{
     const all=JSON.parse(localStorage.getItem(TUTOR_CACHE_KEY)||'{}');
@@ -3701,6 +3785,24 @@ function refreshTutorKeyState(){
 // earlier bubble is never yanked to the bottom by a new one.
 function addTutorBubble(html,cls){
   const el=tutorThreadEl();if(!el)return null;
+  if(!el.__tutorActions){
+    el.__tutorActions=true;
+    el.addEventListener('click',function(ev){
+      const t=ev.target;
+      if(!t||!t.classList)return;
+      if(t.classList.contains('tutor-continue')){
+        sendTutorMessage('Continue the code from where you stopped.');
+        ev.preventDefault();
+        return;
+      }
+      if(!t.classList.contains('tutor-mini'))return;
+      const id=(t.getAttribute('data-copy')||t.getAttribute('data-insert')||'');
+      if(!id)return;
+      if(t.hasAttribute('data-copy'))copyTutorCode(id,t);
+      else if(t.hasAttribute('data-insert'))insertTutorCode(id);
+      ev.preventDefault();
+    });
+  }
   const scroller=tutorScrollerEl();
   const follow=isNearBottom(scroller);
   const empty=el.querySelector('.tutor-empty');if(empty)empty.remove();
@@ -3712,7 +3814,7 @@ function addTutorBubble(html,cls){
   return d;
 }
 function addTutorWelcome(){
-  addTutorBubble('<small>AI Tutor</small><h3>Welcome!</h3><p>Tap the ? on any step in the Steps panel for an instant explanation, or ask me anything below — registers, flags, jumps, or the whole program.</p>','tutor-note');
+  addTutorBubble('<small>AI Tutor</small><h3>Welcome!</h3><p>Tap the ? on any step in the Steps panel for an instant explanation, or ask me anything below .  registers, flags, jumps, or the whole program.</p>','tutor-note');
 }
 function resetTutorThread(note){
   const el=tutorThreadEl();
@@ -3753,10 +3855,10 @@ function buildTutorContext(){
 function tutorTranscript(){
   const turns=tutorHistory.slice(-10);
   if(!turns.length)return '';
-  return 'Conversation so far:\n'+turns.map(t=>(t.role==='user'?'Student: ':'Tutor: ')+t.text).join('\n')+'\n\n';
+  return 'Conversation so far:\n'+turns.map(t=>(t.role==='user'?'Student: ':'Tutor: ')+String(t.text||'').slice(0,800)).join('\n')+'\n\n';
 }
 // Read an AI envelope robustly: the body must be JSON. A misconfigured
-// endpoint URL typically returns HTML here — surfacing that (instead of a
+// endpoint URL typically returns HTML here .  surfacing that (instead of a
 // bare SyntaxError) tells the user the endpoint, not the model, is wrong.
 async function readAiEnvelope(resp){
   let bodyText='';
@@ -3767,7 +3869,7 @@ async function readAiEnvelope(resp){
     const preview=bodyText.trim().slice(0,120);
     throw new Error('endpoint did not return JSON'
       + (preview?(' (starts with: '+preview+(bodyText.trim().length>120?'…':'')+')'):' (empty body)')
-      + ' — check the API endpoint URL');
+      + ' .  check the API endpoint URL');
   }
 }
 // Collapsible raw-reply viewer for fallback cards, so a malformed model
@@ -3796,7 +3898,7 @@ function parseAiPayload(payload){
 function renderTutorResting(bubble,message){
   if(bubble){
     bubble.classList.add('tutor-error');
-    bubble.innerHTML='<p><strong>'+(message?escH(message):'The AI tutor is resting until midnight UTC (free-tier limit reached).')+'</strong> Built-in step explanations keep working — try again later.</p>';
+    bubble.innerHTML='<p><strong>'+(message?escH(message):'The AI tutor is resting until midnight UTC (free-tier limit reached).')+'</strong> Built-in step explanations keep working .  try again later.</p>';
   }
 }
 // Shared renderer for {title,summary,steps,concepts} program cards, used by
@@ -3805,9 +3907,89 @@ function renderTutorResting(bubble,message){
 function programCardHtml(res){
   return `<h3>${highlightExplainText(res.title||'Program Explanation')}</h3><p>${highlightExplainText(res.summary||'')}</p>${(res.steps||[]).length?`<ol class="step-list">${(res.steps||[]).map(s=>`<li>${highlightExplainText(s)}</li>`).join('')}</ol>`:''}${(res.concepts||[]).length?`<p><strong>Concepts</strong></p><div class="chip-row">${buildChips(res.concepts,'chip chip-concept')}</div>`:''}`;
 }
+// Plain-prose replies render with a small markdown-lite formatter: fenced
+// code blocks become <pre><code> with Copy + Insert buttons, **bold** and
+// * lists survive, and newlines map to paragraphs / <br>. Escape-first so
+// code like `mov dx, <end>` can never become HTML.
+let tutorCodeSeq=0;
+const tutorCodeStore={};
+function tutorIsTruncatedCode(text){
+  const t=String(text||'');
+  const fences=(t.match(/```/g)||[]).length;
+  if(fences%2===1)return true;
+  return /^[^`]*```(?:asm|assembly|8086)?[^`]*$/.test(t)&&t.indexOf('```')>-1;
+}
+function tutorProseHtml(seg){
+  let html=highlightExplainText(seg);
+  html=html.replace(/\*\*([^*<>]+)\*\*/g,'<strong>$1</strong>');
+  const lines=html.split('\n');
+  let out='',inList=false;
+  for(const ln of lines){
+    if(/^\s*(?:[*\-]|\d+\.)\s+/.test(ln.replace(/<[^>]*>/g,''))){
+      if(!inList){out+='<ul class="tutor-list">';inList=true;}
+      out+='<li>'+ln.replace(/^\s*(?:[*\-]|\d+\.)\s+/,'')+'</li>';
+    }else{
+      if(inList){out+='</ul>';inList=false;}
+      if(ln.trim()==='')out+='';
+      else out+='<p>'+ln.replace(/  $/,'<br>')+'</p>';
+    }
+  }
+  if(inList)out+='</ul>';
+  return out.replace(/<p><\/p>/g,'').replace(/<\/p><p>/g,'<br>');
+}
+function tutorCodeBlockHtml(code,lang){
+  tutorCodeSeq+=1;
+  const id='tc'+(tutorCodeSeq);
+  tutorCodeStore[id]=String(code==null?'':code);
+  if(Object.keys(tutorCodeStore).length>20)delete tutorCodeStore[Object.keys(tutorCodeStore)[0]];
+  return `<div class="tutor-codeblock" data-code-id="${id}"><div class="tutor-codebar"><span>${escH(lang||'asm')}</span><span class="tutor-codebtns"><button type="button" class="tutor-mini" data-copy="${id}">Copy</button><button type="button" class="tutor-mini" data-insert="${id}">Insert into editor</button></span></div><pre><code>${escH(String(code==null?'':code))}</code></pre></div>`;
+}
+function renderTutorMarkdownLite(text){
+  const src=String(text||'').slice(0,8000);
+  const parts=src.split(/```/);
+  // Even index = prose; odd index = code (fence language prefix stripped).
+  let html='';
+  for(let i=0;i<parts.length;i++){
+    if(i%2===0){
+      html+=tutorProseHtml(parts[i]);
+    }else{
+      const m=parts[i].match(/^(asm|assembly|8086|nasm|masm)?\s*\n?([\s\S]*)$/i);
+      html+=tutorCodeBlockHtml(m?m[2].replace(/\n$/,''):'',m&&m[1]?m[1].toLowerCase():'asm');
+    }
+  }
+  if(parts.length<=1&&!/[*_`#]|\n/.test(src)){
+    return `<p>${highlightExplainText(src)}</p>`;
+  }
+  return html||`<p>${highlightExplainText(src)}</p>`;
+}
+function copyTutorCode(id,btn){
+  const code=tutorCodeStore[id];
+  if(code==null)return;
+  const done=function(){if(btn){const o=btn.textContent;btn.textContent='Copied';setTimeout(function(){btn.textContent=o;},1200);}};
+  try{
+    if(navigator.clipboard&&navigator.clipboard.writeText){
+      navigator.clipboard.writeText(code).then(done,done);
+    }else{
+      const ta=document.createElement('textarea');
+      ta.value=code;document.body.appendChild(ta);ta.select();
+      try{document.execCommand('copy');}catch(e){}
+      document.body.removeChild(ta);done();
+    }
+  }catch(e){done();}
+}
+function insertTutorCode(id){
+  const code=tutorCodeStore[id];
+  if(code==null||typeof setEditorValue!=='function'||typeof getEditorValue!=='function')return;
+  try{
+    const cur=getEditorValue();
+    if(cur&&cur.trim()&&!window.confirm('Replace the editor code with this AI example?'))return;
+    setEditorValue(code.replace(/^\s*\n/,''));
+    toggleTutorPanel(false);
+  }catch(e){}
+}
 // Structured replies ({what,why,tip} or {title,summary,steps,concepts}) render
 // rich; anything else renders as plain prose so the tutor can still converse.
-function renderTutorReply(bubble,raw){
+function renderTutorReply(bubble,raw,opts){
   let text=typeof raw==='string'?raw:JSON.stringify(raw);
   let html=null;
   const parsed=parseAiPayload(raw);
@@ -3819,15 +4001,19 @@ function renderTutorReply(bubble,raw){
       html=programCardHtml(n);
     }
   }
-  if(html===null)html=`<p>${highlightExplainText(String(text||'').slice(0,4000))}</p>`;
-  if(bubble)bubble.innerHTML=html;
-  tutorHistory.push({role:'ai',text:String(text||'').slice(0,800)});
+  if(html===null)html=renderTutorMarkdownLite(text);
+  if(bubble){
+    bubble.innerHTML=html+(tutorIsTruncatedCode(text)
+      ?'<button type="button" class="tutor-chip tutor-continue">Continue →<span class="tutor-continue-hint"> finish the code</span></button>'
+      :'');
+  }
+  if(!(opts&&opts.skipHistory))tutorRememberTurn('ai',String(text||'').slice(0,8000));
 }
-// Shared request core: cache check → same-origin POST /api/tutor (20s timeout) →
+// Shared request core: cache check → same-origin POST /api/tutor (30s timeout) →
 // renderer. Returns true when a reply was rendered into the thread.
 // The server owns the provider API key, auth, and rate limits; the browser
 // only sends the question (plus the session token when signed in).
-// opts: {maxTokens, jsonMode, validate(raw)} — validate gates caching so a
+// opts: {maxTokens, jsonMode, validate(raw)} .  validate gates caching so a
 // truncated/garbled structured reply is never replayed from the 24h cache.
 async function tutorRequest(sys,userMsg,renderFn,opts){
   opts=opts||{};
@@ -3838,7 +4024,7 @@ async function tutorRequest(sys,userMsg,renderFn,opts){
   const cacheKey=hashStr(sys+'|'+userMsg);
   const cached=tutorCacheGet(cacheKey);
   tutorController=(typeof AbortController==='function')?new AbortController():null;
-  const timeout=setTimeout(function(){try{if(tutorController)tutorController.abort();}catch(e){}},20000);
+  const timeout=setTimeout(function(){try{if(tutorController)tutorController.abort();}catch(e){}},TUTOR_TIMEOUT_MS);
   let ok=false;
   try{
     let raw;
@@ -3850,7 +4036,7 @@ async function tutorRequest(sys,userMsg,renderFn,opts){
       let resp=await fetch(tutorApiUrl(),{
         method:'POST',
         headers:headers,
-        body:JSON.stringify({sys:sys,userMsg:userMsg,maxTokens:opts.maxTokens||800,jsonMode:!!opts.jsonMode}),
+        body:JSON.stringify({sys:sys,userMsg:userMsg,maxTokens:opts.maxTokens||1500,jsonMode:!!opts.jsonMode}),
         signal:tutorController?tutorController.signal:undefined
       });
       if(resp.status===429){
@@ -3862,7 +4048,7 @@ async function tutorRequest(sys,userMsg,renderFn,opts){
       if(resp.status===401){
         if(bubble){
           bubble.classList.add('tutor-error');
-          bubble.innerHTML='<p><strong>Sign in to use the AI tutor.</strong> The tutor uses your class account — the API key stays on the server. Built-in step explanations still work without signing in.</p>';
+          bubble.innerHTML='<p><strong>Sign in to use the AI tutor.</strong> The tutor uses your class account .  the API key stays on the server. Built-in step explanations still work without signing in.</p>';
         }
         return false;
       }
@@ -3888,13 +4074,13 @@ async function tutorRequest(sys,userMsg,renderFn,opts){
     if(bubble){
       bubble.classList.add('tutor-error');
       if(e&&e.code==='not_configured'){
-        bubble.innerHTML='<p><strong>The AI tutor is not configured on the server yet.</strong> Built-in step explanations still work — ask a teacher to add AI_PROVIDER + AI_API_KEY to the server environment.</p>';
+        bubble.innerHTML='<p><strong>The AI tutor is not configured on the server yet.</strong> Built-in step explanations still work .  ask a teacher to add AI_PROVIDER + AI_API_KEY to the server environment.</p>';
       }else if(aborted){
-        bubble.innerHTML='<p>The AI tutor took too long to reply — try again.</p>';
+        bubble.innerHTML='<p>The AI tutor took too long to reply .  try again.</p>';
       }else if(/failed? to fetch|unable to fetch|load failed/i.test(String((e&&e.message)||''))){
         bubble.innerHTML=tutorIsLocalhost()
           ? '<p><strong>Can\'t reach the local tutor server.</strong> Make sure <code>npm run dev</code> is running (localhost:3000), then try again. Built-in step explanations still work without it.</p>'
-          : '<p>The AI tutor could not be reached — check your internet connection and try again.</p>';
+          : '<p>The AI tutor could not be reached .  check your internet connection and try again.</p>';
       }else{
         bubble.innerHTML='<p>AI tutor unavailable right now ('+escH(String((e&&e.message)||'error'))+'). Built-in step explanations still work.</p>';
       }
@@ -3932,12 +4118,12 @@ async function sendTutorMessage(presetText,opts){
   if(!text)return;
   if(input)input.value='';
   addTutorBubble('<strong>You</strong><p>'+highlightExplainText(text)+'</p>','tutor-user');
-  tutorHistory.push({role:'user',text:text});
-  // Chat-bot behavior: greetings/thanks get a warm local reply — instant,
+  tutorRememberTurn('user',text);
+  // Chat-bot behavior: greetings/thanks get a warm local reply .  instant,
   // zero AI quota, and no machine-context noise.
   if(isGreeting(text)){
-    addTutorBubble('<small>AI Tutor</small><p><strong>Hello!</strong> I am your 8086 assembly tutor. Ask me anything — what an instruction does, registers and flags, jumps, loops, interrupts, or how to debug your code. Step or Run your code and I will ground my answers in your live machine state.</p>','tutor-note');
-    tutorHistory.push({role:'ai',text:'Hello! I am your 8086 assembly tutor — ask me anything about 8086 assembly, or step through your code and I will explain what happens.'});
+    addTutorBubble('<small>AI Tutor</small><p><strong>Hello!</strong> I am your 8086 assembly tutor. Ask me anything; what an instruction does, registers and flags, jumps, loops, interrupts, or how to debug your code. Step or Run your code and I will ground my answers in your live machine state.</p>','tutor-note');
+    tutorRememberTurn('ai','Hello! I am your 8086 assembly tutor .  ask me anything about 8086 assembly, or step through your code and I will explain what happens.');
     return;
   }
   // Only questions about the current run need the live machine snapshot;
@@ -3948,8 +4134,13 @@ async function sendTutorMessage(presetText,opts){
   if(opts.contextOverride!==undefined)context=opts.contextOverride;
   else if(isStateQuestion(text))context='Machine context:\n'+buildTutorContext()+'\n\n';
   const userMsg=tutorTranscript()+context+'Student question: '+(opts.promptText||text);
-  const ok=await tutorRequest(TUTOR_SYS,userMsg,renderTutorReply);
-  if(!ok)tutorHistory.pop();
+  const ok=await tutorRequest(TUTOR_SYS,userMsg,renderTutorReply,{
+    maxTokens:1500,
+    validate:function(raw){
+      return !tutorIsTruncatedCode(raw);
+    }
+  });
+  if(!ok)tutorUndoTurn();
 }
 function tutorQuick(kind){
   if(tutorBusy)return;
@@ -3958,7 +4149,7 @@ function tutorQuick(kind){
     const changed=last&&(last.changedRegs||[]).length||(last&&(last.changedFlags||[]).length);
     sendTutorMessage(changed
       ?'Explain the current step (the last instruction I executed) and why the registers changed the way they did.'
-      :'Explain the current step (the last instruction I executed) and what it did. If nothing changed, say so in one short sentence — do not list every unchanged register.');
+      :'Explain the current step (the last instruction I executed) and what it did. If nothing changed, say so in one short sentence .  do not list every unchanged register.');
   }
   else if(kind==='program')tutorProgramExplain();
 }
@@ -3980,7 +4171,7 @@ async function explainStepRecord(stepIdx){
   }
   const regText=rec.changedRegs.length ? (' changed: ' + rec.changedRegs.join(', ')) : '';
   const displayText='Explain this specific instruction from my step list: "'+rec.inst.raw+'" (step '+stepIdx+').'+regText;
-  // Ground the answer in this step's RECORDED before→after values — the live
+  // Ground the answer in this step's RECORDED before→after values .  the live
   // machine context shows the current (possibly final) state, which is the
   // wrong snapshot for a historical step and invites hallucinated values.
   const regTrace=formatRegisterTrace(rec.changedRegs,rec.beforeRegs,rec.afterRegs);
@@ -3993,7 +4184,7 @@ async function explainStepRecord(stepIdx){
   let stepBlock='Recorded step data (captured when this step executed, not the current machine state):\nInstruction: '+rec.inst.raw+'\n'+changesBlock;
   if(local&&local.what)stepBlock+='\nVerified analysis of this instruction (ground truth):\nwhat: '+local.what+'\nwhy: '+(local.why||'');
   return sendTutorMessage(displayText,{
-    promptText:displayText+' Use only the recorded values in the step data — never guess register contents.',
+    promptText:displayText+' Use only the recorded values in the step data .  never guess register contents.',
     contextOverride:stepBlock+'\n\n'
   });
 }
@@ -4003,7 +4194,7 @@ async function tutorProgramExplain(){
   const code=getEditorValue().trim();
   if(!code)return;
   addTutorBubble('<strong>You</strong><p>Explain my whole program.</p>','tutor-user');
-  tutorHistory.push({role:'user',text:'Explain my whole program.'});
+  tutorRememberTurn('user','Explain my whole program.');
   const run=summarizeRun();
   const runBlock=runSummaryBlock(run);
   const sys='You are a friendly 8086 assembly tutor. Explain what this program does in beginner-friendly terms. Return RAW JSON ONLY, no markdown fences, no commentary, double quotes only: {"title":"short program title (6 words max)","summary":"2-sentence plain English explanation of what this program does","steps":["3 to 5 short steps, 15 words or fewer each, in execution order"],"concepts":["2 to 4 assembly concepts this program demonstrates"]}. If Execution results are provided, use those actual values (for example final register contents) in the summary — never invent values.';
@@ -4013,21 +4204,39 @@ async function tutorProgramExplain(){
     const normalized=parsed?normalizeExplainJson(parsed):null;
     const res=sanitizeProgramExplain(code,normalized||localProgramExplain(code,run));
     if(bubble){
-      bubble.innerHTML=programCardHtml(res)+(normalized?'':'<p class="explain-hint">AI reply was malformed — showing built-in analysis.</p>'+aiRawDetails(typeof raw==='string'?raw:JSON.stringify(raw)));
+      bubble.innerHTML=programCardHtml(res)+(normalized?'':'<p class="explain-hint">AI reply was malformed; showing built-in analysis.</p>'+aiRawDetails(typeof raw==='string'?raw:JSON.stringify(raw)));
     }
-    tutorHistory.push({role:'ai',text:((res.title||'')+' — '+(res.summary||'')).slice(0,800)});
+    tutorRememberTurn('ai',(res.title||'')+' .  '+(res.summary||''));
   },{maxTokens:1024,jsonMode:true,validate:function(raw){
     const p=parseAiPayload(raw);
     return !!(p&&typeof p==='object'&&typeof p.summary==='string'&&p.summary.trim());
   }});
-  if(!ok)tutorHistory.pop();
+  if(!ok)tutorUndoTurn();
 }
 function clearTutorChat(){
   tutorHistory=[];
+  tutorHistoryClearPersisted();
   const el=tutorThreadEl();
   if(el)el.innerHTML='';
   addTutorWelcome();
   refreshTutorKeyState();
+}
+// Conversation persistence: rebuild the thread from the saved transcript on
+// page load. Falls back to the welcome bubble when nothing fresh is stored.
+function tutorPanelRestoreChat(){
+  const turns=tutorHistoryLoadPersisted();
+  if(!turns||!turns.length){addTutorWelcome();return;}
+  tutorHistory=turns.slice();
+  addTutorBubble('<small>AI Tutor</small><p>Restored your previous conversation.</p>','tutor-note');
+  for(let i=0;i<turns.length;i++){
+    const t=turns[i];
+    if(t.role==='user'){
+      addTutorBubble('<strong>You</strong><p>'+highlightExplainText(t.text)+'</p>','tutor-user');
+    }else{
+      const b=addTutorBubble('<p class="tutor-thinking">Thinking…</p>','tutor-ai');
+      renderTutorReply(b,t.text,{skipHistory:true});
+    }
+  }
 }
 // Floating AI Tutor panel: toggle with the FAB (no arg) or force open/close.
 function toggleTutorPanel(force){
@@ -4045,6 +4254,70 @@ function toggleTutorPanel(force){
     if(input&&!input.disabled){try{input.focus();}catch(e){}}
   }
   refreshTutorKeyState();
+}
+// Tutor panel size helpers: the user can drag-resize (CSS resize:both) or
+// hit the ⤢ expand toggle. Both are persisted in localStorage and re-applied
+// on load. Mobile keeps the full-width sheet regardless.
+const TUTOR_SIZE_KEY='8086_tutor_panel_size';
+const TUTOR_EXPAND_KEY='8086_tutor_panel_expanded';
+function tutorPanelApplySize(){
+  const panel=document.getElementById('tutor-panel');
+  if(!panel)return;
+  let expanded=false;
+  try{expanded=localStorage.getItem(TUTOR_EXPAND_KEY)==='1';}catch(e){}
+  panel.classList.toggle('tutor-expanded',expanded);
+  // Inline drag-resize styles would override the .tutor-expanded class rule,
+  // so clear them either way and let apply/save logic handle the base size.
+  panel.style.width='';panel.style.height='';
+  if(!expanded){
+    let saved=null;
+    try{saved=JSON.parse(localStorage.getItem(TUTOR_SIZE_KEY)||'null');}catch(e){}
+    if(saved&&saved.w&&saved.h){
+      panel.style.width=Math.max(320,Math.min(860,saved.w))+'px';
+      panel.style.height=Math.max(400,Math.min(Math.round(window.innerHeight*0.9),saved.h))+'px';
+    }
+  }
+  const btn=document.getElementById('tutor-expand');
+  if(btn){
+    const expandedNow=panel.classList.contains('tutor-expanded');
+    btn.title=expandedNow?'Shrink tutor window':'Expand tutor window';
+    btn.setAttribute('aria-label',btn.title);
+    btn.innerHTML=expandedNow?'<i class="fa-solid fa-compress"></i>':'<i class="fa-solid fa-expand"></i>';
+  }
+}
+function toggleTutorPanelExpand(){
+  const panel=document.getElementById('tutor-panel');
+  if(!panel)return;
+  const expanded=!panel.classList.contains('tutor-expanded');
+  panel.classList.toggle('tutor-expanded',expanded);
+  if(!expanded){panel.style.width='';panel.style.height='';}
+  try{localStorage.setItem(TUTOR_EXPAND_KEY,expanded?'1':'0');}catch(e){}
+  tutorPanelApplySize();
+  const scroller=tutorScrollerEl();
+  if(scroller)scroller.scrollTop=scroller.scrollHeight;
+}
+function tutorPanelInitSize(){
+  const panel=document.getElementById('tutor-panel');
+  if(!panel)return;
+  tutorPanelApplySize();
+  // Drag-resize writes inline width/height (resize:both). Watch for that and
+  // persist it so a reload keeps the custom size.
+  let t=null,saving=false;
+  const save=function(){
+    if(saving)return; saving=true;
+    const w=parseInt(panel.style.width||'',10);
+    const h=parseInt(panel.style.height||'',10);
+    if(w&&h){
+      try{localStorage.setItem(TUTOR_SIZE_KEY,JSON.stringify({w:w,h:h}));}catch(e){}
+    }
+    setTimeout(function(){saving=false;},500);
+  };
+  try{
+    if(typeof MutationObserver==='function'){
+      new MutationObserver(function(){if(t)clearTimeout(t);t=setTimeout(save,700);})
+        .observe(panel,{attributes:true,attributeFilter:['style'],attributeOldValue:true});
+    }
+  }catch(e){}
 }
 // Floating Examples panel: toggle with the book icon (no arg) or force
 // open/close. The Examples and AI Tutor panels are mutually exclusive so
@@ -4164,7 +4437,7 @@ async function runFull(){
     }
     if(runCancel){
       // Reset was pressed mid-run: it owns the UI now (fresh log, ready
-      // state). Just stand down — but release the buttons first, or they
+      // state). Just stand down .  but release the buttons first, or they
       // stay disabled forever with nothing running.
       running=false;setButtons(false);
       return;
@@ -4175,7 +4448,7 @@ async function runFull(){
       // reported success after freezing the tab to get there.
       halted=true;
       runCapped=true;
-      logLine('⚠ stopped after 100000 steps — possible infinite loop (check JMP/LOOP targets, or Step instead of Run to watch it)','err');
+      logLine('⚠ stopped after 100000 steps; possible infinite loop (check JMP/LOOP targets, or Step instead of Run to watch it)','err');
     }
     rebuildStepList();
     if(halted&&haltStep===null)haltStep=stepCount;
@@ -4183,14 +4456,14 @@ async function runFull(){
     termFlush();
     revealEmuOutput();
     logLine('','');
-    if(!runCapped) logLine('✓ done — '+stepCount+' instructions executed','ok');
+    if(!runCapped) logLine('✓ done .  '+stepCount+' instructions executed','ok');
     // Only now is the run actually complete (blocked runs and mid-run resets
     // return above), so the walkthrough invitation belongs here.
     addTutorBubble('<small>AI Tutor</small><p>Run complete. Tap <strong>Explain my whole program</strong> below for a full walkthrough, or ask anything about the run.</p>','tutor-note');
   }catch(e){
     // Input-wait cancel: pause at the waiting instruction, never corrupt.
     // IP was advanced before execOne awaited input, and input INTs only
-    // mutate AX/memory AFTER the await resolves — so rewinding IP to the
+    // mutate AX/memory AFTER the await resolves .  so rewinding IP to the
     // waiting instruction restores the exact pre-instruction machine state.
     // No step was recorded and no input was logged (the throw precedes both).
     if(typeof isInputCancelled==='function'&&isInputCancelled(e)&&pendingInst){
@@ -4203,14 +4476,14 @@ async function runFull(){
       try{updateUI([]);}catch(_){}
       setMachState('ready');
       try{termFlush();}catch(_){}
-      logLine('Input cancelled — paused at '+raw+' (IP '+toH4(addr)+'). Registers, flags and memory unchanged; Step retries the input, Run continues.','info');
+      logLine('Input cancelled .  paused at '+raw+' (IP '+toH4(addr)+'). Registers, flags and memory unchanged; Step retries the input, Run continues.','info');
       try{announceInputWait('Input cancelled. Program stays paused at '+raw+'. No state lost.');}catch(_){}
       try{focusEmuEditorAfterCancel();}catch(_){}
       return;
     }
     logLine('✗ '+e.message,'err');setMachState('error');runFailed=true;}
   // A reset mid-run already rebuilt the UI (ready state, clear log):
-  // never paint halted/error over it from the dying run — buttons,
+  // never paint halted/error over it from the dying run .  buttons,
   // however, must always be released.
   if(runCancel){running=false;setButtons(false);return;}
   if(typeof window.clearExecutionLineHighlight==='function')window.clearExecutionLineHighlight();
@@ -4230,12 +4503,20 @@ async function stepOnce(opts){
   const doScroll=!opts||opts.scroll!==false;
   const src=getEditorValue().trim();
   if(!src){logLine('no code','err');return;}
-  // First step — assemble
+  // Staleness gate: the machine executes the ASSEMBLED image, so editing the
+  // source mid-run and pressing Step would silently run the OLD program.
+  // emu8086-style: refuse until the user resets.
+  if(stepCount>0&&!halted&&lastAssembledSrc&&src!==lastAssembledSrc){
+    logLine('✗ Program changed since this run started. Press Reset, then Step again.','err');
+    setMachState('error');
+    return;
+  }
+  // First step .  assemble
   if(stepCount===0&&!halted){
     logClear();termClear();stepHistory=[];
     if(typeof window.clearExecutionLineHighlight==='function')window.clearExecutionLineHighlight();
     document.getElementById('step-list').innerHTML='';
-    addTutorBubble('<p>— new run started —</p>','tutor-note');
+    addTutorBubble('<p>.  new run started;</p>','tutor-note');
     // Editor errors block without latching `halted`: fixing the code and
     // pressing Step again must simply retry (no Reset dance).
     if(blockOnEditorErrors('Step'))return;
@@ -4245,11 +4526,11 @@ async function stepOnce(opts){
       return;
     }
     assemble(src);updateUI([]);
-    logLine('step mode — click step to advance','info');
+    logLine('step mode .  click step to advance','info');
   }
   if(halted){
     if(!endedNoticeShown){
-      logLine('program ended — click reset','dim');
+      logLine('program ended .  click reset','dim');
       endedNoticeShown=true;
     }
     return;
@@ -4263,7 +4544,7 @@ async function stepOnce(opts){
     if(!inst){
       halted=true;
       endedNoticeShown=true;
-      logLine('— end of program —','dim');
+      logLine('.  end of program;','dim');
       running=false;
       setButtons(false);
       setMachState('halted');
@@ -4297,13 +4578,13 @@ async function stepOnce(opts){
     if(halted||!instAtIP()){
       halted=true;
       termFlush();
-      logLine('— end of program —','dim');
+      logLine('.  end of program;','dim');
       endedNoticeShown=true;
     }
   }catch(e){
     // Input-wait cancel: pause at the waiting instruction, never corrupt.
     // IP was advanced before execOne awaited input, and input INTs only
-    // mutate AX/memory AFTER the await resolves — so rewinding IP restores
+    // mutate AX/memory AFTER the await resolves .  so rewinding IP restores
     // the exact pre-instruction machine state. No step recorded, no input
     // logged, stepCount untouched.
     if(typeof isInputCancelled==='function'&&isInputCancelled(e)&&waitInst){
@@ -4316,7 +4597,7 @@ async function stepOnce(opts){
       try{updateUI([]);}catch(_){}
       setMachState('ready');
       try{termFlush();}catch(_){}
-      logLine('Input cancelled — paused at '+raw+' (IP '+toH4(addr)+'). Registers, flags and memory unchanged; Step retries the input.','info');
+      logLine('Input cancelled .  paused at '+raw+' (IP '+toH4(addr)+'). Registers, flags and memory unchanged; Step retries the input.','info');
       try{announceInputWait('Input cancelled. Program stays paused at '+raw+'. No state lost.');}catch(_){}
       try{focusEmuEditorAfterCancel();}catch(_){}
       return;
@@ -4350,12 +4631,16 @@ function resetAll(){
   updateUI([]);logClear();termClear();
   setMachState('ready');
   document.getElementById('step-list').innerHTML='<div class="empty-teach"><div class="empty-teach-title"><i class="fa-solid fa-list-check"></i> No steps yet</div><div class="empty-teach-body">Each Step runs one instruction and explains it here. Start with the sample MOV/ADD program.</div></div>';
-  tutorHistory=[];resetTutorThread('');
+  // The conversation survives machine resets (and reloads); just note the
+  // reset so grounded answers know the machine state restarted.
+  if(tutorHistory.length>0){
+    try{addTutorBubble('<small>AI Tutor</small><p>Machine reset. Registers and memory are back to their start state; ask me about the fresh run.</p>','tutor-note');}catch(e){}
+  }
   try{
     const rs=getPanelScroller('step-list','tab-steps');
     if(rs)rs.scrollTop=0;
   }catch(e){}
-  // Buttons always come back enabled — Reset itself included. (A dying
+  // Buttons always come back enabled .  Reset itself included. (A dying
   // run's epilogue does the same; whichever runs last, the outcome agrees.)
   setButtons(false);
   logLine('ready.','dim');
@@ -4363,12 +4648,12 @@ function resetAll(){
 
 
 updateUI([]);
-logLine('ready — JS 8086 engine loaded. execution is instant.','dim');
-try{resetTutorThread('');refreshTutorKeyState();}catch(e){}
+logLine('ready .  JS 8086 engine loaded. execution is instant.','dim');
+try{tutorPanelRestoreChat();refreshTutorKeyState();}catch(e){}
 
 // ═══════════════════════════════════════════════
 // COLLAPSIBLE SIDE PANELS (editor-first layout)
-// Both rails collapse to icon strips so the editor owns the screen.
+// Minimized side panels hide entirely so the editor owns the screen.
 // Choice persists in localStorage; editor-header buttons work on mobile
 // too, where collapsed panels hide entirely (see emulator.html CSS).
 // ═══════════════════════════════════════════════

@@ -1912,6 +1912,10 @@ html.dark-mode .admin-sidebar .brand-logo { background: rgba(255, 255, 255, 0.92
   border-color: transparent;
   box-shadow: 0 8px 16px rgba(37, 99, 235, 0.18);
 }
+html.dark-mode .admin-avatar,
+html.dark-mode .btn-approve,
+html.dark-mode .main-tab.active,
+html.dark-mode .queue-tab.active { box-shadow: none; }
 
 .tab-count {
   font-size: 0.7rem;

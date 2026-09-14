@@ -10,23 +10,19 @@
     closedCount: document.getElementById("closedCount"),
     draftList: document.getElementById("draftList"),
     ongoingList: document.getElementById("ongoingList"),
-    closedList: document.getElementById("closedList"),
-    allQuizList: document.getElementById("allQuizList"),
-    quizTabCountAll: document.getElementById("quizTabCountAll"),
+    endedList: document.getElementById("endedList"),
+    archiveList: document.getElementById("archiveList"),
     quizTabCountDraft: document.getElementById("quizTabCountDraft"),
     quizTabCountOngoing: document.getElementById("quizTabCountOngoing"),
-    quizTabCountClosed: document.getElementById("quizTabCountClosed"),
-    allQuizList: document.getElementById("allQuizList"),
-    quizTabCountAll: document.getElementById("quizTabCountAll"),
-    quizTabCountDraft: document.getElementById("quizTabCountDraft"),
-    quizTabCountOngoing: document.getElementById("quizTabCountOngoing"),
-    quizTabCountClosed: document.getElementById("quizTabCountClosed"),
+    quizTabCountEnded: document.getElementById("quizTabCountEnded"),
+    quizTabCountArchive: document.getElementById("quizTabCountArchive"),
     quizViewGridBtn: document.getElementById("quizViewGridBtn"),
     quizViewTableBtn: document.getElementById("quizViewTableBtn"),
     quizSelectModeBtn: document.getElementById("quizSelectModeBtn"),
     quizBulkBar: document.getElementById("quizBulkBar"),
     quizSelectAllBox: document.getElementById("quizSelectAllBox"),
     quizSelectCount: document.getElementById("quizSelectCount"),
+    quizBulkArchiveBtn: document.getElementById("quizBulkArchiveBtn"),
     quizBulkDeleteBtn: document.getElementById("quizBulkDeleteBtn"),
     quizBulkCancelBtn: document.getElementById("quizBulkCancelBtn"),
     quizConfirmModal: document.getElementById("quizConfirmModal"),
@@ -67,7 +63,7 @@
   state.sampleReady = null;
 
   function injectSkeleton() {
-    const boxes = [elements.draftList, elements.ongoingList, elements.closedList, elements.allQuizList].filter(Boolean);
+    const boxes = [elements.ongoingList, elements.endedList, elements.draftList, elements.archiveList].filter(Boolean);
     boxes.forEach(box => {
       if (!box.innerHTML.trim() || box.querySelector('.empty-illustration')) {
         box.innerHTML = '<div class="skel-row" style="display:flex;align-items:center;gap:11px;padding:11px 0;"><span class="skel skel-ic" style="width:32px;height:32px;flex:0 0 32px;border-radius:8px;display:block;" aria-hidden="true"></span><span class="skel skel-ln" style="height:12px;flex:1;display:block;" aria-hidden="true"></span></div>'.repeat(2);
@@ -110,7 +106,7 @@
   }
 
   // Cover artwork hashed from the id (not the row index) so re-sorting
-  // never reshuffles artwork — same system as the student library.
+  // never reshuffles artwork .  same system as the student library.
   function coverClass(id) {
     var hs = String(id == null ? "" : id);
     var hid = 0;
@@ -132,7 +128,9 @@
     } else {
       elements.homeActionFeedback.classList.remove("is-visible");
     }
-    elements.homeActionFeedback.style.color = tone === "error" ? "#b91c1c" : "#166534";
+    // Tone via classes (not inline color) so dark-mode CSS can apply.
+    elements.homeActionFeedback.style.color = "";
+    elements.homeActionFeedback.classList.toggle("is-err", tone === "error" && !!message);
   }
 
   function getTimeMs(value) {
@@ -154,47 +152,91 @@
     if (!container) return;
 
     if (!items.length) {
+      // Mirror Lesson empty: large dashed illustration with CTA for draft/ongoing, simple for others
+      var isOngoing = container.id === "ongoingList";
+      var isDraft = container.id === "draftList";
+      var isArchive = container.id === "archiveList";
+      var title = emptyText || "No quizzes yet.";
+      // use lesson-like empty with icon + title + CTA for primary tabs
+      var cta = (isOngoing || isDraft) ? "<button class='empty-cta' data-create-quiz><i class='fa-solid fa-plus' aria-hidden='true'></i> Create Your First Quiz</button>" : "";
+      var desc = isDraft ? "Drafts are only visible to you until you publish."
+        : isArchive ? "Archived quizzes are hidden from students."
+        : isOngoing ? "Published quizzes without a passed deadline appear here."
+        : "Quizzes whose deadline has passed appear here.";
       container.innerHTML = ""
         + "<div class='empty-illustration'>"
         + "<i class='fa-regular fa-folder-open' aria-hidden='true'></i>"
-        + "<p class='status-note'>" + escapeHtml(emptyText) + "</p>"
+        + "<h4>" + escapeHtml(title) + "</h4>"
+        + "<p>" + escapeHtml(desc) + "</p>"
+        + cta
         + "</div>";
+      var btn = container.querySelector("[data-create-quiz]");
+      if (btn) btn.addEventListener("click", function () { window.location.href = "teacherQuiz-create.html"; });
       return;
     }
 
-    container.innerHTML = items.map(function (item, i) {
-      var dueText = item.dueAt ? ("Due: " + formatDate(item.dueAt)) : "No due date";
-      var statusText = item.status || "draft";
-      var joinCodes = Array.isArray(item.joinCodes) ? item.joinCodes : [];
-      var joinCodeText = joinCodes.length ? ("Join code: " + joinCodes[0]) : "No join code yet";
+    var cardsHtml = items.map(function (item, i) {
+      var dueText = item.dueAt ? formatDate(item.dueAt) : "";
       var checked = state.quizSelected.has(String(item.id)) ? " checked" : "";
+      var metaParts = [];
+      metaParts.push(Number(item.questionCount || 0) + " Questions");
+      if (dueText) metaParts.push(escapeHtml(dueText));
+      var meta = metaParts.join(" \u2022 ");
+      var cover = coverClass(item.id);
       return ""
-        + "<article class='quiz-card t-quiz-card' data-id='" + escapeHtml(item.id) + "' style='--d:" + Math.min(i * 50, 320) + "ms'>"
+        + "<article class='quiz-card t-quiz-card " + cover + "' data-id='" + escapeHtml(item.id) + "' tabindex='0' role='button' aria-label='Open " + escapeHtml(item.title || "Untitled Quiz") + "' style='--d:" + Math.min(i * 50, 320) + "ms'>"
         + "<span class='c-check select-box'><input type='checkbox' data-select-quiz='" + escapeHtml(item.id) + "' aria-label='Select " + escapeHtml(item.title || "Untitled Quiz") + "'" + checked + "></span>"
-        + "<div class='quiz-cover " + coverClass(item.id) + "' aria-hidden='true'><i class='fa-solid fa-clipboard-list'></i><span class='cover-qs'>" + qsLabel(item.questionCount) + "</span></div>"
+        + "<div class='quiz-cover " + cover + "' aria-hidden='true'><i class='fa-solid fa-clipboard-list' aria-hidden='true'></i><span class='cover-qs'>" + qsLabel(item.questionCount) + "</span></div>"
         + "<div class='quiz-body'>"
         + "<h3>" + escapeHtml(item.title || "Untitled Quiz") + "</h3>"
-        + "<p class='quiz-meta'>" + escapeHtml(item.type || "General") + " \u2022 " + Number(item.questionCount || 0) + " questions</p>"
-        + "<p class='quiz-meta'>Status: " + escapeHtml(statusText) + " \u2022 " + escapeHtml(dueText) + "</p>"
-        + "<p class='quiz-meta'>" + escapeHtml(joinCodeText) + "</p>"
-        + "<div class='quiz-actions'>"
-        + "<button class='ghost-btn quiz-edit-btn' data-id='" + escapeHtml(item.id) + "'>Edit</button>"
-        + (joinCodes.length ? "<button class='ghost-btn quiz-copy-code-btn' data-code='" + escapeHtml(joinCodes[0]) + "'>Copy Code</button>" : "")
-        + "<button class='ghost-btn quiz-roster-btn' data-id='" + escapeHtml(item.id) + "' data-title='" + escapeHtml(item.title || "Untitled Quiz") + "'><i class='fa-solid fa-satellite-dish' aria-hidden='true'></i>Class List</button>"
-        + "</div>"
+        + "<p class='quiz-author'>" + meta + "</p>"
         + "</div>"
         + "</article>";
     }).join("");
 
+    // Add dashed New quiz card for Ongoing tab — mirrors lesson's New topic (only in published/ongoing)
+    if (container.id === "ongoingList") {
+      cardsHtml += "<button type='button' class='ghost-add-quiz' data-create-quiz aria-label='Create new quiz'><i class='fa-solid fa-plus' aria-hidden='true'></i><span>New quiz</span></button>";
+    }
+
+    container.innerHTML = cardsHtml;
+
+    // whole card click → edit (like lesson topic click)
+    container.querySelectorAll(".t-quiz-card").forEach(function (card) {
+      var id = card.getAttribute("data-id");
+      if (!id) return;
+      function goEdit(e) {
+        // ignore clicks on checkbox
+        if (e.target && e.target.closest && e.target.closest('input[type=\"checkbox\"]')) return;
+        if (state.quizSelecting) {
+          var cb = card.querySelector('input[data-select-quiz]');
+          if (cb) { cb.checked = !cb.checked; cb.dispatchEvent(new Event('change', { bubbles: true })); }
+          return;
+        }
+        window.location.href = "teacherQuiz-create.html?quizId=" + encodeURIComponent(id);
+      }
+      card.addEventListener("click", goEdit);
+      card.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); goEdit(e); }
+      });
+      // keep existing archive/roster/copy via context menu? For parity, add hidden actions via double-click or menu
+      // For now, keep card click as primary Edit; other actions remain via menu on card hover (we keep hidden buttons for a11y)
+    });
+
+    // ghost add
+    var ghost = container.querySelector(".ghost-add-quiz");
+    if (ghost) ghost.addEventListener("click", function () { window.location.href = "teacherQuiz-create.html"; });
+
     bindQuizCardButtons(container);
     container.querySelectorAll(".quiz-roster-btn").forEach(function (button) {
-      button.addEventListener("click", function () {
+      button.addEventListener("click", function (e) {
+        e.stopPropagation();
         openRosterModal(button.getAttribute("data-id") || "", button.getAttribute("data-title") || "Quiz");
       });
     });
-
     container.querySelectorAll(".quiz-copy-code-btn").forEach(function (button) {
-      button.addEventListener("click", function () {
+      button.addEventListener("click", function (e) {
+        e.stopPropagation();
         var code = String(button.getAttribute("data-code") || "").trim();
         if (!code) return;
         navigator.clipboard.writeText(code).then(function () {
@@ -246,12 +288,15 @@
     container.innerHTML = "<div class='quiz-table' role='table'>" + quizTableHeadHTML() + items.map(function (item) {
       var dueText = item.dueAt ? formatDate(item.dueAt) : "No due date";
       var checked = state.quizSelected.has(String(item.id)) ? " checked" : "";
+      var archiveBtn = item.status === "archive"
+        ? "<button type='button' class='ghost-btn quiz-unarchive-btn' data-id='" + escapeHtml(item.id) + "'>Unarchive</button>"
+        : "<button type='button' class='ghost-btn quiz-archive-btn' data-id='" + escapeHtml(item.id) + "'>Archive</button>";
       return "<div class='quiz-table-row' role='row' data-id='" + escapeHtml(item.id) + "'>"
         + "<span class='c-check select-box' role='cell'><input type='checkbox' data-select-quiz='" + escapeHtml(item.id) + "' aria-label='Select " + escapeHtml(item.title || "Untitled Quiz") + "'" + checked + "></span>"
         + "<span class='c-title' role='cell'><span>" + escapeHtml(item.title || "Untitled Quiz") + "</span></span>"
         + "<span class='c-meta' role='cell'>" + Number(item.questionCount || 0) + " questions</span>"
         + "<span class='c-meta' role='cell'>" + escapeHtml(dueText) + "</span>"
-        + "<span class='c-actions' role='cell'><button type='button' class='ghost-btn quiz-edit-btn' data-id='" + escapeHtml(item.id) + "'>Edit</button></span>"
+        + "<span class='c-actions' role='cell'><button type='button' class='ghost-btn quiz-edit-btn' data-id='" + escapeHtml(item.id) + "'>Edit</button>" + archiveBtn + "</span>"
         + "</div>";
     }).join("") + "</div>";
     bindQuizCardButtons(container);
@@ -260,12 +305,35 @@
     var active = document.querySelector('.quiz-tab-panel.is-active') || document;
     return Array.prototype.slice.call(active.querySelectorAll('input[data-select-quiz]'));
   }
+  function activeQuizTabIsArchive() {
+    var btn = document.querySelector('.quiz-tab-btn.is-active');
+    return !!btn && btn.getAttribute('data-tab') === 'archive';
+  }
+  function isQuizArchived(q) {
+    return !!(q && (q.status === "archived" || q.is_archived || q.isArchived));
+  }
   function updateQuizBulkUI() {
     var n = state.quizSelected.size;
     if (elements.quizSelectCount) elements.quizSelectCount.textContent = n + " selected";
+    // Delete lives on the Archive tab only: permanent removal should always
+    // go through archiving first. This re-runs on every tab switch, so the
+    // button follows automatically.
+    var showDelete = activeQuizTabIsArchive();
     if (elements.quizBulkDeleteBtn) {
+      elements.quizBulkDeleteBtn.style.display = showDelete ? "" : "none";
       elements.quizBulkDeleteBtn.disabled = n === 0;
       elements.quizBulkDeleteBtn.style.opacity = n === 0 ? "0.55" : "";
+    }
+    if (elements.quizBulkArchiveBtn) {
+      elements.quizBulkArchiveBtn.disabled = n === 0;
+      elements.quizBulkArchiveBtn.style.opacity = n === 0 ? "0.55" : "";
+      // Label follows the active tab (lesson parity). Deriving it from the
+      // selected items instead caused "Unarchive selected" to linger on the
+      // Ended tab when selection carried over from the Archive tab.
+      var isArchiveTab = activeQuizTabIsArchive();
+      elements.quizBulkArchiveBtn.innerHTML = isArchiveTab
+        ? '<i class="fa-solid fa-box-open" aria-hidden="true"></i> Unarchive selected'
+        : '<i class="fa-solid fa-box-archive" aria-hidden="true"></i> Archive selected';
     }
     if (elements.quizSelectAllBox) {
       var boxes = visibleQuizBoxes();
@@ -276,7 +344,7 @@
   }
   function setQuizSelectMode(on) {
     state.quizSelecting = !!on;
-    ["allQuizList", "draftList", "ongoingList", "closedList"].forEach(function (id) {
+    ["ongoingList", "endedList", "draftList", "archiveList"].forEach(function (id) {
       var box = elements[id];
       if (box) box.classList.toggle("is-selecting", state.quizSelecting);
     });
@@ -306,7 +374,16 @@
   }
   async function quizBulkDelete() {
     if (!state.quizSelected.size) return;
-    var ids = Array.prototype.slice.call(state.quizSelected);
+    // Selection carries across tabs by design, so enforce archive-only
+    // deletion here too: only archived quizzes in the selection may go.
+    var ids = Array.from(state.quizSelected).filter(function (id) {
+      var q = (state.quizzes || []).find(function (item) { return String(item.id) === String(id); });
+      return isQuizArchived(q);
+    });
+    if (!ids.length) {
+      setActionFeedback("Only archived quizzes can be deleted .  archive them first.", "error");
+      return;
+    }
     var go = await quizConfirmDialog({
       title: "Permanently delete " + ids.length + " selected quiz" + (ids.length === 1 ? "" : "zes") + "?",
       body: "This cannot be undone. Quizzes with student records may fail to delete.",
@@ -330,6 +407,103 @@
     await loadQuizzes();
     renderHome();
   }
+  async function archiveQuiz(id) {
+    var quiz = (state.quizzes || []).find(function (q) { return String(q.id) === String(id); });
+    if (!quiz) return;
+    var go = await quizConfirmDialog({
+      title: "Archive \"" + (quiz.title || "Quiz") + "\"?",
+      body: "It will move to Archive and be hidden from students. You can unarchive it later.",
+      confirmText: "Archive"
+    });
+    if (!go) return;
+    setActionFeedback("Archiving…", "ok");
+    try {
+      var res = await window.supabase.from("quizzes").update({ status: "archived" }).eq("id", id);
+      if (res.error) throw res.error;
+      try {
+        var lq = (state.quizzes || []).find(function (x) { return String(x.id) === String(id); });
+        if (lq) lq.status = "archived";
+      } catch (_) {}
+      setActionFeedback("Archived.", "success");
+      try { await loadQuizzes(); } catch (re) { try { console.error(re); } catch (_) {} }
+      renderHome();
+    } catch (e) {
+      try { console.error("Archive quiz failed:", id, e); } catch (_) {}
+      setActionFeedback((e && e.message) || "Could not archive.", "error");
+    }
+  }
+  async function unarchiveQuiz(id) {
+    var quiz = (state.quizzes || []).find(function (q) { return String(q.id) === String(id); });
+    if (!quiz) return;
+    setActionFeedback("Unarchiving…", "ok");
+    try {
+      // restore to draft so teacher can re-publish or keep as draft
+      var res = await window.supabase.from("quizzes").update({ status: "draft" }).eq("id", id);
+      if (res.error) throw res.error;
+      setActionFeedback("Unarchived .  now in Draft.", "success");
+      await loadQuizzes();
+      renderHome();
+    } catch (e) {
+      setActionFeedback((e && e.message) || "Could not unarchive.", "error");
+    }
+  }
+  async function quizBulkArchive() {
+    if (!state.quizSelected.size) return;
+    var ids = Array.from(state.quizSelected);
+    // Action follows the active tab (lesson parity): Archive tab restores,
+    // every other tab archives. Archiving is idempotent, so act on the whole
+    // selection.
+    var isArchiveTab = activeQuizTabIsArchive();
+    var targets = ids;
+    if (isArchiveTab) {
+      targets = ids.filter(function (id) {
+        var q = (state.quizzes || []).find(function (x) { return String(x.id) === String(id); });
+        return isQuizArchived(q);
+      });
+      if (!targets.length) {
+        setActionFeedback("Nothing selected to unarchive.", "error");
+        // Refresh in case the list was stale, selection is preserved.
+        try { await loadQuizzes(); renderHome(); } catch (e) {}
+        return;
+      }
+    }
+    var go = await quizConfirmDialog({
+      title: (isArchiveTab ? "Unarchive " : "Archive ") + targets.length + " quiz" + (targets.length === 1 ? "" : "zes") + "?",
+      body: isArchiveTab ? "They will move back to Draft." : "They will move to Archive and be hidden from students.",
+      confirmText: isArchiveTab ? "Unarchive" : "Archive"
+    });
+    if (!go) return;
+    setActionFeedback((isArchiveTab ? "Unarchiving…" : "Archiving…"), "ok");
+    var targetStatus = isArchiveTab ? "draft" : "archived";
+    var doneIds = [], fail = 0, firstErr = "";
+    for (var i = 0; i < targets.length; i++) {
+      try {
+        var res = await window.supabase.from("quizzes").update({ status: targetStatus }).eq("id", targets[i]);
+        if (res.error) throw res.error;
+        doneIds.push(targets[i]);
+      } catch (e) {
+        fail++;
+        if (!firstErr) firstErr = (e && e.message) || "Update failed";
+        try { console.error("Bulk archive quiz failed:", targets[i], e); } catch (_) {}
+      }
+    }
+    // Optimistic local patch so counts move immediately even if reload lags.
+    try {
+      doneIds.forEach(function (id) {
+        var q = (state.quizzes || []).find(function (x) { return String(x.id) === String(id); });
+        if (q) q.status = targetStatus;
+      });
+    } catch (e) {}
+    var verbPast = isArchiveTab ? "unarchived." : "archived.";
+    if (fail) {
+      setActionFeedback("Done " + doneIds.length + ", failed " + fail + (firstErr ? " .  " + String(firstErr).slice(0, 160) : "."), "error");
+    } else {
+      setActionFeedback(doneIds.length + " quiz" + (doneIds.length === 1 ? "" : "zes") + " " + verbPast, "success");
+    }
+    setQuizSelectMode(false);
+    try { await loadQuizzes(); } catch (e) { try { console.error(e); } catch (_) {} }
+    renderHome();
+  }
   function bindQuizSelectChrome() {
     if (window.__quizSelectChromeBound) return;
     window.__quizSelectChromeBound = true;
@@ -346,6 +520,18 @@
       updateQuizBulkUI();
     });
     if (elements.quizBulkDeleteBtn) elements.quizBulkDeleteBtn.addEventListener("click", quizBulkDelete);
+    if (elements.quizBulkArchiveBtn) elements.quizBulkArchiveBtn.addEventListener("click", quizBulkArchive);
+    // Selection persists across tabs, so re-sync the bulk bar label and the
+    // select-all checkbox whenever the active tab changes.
+    try {
+      var quizTabBar = document.querySelector('.quiz-tab-bar');
+      if (quizTabBar && !quizTabBar.dataset.bulkSyncBound) {
+        quizTabBar.dataset.bulkSyncBound = '1';
+        var syncBulkOnTabSwitch = function () { try { updateQuizBulkUI(); } catch (e) {} };
+        quizTabBar.addEventListener('click', function () { setTimeout(syncBulkOnTabSwitch, 0); });
+        quizTabBar.addEventListener('keydown', function () { setTimeout(syncBulkOnTabSwitch, 0); });
+      }
+    } catch (e) {}
     if (elements.quizConfirmCancelBtn) elements.quizConfirmCancelBtn.addEventListener("click", function () { closeQuizConfirm(false); });
     if (elements.quizConfirmModal) elements.quizConfirmModal.addEventListener("click", function (e) {
       if (e.target === elements.quizConfirmModal) closeQuizConfirm(false);
@@ -361,6 +547,20 @@
       button.addEventListener("click", function () {
         var quizId = button.getAttribute("data-id") || "";
         window.location.href = "teacherQuiz-create.html?quizId=" + encodeURIComponent(quizId);
+      });
+    });
+    container.querySelectorAll(".quiz-archive-btn").forEach(function (button) {
+      button.addEventListener("click", function (e) {
+        e.stopPropagation();
+        var id = button.getAttribute("data-id") || "";
+        archiveQuiz(id);
+      });
+    });
+    container.querySelectorAll(".quiz-unarchive-btn").forEach(function (button) {
+      button.addEventListener("click", function (e) {
+        e.stopPropagation();
+        var id = button.getAttribute("data-id") || "";
+        unarchiveQuiz(id);
       });
     });
     container.querySelectorAll('input[data-select-quiz]').forEach(function (box) {
@@ -381,7 +581,7 @@
   }
 
   function rosterFmtDuration(ms) {
-    if (ms == null || !isFinite(ms) || ms < 0) return "—";
+    if (ms == null || !isFinite(ms) || ms < 0) return ". ";
     var totalSec = Math.floor(ms / 1000);
     if (totalSec < 60) return totalSec + "s";
     var mins = Math.floor(totalSec / 60);
@@ -408,7 +608,7 @@
     if (typeof row.percent === "number" && row.percent != null) return row.percent + "%";
     var auto = Number(row.autoGradablePoints || 0);
     if (auto > 0) return Number(row.earnedPoints || 0) + "/" + auto;
-    return "—";
+    return ". ";
   }
 
   function openRosterModal(quizId, title) {
@@ -616,7 +816,8 @@
     var nowMs = Date.now();
     var draft = [];
     var ongoing = [];
-    var closed = [];
+    var ended = [];
+    var archive = [];
 
     var assignmentByQuiz = {};
     state.assignments.forEach(function (item) {
@@ -644,23 +845,29 @@
       }).filter(Boolean);
       var joinCodes = Array.from(new Set(assignmentCodes.concat(quiz.shareCode ? [quiz.shareCode] : [])));
 
+      var isArchived = quiz.status === "archived" || quiz.is_archived === true || quiz.isArchived === true;
+      var derivedStatus = "draft";
+      if (isArchived) derivedStatus = "archive";
+      else if (quiz.status === "draft") derivedStatus = "draft";
+      else if (nearestDue != null && nearestDue <= nowMs) derivedStatus = "ended";
+      else if (quiz.status === "published") derivedStatus = "ongoing";
+      else if (quiz.status) derivedStatus = "ongoing";
+
       var base = {
         id: quiz.id,
         title: quiz.title,
         type: quiz.type,
         questionCount: quiz.questionCount,
-        status: quiz.status,
+        status: derivedStatus,
+        rawStatus: quiz.status,
         dueAt: dueAt,
         joinCodes: joinCodes
       };
 
-      if (quiz.status === "draft") {
-        draft.push(base);
-      } else if (nearestDue != null && nearestDue <= nowMs) {
-        closed.push(base);
-      } else if (quiz.status === "published") {
-        ongoing.push(base);
-      }
+      if (derivedStatus === "archive") archive.push(base);
+      else if (derivedStatus === "draft") draft.push(base);
+      else if (derivedStatus === "ended") ended.push(base);
+      else if (derivedStatus === "ongoing") ongoing.push(base);
 
       return base;
     });
@@ -668,7 +875,8 @@
     return {
       draft: draft,
       ongoing: ongoing,
-      closed: closed,
+      ended: ended,
+      archive: archive,
       all: all
     };
   }
@@ -719,17 +927,17 @@
     if (elements.totalQuizCount) elements.totalQuizCount.textContent = String(groups.all.length);
     if (elements.draftCount) elements.draftCount.textContent = String(groups.draft.length);
     if (elements.ongoingCount) elements.ongoingCount.textContent = String(groups.ongoing.length);
-    if (elements.closedCount) elements.closedCount.textContent = String(groups.closed.length);
-    if (elements.quizTabCountAll) elements.quizTabCountAll.textContent = String(groups.all.length);
-    if (elements.quizTabCountDraft) elements.quizTabCountDraft.textContent = String(groups.draft.length);
+    if (elements.closedCount) elements.closedCount.textContent = String(groups.ended.length);
     if (elements.quizTabCountOngoing) elements.quizTabCountOngoing.textContent = String(groups.ongoing.length);
-    if (elements.quizTabCountClosed) elements.quizTabCountClosed.textContent = String(groups.closed.length);
+    if (elements.quizTabCountEnded) elements.quizTabCountEnded.textContent = String(groups.ended.length);
+    if (elements.quizTabCountDraft) elements.quizTabCountDraft.textContent = String(groups.draft.length);
+    if (elements.quizTabCountArchive) elements.quizTabCountArchive.textContent = String(groups.archive.length);
 
     syncQuizViewChrome();
+    renderQuizList(elements.ongoingList, groups.ongoing, "No ongoing quizzes.");
+    renderQuizList(elements.endedList, groups.ended, "No ended quizzes yet.");
     renderQuizList(elements.draftList, groups.draft, "No draft quizzes yet.");
-    renderQuizList(elements.ongoingList, groups.ongoing, "No ongoing published quizzes.");
-    renderQuizList(elements.closedList, groups.closed, "No deadline-completed quizzes yet.");
-    renderQuizList(elements.allQuizList, groups.all, "No quizzes created yet.");
+    renderQuizList(elements.archiveList, groups.archive, "No archived quizzes yet.");
     updateQuizBulkUI();
   }
 
@@ -819,7 +1027,7 @@
 
     var role = String(userData.role || "student").toLowerCase();
 if (role !== "teacher" && role !== "professor") {
-      window.location.href = role === "student" ? "student-dashboard.html" : "/";
+      window.location.href = role === "student" ? "student-home.html" : "/";
       return;
     }
 
@@ -839,8 +1047,9 @@ if (role !== "teacher" && role !== "professor") {
       var supabaseClient = window.supabase;
       if (!supabaseClient) {
         console.error("Teacher quiz home: supabase client not found");
-        if (elements.allQuizList) {
-          elements.allQuizList.innerHTML = "<div class='empty-illustration'><i class='fa-regular fa-folder-open'></i><p class='status-note'>Authentication not available.</p></div>";
+        var fallback = elements.ongoingList || elements.draftList || elements.endedList || elements.archiveList;
+        if (fallback) {
+          fallback.innerHTML = "<div class='empty-illustration'><i class='fa-regular fa-folder-open'></i><p class='status-note'>Authentication not available.</p></div>";
         }
         return;
       }

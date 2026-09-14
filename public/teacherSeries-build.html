@@ -60,7 +60,7 @@
     main.student-main.build-wrap { width: 100%; max-width: none; margin: 0; padding: 24px 24px 56px; display: flex; flex-direction: column; gap: 16px; box-sizing: border-box; min-height: 100vh; min-height: 100dvh; }
     .topic-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; box-shadow: 0 22px 50px rgba(15,23,42,.08); padding: 20px; }
     .map-card { background: transparent; border: none; box-shadow: none; padding: 0; }
-    /* Top Action Bar — lives here at series level so lessons stay clean.
+    /* Top Action Bar ;  lives here at series level so lessons stay clean.
        Sticky full-width card: back + topic title + status + lifecycle actions. */
     .top-action-bar {
       position: sticky;
@@ -127,7 +127,7 @@
     .modal-card textarea:hover, .modal-card select:hover { border-color: #cbd5e1; background: #f8fafc; }
     .topic-card input:focus, .topic-card textarea:focus,
     .modal-card textarea:focus, .modal-card select:focus { outline: none; border-color: #3b82f6; background: #fff; box-shadow: 0 0 0 3px rgba(59,130,246,.15); }
-    /* Buttons: primary / secondary / tertiary — now owned by the top bar */
+    /* Buttons: primary / secondary / tertiary ,  now owned by the top bar */
     .btn-primary { background: #3b82f6; color: #fff; border: 1px solid #3b82f6; border-radius: 8px; padding: 10px 16px; min-height: 44px; font-weight: 800; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; font-family: inherit; }
     .btn-primary:hover { background: #2563eb; border-color: #2563eb; }
     .btn-secondary { background: #fff; color: #0f172a; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px 16px; min-height: 44px; font-weight: 800; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; font-family: inherit; }
@@ -140,13 +140,13 @@
     .btn-danger:hover { background: #fef2f2; color: #b91c1c; }
     .btn-push-left { margin-right: auto; }
     .btn-primary:focus-visible, .btn-secondary:focus-visible, .btn-tertiary:focus-visible, .btn-danger:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; }
-    /* Inline toast feedback (visibility driven by content — no JS changes needed) */
+    /* Inline toast feedback (visibility driven by content ;  no JS changes needed) */
     .toast { font-size: 13px; font-weight: 700; border-radius: 8px; padding: 10px 14px; margin: 12px 0 0; background: #f8fafc; border: 1px solid #e2e8f0; }
     .toast:empty { display: none; }
     .toast.ok { background: #f0fdf4; border-color: #bbf7d0; color: #166534; }
     .toast.err { background: #fef2f2; border-color: #fecaca; color: #dc2626; }
     /* Journey header + stats */
-    /* Upload modal — file/material intake in a focused dialog */
+    /* Upload modal ,  file/material intake in a focused dialog */
     .modal-backdrop[hidden] { display: none; }
     .modal-backdrop { position: fixed; inset: 0; z-index: 1500; background: rgba(15,23,42,.45); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); display: flex; align-items: center; justify-content: center; padding: 20px; box-sizing: border-box; animation: modal-fade .16s ease; }
     .modal-card { width: min(540px, 100%); max-height: 760px; max-height: min(88dvh, 760px); overflow-y: auto; background: #fff; border: 1px solid #e2e8f0; border-radius: 18px; box-shadow: 0 30px 70px rgba(15,23,42,.3); padding: 20px; box-sizing: border-box; animation: modal-rise .18s cubic-bezier(.22, 1, .36, 1); }
@@ -166,7 +166,7 @@
     .dropzone .file-name { font-weight: 600; color: #475569; }
     .ai-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: end; }
     .helper { font-size: 12px; font-weight: 600; color: #475569; display: inline-flex; align-items: center; gap: 6px; }
-    /* Lesson path — winding route with popup inspector (overlay, no layout shift) */
+    /* Lesson path ,  winding route with popup inspector (overlay, no layout shift) */
     .journey { position: relative; margin-top: 8px; overflow-x: clip; overflow-y: auto; overscroll-behavior: contain; flex: 1 0 auto; display: flex; flex-direction: column; max-height: clamp(420px, 68vh, 900px); scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
     .journey::-webkit-scrollbar { width: 8px; }
     .journey::-webkit-scrollbar-track { background: transparent; }
@@ -211,7 +211,7 @@
     .btn-small { min-height: 36px; padding: 6px 12px; font-size: 12.5px; }
     .btn-primary:disabled { opacity: .55; cursor: not-allowed; }
     .btn-tertiary:disabled { opacity: .45; cursor: not-allowed; }
-    /* Reorder mode — drag circles into a new sequence, then Save or Discard */
+    /* Reorder mode ;  drag circles into a new sequence, then Save or Discard */
     .canvas-tools { display: inline-flex; align-items: center; gap: 8px; }
     #reorderModeBtn[aria-pressed="true"] { border-color: #3b82f6; color: #2563eb; background: #eff6ff; }
     #buildMap.reordering { user-select: none; -webkit-user-select: none; }
@@ -224,7 +224,7 @@
     .drag-ghost { position: fixed; z-index: 2000; pointer-events: none; width: 68px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
     .drag-ghost .duo-circle { margin: 0; box-shadow: 0 18px 40px rgba(15,23,42,.28); }
     .drag-title { background: #0f172a; color: #fff; font-size: 12px; font-weight: 700; line-height: 1.4; padding: 6px 10px; border-radius: 8px; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    /* Drop indicator: deliberately distinct from the dotted route — a slim,
+    /* Drop indicator: deliberately distinct from the dotted route ;  a slim,
        lane-confined line with a label, fading in instead of snapping. */
     .drop-line { position: absolute; left: 50%; transform: translateX(-50%); width: min(340px, 72%); height: 2px; border-radius: 999px; background: #93c5fd; z-index: 4; pointer-events: none; opacity: 0; transition: opacity .12s ease; }
     .drop-line.show { opacity: 1; }
@@ -239,7 +239,7 @@
     .canvas-head h2 { margin: 0; font-size: 16px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.35; color: #0f172a; }
     .canvas-head p { margin: 4px 0 0; font-size: 12.5px; font-weight: 600; color: #64748b; }
     .canvas-count { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; font-weight: 700; color: #2563eb; background: #eff6ff; border: 1px solid #dbeafe; border-radius: 999px; padding: 3px 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-    /* Path nodes — pressable instrument keys on the route */
+    /* Path nodes ,  pressable instrument keys on the route */
     .duo-circle { position: relative; width: 68px; height: 68px; border-radius: 50%; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-family: 'JetBrains Mono', ui-monospace, monospace; cursor: pointer; border: 3px solid transparent; transition: transform .15s ease, box-shadow .15s ease, filter .15s ease; font-variant-numeric: tabular-nums; }
     .duo-circle .node-ico { font-size: 12px; line-height: 1; }
     .duo-circle .node-num { font-size: 18px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
@@ -251,6 +251,33 @@
     .duo-circle[aria-expanded="true"] { outline: 2px solid #3b82f6; outline-offset: 3px; }
     .duo-circle[aria-expanded="true"]::after { display: none; }
     .duo-circle.drag-over { outline: 2px solid #2563eb; outline-offset: 3px; }
+    /* Skeleton loading for the node map (first paint only). Mirrors
+       .map-step geometry — same 68px circle + winding offsets + caption —
+       so real nodes replace it without layout shift. */
+    .map-step.map-skel { pointer-events: none; }
+    .map-step.map-skel .skel-circle {
+      width: 68px; height: 68px; border-radius: 50%; flex: none;
+      border: 3px solid #e2e8f0;
+      background: linear-gradient(100deg, #eef2ff 20%, #ffffff 45%, #eef2ff 70%);
+      background-size: 220% 100%;
+      animation: map-skel-shimmer 1.2s linear infinite;
+    }
+    .map-step.map-skel .skel-caption {
+      margin-top: 6px; height: 12px; border-radius: 999px;
+      background: linear-gradient(100deg, #eef2ff 20%, #ffffff 45%, #eef2ff 70%);
+      background-size: 220% 100%;
+      animation: map-skel-shimmer 1.2s linear infinite;
+    }
+    .map-step.map-skel:nth-of-type(1) .skel-caption { width: 110px; }
+    .map-step.map-skel:nth-of-type(2) .skel-caption { width: 88px; }
+    .map-step.map-skel:nth-of-type(3) .skel-caption { width: 122px; }
+    .map-step.map-skel:nth-of-type(4) .skel-caption { width: 96px; }
+    @keyframes map-skel-shimmer { 0% { background-position: 120% 0; } 100% { background-position: -120% 0; } }
+    .visually-hidden {
+      position: absolute !important; width: 1px; height: 1px;
+      padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0);
+      white-space: nowrap; border: 0;
+    }
     /* Stable identity under each node: the lesson title travels with the lesson,
        the number in the circle is the sequence position. Fixed 2-line height keeps
        every row the same size so the measured route stays valid in any order. */
@@ -327,12 +354,12 @@
   <div class="student-app emulator-app sidebar-collapsed professor-app">
     <div id="sharedSidebarMount" data-active-page="lesson" style="display: contents;"></div>
     <main class="student-main build-wrap">
-      <!-- Top Action Bar — series level owns topic identity + lifecycle so lessons stay clean -->
+      <!-- Top Action Bar ,  series level owns topic identity + lifecycle so lessons stay clean -->
       <header class="top-action-bar" aria-label="Topic actions">
         <div class="bar-left">
           <a href="teacherLesson.html" class="back-link" id="studioBackLink"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>Lessons</a>
           <div class="topic-title-header">
-            <input id="topicTitleInput" class="topic-title-input" placeholder="e.g. Assembly Introduction" aria-label="Topic title" autocomplete="off">
+            <input id="topicTitleInput" class="topic-title-input" maxlength="200" placeholder="e.g. Assembly Introduction" aria-label="Topic title" autocomplete="off">
             <span class="topic-status draft" id="topicStatusChip">Draft<span id="dirtyDot" class="hidden" aria-hidden="true"> •</span></span>
           </div>
         </div>
@@ -340,7 +367,7 @@
           <button id="saveTopicBtn" class="btn-primary" type="button"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i>Save</button>
           <button id="publishTopicBtn" class="btn-secondary" type="button"><i class="fa-solid fa-paper-plane" aria-hidden="true"></i><span>Publish</span></button>
           <button id="genQuizSeriesBtn" class="btn-secondary" type="button"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>Generate Quiz</button>
-          <button id="postSeriesBtn" class="btn-secondary" type="button"><i class="fa-solid fa-users" aria-hidden="true"></i>Post to Section</button>
+          <button id="postSeriesBtn" class="btn-secondary" type="button"><i class="fa-solid fa-users" aria-hidden="true"></i>Assign to Class</button>
         </div>
       </header>
       <p id="buildFeedback" class="toast" role="status" aria-live="polite"></p>
@@ -382,7 +409,13 @@
                 <span class="canvas-count" id="canvasCount" aria-live="polite">0 lessons</span>
               </span>
             </div>
-            <div class="journey"><div id="buildMap"></div></div>
+            <div class="journey"><div id="buildMap" aria-busy="true" aria-live="polite">
+              <div class="map-step map-skel" style="--ox:0px" aria-hidden="true"><span class="skel-circle"></span><span class="skel-caption"></span></div>
+              <div class="map-step map-skel" style="--ox:60px" aria-hidden="true"><span class="skel-circle"></span><span class="skel-caption"></span></div>
+              <div class="map-step map-skel" style="--ox:79px" aria-hidden="true"><span class="skel-circle"></span><span class="skel-caption"></span></div>
+              <div class="map-step map-skel" style="--ox:45px" aria-hidden="true"><span class="skel-circle"></span><span class="skel-caption"></span></div>
+              <span class="visually-hidden">Loading lessons…</span>
+            </div></div>
             <div class="reorder-bar" id="reorderBar" hidden>
               <span class="reorder-count" id="reorderCount" role="status" aria-live="polite">No changes yet</span>
               <span class="reorder-actions">
@@ -435,11 +468,24 @@
       </div>
     </div>
   </div>
+  <div class="modal-overlay hidden" id="quizPlanModal" role="dialog" aria-modal="true" aria-labelledby="quizPlanTitle">
+    <div class="modal-box">
+      <h3 class="modal-title" id="quizPlanTitle">Generate quiz</h3>
+      <p class="modal-body" id="quizPlanSubtitle"></p>
+      <div id="quizPlanHost"></div>
+      <p id="quizPlanStatus" role="status" aria-live="polite"></p>
+      <div class="modal-actions">
+        <button id="quizPlanCancelBtn" class="ghost-btn" type="button">Cancel</button>
+        <button id="quizPlanGenerateBtn" class="solid-btn" type="button">Generate</button>
+      </div>
+    </div>
+  </div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.29.0/dist/umd/supabase.min.js"></script>
   <script src="supabase-config.min.js"></script>
   <script src="js/generator.js"></script>
   <script src="js/lesson-import.js"></script>
-  <script src="js/ai-client.js"></script>
+  <script src="js/ai-client.js?v=20260913v"></script>
+  <script src="js/quiz-plan.js?v=20260913u"></script>
   <script src="js/sections.js"></script>
   <script src="js/series.js"></script>
   <script src="js/shared-sidebar.js"></script>
@@ -508,7 +554,16 @@
         return lessonIdsKey() !== state.initialLessonIds;
       }
       let suppressUnloadWarn = false;
+      // Destination captured when the exit guard is triggered from a sidebar
+      // link. Null means the back link (Library) started the flow.
+      let pendingNav = null;
       function goLibrary() { suppressUnloadWarn = true; window.location.href = 'teacherLesson.html'; }
+      function goPendingNav() {
+        suppressUnloadWarn = true;
+        var dest = pendingNav || 'teacherLesson.html';
+        pendingNav = null;
+        window.location.href = dest;
+      }
       async function discardNewSessionRows() {
         // Only rows born with/after this series in this session: own lessons
         // under this series created at/after the series itself (pre-existing
@@ -519,7 +574,7 @@
         if (lerr) throw lerr;
         const { error: serr } = await window.supabase.from('lesson_series').delete().eq('id', state.seriesId);
         if (serr) throw serr;
-        // RLS can make deletes match zero rows WITHOUT erroring — verify the
+        // RLS can make deletes match zero rows WITHOUT erroring ;  verify the
         // row is actually gone instead of navigating to a still-flooded library.
         const { data: still } = await window.supabase.from('lesson_series').select('id').eq('id', state.seriesId).maybeSingle();
         if (still) throw new Error('The draft could not be removed (the database refused the delete).');
@@ -564,9 +619,10 @@
       }
       function exitModalOpen() { const m = el('exitModal'); return !!m && !m.hidden; }
       async function handleBackRequest() {
-        // New/fresh-auto topics always confirm (even pristine) — the user
+        // New/fresh-auto topics always confirm (even pristine) ,  the user
         // explicitly asked to be asked on every back. Only clean EXISTING
         // topics exit directly.
+        pendingNav = null;
         if (state.isNew || hasUnsavedWork()) { openExitModal(); return; }
         goLibrary();
       }
@@ -577,6 +633,7 @@
         state.sessionStart = new Date().toISOString();
         if (!state.seriesId) {
           fb('Missing seriesId. Create the topic from Lesson Home first.', true);
+          mapError('Missing topic. Create the topic from Lesson Home first.');
           const n = el('buildFeedback');
           if (n) {
             const a = document.createElement('a');
@@ -593,7 +650,7 @@
         if (!session || !session.user) { window.location.href = 'login.html'; return; }
         state.user = session.user;
         const { data } = await window.supabase.from('lesson_series').select('*').eq('id', state.seriesId).maybeSingle();
-        if (!data) { fb('Series not found.', true); return; }
+        if (!data) { fb('Series not found.', true); mapError('Topic not found. It may have been deleted.'); return; }
         state.series = data;
         if (!state.isNew && looksLikeFreshAutoDraft(data, state.user.id)) state.isNew = true;
         el('topicTitleInput').value = data.title || '';
@@ -613,17 +670,38 @@
           if (e.target === el('aiModal')) closeAiModal();
         });
         el('studioBackLink').addEventListener('click', (e) => { e.preventDefault(); handleBackRequest(); });
-        el('exitModalClose').addEventListener('click', () => closeExitModal(true));
-        el('exitCancelBtn').addEventListener('click', () => closeExitModal(true));
+        // Sidebar guard: sidebar links bypass the back-link flow, so route
+        // them through the same exit modal. Otherwise leaving via the
+        // sidebar silently keeps the auto-created draft topic (and any
+        // AI-generated draft lessons) in the library.
+        document.addEventListener('click', (e) => {
+          if (e.defaultPrevented) return;
+          if (e.button !== undefined && e.button !== 0) return;
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+          var a = e.target && e.target.closest ? e.target.closest('.student-nav a[href]') : null;
+          if (!a) return;
+          if (a.target && a.target !== '_self') return;
+          var href = a.getAttribute('href') || '';
+          if (!href || href.charAt(0) === '#') return;
+          if (exitModalOpen()) { e.preventDefault(); return; }
+          if (state.isNew || hasUnsavedWork()) {
+            e.preventDefault();
+            if (e.stopPropagation) e.stopPropagation();
+            pendingNav = href;
+            openExitModal();
+          }
+        }, true);
+        el('exitModalClose').addEventListener('click', () => { pendingNav = null; closeExitModal(true); });
+        el('exitCancelBtn').addEventListener('click', () => { pendingNav = null; closeExitModal(true); });
         el('exitModal').addEventListener('click', (e) => {
-          if (e.target === el('exitModal')) closeExitModal(false);
+          if (e.target === el('exitModal')) { pendingNav = null; closeExitModal(false); }
         });
         document.addEventListener('keydown', (e) => {
-          if (e.key === 'Escape' && exitModalOpen()) closeExitModal(true);
+          if (e.key === 'Escape' && exitModalOpen()) { pendingNav = null; closeExitModal(true); }
         });
         el('exitSaveBtn').addEventListener('click', async () => {
           await saveTopic(null);
-          if (!state.dirty) { closeExitModal(false); goLibrary(); }
+          if (!state.dirty) { closeExitModal(false); goPendingNav(); }
         });
         el('exitDiscardBtn').addEventListener('click', async () => {
           if (state.isNew) {
@@ -631,7 +709,7 @@
             catch (err) { closeExitModal(false); fb('Could not remove the draft: ' + ((err && err.message) || 'try again'), true); return; }
           }
           closeExitModal(false);
-          goLibrary();
+          goPendingNav();
         });
         window.addEventListener('beforeunload', (e) => {
           if (!suppressUnloadWarn && hasUnsavedWork()) { e.preventDefault(); e.returnValue = ''; }
@@ -681,7 +759,7 @@
           const s = document.createElement('script');
           s.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
           s.onload = () => resolve();
-          s.onerror = () => reject(new Error('PDF engine failed to load — try a TXT or MD file instead.'));
+          s.onerror = () => reject(new Error('PDF engine failed to load .  try a TXT or MD file instead.'));
           document.head.appendChild(s);
         });
         return pdfLoading;
@@ -693,7 +771,7 @@
           const s = document.createElement('script');
           s.src = 'https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.12.2/mammoth.browser.min.js';
           s.onload = () => resolve();
-          s.onerror = () => reject(new Error('DOCX engine failed to load — try a PDF or TXT file instead.'));
+          s.onerror = () => reject(new Error('DOCX engine failed to load .  try a PDF or TXT file instead.'));
           document.head.appendChild(s);
         });
         return docxLoading;
@@ -714,31 +792,32 @@
                 await ensurePdfJs();
                 window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
                 text = await window.AssemblyLabImport.extractPdf(file);
-              } catch (e) { fb(e.message || 'PDF read failed — try a different file.', true); return; }
+              } catch (e) { fb(e.message || 'PDF read failed .  try a different file.', true); return; }
             } else if (/\.docx$/i.test(file.name || '')) {
               try {
                 await ensureMammoth();
                 const buf = await file.arrayBuffer();
                 const out = await window.mammoth.extractRawText({ arrayBuffer: buf });
                 text = String((out && out.value) || '');
-              } catch (e) { fb(e.message || 'DOCX read failed — try a different file.', true); return; }
+              } catch (e) { fb(e.message || 'DOCX read failed .  try a different file.', true); return; }
             } else {
               text = await file.text();
             }
           text = window.AssemblyLabImport.cleanText(text);
-          if (text.length < 200) { fb('Could not find enough readable text — try a longer file.', true); return; }
+          if (text.length < 200) { fb('Could not find enough readable text .  try a longer file.', true); return; }
           const choice = (el('aiBiteCount') || {}).value || 'auto';
           const maxBites = choice === 'auto' ? 8 : Math.max(1, Math.min(6, Number(choice) || 3));
-          // AI first: simplified bites + questions in a single call
+          // AI first: simplified bites + questions in a single call.
+          // Whether it worked or fell back is always reported, with the reason.
+          let aiReason = '';
           if (window.AssemblyLabAI) {
             let aiBites = null;
             try {
               fb('Simplifying material into short lessons with AI...');
               aiBites = await window.AssemblyLabAI.generateLesson(text, { maxBites: maxBites, questionsPerBite: 5, topicTitle: (state.series && state.series.title) || '' });
             } catch (e) {
-              console.warn('AI drafting unavailable, using offline drafts:', e && e.message);
-              if (e && e.code === 'not_configured') fb('AI not configured — using offline drafts.');
-              else fb('AI drafting failed — using offline drafts.');
+              console.warn('AI drafting unavailable:', e && e.message);
+              aiReason = window.AssemblyLabAI.describeFailure ? window.AssemblyLabAI.describeFailure(e) : ((e && e.message) || 'the AI request failed');
             }
             if (aiBites && aiBites.length) {
               const rows = aiBites.map((bite, i) => {
@@ -775,7 +854,8 @@
               });
               const { error } = await window.supabase.from('lessons').insert(rows);
               if (error) throw error;
-              fb(`AI drafted ${rows.length} short lesson${rows.length === 1 ? '' : 's'}. Click a node to review.`);
+              const via = window.AssemblyLabAI.provenance ? window.AssemblyLabAI.provenance() : '';
+              fb(`AI drafted ${rows.length} short lesson${rows.length === 1 ? '' : 's'}${via ? ' (' + via + ')' : ''}. Click a node to review.`);
               el('aiUploadInput').value = '';
               el('aiFileName').textContent = 'PDF / TXT / DOCX';
               await reload();
@@ -785,8 +865,8 @@
           const sections = choice === 'auto'
             ? window.AssemblyLabImport.splitSections(text, 8)
             : window.AssemblyLabImport.splitSections(text, Math.max(1, Math.min(6, Number(choice) || 3)));
-          if (!sections.length) { fb('Could not split the material — try a different file.', true); return; }
-          fb(`Drafting ${sections.length} lesson${sections.length === 1 ? '' : 's'}...`);
+          if (!sections.length) { fb('Could not split the material ;  try a different file.', true); return; }
+          fb(`OFFLINE drafts (AI unusable because ${aiReason || 'the AI client is not available on this page'}) ;  drafting ${sections.length} lesson${sections.length === 1 ? '' : 's'} without AI...`);
           const rows = sections.map((sec, i) => {
             const qs = window.AssemblyLabImport.expandQuestions(sec.content, '', 5, i * 3);
             const title = (sec.title && sec.title !== ('Part ' + (i + 1)) ? sec.title : null)
@@ -822,7 +902,7 @@
           });
           const { error } = await window.supabase.from('lessons').insert(rows);
           if (error) throw error;
-          fb(`Drafted ${rows.length} lesson${rows.length === 1 ? '' : 's'} with 5+ questions each — click a node to review.`);
+          fb(`Drafted ${rows.length} OFFLINE lesson${rows.length === 1 ? '' : 's'} (no AI) with 5+ questions each ;  click a node to review.`);
           el('aiUploadInput').value = '';
           el('aiFileName').textContent = 'PDF / TXT / DOCX';
           await reload();
@@ -880,7 +960,7 @@
             : 'Select a node to inspect · drag the grip or use ↑ ↓ to reorder';
         if (!state.reordering) return;
         const moved = stagedMoved();
-        if (count) count.textContent = moved ? `${moved} lesson${moved === 1 ? '' : 's'} moved — unsaved` : 'No changes yet — drag a circle';
+        if (count) count.textContent = moved ? `${moved} lesson${moved === 1 ? '' : 's'} moved ;  unsaved` : 'No changes yet ;  drag a circle';
         if (save) save.disabled = !moved;
       }
       function enterReorderMode() {
@@ -994,7 +1074,7 @@
         function onMove(ev) {
           if (ev.pointerId !== pid) return;
           lastX = ev.clientX; lastY = ev.clientY;
-          // Below the movement threshold this is still just a selection — show nothing.
+          // Below the movement threshold this is still just a selection ;  show nothing.
           if (!begun) {
             if (Math.hypot(lastX - startX, lastY - startY) < 6) return;
             begin();
@@ -1051,9 +1131,18 @@
         const m = el('aiModal');
         return !!m && !m.hidden;
       }
+      // Swap the map skeleton for an error state (clears aria-busy so the
+      // skeleton never spins forever on early init failures).
+      function mapError(msg) {
+        const box = el('buildMap');
+        if (!box) return;
+        box.removeAttribute('aria-busy');
+        box.innerHTML = '<div class="empty-state"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i><p>' + esc(msg || 'Could not load lessons.') + '</p></div>';
+      }
       async function reload() {
         state.lessons = await window.AssemblyLabSeries.seriesLessons(state.seriesId, false);
         const box = el('buildMap');
+        box.removeAttribute('aria-busy');
         if (!state.lessons.length) { if (state.reordering) exitReorderMode(); box.innerHTML = '<div class="empty-state"><i class="fa-solid fa-route" aria-hidden="true"></i><p>No lessons yet.<br>Add one from the sidebar, or generate drafts with AI.</p><button class="btn-secondary" id="emptyAddBtn" type="button" style="margin-top:12px;"><i class="fa-solid fa-plus" aria-hidden="true"></i>Add lesson</button></div>'; renderJourneyStats([], {}); state.counts = {}; state.kinds = {}; const nv = el('quickNav'); if (nv) nv.innerHTML = ''; const eb = el('emptyAddBtn'); if (eb) eb.addEventListener('click', () => el('addBiteBtn').click()); return; }
         // Question counts + content kind per lesson (5+ needed to publish)
         let counts = {};
@@ -1132,7 +1221,7 @@
           + `</div></div>`;
         }).join('');
         if (keepSvg) box.prepend(keepSvg);
-        else if (redrawRoute === false) redrawRoute = true; // No SVG to reuse — draw fresh.
+        else if (redrawRoute === false) redrawRoute = true; // No SVG to reuse ;  draw fresh.
         renderJourneyStats(state.lessons, counts);
         const rmBtn = el('reorderModeBtn');
         if (rmBtn && !state.reordering) {
@@ -1362,16 +1451,86 @@
           fb(next === 'published' ? 'Topic published.' : 'Topic saved.');
         } catch (e) { fb(e.message, true); }
       }
+      function quizMaterial(content) {
+        return (Array.isArray(content) ? content : []).map((s, i) => {
+          if (!s) return '';
+          const parts = ['Lesson ' + (i + 1) + ': ' + String(s.title || '')];
+          if (s.content) parts.push(String(s.content));
+          const inter = s.interaction || {};
+          if (inter.prompt) parts.push('Question: ' + String(inter.prompt));
+          if (Array.isArray(inter.options) && inter.options.length) parts.push('Options: ' + inter.options.join(' | '));
+          if (inter.codeTemplate) parts.push('Code: ' + String(inter.codeTemplate));
+          if (inter.answer) parts.push('Answer: ' + String(inter.answer));
+          return parts.filter(Boolean).join('\n');
+        }).filter(Boolean).join('\n\n');
+      }
+      function quizOffline(content, plan) {
+        const all = window.AssemblyLabGenerator ? window.AssemblyLabGenerator.lessonToQuizQuestions(content) : [];
+        const types = (plan && plan.types) || {};
+        const wantMc = types.mc != null ? types.mc : (plan ? plan.total : 5);
+        const wantSa = types.sa || 0;
+        const out = [];
+        let mcAdded = 0, saAdded = 0;
+        all.forEach(q => {
+          if (!q) return;
+          if (q.type === 'multiple-choice') {
+            if (mcAdded >= wantMc) return;
+            out.push(q); mcAdded++;
+            return;
+          }
+          if (q.type === 'code-snippet') {
+            if (saAdded >= wantSa) return;
+            const answer = String(q.answer || q.correctAnswer || '').trim();
+            if (!answer) return;
+            out.push({
+              id: (q.id || 'sa') + '_' + (saAdded + 1),
+              type: 'short-answer',
+              prompt: String(q.prompt || ''),
+              points: 1,
+              options: [],
+              correctIndex: 0,
+              answer: answer,
+              gradingMode: 'keyword'
+            });
+            saAdded++;
+          }
+        });
+        const bits = [];
+        if (mcAdded) bits.push(mcAdded + ' multiple-choice');
+        if (saAdded) bits.push(saAdded + ' short-answer');
+        const gaps = [];
+        if (types.tf) gaps.push('true/false');
+        if (types.code) gaps.push('coding');
+        return {
+          questions: out,
+          notice: 'AI not configured — added ' + (bits.join(' and ') || '0') + ' item' + ((mcAdded + saAdded) === 1 ? '' : 's')
+            + (gaps.length ? '. ' + gaps.join(' and ') + ' items still need the AI key.' : '.')
+        };
+      }
       async function genQuiz() {
         try {
+          const lessons = state.lessons || [];
+          if (!lessons.length) return fb('Add at least one lesson before generating a quiz.', true);
           let content = [];
-          for (const l of state.lessons) {
+          for (const l of lessons) {
             const { data } = await window.supabase.from('lessons').select('lesson_content').eq('id', l.id).maybeSingle();
             if (data && Array.isArray(data.lesson_content)) content = content.concat(data.lesson_content);
           }
+          if (!content.length) return fb('No quiz-able content in this topic yet.', true);
+          const label = (state.series && state.series.title) || 'Topic';
+          if (window.AssemblyLabQuizPlan && window.AssemblyLabQuizPlan.openModal({
+            title: 'Generate quiz — ' + label,
+            subtitle: content.length + ' lesson slide' + (content.length === 1 ? '' : 's') + ' from all lessons will be used as source material.',
+            quizTitle: label + ' Quiz',
+            material: quizMaterial(content),
+            sourceSeriesId: state.seriesId,
+            fromSeries: true,
+            offline: plan => quizOffline(content, plan)
+          })) return;
+
           const qs = window.AssemblyLabGenerator.lessonToQuizQuestions(content);
           if (!qs.length) return fb('No quiz-able content in this topic yet.', true);
-          sessionStorage.setItem('al_generated_quiz', JSON.stringify({ title: (state.series.title || 'Topic') + ' Quiz', questions: qs }));
+          sessionStorage.setItem('al_generated_quiz', JSON.stringify({ title: label + ' Quiz', questions: qs }));
           try { sessionStorage.setItem('al_generated_source', state.seriesId); } catch (e) {}
           window.location.href = 'teacherQuiz-create.html?fromSeries=1';
         } catch (e) { fb('Quiz draft failed.', true); }

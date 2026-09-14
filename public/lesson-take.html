@@ -41,7 +41,7 @@
     .skeleton-sub { width: 30%; height: 12px; }
     .skeleton-block { height: 120px; }
     /* Fill: stretch short content to the viewport (flex column, never grid
-       rows — hidden toggled sections must not leave phantom tracks). Both the
+       rows ;  hidden toggled sections must not leave phantom tracks). Both the
        toolbar card and the workspace share free space; hidden ones drop out. */
     body.dashboard main.student-main { padding: 12px 14px 14px; gap: 10px; display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
     body.dashboard main.student-main > section.panel-card,
@@ -250,7 +250,7 @@
           <div class="shortcut-item"><kbd>F</kbd>Toggle focus mode</div>
           <label class="shortcut-toggle"><input type="checkbox" id="shortcutToggle" checked> Enable keyboard shortcuts</label>
         </div>
-        <input id="lessonCodeInput" type="text" class="hidden" aria-hidden="true">
+        <input id="lessonCodeInput" type="text" maxlength="12" class="hidden" aria-hidden="true">
         <button id="joinLessonBtn" type="button" class="hidden" aria-hidden="true">Join</button>
         <p id="joinFeedback" class="status-note" role="status" aria-live="polite">Loading lesson...</p>
       </section>
@@ -303,7 +303,7 @@
               <p id="challengePrompt" class="status-note"></p>
               <pre id="challengeTemplate" class="hidden" style="margin-top:8px;"></pre>
               <label class="visually-hidden" for="challengeAnswerInput" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);">Your answer to the micro challenge</label>
-              <input id="challengeAnswerInput" class="hidden" type="text" placeholder="Type your answer" aria-label="Your answer to the micro challenge" style="margin-top:8px;width:100%;border:1px solid var(--border);border-radius:10px;padding:10px 12px;background:color-mix(in srgb, var(--surface) 96%, var(--accent));color:var(--ink);">
+              <input id="challengeAnswerInput" class="hidden" type="text" maxlength="500" placeholder="Type your answer" aria-label="Your answer to the micro challenge" style="margin-top:8px;width:100%;border:1px solid var(--border);border-radius:10px;padding:10px 12px;background:color-mix(in srgb, var(--surface) 96%, var(--accent));color:var(--ink);">
               <div id="challengeOptions" class="challenge-options hidden"></div>
               <div id="flagGrid" class="flag-grid hidden">
                 <label class="flag-chip"><input type="checkbox" id="flagZfInput"> ZF</label>
@@ -328,7 +328,7 @@
           <h2 id="lessonCompleteTitle" class="lesson-complete-title">Lesson Complete</h2>
           <p id="lessonCompleteCopy" class="lesson-complete-copy">You finished this lesson. Choose your next move.</p>
           <label class="visually-hidden" for="modalReflectionInput" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);">Optional reflection on what you learned</label>
-          <textarea id="modalReflectionInput" class="lesson-complete-feedback" aria-label="Optional reflection on what you learned" placeholder="Optional: What did you learn from this lesson?"></textarea>
+          <textarea id="modalReflectionInput" maxlength="2000" class="lesson-complete-feedback" aria-label="Optional reflection on what you learned" placeholder="Optional: What did you learn from this lesson?"></textarea>
           <div class="modal-feedback-row">
             <button id="saveModalFeedbackBtn" class="ghost-btn" type="button">Save Feedback</button>
             <p id="modalReflectionFeedback" class="modal-feedback-status" role="status" aria-live="polite"></p>

@@ -162,7 +162,8 @@
 
       const title = await fetchTitleForAssignment(assign);
       const kind = assign.table === 'quiz_assignments' ? 'quiz' : 'lesson';
-      el('activityKindIcon').innerHTML = kindIconHtml(kind);
+      const kindIconEl = el('activityKindIcon');
+      if (kindIconEl) kindIconEl.innerHTML = kindIconHtml(kind);
       el('activityTitleText').textContent = title;
       el('activityMeta').textContent = (kind === 'quiz' ? 'Quiz' : 'Lesson') + ' • posted ' + (shortDate(assign.row.created_at) || 'recently');
 
@@ -173,7 +174,7 @@
           roster = await window.AssemblyLabSections.classRoster(classId);
         } catch (e) {
           console.warn('roster failed', e);
-          fb('Could not load class roster.', true);
+          fb('Could not load class list.', true);
           return;
         }
       } else {
@@ -192,7 +193,8 @@
       if (!ids.length) {
         el('activityRoster').innerHTML = '<li class="status-note">No students enrolled.</li>';
         el('activityStats').innerHTML = '';
-        el('activityCountBadge').textContent = '0 students';
+        var countBadgeEmpty = el('activityCountBadge');
+        if (countBadgeEmpty) countBadgeEmpty.textContent = '0 students';
         return;
       }
 
@@ -220,7 +222,8 @@
         let passed = 0;
         ids.forEach(id => { if ((best[id] || 0) >= 70) passed++; });
         statsHtml = `<div><strong>${passed}</strong><span>passed</span></div><div><strong>${ids.length}</strong><span>assigned</span></div>`;
-        el('activityCountBadge').textContent = `${passed}/${ids.length} passed`;
+        var countBadgeQuiz = el('activityCountBadge');
+        if (countBadgeQuiz) countBadgeQuiz.textContent = `${passed}/${ids.length} passed`;
         rowsHtml = ids.map(id => {
           const p = profiles.find(x => x.id === id) || { id };
           const name = names[id] || 'Student';
@@ -256,7 +259,8 @@
           if (!lessonIds.length || n >= lessonIds.length) finished++;
         });
         statsHtml = `<div><strong>${finished}</strong><span>finished</span></div><div><strong>${ids.length}</strong><span>assigned</span></div>`;
-        el('activityCountBadge').textContent = `${finished}/${ids.length} finished`;
+        var countBadgeLesson = el('activityCountBadge');
+        if (countBadgeLesson) countBadgeLesson.textContent = `${finished}/${ids.length} finished`;
         rowsHtml = ids.map(id => {
           const p = profiles.find(x => x.id === id) || { id };
           const name = names[id] || 'Student';

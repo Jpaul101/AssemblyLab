@@ -334,7 +334,7 @@
             .maybeSingle();
           const role = String((profile && profile.role) || "").toLowerCase();
           if (profileError || (role !== "teacher" && role !== "professor")) {
-            window.location.href = "student-dashboard.html";
+            window.location.href = "student-home.html";
             return;
           }
 

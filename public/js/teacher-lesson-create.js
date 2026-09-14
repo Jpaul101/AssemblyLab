@@ -203,15 +203,15 @@
       html += ""
         + "<div class='form-field full'>"
         + "<label>Prompt</label>"
-        + "<textarea data-action='interactionPrompt'" + common + " placeholder='MOV __, 5  (Type the correct register)'>" + escapeHtml(section.interactionPrompt) + "</textarea>"
+        + "<textarea data-action='interactionPrompt' maxlength='2000'" + common + " placeholder='MOV __, 5  (Type the correct register)'>" + escapeHtml(section.interactionPrompt) + "</textarea>"
         + "</div>"
         + "<div class='form-field full'>"
         + "<label>Code Template (optional)</label>"
-        + "<input type='text' data-action='codeTemplate'" + common + " value='" + escapeHtml(section.codeTemplate) + "' placeholder='MOV __, 5'>"
+        + "<input type='text' data-action='codeTemplate' maxlength='2000'" + common + " value='" + escapeHtml(section.codeTemplate) + "' placeholder='MOV __, 5'>"
         + "</div>"
         + "<div class='form-field'>"
         + "<label>Expected Answer</label>"
-        + "<input type='text' data-action='expectedAnswer'" + common + " value='" + escapeHtml(section.expectedAnswer) + "' placeholder='AX'>"
+        + "<input type='text' data-action='expectedAnswer' maxlength='200'" + common + " value='" + escapeHtml(section.expectedAnswer) + "' placeholder='AX'>"
         + "</div>";
     }
 
@@ -219,11 +219,11 @@
       html += ""
         + "<div class='form-field full'>"
         + "<label>Question</label>"
-        + "<textarea data-action='interactionPrompt'" + common + " placeholder='Why is this loop infinite?'>" + escapeHtml(section.interactionPrompt) + "</textarea>"
+        + "<textarea data-action='interactionPrompt' maxlength='2000'" + common + " placeholder='Why is this loop infinite?'>" + escapeHtml(section.interactionPrompt) + "</textarea>"
         + "</div>"
         + "<div class='form-field full'>"
         + "<label>Options (one per line)</label>"
-        + "<textarea data-action='mcqOptions'" + common + " placeholder='Missing DEC CX&#10;Wrong register&#10;Stack overflow'>" + escapeHtml(section.mcqOptions) + "</textarea>"
+        + "<textarea data-action='mcqOptions' maxlength='5000'" + common + " placeholder='Missing DEC CX&#10;Wrong register&#10;Stack overflow'>" + escapeHtml(section.mcqOptions) + "</textarea>"
         + "</div>"
         + "<div class='form-field'>"
         + "<label>Correct Option Number</label>"
@@ -235,11 +235,11 @@
       html += ""
         + "<div class='form-field full'>"
         + "<label>Prompt</label>"
-        + "<textarea data-action='interactionPrompt'" + common + " placeholder='After CMP AX, BX with AX=3 and BX=5, what flags are set?'>" + escapeHtml(section.interactionPrompt) + "</textarea>"
+        + "<textarea data-action='interactionPrompt' maxlength='2000'" + common + " placeholder='After CMP AX, BX with AX=3 and BX=5, what flags are set?'>" + escapeHtml(section.interactionPrompt) + "</textarea>"
         + "</div>"
         + "<div class='form-field'>"
         + "<label>Expected Flags</label>"
-        + "<input type='text' data-action='flagExpectation'" + common + " value='" + escapeHtml(section.flagExpectation || "ZF=0,CF=0,SF=0") + "' placeholder='ZF=0,CF=1,SF=1'>"
+        + "<input type='text' data-action='flagExpectation' maxlength='500'" + common + " value='" + escapeHtml(section.flagExpectation || "ZF=0,CF=0,SF=0") + "' placeholder='ZF=0,CF=1,SF=1'>"
         + "</div>";
     }
 
@@ -307,7 +307,7 @@
         + "<div class='form-grid'>"
         + "<div class='form-field full'>"
         + "<label>Section Title</label>"
-        + "<input type='text' data-action='title' data-id='" + escapeHtml(section.id) + "' value='" + escapeHtml(section.title) + "' placeholder='e.g., Understand Register Roles'>"
+        + "<input type='text' data-action='title' maxlength='200' data-id='" + escapeHtml(section.id) + "' value='" + escapeHtml(section.title) + "' placeholder='e.g., Understand Register Roles'>"
         + "</div>"
         + "<div class='form-field'>"
         + "<label>Bloom Level</label>"
@@ -320,7 +320,7 @@
         + "</div>"
         + "<div class='form-field full'>"
         + "<label>Instructional Content</label>"
-        + "<textarea data-action='content' data-id='" + escapeHtml(section.id) + "' placeholder='Explain concept, include examples, prompts, and mini-checks...'>" + escapeHtml(section.content) + "</textarea>"
+        + "<textarea data-action='content' maxlength='50000' data-id='" + escapeHtml(section.id) + "' placeholder='Explain concept, include examples, prompts, and mini-checks...'>" + escapeHtml(section.content) + "</textarea>"
         + "</div>"
         + interactionHtml(section)
         + "</div>"
@@ -745,7 +745,7 @@
 
     const role = String(userData.role || "student").toLowerCase();
     if (role !== "teacher" && role !== "professor") {
-      window.location.href = role === "student" ? "student-dashboard.html" : "/";
+      window.location.href = role === "student" ? "student-home.html" : "/";
       return;
     }
 

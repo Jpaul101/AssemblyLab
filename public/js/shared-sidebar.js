@@ -53,7 +53,7 @@
     if (!isApprovedTeacherRole(dbRole)) return;
     var next = workspace === 'student' ? 'student' : 'professor';
     localStorage.setItem('assemblyLabActiveWorkspace', next);
-    window.location.href = next === 'student' ? 'student-dashboard.html' : 'professor-dashboard.html';
+    window.location.href = next === 'student' ? 'student-home.html' : 'professor-dashboard.html';
   }
 
   window.AssemblyLabWorkspace = {
@@ -89,6 +89,17 @@
     return "student";
   }
 
+  // Global fallback so pages without js/dashboard.js still open the page.
+  // Defined on window now; dashboard.js overrides with a version that also
+  // closes the menu first. Both navigate to profile.html (no modal).
+  window.openProfileModalFromMenu = window.openProfileModalFromMenu || function () {
+    try { if (typeof closeProfileMenu === 'function') closeProfileMenu(); } catch (e) {}
+    try {
+      var file = String(window.location.pathname || '').split('/').pop() || '';
+      window.location.href = 'profile.html' + (file ? '?return=' + encodeURIComponent(file) : '');
+    } catch (e2) { window.location.href = 'profile.html'; }
+  };
+
   function getActivePage() {
     const mount = document.getElementById("sharedSidebarMount");
     if (mount && mount.dataset.activePage) {
@@ -96,7 +107,7 @@
     }
 
     const path = (window.location.pathname || "").toLowerCase();
-    if (path.endsWith("student-dashboard.html")) return "dashboard";
+    if (path.endsWith("student-home.html")) return "dashboard";
     if (path.endsWith("professor-dashboard.html")) return "dashboard";
     // Class pages (both workspaces) highlight the "Class" nav item.
     if (path.endsWith("teacherquiz.html")) return "quiz";
@@ -125,18 +136,18 @@
 const isProfessor = role === "professor" || role === "teacher";
     const databaseRole = getDatabaseRole();
     const canSwitchWorkspace = isApprovedTeacherRole(databaseRole);
-    const brandSub = isProfessor ? "Professor workspace" : "Student workspace";
+    const brandSub = isProfessor ? "Teacher workspace" : "Student workspace";
 
     const links = isProfessor
       ? [
-          { href: "professor-dashboard.html", label: "Dashboard", icon: "fa-house", page: "dashboard" },
+          { href: "professor-dashboard.html", label: "Home", icon: "fa-house", page: "dashboard" },
           { href: "emulator.html", label: "8086 Emulator", icon: "fa-microchip", page: "emulator" },
           { href: "teacherLesson.html", label: "Lessons", icon: "fa-book-open", page: "lesson" },
           { href: "teacherQuiz.html", label: "Quiz", icon: "fa-list-check", page: "quiz" },
           { href: "professor-sections.html", label: "Class", icon: "fa-user-group", page: "class" }
         ]
       : [
-          { href: "student-dashboard.html", label: "Dashboard", icon: "fa-house", page: "dashboard" },
+          { href: "student-home.html", label: "Home", icon: "fa-house", page: "dashboard" },
           { href: "emulator.html", label: "8086 Emulator", icon: "fa-microchip", page: "emulator" },
           { href: "studentLesson.html", label: "Lessons", icon: "fa-book-open-reader", page: "lesson" },
           { href: "studentQuiz.html", label: "Quiz", icon: "fa-list-check", page: "quiz" },
@@ -172,8 +183,8 @@ const isProfessor = role === "professor" || role === "teacher";
       '    <button id="profileMenuTrigger" class="student-profile card student-profile-btn" type="button" onclick="toggleProfileMenu(event)" aria-label="Open account menu">',
       '      <div class="student-profile-avatar" id="sidebarAvatar" data-has-photo="false" aria-hidden="true"><i class="fa-solid fa-user" aria-hidden="true"></i></div>',
       '      <div class="student-profile-meta">',
-      '        <div class="student-profile-name" id="sidebarProfileName">' + (isProfessor ? "Professor User" : "Student User") + '</div>',
-      '        <div class="student-profile-sub" id="sidebarProfileSub">' + (isProfessor ? "Professor workspace" : "Account details") + '</div>',
+      '        <div class="student-profile-name" id="sidebarProfileName">' + (isProfessor ? "Teacher User" : "Student User") + '</div>',
+      '        <div class="student-profile-sub" id="sidebarProfileSub">' + (isProfessor ? "Teacher workspace" : "Account details") + '</div>',
       '      </div>',
       '      <i class="fa-solid fa-chevron-up profile-caret"></i>',
       '    </button>',
@@ -186,114 +197,15 @@ const isProfessor = role === "professor" || role === "teacher";
       canSwitchWorkspace
         ? '      <button type="button" class="profile-menu-item" onclick="switchAssemblyLabWorkspace(\'' + (isProfessor ? 'student' : 'professor') + '\')"><i class="fa-solid fa-repeat"></i><span>Switch to ' + (isProfessor ? 'student' : 'teacher') + ' workspace</span></button>'
         : '',
-      '      <button type="button" id="themeMenuTrigger" class="profile-menu-item profile-menu-parent" onclick="toggleThemeOptions(event)">',
-      '        <i class="fa-regular fa-moon"></i>',
-      '        <span>Theme</span>',
-      '        <i class="fa-solid fa-chevron-right nested-caret"></i>',
-      '      </button>',
       '      <button type="button" class="profile-menu-item danger" onclick="logoutFromMenu()">',
       '        <i class="fa-solid fa-right-from-bracket"></i>',
       '        <span>Logout</span>',
       '      </button>',
       '    </div>',
       '',
-      '    <div id="themeFlyout" class="profile-theme-flyout">',
-      '      <button id="themeLightOption" type="button" class="profile-menu-item" onclick="setThemeFromMenu(\'light\')">',
-      '        <i class="fa-regular fa-sun"></i>',
-      '        <span>Light</span>',
-      '      </button>',
-      '      <button id="themeDarkOption" type="button" class="profile-menu-item" onclick="setThemeFromMenu(\'dark\')">',
-      '        <i class="fa-regular fa-moon"></i>',
-      '        <span>Dark</span>',
-      '      </button>',
-      '    </div>',
       '  </div>',
       '  </div>',
-      '</aside>',
-      // Shared profile modal (injected once with the sidebar so it's available across pages)
-      '<div id="profileOverlay" class="profile-overlay">',
-      '  <div class="profile-modal card">',
-      '    <div class="profile-modal-head">',
-      '      <div>',
-      '        <p class="eyebrow">Account Profile</p>',
-      '        <h2>Manage your account</h2>',
-      '      </div>',
-      '      <button class="icon-btn" onclick="closeProfileModal()" aria-label="Close profile">×</button>',
-      '    </div>',
-      '',
-      '    <div class="profile-modal-body">',
-      '      <div class="profile-preview">',
-      '        <div class="student-profile-avatar profile-large" id="profileAvatar" data-has-photo="false" aria-hidden="true"><i class="fa-solid fa-user" aria-hidden="true"></i></div>',
-      '        <div>',
-      '          <div class="profile-preview-name" id="profilePreviewName">' + (isProfessor ? "Professor User" : "Student User") + '</div>',
-      '          <div class="profile-preview-sub" id="profilePreviewSub">' + (isProfessor ? "professor" : "student") + '</div>',
-      '        </div>',
-      '      </div>',
-      '',
-      '      <div class="profile-photo-actions">',
-      '        <label class="upload-btn" for="profilePhotoInput">',
-      '          <i class="fa-regular fa-image"></i>',
-      '          Upload profile photo',
-      '        </label>',
-      '        <button class="ghost-btn" type="button" onclick="clearProfilePhoto()">',
-      '          <i class="fa-regular fa-trash-can"></i>',
-      '          Remove photo',
-      '        </button>',
-      '        <input id="profilePhotoInput" type="file" accept="image/*" hidden>',
-      '      </div>',
-      '',
-      '      <p class="profile-note">',
-      '        Uploading a photo replaces the placeholder avatar in the app. Your email stays in the profile panel only.',
-      '      </p>',
-      '',
-      '      <div class="profile-form-grid">',
-      '        <label class="profile-field">',
-      '          <span>First name</span>',
-      '          <input id="profileFirstName" type="text" placeholder="First name">',
-      '        </label>',
-      '        <label class="profile-field">',
-      '          <span>Last name</span>',
-      '          <input id="profileLastName" type="text" placeholder="Last name">',
-      '        </label>',
-      '        <label class="profile-field full">',
-      '          <span>Email</span>',
-      '          <input id="profileEmail" type="email" readonly>',
-      '        </label>',
-      '        <label class="profile-field full">',
-      '          <span>Role</span>',
-      '          <input id="profileRole" type="text" readonly>',
-      '        </label>',
-      '      </div>',
-      '',
-      '      <p class="profile-section-title">Academic information</p>',
-      '      <p class="profile-note">Provisioned by your administrator — contact them to correct these records.</p>',
-      '      <div class="profile-form-grid">',
-      '        <div class="profile-field"><span>Student ID</span><div class="profile-value" id="profileStudentId">—</div></div>',
-      '        <div class="profile-field"><span>Program</span><div class="profile-value" id="profileProgram">—</div></div>',
-      '        <div class="profile-field"><span>Section</span><div class="profile-value" id="profileSection">—</div></div>',
-      '        <div class="profile-field"><span>Year level</span><div class="profile-value" id="profileYearLevel">—</div></div>',
-      '      </div>',
-      '',
-      '      <div id="profileTeacherSection">',
-      '        <p class="profile-section-title">Teaching</p>',
-      '        <div id="teacherRequestForm">',
-      '          <p class="profile-note">Manage classes, create assessments, and review student progress as a teacher.</p>',
-      '          <button class="solid-btn" type="button" id="submitTeacherRequestBtn" onclick="submitTeacherRoleRequest()">',
-      '            <i class="fa-solid fa-paper-plane"></i> Submit role request',
-      '          </button>',
-      '          <p id="requestStatusMessage" class="request-status-msg" style="display:none" role="status"></p>',
-      '        </div>',
-      '        <div id="teacherRequestPending" style="display:none">',
-      '          <p class="profile-note">Your teacher request is pending review. You will gain access once an administrator approves it.</p>',
-      '        </div>',
-      '      </div>',
-      '',
-      '      <div class="profile-actions">',
-      '        <button class="solid-btn" onclick="saveProfileChanges()"><i class="fa-solid fa-floppy-disk"></i> Save changes</button>',
-      '      </div>',
-      '    </div>',
-      '  </div>',
-      '</div>'
+      '</aside>'
     ].join("\n");
   }
 
@@ -310,8 +222,13 @@ const isProfessor = role === "professor" || role === "teacher";
     try {
       cachedSidebar = localStorage.getItem(cacheKey);
       localStorage.removeItem('cachedSharedSidebar'); // legacy unscoped cache
-      // Invalidate any cached sidebar still containing the old "JS" initials placeholder
-      if (cachedSidebar && cachedSidebar.indexOf('>JS</div>') !== -1) {
+      // Invalidate any cached sidebar still containing the retired profile modal.
+      if (cachedSidebar && cachedSidebar.indexOf('profileOverlay') !== -1) {
+        localStorage.removeItem(cacheKey);
+        cachedSidebar = null;
+      }
+      // Invalidate caches rendered before the Dashboard -> Home rename.
+      if (cachedSidebar && cachedSidebar.indexOf('>Dashboard</span>') !== -1) {
         localStorage.removeItem(cacheKey);
         cachedSidebar = null;
       }
@@ -333,7 +250,7 @@ const isProfessor = role === "professor" || role === "teacher";
     }
 
     // If an inline preload script already injected the cached HTML (head
-    // executes before first paint), don't overwrite it with the same value —
+    // executes before first paint), don't overwrite it with the same value . 
     // keep the pre-painted sidebar to avoid a second layout.
     var hasPreload = mount.innerHTML && mount.innerHTML.trim().length > 0;
     if (!hasPreload) {
@@ -398,14 +315,11 @@ const isProfessor = role === "professor" || role === "teacher";
       observer.observe(sidebar, { attributes: true, attributeFilter: ['class'] });
     }
     mount.dataset.sidebarInjected = "true";
-    // Attach the profile overlay to document.body so the shared modal
-    // is available and styled consistently across all pages (including quiz).
-    var profileOverlay = mount.querySelector('#profileOverlay');
-    if (profileOverlay) {
-      if (profileOverlay.parentNode !== document.body) {
-        document.body.appendChild(profileOverlay);
-      }
-    }
+    // Remove any legacy cached modal markup (profile now lives on profile.html).
+    try {
+      var legacyOverlay = document.getElementById('profileOverlay');
+      if (legacyOverlay) legacyOverlay.remove();
+    } catch (e) {}
     // Inject the shared confirmation modal on pages that don't already have
     // their own markup, so logout (and any confirm flow) shows the styled
     // modal everywhere instead of falling back to window.confirm().

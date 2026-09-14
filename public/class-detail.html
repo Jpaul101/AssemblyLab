@@ -188,17 +188,14 @@
     html.dark-mode .invite-code { color: #eff6ff; }
     .invite-meta { margin: 2px 0 0; font-size: 12px; color: #475569; }
     html.dark-mode .invite-meta { color: #cbd5e1; }
-    .invite-strip--compact { padding: 12px; margin: 8px 0 12px; gap:12px; }
-    .invite-actions { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; align-self:flex-start; }
+    .invite-strip--compact { display: block; position: relative; padding: 10px 14px; margin: 8px 0 12px; }
+    .invite-strip-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .invite-strip--compact .invite-code { font-size: 16px; }
-    .invite-strip--compact .invite-actions .solid-btn,
-    .invite-strip--compact .invite-actions .ghost-btn { min-height: 38px; padding: 7px 12px; font-size: 12px; }
-    .invite-code-row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:4px; }
-    .invite-code-row .ghost-btn { min-height:32px; padding:6px 10px; font-size:12px; }
-    .invite-link-row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:10px; flex:1; min-width:0; width:100%; }
-    .invite-link-row .sec-input { flex:1 1 180px; min-width:0; margin-top:0; font-size:12px; letter-spacing:0.02em; font-family:'JetBrains Mono',ui-monospace,monospace; }
-    .invite-link-row .ghost-btn, .invite-link-row .solid-btn { white-space:nowrap; min-height:38px; }
-    .invite-copy-feedback { font-size:12px; font-weight:700; color:var(--muted); margin-top:6px; min-height:1.2em; }
+    .invite-code-row { display:flex; gap:10px; align-items:baseline; flex-wrap:wrap; margin-top:2px; }
+    .invite-strip--compact .invite-meta { display: inline; margin: 0; }
+    .invite-meta:empty { display: none; }
+    .invite-copy-feedback { font-size:12px; font-weight:700; color:var(--muted); margin-top:4px; min-height:1.2em; }
+    .invite-copy-feedback:empty { min-height: 0; margin-top: 0; }
     html.dark-mode .invite-copy-feedback { color:#93c5fd; }
     .sec-row { display: flex; gap: 6px; margin-bottom: 8px; align-items: center; flex-wrap: wrap; }
     .count-badge {
@@ -240,7 +237,7 @@
     .roster-list li.is-hidden { display: none; }
     .roster-list small { color: var(--muted); }
     .assigned-list {
-      list-style: none; padding: 0; margin: 0 0 4px; display: grid; gap: 0;
+      list-style: none; padding: 0; margin: 0 0 4px; display: grid; gap: 8px;
     }
     .assigned-list li {
       font-size: 13px; padding: 8px 2px;
@@ -248,7 +245,24 @@
       display: flex; align-items: center; gap: 8px; justify-content: space-between;
     }
     .assigned-list li:last-child { border-bottom: none; }
-    .assigned-list li.posted-row { display: block; padding: 6px 2px; }
+    .assigned-list li.posted-row {
+      display: block; padding: 10px 12px;
+      background: linear-gradient(180deg, #fbfdff 0, #ffffff 70%);
+      border: 1px solid #e2e8f0; border-radius: 16px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+      transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+    }
+    .assigned-list li.posted-row:hover {
+      border-color: #3b82f6;
+      box-shadow: 0 12px 24px -12px rgba(15, 23, 42, 0.12);
+    }
+    html.dark-mode .assigned-list li.posted-row { background: #232629; border-color: #36393e; box-shadow: none; }
+    html.dark-mode .assigned-list li.posted-row:hover { border-color: #3b82f6; }
+    @media (prefers-reduced-motion: reduce) {
+      .assigned-list li.posted-row { transition: none; }
+    }
+    /* Summary line retired: the per-row cards + tab counts already convey it. */
+    #secPostedSummary { display: none; }
     .posted-head { display: flex; align-items: center; gap: 8px; }
     .posted-main {
       flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px;
@@ -344,6 +358,23 @@
       box-shadow: 0 8px 18px -8px rgba(59,130,246,0.6);
     }
     .sec-tabs [role="tab"]:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+    .sec-tabs [role="tab"] .tab-count {
+      font-size: 11px; font-weight: 800; font-variant-numeric: tabular-nums;
+      background: rgba(100,116,139,0.14); color: inherit;
+      border-radius: 999px; padding: 2px 8px; min-width: 26px; text-align: center;
+    }
+    .sec-tabs [role="tab"][aria-selected="true"] .tab-count { background: rgba(255,255,255,0.22); color: #fff; }
+    html.dark-mode { --ink-2: #cbd3da; }
+    html.dark-mode .sec-tabs [role="tab"],
+    html.dark-mode .tab-btn { background: #1a1c1f; border-color: #36393e; color: #9aa1a8; }
+    html.dark-mode .sec-tabs [role="tab"]:hover,
+    html.dark-mode .tab-btn:hover { border-color: #3b82f6; color: #93c5fd; }
+    html.dark-mode .sec-tabs [role="tab"][aria-selected="true"],
+    html.dark-mode .tab-btn.is-active,
+    html.dark-mode .tab-btn[aria-selected="true"] { background: #3b82f6; border-color: #3b82f6; color: #fff; box-shadow: none; }
+    html.dark-mode .btn-hero-primary, html.dark-mode .btn-hero-primary:hover { box-shadow: none; }
+    html.dark-mode .post-menu { background: #232629; border-color: #36393e; box-shadow: 0 16px 32px -12px rgba(0,0,0,0.55); }
+    html.dark-mode .post-menu [role="menuitem"]:hover { background: rgba(255,255,255,0.06); color: #e5e6e8; }
     div[role="tabpanel"] { padding-top: 12px; }
     div[role="tabpanel"][hidden] { display: none; }
     .roster-avatar {
@@ -397,7 +428,7 @@
       position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
       overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
     }
-    /* Width fix — lesson/quiz cards + user list fill panel */
+    /* Width fix ;  lesson/quiz cards + user list fill panel */
     .dashboard-panel,
     div[role="tabpanel"],
     .sec-row,
@@ -454,7 +485,7 @@
       align-self: stretch !important;
       justify-self: stretch !important;
     }
-    /* Full-page panel with inner scroll (desktop) — compact cards */
+    /* Full-page panel with inner scroll (desktop) ,  compact cards */
     @media (min-width: 769px) {
       body.dashboard main.student-main {
         height: 100vh;
@@ -537,8 +568,8 @@
       <a href="professor-sections.html" class="back-link"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>Classes</a>
       <section class="page-header" aria-label="Class detail">
         <div class="page-head-left">
-          <h1><span class="page-title-icon"><i class="fa-solid fa-user-group" aria-hidden="true"></i></span><span id="secDetailTitle">Class</span> <span class="count-badge" id="secPostedSummaryBadge">—</span></h1>
-          <p class="page-sub">Post lessons and quizzes, track completion, and manage the roster.</p>
+          <h1><span id="secDetailTitle">Class</span></h1>
+          <p class="page-sub">Post lessons and quizzes, track completion, and manage the class list.</p>
         </div>
         <div class="page-head-actions">
           <button id="addWorkBtn" class="btn-hero-primary" type="button" aria-expanded="false" aria-controls="postPicker"><i class="fa-solid fa-plus" aria-hidden="true"></i>Post work</button>
@@ -547,31 +578,32 @@
       <section class="lesson-toolbar" aria-label="Search posted work">
         <label class="toolbar-search" for="postedSearchInput">
           <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-          <input id="postedSearchInput" type="search" placeholder="Search posted lessons, quizzes, or students" autocomplete="off">
+          <input id="postedSearchInput" type="search" maxlength="120" placeholder="Search posted lessons, quizzes, or students" autocomplete="off">
         </label>
       </section>
       <article class="dashboard-panel tabbed-manager-card" aria-label="Class detail">
           <div class="invite-strip invite-strip--compact">
-            <div style="flex:1; min-width:0;">
+            <div class="invite-strip-head">
               <p class="panel-kicker">Invite code</p>
-              <div class="invite-code-row">
-                <button type="button" class="invite-code" id="secCodeLabel" aria-live="polite" title="Click to copy invite code">—</button>
-                <button id="copyCodeBtn" class="ghost-btn" type="button" title="Copy invite code"><i class="fa-solid fa-copy" aria-hidden="true"></i> Copy code</button>
+              <div class="post-menu-wrap invite-menu-wrap">
+                <button id="inviteMenuBtn" class="icon-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="inviteMenu" aria-label="Invite code actions" title="Invite code actions"><i class="fa-solid fa-ellipsis" aria-hidden="true"></i></button>
+                <div class="post-menu" id="inviteMenu" role="menu" hidden>
+                  <button type="button" role="menuitem" id="copyCodeBtn"><i class="fa-solid fa-copy" aria-hidden="true" style="margin-right:8px;"></i>Copy code</button>
+                  <button type="button" role="menuitem" id="copyLinkBtn"><i class="fa-solid fa-link" aria-hidden="true" style="margin-right:8px;"></i>Copy link</button>
+                  <button type="button" role="menuitem" id="regenCodeBtn"><i class="fa-solid fa-rotate" aria-hidden="true" style="margin-right:8px;"></i>New code</button>
+                </div>
               </div>
-              <p class="invite-meta" id="secInviteMeta" aria-live="polite"></p>
-              <div class="invite-link-row">
-                <input id="inviteLinkInput" class="sec-input" readonly aria-label="Invite link" placeholder="Invite link will appear here">
-                <button id="copyLinkBtn" class="solid-btn primary" type="button" title="Copy invite link"><i class="fa-solid fa-link" aria-hidden="true"></i> Copy link</button>
-              </div>
-              <p id="inviteCopyFeedback" class="invite-copy-feedback" role="status" aria-live="polite"></p>
             </div>
-            <div class="invite-actions">
-              <button id="regenCodeBtn" class="ghost-btn" type="button" title="Invalidate the old code and mint a new one">New code</button>
+            <div class="invite-code-row">
+              <button type="button" class="invite-code" id="secCodeLabel" aria-live="polite" title="Click to copy invite code">; </button>
+              <span class="invite-meta" id="secInviteMeta" aria-live="polite"></span>
             </div>
+            <p id="inviteCopyFeedback" class="invite-copy-feedback" role="status" aria-live="polite"></p>
+            <input type="hidden" id="inviteLinkInput" value="">
           </div>
           <div class="sec-tabs tab-bar" role="tablist" aria-label="Class content">
             <button type="button" role="tab" id="tabPostedBtn" aria-controls="panelPosted" aria-selected="true">Posted</button>
-            <button type="button" role="tab" id="tabStudentsBtn" aria-controls="panelStudents" aria-selected="false" tabindex="-1">Students</button>
+            <button type="button" role="tab" id="tabStudentsBtn" aria-controls="panelStudents" aria-selected="false" tabindex="-1">Students <span class="tab-count" id="secRosterCount" aria-live="polite">0</span></button>
           </div>
           <div class="tab-panels">
           <div id="panelPosted" role="tabpanel" aria-labelledby="tabPostedBtn" tabindex="0">
@@ -593,13 +625,6 @@
             <ul id="postedWorkList" class="assigned-list"><li class="skel-wrap" aria-hidden="true"><div class="skel-row"><span class="skel skel-ic"></span><span class="skel skel-ln"></span></div><div class="skel-row"><span class="skel skel-ic"></span><span class="skel skel-ln"></span></div></li></ul>
           </div>
           <div id="panelStudents" role="tabpanel" aria-labelledby="tabStudentsBtn" tabindex="0" hidden>
-            <div class="sec-row lesson-toolbar" style="margin-bottom:12px;">
-              <label class="toolbar-search" for="rosterSearch" style="flex:1;">
-                <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-                <input id="rosterSearch" type="search" placeholder="Search students" autocomplete="off" style="border:0;outline:none;background:transparent;width:100%;font:inherit;font-size:13px;">
-              </label>
-              <span class="count-badge" id="secRosterCount" aria-live="polite">0 students</span>
-            </div>
             <ul id="secRoster" class="roster-list"><li class="skel-wrap" aria-hidden="true"><div class="skel-row"><span class="skel skel-ic"></span><span class="skel skel-ln"></span></div><div class="skel-row"><span class="skel skel-ic"></span><span class="skel skel-ln"></span></div><div class="skel-row"><span class="skel skel-ic"></span><span class="skel skel-ln"></span></div></li></ul>
           </div>
           </div>
@@ -655,10 +680,40 @@
       function syncBadge() {
         if (!summary || !badge) return;
         var t = (summary.textContent || '').trim();
-        badge.textContent = t || '—';
+        badge.textContent = t || '; ';
       }
       if (summary && 'MutationObserver' in window) new MutationObserver(syncBadge).observe(summary, { childList: true, characterData: true, subtree: true });
       syncBadge();
+    })();
+  </script>
+  <script>
+    /* Invite overflow menu: Copy code / Copy link / New code live here so the
+       invite panel stays a compact two-line strip. */
+    (function () {
+      var btn = document.getElementById('inviteMenuBtn');
+      var menu = document.getElementById('inviteMenu');
+      if (!btn || !menu) return;
+      function closeMenu() {
+        menu.hidden = true;
+        btn.setAttribute('aria-expanded', 'false');
+      }
+      btn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var willOpen = menu.hidden;
+        document.querySelectorAll('#postedWorkList .post-menu').forEach(function (m) { m.hidden = true; });
+        document.querySelectorAll('#postedWorkList [data-menu]').forEach(function (b) { b.setAttribute('aria-expanded', 'false'); });
+        menu.hidden = !willOpen;
+        btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+      });
+      menu.addEventListener('click', function (e) {
+        if (e.target.closest('[role="menuitem"]')) closeMenu();
+      });
+      document.addEventListener('click', function (e) {
+        if (!menu.hidden && !e.target.closest('.invite-menu-wrap')) closeMenu();
+      });
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && !menu.hidden) { closeMenu(); btn.focus(); }
+      });
     })();
   </script>
 </body>

@@ -17,12 +17,16 @@
       }
     });
     document.querySelectorAll('[data-code-join]').forEach(n => { n.style.display = 'none'; });
-    // quiz page hero code input (id varies) — hide by placeholder heuristic
+    // Quiz/lesson pages carried a legacy "course code" input in their hero and
+    // these are hidden here. Never touch the dashboard hero: it legitimately
+    // holds the join-class input (#joinClassInput, placeholder "Enter a join
+    // code"), and hiding its section removed the whole banner.
     document.querySelectorAll('input[placeholder*="code" i], input[placeholder*="Code"]').forEach(n => {
-      if (n.id !== 'librarySearchInput' && n.id !== 'teacherLessonSearch') {
-        const sec = n.closest('section');
-        if (sec && sec.querySelectorAll('input').length === 1) sec.style.display = 'none';
-      }
+      if (n.id === 'librarySearchInput' || n.id === 'teacherLessonSearch' || n.id === 'joinClassInput') return;
+      const sec = n.closest('section');
+      if (!sec) return;
+      if (sec.classList.contains('wg-teacher-hero') || sec.classList.contains('hero-panel')) return;
+      if (sec.querySelectorAll('input').length === 1) sec.style.display = 'none';
     });
   }
 
@@ -42,9 +46,9 @@
     const cls = data.classes || [];
     const profNames = [...new Set(Object.values(data.profMap || {}))].join(', ');
     const secLabel = document.getElementById('mySectionLabel');
-    if (secLabel) secLabel.textContent = cls.length ? cls.map(c => c.title).join(', ') : 'No section yet — ask your professor to enroll you.';
+    if (secLabel) secLabel.textContent = cls.length ? cls.map(c => c.title).join(', ') : 'No section yet .  ask your teacher to enroll you.';
     const profLabel = document.getElementById('myProfLabel');
-    if (profLabel) profLabel.textContent = profNames || '—';
+    if (profLabel) profLabel.textContent = profNames || '. ';
 
     const lessonBox = document.getElementById('sectionFeedLessons') || document.getElementById('sectionFeed');
     if (lessonBox && data.lessons) {
@@ -54,7 +58,7 @@
         `<article class="library-card section-feed-card">
           <strong>${esc(it.title)}</strong> <span class="section-feed-kind" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg></span><span class="sr-only">lesson</span>
           <p class="status-note">${esc(it.desc || '')}</p>
-          <a href="${it.kind === 'series' ? 'series-take.html?seriesId' : 'lesson-take.html?lessonId'}=${encodeURIComponent(it.id)}" class="solid-btn primary section-feed-open">Open</a>
+          <a href="${it.kind === 'series' ? 'series-take.html?seriesId' : 'lesson-take.html?lessonId'}=${encodeURIComponent(it.id)}" class="panel-link section-feed-open">Open <i class="fa-solid fa-chevron-right" aria-hidden="true"></i></a>
         </article>`).join('')
         : '<p class="status-note">No lessons posted to your section yet.</p>';
     }
@@ -64,7 +68,7 @@
         `<article class="library-card section-feed-card">
           <strong>${esc(q.title)}</strong>
           <p class="status-note">${esc(q.description || '')}</p>
-          <a href="quiz-take.html?quiz=${encodeURIComponent(q.id)}" class="solid-btn primary section-feed-open">Take quiz</a>
+          <a href="quiz-take.html?quiz=${encodeURIComponent(q.id)}" class="panel-link section-feed-open">Take quiz <i class="fa-solid fa-chevron-right" aria-hidden="true"></i></a>
         </article>`).join('')
         : '<p class="status-note">No quizzes posted to your section yet.</p>';
     }
@@ -89,7 +93,7 @@
   function isJoinCodeValid(v) { return JOIN_CODE_RE.test(normalizeJoinCode(v)); }
 
   var JOIN_UNDO_MS = 10000;
-  var joinUndoState = null; // { classId, title } — mirrors professor __professorUndoState
+  var joinUndoState = null; // { classId, title } .  mirrors professor __professorUndoState
   function clearJoinUndoTimer() {
     if (showJoinToast._t) { try { clearTimeout(showJoinToast._t); } catch (e) {} showJoinToast._t = null; }
   }
@@ -115,7 +119,7 @@
     var leaveHtml = cid
       ? '<button type="button" class="dashboard-error-copy" id="joinToastLeaveBtn" aria-label="Leave ' + safe + '">Leave</button>'
       : '';
-    toast.innerHTML = '<span>Joined ' + safe + ' —</span>'
+    toast.innerHTML = '<span>Joined ' + safe + ' . </span>'
       + '<button type="button" class="join-toast-action" id="joinToastViewBtn">View section</button>'
       + leaveHtml
       + '<button type="button" class="join-toast-dismiss" id="joinToastDismissBtn" aria-label="Dismiss join confirmation">×</button>';
@@ -152,7 +156,7 @@
     var state = joinUndoState;
     if (!state || !state.classId) { hideJoinToast(); try { await render(); } catch (e) {} return; }
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-      sayJoinFeedback('You are offline — reconnect, then try Leave again. Nothing was removed.', true);
+      sayJoinFeedback('You are offline .  reconnect, then try Leave again. Nothing was removed.', true);
       // Keep the toast open for retry (mirrors the professor offline bar: no auto-dismiss while offline).
       clearJoinUndoTimer();
       return;
@@ -186,7 +190,7 @@
       } catch (e2) { try { document.getElementById('joinClassInput').focus(); } catch (e3) {} }
     } catch (e) {
       try { if (leaveBtn) leaveBtn.disabled = false; } catch (e2) {}
-      var msg = (e && e.message) || 'Could not leave — check your connection and try again.';
+      var msg = (e && e.message) || 'Could not leave .  check your connection and try again.';
       sayJoinFeedback(msg, true);
       // Reload truth anyway so the list never lies; keep the toast open for retry.
       try { await render(); } catch (e2) {}
@@ -220,7 +224,7 @@
       try { btn.disabled = !valid; } catch (e) {}
       try { input.setAttribute('aria-invalid', (!empty && !valid) ? 'true' : 'false'); } catch (e) {}
       if (!empty && !valid) {
-        say('Enter the 6-character code — letters and numbers only.', true);
+        say('Enter the 6-character code .  letters and numbers only.', true);
       } else if (empty) {
         say('', false);
       } else {
@@ -239,12 +243,12 @@
         const code = normalizeJoinCode(input.value);
         if (!JOIN_CODE_RE.test(code)) {
           try { input.setAttribute('aria-invalid', 'true'); } catch (e) {}
-          say('Enter the 6-character code — letters and numbers only.', true);
+          say('Enter the 6-character code .  letters and numbers only.', true);
           try { input.focus(); } catch (e) {}
           return;
         }
         if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-          say('You are offline — check your connection and try again.', true);
+          say('You are offline .  check your connection and try again.', true);
           return;
         }
         if (!window.AssemblyLabSections || typeof window.AssemblyLabSections.joinClassByCode !== 'function') {
@@ -258,7 +262,7 @@
         say('', false);
         showJoinToast((r && (r.title || r.class_title)) || 'class', r && (r.class_id || r.classId || r.id));
         await render();
-      } catch (e) { say((e && e.message) || 'Could not join — check the code and try again.', true); try { btn.disabled = !isJoinCodeValid(input.value); } catch (e2) {} }
+      } catch (e) { say((e && e.message) || 'Could not join .  check the code and try again.', true); try { btn.disabled = !isJoinCodeValid(input.value); } catch (e2) {} }
     });
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); if (!btn.disabled) btn.click(); else syncValidity(); } });
   }

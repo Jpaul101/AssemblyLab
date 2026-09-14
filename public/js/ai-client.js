@@ -1,12 +1,19 @@
 /* AssemblyLab ai-client.js — teacher AI drafting via POST /api/ai-lesson.
  * Calls the backend LLM endpoint (provider-agnostic, configured server-side).
- * Callers treat any failure (no key, offline, error) as a signal to fall back
- * to the offline generator in js/lesson-import.js / js/generator.js.
+ * Callers fall back to the offline generator in js/lesson-import.js /
+ * js/generator.js on any failure, but MUST tell the teacher which path ran and
+ * why: use describeFailure(err) for the reason and provenance() for the model
+ * that answered, so an offline draft is never mistaken for AI output.
  */
 (function (global) {
   'use strict';
 
   var API_BASE = ((global.SUPABASE_CONFIG && global.SUPABASE_CONFIG.apiBase) || '');
+
+  // Provenance of the most recent successful call, so every caller can tell
+  // the teacher whether the draft really came from the AI or from the offline
+  // generator — and which model answered.
+  var lastRun = null;
 
   async function authToken() {
     if (!global.supabase || !global.supabase.auth) return null;
@@ -16,6 +23,51 @@
       return s ? s.access_token : null;
     } catch (e) { return null; }
   }
+
+  // Human reason a call failed. Every AI caller shows this so a fallback is
+  // never silent: the teacher learns *why* the offline generator ran.
+  function describeFailure(err) {
+    if (!err) return 'unknown error';
+    var code = String(err.code || '');
+    var msg = String(err.message || '');
+    if (code === 'auth') return 'you are not signed in, so the request was not sent';
+    if (code === 'not_configured') return 'AI is not configured on the server (no API key)';
+    var http = msg.match(/AI_HTTP_(\d{3})/);
+    if (http) {
+      var status = Number(http[1]);
+      if (status === 401) return 'the AI endpoint rejected the sign-in token (401) — sign in again';
+      if (status === 403) return 'this account is not allowed to draft with AI (403)';
+      if (status === 429) return 'the AI provider is rate limiting us (429) — try again shortly';
+      if (status === 500) return 'the AI request failed on the server (500)';
+      if (status === 501) return 'AI is not configured on the server (501)';
+      if (status === 502) return 'the AI reply could not be used (502) — try again';
+      return 'the AI request failed with HTTP ' + status;
+    }
+    if (/failed to fetch|networkerror|load failed|fetch failed|econnrefused|network request failed/i.test(msg)) {
+      return 'the AI server could not be reached — start the backend (npm run dev) and check the API base';
+    }
+    // The server does not know this mode: its loaded code predates the client.
+    // `node backend/server.js` has no watch mode, so an edit needs a restart.
+    if (/unknown mode/i.test(msg)) {
+      return 'the running backend is out of date — restart it (stop the server, then npm run dev, or use npm run dev:watch)';
+    }
+    if (/too short|need at least/i.test(msg)) return 'the material was too short to draft from';
+    if (/unusable/i.test(msg)) return 'the AI reply could not be parsed into usable items';
+    return msg ? msg.slice(0, 160) : 'unknown error';
+  }
+
+  // "groq · openai/gpt-oss-120b" when known, else ''.
+  function provenance() {
+    if (!lastRun) return '';
+    return [lastRun.provider, lastRun.model].filter(Boolean).join(' \u00b7 ');
+  }
+
+  // How many items/cases the server dropped as unverifiable in the last call.
+  function lastDropped() {
+    return lastRun ? (Number(lastRun.dropped) || 0) : 0;
+  }
+
+  function getLastRun() { return lastRun; }
 
   async function callAI(payload) {
     var token = await authToken();
@@ -31,8 +83,20 @@
       var e1 = new Error((data && data.error) || 'AI not configured'); e1.code = 'not_configured'; throw e1;
     }
     if (!res.ok || !data || !data.success) {
-      var e2 = new Error((data && data.error) || ('AI request failed (' + res.status + ')')); e2.code = 'api'; throw e2;
+      var e2 = new Error((data && data.error) || ('AI request failed (' + res.status + ')'));
+      e2.code = 'api';
+      e2.status = res.status;
+      throw e2;
     }
+    lastRun = {
+      at: Date.now(),
+      mode: String((payload && payload.mode) || ''),
+      provider: String(data.provider || ''),
+      model: String(data.model || ''),
+      // Items/cases the server dropped because the reference answer did not
+      // satisfy them (see api/_judge-engine.js verifyCodingItems).
+      dropped: Number(data.droppedUnverified || data.droppedCases || 0) || 0
+    };
     return data;
   }
 
@@ -75,9 +139,39 @@
     });
   }
 
+  // (material, plan) -> sanitized quiz items in the builder-mappable shape
+  // [{type:'mc'|'tf'|'sa'|'code'|'io', ...}]. Callers map them with
+  // AssemblyLabQuizPlan.toBuilderItems and fall back to the offline generator
+  // on any failure.
+  async function generateQuiz(material, plan) {
+    var data = await callAI({ mode: 'quiz', material: String(material || ''), plan: plan || {} });
+    return data.questions || [];
+  }
+
+  // (code, context, count) -> [{ input, output, visible }] test cases for the
+  // "write the whole program" grading kind. Callers MUST verify each case
+  // against the reference program before saving: an AI-traced expected output
+  // can be wrong, and a wrong one makes the question unpassable.
+  async function generateTestCases(code, context, count) {
+    var data = await callAI({
+      mode: 'testcases',
+      code: String(code || ''),
+      context: String(context || ''),
+      count: count
+    });
+    return data.cases || [];
+  }
+
   global.AssemblyLabAI = {
     generateLesson: generateLesson,
     generateBites: generateBites,
-    generateQuestions: generateQuestions
+    generateQuestions: generateQuestions,
+    generateQuiz: generateQuiz,
+    generateTestCases: generateTestCases,
+    // Outcome reporting so no flow falls back silently.
+    describeFailure: describeFailure,
+    provenance: provenance,
+    lastDropped: lastDropped,
+    getLastRun: getLastRun
   };
 })(typeof window !== 'undefined' ? window : globalThis);

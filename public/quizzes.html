@@ -58,7 +58,7 @@
             <section class="lib-toolbar reveal delay-2" aria-label="Quiz library controls">
                 <div class="lib-search">
                     <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-                    <input id="libSearch" type="search" name="all-quiz-search" placeholder="Search quizzes…" aria-label="Search all quizzes" autocomplete="off">
+                    <input id="libSearch" type="search" maxlength="120" name="all-quiz-search" placeholder="Search quizzes…" aria-label="Search all quizzes" autocomplete="off">
                 </div>
                 <button id="libRefresh" class="ghost-btn" type="button" title="Reload all quizzes" aria-label="Reload all quizzes"><i class="fa-solid fa-rotate" aria-hidden="true"></i><span>Refresh</span></button>
             </section>
@@ -72,7 +72,7 @@
             <div id="allQuizEmpty" class="empty-state hidden">
                 <div class="empty-icon"><i class="fa-regular fa-folder-open" aria-hidden="true"></i></div>
                 <h3 id="allQuizEmptyTitle">No Quizzes Available</h3>
-                <p id="allQuizEmptyDesc">Your professors haven't published any quizzes yet. Check back later.</p>
+                <p id="allQuizEmptyDesc">Your teachers haven't published any quizzes yet. Check back later.</p>
                 <button id="libClear" class="clear-btn hidden" type="button">Clear search</button>
             </div>
 
@@ -205,7 +205,7 @@
                         clearBtn.classList.remove('hidden');
                     } else {
                         emptyTitle.textContent = 'No Quizzes Available';
-                        emptyDesc.textContent = "Your professors haven't published any quizzes yet. Check back later.";
+                        emptyDesc.textContent = "Your teachers haven't published any quizzes yet. Check back later.";
                         clearBtn.classList.add('hidden');
                     }
                     return;

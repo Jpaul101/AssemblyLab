@@ -9,6 +9,52 @@
 var currentDashboardUser = window.currentDashboardUser || null;
 var pendingProfilePhotoFile = window.pendingProfilePhotoFile || null;
 var pendingProfilePhotoPreviewUrl = window.pendingProfilePhotoPreviewUrl || "";
+// Staged photo removal (profile page only): preview-only until Save.
+var stagedPhotoRemoved = false;
+// Baseline snapshot for unsaved-changes detection (profile page only).
+var profileBaseline = null;
+
+function isProfilePageStaging() {
+  try { return !!document.getElementById("profilePageTitle"); } catch (e) { return false; }
+}
+
+function profileFieldValue(id) {
+  try {
+    var el = document.getElementById(id);
+    return el ? String(el.value || "") : "";
+  } catch (e) { return ""; }
+}
+
+function photoKeyOf(u) {
+  if (!u) return "";
+  return [u.profilePhotoDataUrl || "", u.profilePhotoUrl || "", u.profilePhotoPath || "", u.profilePhotoPreviewUrl || ""].join("|");
+}
+
+function snapshotProfileBaseline() {
+  if (!isProfilePageStaging()) return;
+  profileBaseline = {
+    firstname: profileFieldValue("profileFirstName"),
+    lastname: profileFieldValue("profileLastName"),
+    hasPendingFile: !!pendingProfilePhotoFile,
+    removed: !!stagedPhotoRemoved,
+    photoKey: (typeof currentDashboardUser !== "undefined" && currentDashboardUser) ? photoKeyOf(currentDashboardUser) : ""
+  };
+}
+
+function isProfilePageDirty() {
+  if (!isProfilePageStaging() || !profileBaseline) return false;
+  if (profileFieldValue("profileFirstName") !== profileBaseline.firstname) return true;
+  if (profileFieldValue("profileLastName") !== profileBaseline.lastname) return true;
+  if (!!pendingProfilePhotoFile !== profileBaseline.hasPendingFile) return true;
+  if (!!stagedPhotoRemoved !== profileBaseline.removed) return true;
+  var key = (typeof currentDashboardUser !== "undefined" && currentDashboardUser) ? photoKeyOf(currentDashboardUser) : "";
+  if (key !== profileBaseline.photoKey) return true;
+  return false;
+}
+
+function notifyProfileDirty() {
+  try { window.dispatchEvent(new Event("profile-dirty-change")); } catch (e) {}
+}
 
 function getDashboardProfileCacheKey(uid) {
   return "dashboardProfileCache_" + uid;
@@ -37,6 +83,11 @@ function writeDashboardProfileCache(userData) {
     program: userData.program || "",
     section: userData.section || "",
     year_level: userData.year_level ?? "",
+    rejected: userData.rejected === true,
+    decision_note: userData.decision_note || "",
+    role_requested_at: userData.role_requested_at || "",
+    updated_at: userData.updated_at || "",
+    created_at: userData.created_at || "",
     profilePhotoDataUrl: userData.profilePhotoDataUrl || "",
     profilePhotoUrl: userData.profilePhotoUrl || "",
     profilePhotoPath: userData.profilePhotoPath || ""
@@ -64,6 +115,27 @@ function clearPendingProfilePhotoPreview() {
 
 function getDisplayName(userData) {
   return [userData.firstname, userData.lastname].filter(Boolean).join(" ").trim();
+}
+
+function displayRoleName(role) {
+  var v = String(role || "").trim().toLowerCase();
+  if (v === "professor" || v === "teacher") return "Teacher";
+  if (v === "teacher_pending") return "Teacher (pending)";
+  if (v === "admin" || v === "administrator") return "Administrator";
+  return "Student";
+}
+
+// Local text setter: dashboard.js owns setText on dashboard pages, but the
+// standalone profile page never loads it — so fall back to direct DOM writes.
+// Without this, preview name/role/academic values silently stay stale.
+function setProfileText(id, value) {
+  if (typeof setText === "function") {
+    try { setText(id, value); return; } catch (e) {}
+  }
+  var el = document.getElementById(id);
+  if (el) {
+    try { el.innerText = value; } catch (e2) {}
+  }
 }
 
 function getInitials(firstname, lastname) {
@@ -96,15 +168,12 @@ function renderAvatar(target, userData) {
 function syncProfileUI(userData) {
   if (!userData) return;
   const isProfessor = (userData.role === "professor" || userData.role === "teacher");
-  const fullName = getDisplayName(userData) || (isProfessor ? "Professor User" : "Student User");
+  const fullName = getDisplayName(userData) || (isProfessor ? "Teacher User" : "Student User");
   const role = userData.role || "student";
-  if (typeof setText === 'function') {
-    setText("sidebarProfileName", fullName);
-    setText("sidebarProfileSub", isProfessor ? "Professor workspace" : "Student workspace");
-    setText("profilePreviewName", fullName);
-    setText("profilePreviewSub", role);
-    setText("profileRole", role);
-  }
+  setProfileText("sidebarProfileName", fullName);
+  setProfileText("sidebarProfileSub", isProfessor ? "Teacher workspace" : "Student workspace");
+  setProfileText("profilePreviewName", fullName);
+  setProfileText("profilePreviewSub", displayRoleName(role));
 
   const sidebarAvatar = document.getElementById("sidebarAvatar");
   const profileAvatar = document.getElementById("profileAvatar");
@@ -121,6 +190,21 @@ function syncProfileUI(userData) {
   if (emailField) emailField.value = userData.email || "";
   if (photoInput) photoInput.value = "";
 
+  // Role is a readonly input: it needs a value, not innerText.
+  var roleField = document.getElementById("profileRole");
+  if (roleField) {
+    try { roleField.value = displayRoleName(role); } catch (e) {}
+  }
+
+  // Academic records belong to students (plus pending teacher requests,
+  // who are still students). Teachers and admins never see this block.
+  var academicSection = document.getElementById("profileAcademicSection");
+  if (academicSection) {
+    var normalizedRole = String(role || "").trim().toLowerCase();
+    var showAcademic = normalizedRole !== "professor" && normalizedRole !== "teacher" && normalizedRole !== "admin" && normalizedRole !== "administrator";
+    academicSection.style.display = showAcademic ? "" : "none";
+  }
+
   // Academic records provisioned by the administrator (read-only here).
   setAcademicValue("profileStudentId", userData.student_id);
   setAcademicValue("profileProgram", userData.program);
@@ -132,30 +216,136 @@ function syncProfileUI(userData) {
   );
 
   // Teaching section: students may request the teacher role, pending users
-  // see their status, everyone else (teachers/admins) sees nothing.
+  // see their status (plus when it was submitted), and rejected users see
+  // the admin's reason with a re-apply action.
   const teacherSection = document.getElementById("profileTeacherSection");
   const teacherForm = document.getElementById("teacherRequestForm");
   const teacherPending = document.getElementById("teacherRequestPending");
+  const teacherRejected = document.getElementById("teacherRequestRejected");
   if (teacherSection) {
     const normalizedRole = String(role || "").trim().toLowerCase();
-    const showSection = normalizedRole === "student" || normalizedRole === "teacher_pending";
+    const isRejectedStudent = normalizedRole === "student" && userData.rejected === true;
+    const showSection = normalizedRole === "student" || normalizedRole === "teacher_pending" || isRejectedStudent;
     teacherSection.style.display = showSection ? "" : "none";
-    if (teacherForm) teacherForm.style.display = normalizedRole === "student" ? "" : "none";
+    if (teacherForm) teacherForm.style.display = (normalizedRole === "student" && !isRejectedStudent) ? "" : "none";
     if (teacherPending) teacherPending.style.display = normalizedRole === "teacher_pending" ? "" : "none";
+    if (teacherRejected) teacherRejected.style.display = isRejectedStudent ? "" : "none";
+    if (isRejectedStudent) {
+      const reason = String(userData.decision_note || "").trim() || "No reason provided.";
+      setProfileText("requestRejectReason", "Reason: " + reason);
+    }
+    if (normalizedRole === "teacher_pending") {
+      const submitted = userData.role_requested_at || userData.updated_at || userData.created_at || "";
+      let when = "";
+      if (submitted) {
+        try {
+          when = new Date(submitted).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+        } catch (e) { when = ""; }
+      }
+      setProfileText("requestPendingMeta", when ? "Submitted " + when + "." : "");
+    }
   }
 }
 
 function setAcademicValue(id, value) {
-  if (typeof setText !== "function") return;
-  const text = value === "" || value === null || value === undefined ? "—" : String(value);
-  setText(id, text);
+  const text = value === "" || value === null || value === undefined ? ". " : String(value);
+  setProfileText(id, text);
+}
+
+// Styled info dialog replacing native alert(). Prefers the dashboard
+// showInfoModal when present; otherwise drives whichever page-level
+// confirm modal exists, in OK-only mode, fully restored afterwards.
+// Native alert remains only when the page has no dialog markup at all.
+var profileAlertModalId = null;
+var profileAlertRefs = null;
+function profileAlertClose() {
+  if (!profileAlertModalId && !profileAlertRefs) return;
+  try {
+    var r = profileAlertRefs;
+    if (r) {
+      if (r.modal) r.modal.classList.add("hidden");
+      if (r.ok) {
+        r.ok.textContent = r.okText;
+        r.ok.style.background = r.okBg;
+        if (r.okDanger) r.ok.classList.add("modal-confirm-danger");
+        else r.ok.classList.remove("modal-confirm-danger");
+      }
+      if (r.cancel) r.cancel.style.display = r.cancelDisplay;
+    } else if (profileAlertModalId) {
+      var m = document.getElementById(profileAlertModalId);
+      if (m) m.classList.add("hidden");
+    }
+  } catch (e) {}
+  profileAlertModalId = null;
+  profileAlertRefs = null;
+}
+function driveProfileInfoModal(ids, title, body) {
+  var modal = document.getElementById(ids.modal);
+  var titleEl = document.getElementById(ids.title);
+  var bodyEl = document.getElementById(ids.body);
+  var okBtn = document.getElementById(ids.ok);
+  var cancelBtn = ids.cancel ? document.getElementById(ids.cancel) : null;
+  if (!modal || !titleEl || !bodyEl || !okBtn) return false;
+  profileAlertClose();
+  profileAlertRefs = {
+    modal: modal,
+    ok: okBtn,
+    cancel: cancelBtn,
+    okText: okBtn.textContent,
+    okBg: okBtn.style.background,
+    okDanger: okBtn.classList.contains("modal-confirm-danger"),
+    cancelDisplay: cancelBtn ? cancelBtn.style.display : ""
+  };
+  profileAlertModalId = ids.modal;
+  titleEl.textContent = title || "Notice";
+  bodyEl.textContent = body || "";
+  okBtn.textContent = "OK";
+  okBtn.style.background = "";
+  okBtn.classList.remove("modal-confirm-danger");
+  if (cancelBtn) cancelBtn.style.display = "none";
+  modal.classList.remove("hidden");
+  try { okBtn.focus(); } catch (e) {}
+  okBtn.addEventListener("click", function onProfileAlertOk() {
+    if (profileAlertModalId !== ids.modal) return;
+    profileAlertClose();
+  }, { once: true });
+  return true;
+}
+function showProfileAlert(title, body) {
+  if (typeof showInfoModal === "function") {
+    try { showInfoModal(title, body); return; } catch (e) {}
+  }
+  var driven =
+    driveProfileInfoModal({ modal: "profileConfirmModal", title: "profileConfirmTitle", body: "profileConfirmBody", ok: "profileConfirmOk", cancel: "profileConfirmCancel" }, title, body) ||
+    driveProfileInfoModal({ modal: "lessonConfirmModal", title: "lessonConfirmTitle", body: "lessonConfirmBody", ok: "lessonConfirmOk", cancel: "lessonConfirmCancel" }, title, body) ||
+    driveProfileInfoModal({ modal: "quizConfirmModal", title: "quizConfirmTitle", body: "quizConfirmBody", ok: "quizConfirmOkBtn", cancel: "quizConfirmCancelBtn" }, title, body) ||
+    driveProfileInfoModal({ modal: "confirmModal", title: "modalTitle", body: "modalBody", ok: "modalConfirmBtn", cancel: "modalCancelBtn" }, title, body);
+  if (!driven) {
+    try { window.alert(String(title ? title + ". " : "") + String(body || "")); } catch (e) {}
+  }
+}
+if (!window.__profileAlertWired) {
+  window.__profileAlertWired = true;
+  document.addEventListener("click", function (e) {
+    if (!profileAlertModalId) return;
+    try {
+      var m = document.getElementById(profileAlertModalId);
+      if (m && e.target === m) profileAlertClose();
+    } catch (err) {}
+  }, true);
+  document.addEventListener("keydown", function (e) {
+    if ((e.key === "Escape" || e.key === "Esc") && profileAlertModalId) profileAlertClose();
+  });
 }
 
 function openProfileModal() {
   const overlay = document.getElementById("profileOverlay");
-  if (!overlay) return;
-  overlay.classList.add("show");
-  if (currentDashboardUser) syncProfileUI(currentDashboardUser);
+  if (overlay) {
+    overlay.classList.add("show");
+    if (currentDashboardUser) syncProfileUI(currentDashboardUser);
+    return;
+  }
+  goToProfilePage();
 }
 
 function closeProfileModal() {
@@ -164,12 +354,26 @@ function closeProfileModal() {
   overlay.classList.remove("show");
 }
 
+// Navigate to the full-screen profile sub-page, preserving a return target
+// so the back link can restore the originating page.
+function goToProfilePage() {
+  try {
+    var file = String(window.location.pathname || "").split("/").pop() || "";
+    window.location.href = "profile.html" + (file ? "?return=" + encodeURIComponent(file) : "");
+  } catch (e) {
+    window.location.href = "profile.html";
+  }
+}
+
 /* Teacher role request from inside the profile modal (student workspace).
    Shared here so it works from any page with the sidebar, not just the
    student dashboard. Mirrors the old dashboard-panel flow. */
-function submitTeacherRoleRequest() {
-  const submitBtn = document.getElementById("submitTeacherRequestBtn");
-  const statusMsg = document.getElementById("requestStatusMessage");
+function submitTeacherRoleRequest(srcBtn) {
+  var inRejected = !!(srcBtn && srcBtn.id === "requestReapplyBtn");
+  var submitBtn = inRejected ? srcBtn : document.getElementById("submitTeacherRequestBtn");
+  var statusMsg = document.getElementById(inRejected ? "reapplyStatusMessage" : "requestStatusMessage");
+  var defaultLabel = '<i class="fa-solid fa-paper-plane"></i> Submit role request';
+  var reapplyLabel = '<i class="fa-solid fa-rotate-right"></i> Submit a new request';
   if (!submitBtn || submitBtn.disabled) return;
 
   function showStatus(kind, text) {
@@ -177,6 +381,26 @@ function submitTeacherRoleRequest() {
     statusMsg.className = "request-status-msg " + kind;
     statusMsg.innerText = text;
     statusMsg.style.display = "";
+  }
+  function restoreBtn() {
+    submitBtn.disabled = false;
+    submitBtn.innerHTML = inRejected ? reapplyLabel : defaultLabel;
+  }
+  // 429 lockout: hold the button with a live countdown instead of letting
+  // rapid clicks hammer the endpoint (the server answers 429 regardless).
+  function lockoutCooldown(seconds) {
+    var remaining = Math.max(1, Math.ceil(Number(seconds) || 60));
+    submitBtn.disabled = true;
+    submitBtn.innerHTML = "Wait " + remaining + "s";
+    var timer = setInterval(function () {
+      remaining--;
+      if (remaining <= 0) {
+        clearInterval(timer);
+        restoreBtn();
+        return;
+      }
+      submitBtn.innerHTML = "Wait " + remaining + "s";
+    }, 1000);
   }
 
   submitBtn.disabled = true;
@@ -186,8 +410,7 @@ function submitTeacherRoleRequest() {
   const client = window.supabase;
   if (!client || !client.auth || typeof client.auth.getSession !== "function") {
     showStatus("error", "Sign-in session unavailable. Please reload and try again.");
-    submitBtn.disabled = false;
-    submitBtn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Submit role request';
+    restoreBtn();
     return;
   }
 
@@ -204,24 +427,34 @@ function submitTeacherRoleRequest() {
         }
       }).then(function (response) {
         return response.json().then(function (body) {
+          if (response.status === 429) {
+            const err = new Error((body && body.error) || "Please wait before submitting another request.");
+            err.isCooldown = true;
+            throw err;
+          }
           if (!response.ok) throw new Error((body && body.error) || "Failed to submit request");
         });
       });
     })
     .then(function () {
-      showStatus("success", "Request submitted successfully! Redirecting...");
+      showStatus("success", "Request submitted. Track the status in your profile below.");
       if (currentDashboardUser) {
         currentDashboardUser.role = "teacher_pending";
         writeDashboardProfileCache(currentDashboardUser);
+        try { syncProfileUI(currentDashboardUser); } catch (e) {}
       }
       try { localStorage.setItem("userRole", "teacher_pending"); } catch (e) {}
-      setTimeout(function () { window.location.href = "teacher-pending.html"; }, 1500);
     })
     .catch(function (error) {
       console.error("Failed to submit teacher request:", error);
-      showStatus("error", (error && error.message) || "An error occurred");
-      submitBtn.disabled = false;
-      submitBtn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Submit role request';
+      const message = (error && error.message) || "An error occurred";
+      showStatus("error", message);
+      if (error && error.isCooldown) {
+        const m = String(message).match(/(\d+)\s*seconds?/);
+        lockoutCooldown(m ? m[1] : 60);
+      } else {
+        restoreBtn();
+      }
     });
 }
 
@@ -270,16 +503,25 @@ function uploadPendingProfilePhoto() {
 }
 
 function saveProfileChanges() {
-  if (!currentDashboardUser || !currentDashboardUser.uid) return;
+  if (!currentDashboardUser || !currentDashboardUser.uid) return Promise.resolve(false);
   const firstname = document.getElementById("profileFirstName")?.value.trim() || "";
   const lastname = document.getElementById("profileLastName")?.value.trim() || "";
-  if (!firstname || !lastname) { alert("Please enter both first and last name."); return; }
-  uploadPendingProfilePhoto()
+  if (!firstname || !lastname) { showProfileAlert("Names required", "Please enter both first and last name."); return Promise.resolve(false); }
+  var removeStagedPhoto = isProfilePageStaging() && stagedPhotoRemoved && !pendingProfilePhotoFile;
+  return uploadPendingProfilePhoto()
     .then(function(photoChanged) {
       const client = window.supabase;
       if (!client || !client.from) throw new Error("Supabase client unavailable.");
       const updateData = { firstname: firstname, lastname: lastname };
-      if (photoChanged || currentDashboardUser.profilePhotoDataUrl) {
+      if (removeStagedPhoto) {
+        updateData.profilePhotoDataUrl = null;
+        updateData.profilePhotoUrl = null;
+        updateData.profilePhotoPath = null;
+        currentDashboardUser.profilePhotoDataUrl = "";
+        currentDashboardUser.profilePhotoUrl = "";
+        currentDashboardUser.profilePhotoPath = "";
+        stagedPhotoRemoved = false;
+      } else if (photoChanged || currentDashboardUser.profilePhotoDataUrl) {
         updateData.profilePhotoDataUrl = currentDashboardUser.profilePhotoDataUrl;
       }
       if (photoChanged) {
@@ -297,23 +539,43 @@ function saveProfileChanges() {
       currentDashboardUser.profilePhotoPreviewUrl = "";
       writeDashboardProfileCache(currentDashboardUser);
       syncProfileUI(currentDashboardUser);
-      if (typeof setText === 'function') setText("welcomeName", "Welcome back, " + firstname);
+      setProfileText("welcomeName", "Welcome back, " + firstname);
       closeProfileModal();
+      try {
+        var status = document.getElementById("profilePageStatus");
+        if (status) status.textContent = "Saved.";
+      } catch (e) {}
+      return true;
     })
     .catch(function(error) {
       console.error("Failed to save profile:", error);
-      alert("Could not save profile changes. Please try again.");
+      showProfileAlert("Could not save", "Could not save profile changes. Please try again.");
+      return false;
     });
 }
 
 function clearProfilePhoto() {
   if (!currentDashboardUser || !currentDashboardUser.uid) return;
+  if (isProfilePageStaging()) {
+    // Stage the removal: update the preview only. Nothing is written
+    // until the user confirms Save changes.
+    pendingProfilePhotoFile = null;
+    clearPendingProfilePhotoPreview();
+    stagedPhotoRemoved = true;
+    var staged = Object.assign({}, currentDashboardUser, {
+      profilePhotoPreviewUrl: "", profilePhotoDataUrl: "",
+      profilePhotoUrl: "", profilePhotoPath: ""
+    });
+    syncProfileUI(staged);
+    notifyProfileDirty();
+    return;
+  }
   pendingProfilePhotoFile = null;
   clearPendingProfilePhotoPreview();
   currentDashboardUser.profilePhotoPreviewUrl = "";
   const client = window.supabase;
   if (!client || !client.from) {
-    alert("Could not remove the profile photo. Please try again.");
+    showProfileAlert("Could not remove photo", "Could not remove the profile photo. Please try again.");
     return;
   }
   client.from("user_profiles")
@@ -333,19 +595,21 @@ function clearProfilePhoto() {
     })
     .catch(function(error) {
       console.error("Failed to clear profile photo:", error);
-      alert("Could not remove the profile photo. Please try again.");
+      showProfileAlert("Could not remove photo", "Could not remove the profile photo. Please try again.");
     });
 }
 
 function handleProfilePhotoUpload(file) {
   if (!file || !currentDashboardUser) return;
-  if (!file.type || !file.type.startsWith("image/")) { alert("Please choose an image file."); return; }
-  if (file.size > 10 * 1024 * 1024) { alert("Please choose an image smaller than 10 MB."); return; }
+  if (!file.type || !file.type.startsWith("image/")) { showProfileAlert("Invalid file", "Please choose an image file."); return; }
+  if (file.size > 10 * 1024 * 1024) { showProfileAlert("File too large", "Please choose an image smaller than 10 MB."); return; }
   pendingProfilePhotoFile = file;
   clearPendingProfilePhotoPreview();
   pendingProfilePhotoPreviewUrl = URL.createObjectURL(file);
   currentDashboardUser.profilePhotoPreviewUrl = pendingProfilePhotoPreviewUrl;
+  if (isProfilePageStaging()) stagedPhotoRemoved = false;
   syncProfileUI(currentDashboardUser);
+  if (isProfilePageStaging()) notifyProfileDirty();
 }
 
 function bindProfilePhotoInput() {
@@ -371,7 +635,7 @@ window.readDashboardProfileCache = readDashboardProfileCache;
 (function bootstrapSharedProfileUser() {
   function start() {
     const path = (window.location.pathname || "").toLowerCase();
-    const isDashboardPage = path.indexOf("student-dashboard.html") !== -1 || path.indexOf("professor-dashboard.html") !== -1;
+    const isDashboardPage = path.indexOf("student-home.html") !== -1 || path.indexOf("professor-dashboard.html") !== -1;
     if (isDashboardPage) return;
 
     const client = window.supabase;

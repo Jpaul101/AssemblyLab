@@ -185,7 +185,7 @@
       white-space: nowrap;
     }
     .link-danger:hover { color: #dc2626; }
-    /* Full-page panel with inner scroll (desktop) — compact cards */
+    /* Full-page panel with inner scroll (desktop) ;  compact cards */
     @media (min-width: 769px) {
       body.dashboard main.student-main {
         height: 100vh;
@@ -224,8 +224,10 @@
     html.dark-mode body.dashboard .tabbed-manager-card { background: #232629; border-color: #36393e; }
     html.dark-mode body.dashboard .toolbar-search { background: #1a1c1f; border-color: #36393e; }
     html.dark-mode body.dashboard .toolbar-search input { color: #e5e6e8; }
+    html.dark-mode { --ink-2: #cbd3da; }
     html.dark-mode body.dashboard .tab-btn { background: #1a1c1f; border-color: #36393e; color: #9aa1a8; }
-    html.dark-mode body.dashboard .tab-btn.is-active { background: #3b82f6; border-color: #3b82f6; color: #fff; }
+    html.dark-mode body.dashboard .tab-btn.is-active { background: #3b82f6; border-color: #3b82f6; color: #fff; box-shadow: none; }
+    html.dark-mode body.dashboard .btn-hero-primary, html.dark-mode body.dashboard .btn-hero-primary:hover { box-shadow: none; }
     html.dark-mode body.dashboard .work-row { background: #232629; border-color: #36393e; }
     html.dark-mode body.dashboard .work-row:hover { background: #2a2d33; }
   </style>
@@ -237,7 +239,7 @@
       <a href="my-class.html" class="back-link"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>Back to My classes</a>
       <section class="page-header" aria-label="Class detail">
         <div class="page-head-left">
-          <h1 id="classViewTitle"><span class="page-title-icon"><i class="fa-solid fa-user-group" aria-hidden="true"></i></span><span id="classTitleText">Loading…</span> <span class="count-badge" id="classCountBadge">—</span></h1>
+          <h1 id="classViewTitle"><span id="classTitleText">Loading…</span></h1>
           <p class="page-sub" id="classTeacherMeta"></p>
           <p class="page-sub" id="classMeta"></p>
         </div>
@@ -249,7 +251,7 @@
       <section class="lesson-toolbar" aria-label="Search class work">
         <label class="toolbar-search" for="classWorkSearchInput">
           <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-          <input id="classWorkSearchInput" type="search" placeholder="Search lessons and quizzes" autocomplete="off">
+          <input id="classWorkSearchInput" type="search" maxlength="120" placeholder="Search lessons and quizzes" autocomplete="off">
         </label>
       </section>
       <section class="tabbed-manager-card" aria-label="Class content manager">
@@ -272,7 +274,7 @@
       <p class="modal-body" id="leaveClassBody">You will lose access to its lessons and quizzes.</p>
       <div class="modal-actions">
         <button id="leaveClassCancelBtn" class="ghost-btn" type="button">Cancel</button>
-        <button id="leaveClassConfirmBtn" class="solid-btn primary" type="button">Leave class</button>
+        <button id="leaveClassConfirmBtn" class="solid-btn modal-confirm-danger" type="button">Leave class</button>
       </div>
     </div>
   </div>

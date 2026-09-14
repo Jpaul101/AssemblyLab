@@ -3,7 +3,7 @@ Allow: /
 
 # Block API and auth-gated dashboards from indexing
 Disallow: /api/
-Disallow: /student-dashboard.html
+Disallow: /student-home.html
 Disallow: /studentQuiz.html
 Disallow: /studentLesson.html
 Disallow: /professor-dashboard.html
@@ -13,7 +13,6 @@ Disallow: /teacherLesson.html
 Disallow: /teacherLesson-create.html
 Disallow: /teacherLesson-progress.html
 Disallow: /teacherQuiz-create.html
-Disallow: /teacher-pending.html
 Disallow: /teacherSeries-build.html
 Disallow: /admin-dashboard.html
 Disallow: /home.html

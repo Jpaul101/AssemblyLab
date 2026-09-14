@@ -1,82 +1,33 @@
-﻿(function () {
+(function () {
   const elements = {
-    lessonCodeInput: document.getElementById("lessonCodeInput"),
-    joinLessonBtn: document.getElementById("joinLessonBtn"),
-    joinFeedback: document.getElementById("joinFeedback"),
     librarySearchInput: document.getElementById("librarySearchInput"),
     libraryFilterSelect: document.getElementById("libraryFilterSelect"),
-    pinnedContinueCard: document.getElementById("pinnedContinueCard"),
-    pinnedContinueTitle: document.getElementById("pinnedContinueTitle"),
-    pinnedContinueMeta: document.getElementById("pinnedContinueMeta"),
-    pinnedContinueBtn: document.getElementById("pinnedContinueBtn"),
     refreshLibraryBtn: document.getElementById("refreshLibraryBtn"),
-    assessmentLibraryList: document.getElementById("assessmentLibraryList"),
-    assessmentLibraryEmpty: document.getElementById("assessmentLibraryEmpty")
+    assessmentLibraryEmpty: document.getElementById("assessmentLibraryEmpty"),
+    emptyCta: document.getElementById("emptyBrowseBtn"),
+    libraryCountBadge: document.getElementById("libraryCountBadge"),
+    // One group per status. Each holds its own card grid and count badge.
+    groupNew: document.getElementById("groupNew"),
+    groupRecent: document.getElementById("groupRecent"),
+    groupCompleted: document.getElementById("groupCompleted"),
+    listNew: document.getElementById("listNew"),
+    listRecent: document.getElementById("listRecent"),
+    listCompleted: document.getElementById("listCompleted"),
+    countNew: document.getElementById("countNew"),
+    countRecent: document.getElementById("countRecent"),
+    countCompleted: document.getElementById("countCompleted")
   };
 
   const state = {
     user: null,
-    libraryItems: [],
-    pinnedLessonId: "",
-    checkingCode: false
+    // One display list: lessons with progress (tracked) + lessons/series/quizzes
+    // posted to the student's sections (untracked). See buildLibraryItems.
+    libraryItems: []
   };
 
-  function setJoinFeedback(message, tone) {
-    if (!elements.joinFeedback) return;
-    elements.joinFeedback.textContent = message || "";
-    elements.joinFeedback.classList.remove("error", "success");
-    if (tone === "error") elements.joinFeedback.classList.add("error");
-    if (tone === "success") elements.joinFeedback.classList.add("success");
-  }
-
-  function ensureLessonJoinLoadingOverlay() {
-    let overlay = document.getElementById("lessonJoinLoadingOverlay");
-    if (overlay) return overlay;
-
-    if (!document.getElementById("lessonJoinLoadingOverlayStyles")) {
-      const style = document.createElement("style");
-      style.id = "lessonJoinLoadingOverlayStyles";
-      style.textContent = ""
-        + ".lesson-join-loading-overlay { position: fixed; inset: 0; z-index: 11800; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(15, 23, 42, 0.45); }"
-        + ".lesson-join-loading-overlay.hidden { display: none !important; }"
-        + ".lesson-join-loading-card { min-width: 240px; max-width: 92vw; border-radius: 14px; border: 1px solid #cbd5e1; background: #ffffff; color: #0f172a; box-shadow: 0 18px 40px rgba(15, 23, 42, 0.22); padding: 14px 16px; display: flex; align-items: center; gap: 10px; }"
-        + ".lesson-join-loading-spinner { width: 18px; height: 18px; border-radius: 999px; border: 2px solid #cbd5e1; border-top-color: #2563eb; animation: lesson-join-spin 0.8s linear infinite; flex: 0 0 auto; }"
-        + ".lesson-join-loading-text { font-size: 13px; font-weight: 700; color: #334155; }"
-        + "@keyframes lesson-join-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }";
-      document.head.appendChild(style);
-    }
-
-    overlay = document.createElement("div");
-    overlay.id = "lessonJoinLoadingOverlay";
-    overlay.className = "lesson-join-loading-overlay hidden";
-    overlay.innerHTML = ""
-      + "<div class='lesson-join-loading-card' role='status' aria-live='polite'>"
-      + "<span class='lesson-join-loading-spinner' aria-hidden='true'></span>"
-      + "<span id='lessonJoinLoadingText' class='lesson-join-loading-text'>Checking lesson code...</span>"
-      + "</div>";
-    document.body.appendChild(overlay);
-    return overlay;
-  }
-
-  function setLessonJoinLoading(isLoading, label) {
-    const overlay = ensureLessonJoinLoadingOverlay();
-    if (!overlay) return;
-
-    if (label) {
-      const t = overlay.querySelector("#lessonJoinLoadingText");
-      if (t) t.textContent = String(label);
-    }
-
-    if (isLoading) {
-      overlay.classList.remove("hidden");
-      if (elements.joinLessonBtn) elements.joinLessonBtn.disabled = true;
-    } else {
-      overlay.classList.add("hidden");
-      if (elements.joinLessonBtn) elements.joinLessonBtn.disabled = false;
-    }
-  }
-
-  function ensureLessonJoinErrorModal() {
+  /* Errors used to be written into the inline join-code feedback line. The join
+     panel is gone, so every message goes through the dialog instead. */
+  function ensureHubErrorModal() {
     let modal = document.getElementById("lessonJoinErrorModal");
     if (modal) return modal;
 
@@ -103,7 +54,7 @@
       + "<div class='lesson-join-error-card' role='dialog' aria-modal='true' aria-labelledby='lessonJoinErrorTitle'>"
       + "<div class='lesson-join-error-head'>"
       + "<span class='lesson-join-error-icon' aria-hidden='true'>!</span>"
-      + "<h3 id='lessonJoinErrorTitle' class='lesson-join-error-title'>Joining lesson failed</h3>"
+      + "<h3 id='lessonJoinErrorTitle' class='lesson-join-error-title'>Something went wrong</h3>"
       + "</div>"
       + "<div id='lessonJoinErrorMessage' class='lesson-join-error-body'></div>"
       + "<div class='lesson-join-error-actions'>"
@@ -137,16 +88,21 @@
     return modal;
   }
 
-  function showLessonJoinErrorModal(reasonText) {
-    const modal = ensureLessonJoinErrorModal();
+  // Single error surface for the hub. The inline join-code feedback line is
+  // gone with the join panel, so this dialog is the only place messages land —
+  // including the sign-in and profile failures below.
+  function showHubError(reasonText, titleText) {
+    const modal = ensureHubErrorModal();
     if (!modal) return;
+
+    const titleEl = modal.querySelector("#lessonJoinErrorTitle");
+    if (titleEl) titleEl.textContent = String(titleText || "Something went wrong");
 
     const messageEl = modal.querySelector("#lessonJoinErrorMessage");
     if (messageEl) {
-      messageEl.textContent = String(reasonText || "Unable to join lesson right now.");
+      messageEl.textContent = String(reasonText || "Please try again.");
     }
 
-    setLessonJoinLoading(false);
     modal._lastActiveElement = document.activeElement;
     modal.classList.remove("hidden");
     modal.style.display = "flex";
@@ -168,26 +124,6 @@
       };
       document.addEventListener("keydown", modal._trapKey);
     }
-
-    window.setTimeout(function () {
-      try {
-        const computed = window.getComputedStyle(modal);
-        const invisible = computed.display === "none" || computed.visibility === "hidden";
-        if (invisible) {
-          // Modal failed to display (aggressive blockers aside, this should
-          // not happen) — surface the message inline instead of alert().
-          setJoinFeedback(reasonText, "error");
-        }
-      } catch (error) {
-        // Ignore fallback failures.
-      }
-    }, 30);
-  }
-
-  function notifyLessonJoinFailure(message) {
-    const reason = String(message || "Unable to join lesson right now.").trim() || "Unable to join lesson right now.";
-    setJoinFeedback(reason, "error");
-    showLessonJoinErrorModal(reason);
   }
 
   function formatLastAccessed(ts) {
@@ -207,11 +143,15 @@
     }
   }
 
-  function setEmptyState(title, desc) {
+  // `withCta` hides the "Join a class" action: it only makes sense when the
+  // student genuinely has no lessons, not when a search/filter matched nothing
+  // or the library failed to load.
+  function setEmptyState(title, desc, withCta) {
     var titleEl = document.getElementById("libraryEmptyTitle");
     var descEl = document.getElementById("libraryEmptyDesc");
     if (titleEl) titleEl.textContent = title || "No Lessons Found";
     if (descEl) descEl.textContent = desc || "";
+    if (elements.emptyCta) elements.emptyCta.style.display = withCta ? "" : "none";
     // Fallback for legacy plain-text empty container.
     if (!titleEl && !descEl && elements.assessmentLibraryEmpty) {
       elements.assessmentLibraryEmpty.textContent = (title ? title + " " : "") + (desc || "");
@@ -230,31 +170,440 @@
     elements.assessmentLibraryEmpty.style.display = "";
   }
 
-  function updateLibraryCount(filteredCount) {
-    var badge = document.getElementById("libraryCountBadge");
-    if (!badge) return;
-    var total = state.libraryItems.length;
-    if (!total) {
-      badge.textContent = "0 lessons";
-      return;
+  // ---- Library item model -------------------------------------------------
+  // The page used to have a separate "My Section feed" panel listing what the
+  // teacher posted, while the library showed only lessons the student had
+  // started. They are merged into one list so there is a single surface, and
+  // nothing the teacher posts becomes unreachable.
+  //
+  // kind: 'lesson' | 'series' | 'quiz'
+  // tracked: the student has a lesson_progress row (drives the stat strip)
+  const COVER_GLYPH = { lesson: "fa-book-open", series: "fa-layer-group", quiz: "fa-circle-question" };
+  const KIND_META = {
+    // No "Self-paced" label: it said nothing about the lesson. A lesson shows
+    // its last-opened date instead, and nothing at all when it has neither.
+    lesson: { icon: "fa-regular fa-clock", label: "" },
+    series: { icon: "fa-solid fa-layer-group", label: "Topic" },
+    quiz: { icon: "fa-solid fa-circle-question", label: "Quiz" }
+  };
+
+  function lessonHref(id) { return "lesson-take.html?lessonId=" + encodeURIComponent(String(id || "")); }
+  function seriesHref(id) { return "series-take.html?seriesId=" + encodeURIComponent(String(id || "")); }
+  function quizHref(id) { return "quiz-take.html?quiz=" + encodeURIComponent(String(id || "")); }
+
+  function trackedLesson(item) {
+    var game = (item.progress_data && item.progress_data.gamification) || {};
+    return {
+      kind: "lesson",
+      tracked: true,
+      showProgress: true,
+      coverKey: String(item.lesson_id || ""),
+      title: String(item.lesson_title || "Untitled Lesson"),
+      description: "",
+      href: lessonHref(item.lesson_id),
+      progressPercent: Number(item.progress_percent || 0) || 0,
+      completed: Boolean(item.completed),
+      xp: Number(game.xp || 0) || 0,
+      lastAccessed: Number(new Date(item.last_accessed_at || 0)) || 0,
+      lastAccessedLabel: formatLastAccessed(item.last_accessed_at)
+    };
+  }
+
+  function seriesItem(s) {
+    return {
+      kind: "series",
+      tracked: false,
+      showProgress: false,
+      coverKey: "series:" + String(s.id),
+      title: String(s.title || "Untitled topic"),
+      description: String(s.description || ""),
+      href: seriesHref(s.id),
+      progressPercent: 0,
+      completed: false,
+      xp: 0,
+      lastAccessed: 0,
+      lastAccessedLabel: ""
+    };
+  }
+
+  // A teacher can post a whole topic (series) or a single lesson. Lessons that
+  // belong to a posted topic are represented by that topic, so the student sees
+  // and opens the topic rather than a lone lesson inside it.
+  //
+  // lessonSeriesMap (lesson id -> series id) is supplied by the caller, because
+  // a lesson_progress row does not record which topic the lesson came from.
+  function buildLibraryItems(progressData, assignments, lessonSeriesMap) {
+    var postedSeriesList = ((assignments && assignments.series) || []).filter(function (s) {
+      return s && s.id;
+    });
+    var postedSeriesIds = {};
+    var postedSeriesById = {};
+    postedSeriesList.forEach(function (s) {
+      postedSeriesIds[String(s.id)] = true;
+      postedSeriesById[String(s.id)] = s;
+    });
+    var map = lessonSeriesMap || {};
+
+    var tracked = (progressData || []).map(trackedLesson).filter(function (item) {
+      return Boolean(item.coverKey);
+    });
+
+    // Group tracked lessons that belong to a posted topic under that topic.
+    var rolledUp = {};
+    var trackedStandalone = [];
+    tracked.forEach(function (item) {
+      var seriesId = map[item.coverKey];
+      if (seriesId && postedSeriesIds[seriesId]) {
+        (rolledUp[seriesId] = rolledUp[seriesId] || []).push(item);
+      } else {
+        trackedStandalone.push(item);
+      }
+    });
+
+    var trackedSeries = Object.keys(rolledUp).map(function (seriesId) {
+      var members = rolledUp[seriesId];
+      var item = seriesItem(postedSeriesById[seriesId]);
+      var sum = members.reduce(function (acc, m) { return acc + (Number(m.progressPercent) || 0); }, 0);
+      var latest = members.reduce(function (acc, m) { return Math.max(acc, m.lastAccessed || 0); }, 0);
+      item.tracked = true;
+      // Progress for a topic is the average across the lessons inside it that
+      // the student has actually opened.
+      item.showProgress = true;
+      item.progressPercent = Math.round(sum / members.length);
+      item.completed = members.every(function (m) { return m.completed; });
+      item.xp = members.reduce(function (acc, m) { return acc + (Number(m.xp) || 0); }, 0);
+      item.lastAccessed = latest;
+      item.lastAccessedLabel = latest ? formatLastAccessed(latest) : "";
+      return item;
+    });
+
+    // Posted lessons: covered by their topic card when that topic is posted.
+    var seen = {};
+    tracked.forEach(function (item) { seen[item.coverKey] = true; });
+    var postedLessons = ((assignments && assignments.lessons) || []).filter(function (l) {
+      if (!l || !l.id) return false;
+      if (seen[String(l.id)]) return false;
+      var seriesId = l.series_id ? String(l.series_id) : "";
+      if (seriesId && postedSeriesIds[seriesId]) return false;
+      return true;
+    }).map(function (l) {
+      return {
+        kind: "lesson",
+        tracked: false,
+        showProgress: false,
+        coverKey: String(l.id),
+        title: String(l.title || "Untitled Lesson"),
+        description: String(l.description || ""),
+        href: lessonHref(l.id),
+        progressPercent: 0,
+        completed: false,
+        xp: 0,
+        lastAccessed: 0,
+        lastAccessedLabel: ""
+      };
+    });
+
+    // Topics with no progress yet, plus any already rolled up above.
+    var postedSeries = postedSeriesList.filter(function (s) {
+      return !rolledUp[String(s.id)];
+    }).map(seriesItem);
+
+    var postedQuizzes = ((assignments && assignments.quizzes) || []).filter(function (q) {
+      return q && q.id;
+    }).map(function (q) {
+      return {
+        kind: "quiz",
+        tracked: false,
+        showProgress: false,
+        coverKey: "quiz:" + String(q.id),
+        title: String(q.title || "Untitled quiz"),
+        description: String(q.description || ""),
+        href: quizHref(q.id),
+        progressPercent: 0,
+        completed: false,
+        xp: 0,
+        lastAccessed: 0,
+        lastAccessedLabel: "",
+        dueLabel: q.dueAt ? formatLastAccessed(q.dueAt) : ""
+      };
+    });
+
+    var all = trackedStandalone
+      .concat(trackedSeries, postedLessons, postedSeries, postedQuizzes);
+
+    // trackedStandalone is what the old stat strip counted; kept for callers
+    // that need the raw progress rows.
+    return { tracked: trackedStandalone.concat(trackedSeries), all: all };
+  }
+
+  async function loadLessonSeriesMap(progressRows) {
+    var ids = (progressRows || []).map(function (row) {
+      return String((row && row.lesson_id) || "");
+    }).filter(Boolean);
+    if (!ids.length) return {};
+    try {
+      const { data, error } = await window.supabase
+        .from("lessons")
+        .select("id,series_id")
+        .in("id", ids);
+      if (error) throw error;
+      var map = {};
+      (data || []).forEach(function (l) {
+        if (l && l.id && l.series_id) map[String(l.id)] = String(l.series_id);
+      });
+      return map;
+    } catch (error) {
+      // Not fatal: without the map, lessons simply stay standalone rather than
+      // being rolled up into their topic.
+      console.warn("Could not resolve lesson topics:", error);
+      return {};
     }
-    var shown = (typeof filteredCount === "number") ? filteredCount : total;
-    var unit = total === 1 ? " lesson" : " lessons";
-    badge.textContent = shown === total
-      ? total + unit
-      : shown + " of " + total + unit;
   }
 
-  function lessonStatus(item, progress) {
-    if (item.completed) return { label: "Completed", cls: "completed" };
-    if (progress <= 0) return { label: "New", cls: "new" };
-    return { label: "In Progress", cls: "progress" };
+  function itemDescription(item) {
+    if (item.description) return item.description;
+    if (item.kind === "series") return "A series of lessons from your teacher.";
+    if (item.kind === "quiz") return "A quiz assigned to your section.";
+    if (item.tracked) {
+      if (item.completed) return "Lesson completed. Review anytime to reinforce your skills.";
+      if ((Number(item.progressPercent || 0) || 0) > 0) return "Pick up right where you left off and keep building your skills.";
+    }
+    return "Posted to your section. Start it to begin tracking your progress.";
   }
 
-  function lessonDescription(item) {
-    if (item.completed) return "Lesson completed — review anytime to reinforce your skills.";
-    if ((Number(item.progressPercent || 0) || 0) > 0) return "Pick up right where you left off and keep building your skills.";
-    return "Start this lesson to track progress and earn XP.";
+  function itemCta(item) {
+    if (item.kind === "series") return "Open series";
+    if (item.kind === "quiz") return "Take quiz";
+    if (item.completed) return "Review lesson";
+    return (Number(item.progressPercent || 0) || 0) > 0 ? "Continue lesson" : "Start lesson";
+  }
+
+  // Shown only for items that actually carry progress: individual tracked
+  // lessons, and topics rolled up from them. An untouched posted item has none.
+  function itemProgressHtml(item) {
+    if (!item.showProgress) return "";
+    var progress = Math.max(0, Math.min(100, Math.round(Number(item.progressPercent || 0) || 0)));
+    var status = item.completed ? "Done" : (progress > 0 ? "In progress" : "Not started");
+    return "<div class='progress-row'><span>" + progress + "% completed</span><span>" + status + "</span></div>"
+      + "<div class='library-progress-track'><span class='library-progress-fill' style='width:" + progress + "%'></span></div>";
+  }
+
+  function itemMetaHtml(item) {
+    var meta = KIND_META[item.kind] || KIND_META.lesson;
+    var parts = [];
+    if (meta.label) {
+      parts.push("<span><i class='" + meta.icon + "' aria-hidden='true'></i> " + meta.label + "</span>");
+    }
+    if (item.kind === "lesson" && item.lastAccessedLabel) {
+      parts.push("<span><i class='fa-regular fa-calendar' aria-hidden='true'></i> " + escHubHtml(item.lastAccessedLabel) + "</span>");
+    }
+    if (item.dueLabel) {
+      parts.push("<span><i class='fa-regular fa-calendar' aria-hidden='true'></i> Due " + escHubHtml(item.dueLabel) + "</span>");
+    }
+    if (!parts.length) return "";
+    return "<p class='library-meta'>" + parts.join("") + "</p>";
+  }
+
+  // The whole card is the link: there is no action button, so the card has to
+  // carry the navigation. The aria-label names the action + title, because the
+  // link's content alone (title + description + meta) reads as a run-on.
+  function renderCardHtml(item) {
+    var cover = "cover-" + stableCoverIndex(item.coverKey || item.title);
+    var glyph = COVER_GLYPH[item.kind] || COVER_GLYPH.lesson;
+    return ""
+      + "<a class='library-card' href='" + item.href + "' aria-label='"
+      + escHubHtml(itemCta(item) + ": " + item.title) + "'>"
+      + "<div class='card-cover " + cover + "' aria-hidden='true'><i class='fa-solid " + glyph + "'></i></div>"
+      + "<div class='card-body'>"
+      + "<h3 class='library-title'>" + escHubHtml(item.title) + "</h3>"
+      + "<p class='library-desc'>" + escHubHtml(itemDescription(item)) + "</p>"
+      + itemProgressHtml(item)
+      + itemMetaHtml(item)
+      + "</div>"
+      + "</a>";
+  }
+
+  // ---- Rails ---------------------------------------------------------------
+  // One step = one card + the gap, so an arrow press lands on a card edge and
+  // the CSS scroll-snap stays satisfied. The gap is read from the computed
+  // style rather than hardcoded, so the CSS stays the single source of truth.
+  function railStep(rail) {
+    var card = rail.querySelector(".library-card");
+    if (!card) return rail.clientWidth;
+    var gap = parseFloat(window.getComputedStyle(rail).columnGap) || 0;
+    return card.getBoundingClientRect().width + gap;
+  }
+
+  function railButtons(railId) {
+    return document.querySelectorAll('.rail-arrow-btn[data-rail="' + railId + '"]');
+  }
+
+  // Arrows are disabled at the ends, and when the rail does not overflow at all.
+  function updateRailButtons(rail) {
+    if (!rail) return;
+    var max = rail.scrollWidth - rail.clientWidth;
+    var overflow = max > 2;
+    railButtons(rail.id).forEach(function (btn) {
+      var dir = Number(btn.getAttribute("data-dir")) || 1;
+      if (!overflow) { btn.disabled = true; return; }
+      btn.disabled = dir < 0 ? rail.scrollLeft <= 2 : rail.scrollLeft >= max - 2;
+    });
+  }
+
+  function wireRails() {
+    document.querySelectorAll(".lesson-rail").forEach(function (rail) {
+      if (rail.dataset.railWired === "1") {
+        updateRailButtons(rail);
+        return;
+      }
+      rail.dataset.railWired = "1";
+      rail.addEventListener("scroll", function () { updateRailButtons(rail); }, { passive: true });
+      updateRailButtons(rail);
+    });
+
+    document.querySelectorAll(".rail-arrow-btn[data-rail]").forEach(function (btn) {
+      if (btn.dataset.railBtnWired === "1") return;
+      btn.dataset.railBtnWired = "1";
+      btn.addEventListener("click", function () {
+        var rail = document.getElementById(btn.getAttribute("data-rail"));
+        if (!rail) return;
+        var dir = Number(btn.getAttribute("data-dir")) || 1;
+        try {
+          rail.scrollBy({ left: dir * railStep(rail), behavior: "smooth" });
+        } catch (e) {
+          rail.scrollLeft += dir * railStep(rail);
+        }
+      });
+    });
+  }
+
+  if (!window.__lessonRailsResizeWired) {
+    window.__lessonRailsResizeWired = true;
+    window.addEventListener("resize", function () {
+      document.querySelectorAll(".lesson-rail").forEach(updateRailButtons);
+    });
+  }
+
+  // Every item belongs to exactly one group, so the page never shows the same
+  // lesson twice:
+  //   new       everything posted and not opened (includes series + quizzes)
+  //   recent    opened, not finished, newest first
+  //   completed finished lessons
+  function groupItems(items) {
+    var groups = { new: [], recent: [], completed: [] };
+    items.forEach(function (item) {
+      if (!item.tracked) { groups.new.push(item); return; }
+      if (item.completed) { groups.completed.push(item); return; }
+      groups.recent.push(item);
+    });
+    // "Recent" means most recently opened first.
+    groups.recent.sort(function (a, b) {
+      return (Number(b.lastAccessed || 0) || 0) - (Number(a.lastAccessed || 0) || 0);
+    });
+    groups.completed.sort(function (a, b) {
+      return (Number(b.lastAccessed || 0) || 0) - (Number(a.lastAccessed || 0) || 0);
+    });
+    return groups;
+  }
+
+  const GROUP_SECTIONS = [
+    {
+      key: "new", section: "groupNew", list: "listNew", count: "countNew",
+      emptyTitle: "Nothing new right now",
+      emptyCopy: "Lessons your teacher posts to your section will appear here.",
+      emptyIcon: "fa-solid fa-bullhorn"
+    },
+    {
+      key: "recent", section: "groupRecent", list: "listRecent", count: "countRecent",
+      emptyTitle: "Nothing in progress",
+      emptyCopy: "Start a lesson and it will appear here so you can pick up where you left off.",
+      emptyIcon: "fa-solid fa-clock-rotate-left"
+    },
+    {
+      key: "completed", section: "groupCompleted", list: "listCompleted", count: "countCompleted",
+      emptyTitle: "Nothing completed yet",
+      emptyCopy: "Finish a lesson and it will appear here, ready to review.",
+      emptyIcon: "fa-solid fa-circle-check"
+    }
+  ];
+
+  // Same empty-state markup the dashboard panels use
+  // (css/dashboard.css .dashboard-empty-state--panel): a centered icon tile,
+  // a title, and one line of copy.
+  function groupEmptyHtml(group) {
+    return "<div class='dashboard-empty-state dashboard-empty-state--panel'>"
+      + "<span class='dashboard-empty-icon' aria-hidden='true'><i class='" + group.emptyIcon + "'></i></span>"
+      + "<strong>" + escHubHtml(group.emptyTitle) + "</strong>"
+      + "<span class='dashboard-empty-copy'>" + escHubHtml(group.emptyCopy) + "</span>"
+      + "</div>";
+  }
+
+  function skeletonHtml() {
+    return "<div class='skel-card'><span class='skel skel-ln' aria-hidden='true'></span><span class='skel skel-ln' style='width:70%' aria-hidden='true'></span></div>";
+  }
+
+  // Empties every group into its empty state. The panels stay visible; the
+  // empty state inside each rail carries the message.
+  function clearGroups() {
+    GROUP_SECTIONS.forEach(function (g) {
+      if (elements[g.list]) {
+        elements[g.list].innerHTML = groupEmptyHtml(g);
+        elements[g.list].hidden = false;
+      }
+      if (elements[g.count]) elements[g.count].textContent = "0";
+    });
+  }
+
+  function showSkeletons() {
+    GROUP_SECTIONS.forEach(function (g) {
+      var list = elements[g.list];
+      if (!list) return;
+      list.innerHTML = skeletonHtml() + skeletonHtml() + skeletonHtml();
+      list.hidden = false;
+    });
+  }
+
+  // Renders the three groups. Search and the status filter narrow all of them.
+  // A group with nothing to show keeps its panel and shows an empty state, so
+  // the page keeps a stable shape (an absent "Completed" panel read as a bug).
+  function renderGroups() {
+    var groups = groupItems(state.libraryItems);
+    var total = 0;
+
+    GROUP_SECTIONS.forEach(function (g) {
+      var list = elements[g.list];
+      var count = elements[g.count];
+      if (!list) return;
+
+      var items = filterItems(groups[g.key]);
+      total += items.length;
+
+      list.innerHTML = items.length ? items.map(renderCardHtml).join("") : groupEmptyHtml(g);
+      list.hidden = false;
+      if (count) count.textContent = String(items.length);
+    });
+
+    if (elements.libraryCountBadge) {
+      elements.libraryCountBadge.textContent = total + (total === 1 ? " lesson" : " lessons");
+    }
+
+    // Cards were just replaced, so re-measure the rails and their arrows.
+    wireRails();
+
+    // An empty page and an empty result set need different words, and only the
+    // former should offer "Join a class".
+    if (!total) {
+      if (!state.libraryItems.length) {
+        setEmptyState("No Lessons Found", "Lessons your teacher posts to your section will appear here.", true);
+      } else {
+        setEmptyState("No Lessons Found", "No lessons match your current search or filter. Try a different keyword or clear your filters.", false);
+      }
+      showEmpty();
+    } else {
+      hideEmpty();
+    }
+
+    return total;
   }
 
   function stableCoverIndex(key) {
@@ -266,53 +615,6 @@
     return Math.abs(h) % 4;
   }
 
-  function renderLibrary(items) {
-    if (!elements.assessmentLibraryList || !elements.assessmentLibraryEmpty) return;
-
-    updateLibraryCount(items.length);
-
-    if (!items.length) {
-      elements.assessmentLibraryList.innerHTML = "";
-      const hasAny = state.libraryItems.length > 0;
-      if (hasAny) {
-        setEmptyState("No Lessons Found", "No lessons match your current search or filter. Try a different keyword or clear your filters.");
-      } else {
-        setEmptyState("No Lessons Found", "Join a lesson using a code from your teacher above to begin your learning journey.");
-      }
-      showEmpty();
-      return;
-    }
-
-    hideEmpty();
-    elements.assessmentLibraryList.innerHTML = items.map(function (item) {
-      const progress = Math.max(0, Math.min(100, Math.round(Number(item.progressPercent || 0) || 0)));
-      const status = lessonStatus(item, progress);
-      const xp = Number(item.xp || 0) || 0;
-      const cover = "cover-" + stableCoverIndex(item.lessonId || item.lessonTitle);
-      const cta = item.completed ? "Review Lesson" : (progress > 0 ? "Continue Lesson" : "Start Lesson");
-      return ""
-        + "<article class='library-card'>"
-        + "<div class='card-cover " + cover + "'>"
-        + "<span class='cover-icon'><i class='fa-solid fa-book-open' aria-hidden='true'></i></span>"
-        + "<span class='cover-xp'><i class='fa-solid fa-bolt' aria-hidden='true'></i> +" + xp + " XP</span>"
-        + "<span class='status-badge " + status.cls + "'>" + status.label + "</span>"
-        + "</div>"
-        + "<div class='card-body'>"
-        + "<h4 class='library-title'>" + escHubHtml(item.lessonTitle || "Untitled Lesson") + "</h4>"
-        + "<p class='library-desc'>" + escHubHtml(lessonDescription(item)) + "</p>"
-        + "<div class='progress-row'><span>" + progress + "% completed</span><span>" + (item.completed ? "Done" : "In progress") + "</span></div>"
-        + "<div class='library-progress-track'><span class='library-progress-fill' style='width:" + progress + "%'></span></div>"
-        + "<p class='library-meta'>"
-        + "<span><i class='fa-regular fa-clock' aria-hidden='true'></i> Self-paced</span>"
-        + "<span><i class='fa-solid fa-bolt' aria-hidden='true'></i> +" + xp + " XP</span>"
-        + "<span><i class='fa-regular fa-calendar' aria-hidden='true'></i> " + escHubHtml(item.lastAccessedLabel || "Recently") + "</span>"
-        + "</p>"
-        + "<button type='button' class='continue-btn' data-lesson-id='" + escHubHtml(item.lessonId || "") + "'>" + cta + " <i class='fa-solid fa-arrow-right' aria-hidden='true'></i></button>"
-        + "</div>"
-        + "</article>";
-    }).join("");
-  }
-
   function escHubHtml(value) {
     return String(value == null ? "" : value)
       .replace(/&/g, "&amp;")
@@ -322,212 +624,112 @@
       .replace(/'/g, "&#39;");
   }
 
-  function getFilteredItems() {
+  // Search + status filter, applied per group so the sections stay coherent.
+  // Series and quizzes carry no status, so a status filter excludes them.
+  function filterItems(items) {
     const query = String((elements.librarySearchInput && elements.librarySearchInput.value) || "").trim().toLowerCase();
     const filter = String((elements.libraryFilterSelect && elements.libraryFilterSelect.value) || "all");
 
-    return state.libraryItems.filter(function (item) {
-      const title = String(item.lessonTitle || "").toLowerCase();
+    return (items || []).filter(function (item) {
+      const title = String(item.title || "").toLowerCase();
       if (query && title.indexOf(query) === -1) return false;
-      if (filter === "completed" && !item.completed) return false;
-      if (filter === "in-progress" && (item.completed || (Number(item.progressPercent || 0) || 0) <= 0)) return false;
+      if (filter === "all") return true;
+      if (item.kind !== "lesson") return false;
+      const progress = Number(item.progressPercent || 0) || 0;
+      if (filter === "completed") return item.completed;
+      if (filter === "in-progress") return !item.completed && progress > 0;
+      if (filter === "not-started") return !item.completed && progress <= 0;
       return true;
     });
   }
 
-  function renderFilteredLibrary() {
-    renderLibrary(getFilteredItems());
-  }
-
-  function setStatText(id, text) {
-    const el = document.getElementById(id);
-    if (el) el.textContent = text;
-  }
-
-  /* Hero pill + highlight cards from real progress rows (XP is summed from
-     each row's progress_data.gamification payload). */
-  function renderStats() {
-    const items = state.libraryItems;
-    const completed = items.filter(function (item) { return item.completed; }).length;
-    const inProgress = items.length - completed;
-    const xp = items.reduce(function (sum, item) { return sum + (Number(item.xp || 0) || 0); }, 0);
-    setStatText("heroPill", !items.length ? "Join your first lesson" : (inProgress ? inProgress + " in progress" : "All caught up"));
-    setStatText("hlJoined", String(items.length));
-    setStatText("hlCompleted", String(completed));
-    setStatText("hlInProgress", String(inProgress));
-    setStatText("hlXp", String(xp));
-  }
-
-  function renderPinnedContinueCard() {
-    if (!elements.pinnedContinueCard || !elements.pinnedContinueBtn) return;
-
-    const candidate = state.libraryItems.find(function (item) {
-      return !item.completed;
-    }) || state.libraryItems[0];
-
-    if (!candidate) {
-      state.pinnedLessonId = "";
-      elements.pinnedContinueCard.classList.remove("is-visible");
-      return;
-    }
-
-    state.pinnedLessonId = String(candidate.lessonId || "");
-    elements.pinnedContinueTitle.textContent = String(candidate.lessonTitle || "Untitled Lesson");
-    elements.pinnedContinueMeta.textContent = candidate.lastAccessedLabel ? "Last opened: " + candidate.lastAccessedLabel : "";
-    elements.pinnedContinueCard.classList.add("is-visible");
+  /* Names the sections feeding this page, replacing the removed feed panel's
+     "Section: … • Prof: …" line. */
+  function renderSectionContext(assignments) {
+    const el = document.getElementById("pageSub");
+    if (!el) return;
+    const titles = ((assignments && assignments.classes) || []).map(function (c) {
+      return String((c && c.title) || "").trim();
+    }).filter(Boolean);
+    el.textContent = titles.length
+      ? "Lessons from " + titles.join(", ") + ", plus everything you have already started."
+      : "Lessons posted to your section, plus everything you have already started.";
   }
 
   async function loadLibrary() {
-    if (!state.user || !elements.assessmentLibraryList) return;
+    if (!state.user) return;
 
-    elements.assessmentLibraryList.innerHTML = ""
-      + "<div class='skel-card'><span class='skel skel-ln'></span><span class='skel skel-ln' style='width:70%'></span><span class='skel skel-ln' style='width:45%'></span></div>"
-      + "<div class='skel-card'><span class='skel skel-ln'></span><span class='skel skel-ln' style='width:60%'></span><span class='skel skel-ln' style='width:40%'></span></div>"
-      + "<div class='skel-card'><span class='skel skel-ln'></span><span class='skel skel-ln' style='width:75%'></span><span class='skel skel-ln' style='width:50%'></span></div>";
+    showSkeletons();
     hideEmpty();
-    updateLibraryCount(0);
-    var badgeLoading = document.getElementById("libraryCountBadge");
-    if (badgeLoading) badgeLoading.textContent = "Loading…";
+    if (elements.libraryCountBadge) elements.libraryCountBadge.textContent = "Loading…";
 
     try {
-      const { data: progressData, error: progressError } = await window.supabase
+      // Progress and posted work are independent, so fetch them together. A
+      // missing sections helper (or a failed assignments call) must not take
+      // the whole library down — it just means no posted items to merge.
+      const progressPromise = window.supabase
         .from("lesson_progress")
         .select("*")
         .eq("student_id", state.user.uid)
         .limit(30)
         .order("last_accessed_at", { ascending: false });
 
-      if (progressError) {
-        console.error("Error loading lesson progress:", progressError);
-        throw progressError;
+      const assignmentsPromise = (function () {
+        if (!window.AssemblyLabSections || typeof window.AssemblyLabSections.myAssignments !== "function") {
+          return Promise.resolve(null);
+        }
+        return window.AssemblyLabSections.myAssignments(state.user.uid)
+          .then(function (data) { return data; })
+          .catch(function (error) {
+            console.warn("Posted-lesson lookup unavailable:", error);
+            return null;
+          });
+      })();
+
+      const results = await Promise.all([progressPromise, assignmentsPromise]);
+      const progressResult = results[0] || {};
+      const assignments = results[1];
+
+      if (progressResult.error) {
+        console.error("Error loading lesson progress:", progressResult.error);
+        throw progressResult.error;
       }
 
-      state.libraryItems = (progressData || []).map(function (item) {
-        var game = (item.progress_data && item.progress_data.gamification) || {};
-        return {
-          lessonId: String(item.lesson_id || ""),
-          lessonTitle: String(item.lesson_title || "Untitled Lesson"),
-          progressPercent: Number(item.progress_percent || 0) || 0,
-          completed: Boolean(item.completed),
-          xp: Number(game.xp || 0) || 0,
-          lastAccessed: item.last_accessed_at || null,
-          lastAccessedLabel: formatLastAccessed(item.last_accessed_at)
-        };
-      }).filter(function (item) {
-        return Boolean(item.lessonId);
-      });
+      const progressRows = progressResult.data || [];
 
-      renderStats();
-      renderFilteredLibrary();
-      renderPinnedContinueCard();
+      // A lesson_progress row does not record the topic a lesson belongs to, so
+      // look the tracked lessons up to learn their series. Without this a lesson
+      // inside a posted topic would show as a standalone card instead of being
+      // rolled up into its topic.
+      const lessonSeriesMap = await loadLessonSeriesMap(progressRows);
+
+      const built = buildLibraryItems(progressRows, assignments, lessonSeriesMap);
+      state.libraryItems = built.all;
+
+      renderSectionContext(assignments);
+      renderGroups();
     } catch (error) {
       console.error("Unable to load assessment library:", error);
-      elements.assessmentLibraryList.innerHTML = "";
-      setEmptyState("No Lessons Found", "Unable to load lesson library right now. Please press Refresh to try again.");
+      clearGroups();
+      setEmptyState("No Lessons Found", "Unable to load your lessons right now. Please press Refresh to try again.", false);
       showEmpty();
-      updateLibraryCount(0);
-      if (elements.pinnedContinueCard) {
-        elements.pinnedContinueCard.classList.remove("is-visible");
-      }
-    }
-  }
-
-  async function routeToTakePageByCode() {
-    if (state.checkingCode) return;
-    const code = String((elements.lessonCodeInput && elements.lessonCodeInput.value) || "").trim().toUpperCase();
-    if (!code) {
-      setJoinFeedback("Enter a lesson code first.", "error");
-      return;
-    }
-
-    state.checkingCode = true;
-    setLessonJoinLoading(true, "Checking lesson code...");
-    setJoinFeedback("Checking lesson code...", "");
-
-    try {
-      const { data: lessons, error } = await window.supabase
-        .from("lessons")
-        .select("*")
-        .eq("share_code", code)
-        .eq("status", "published")
-        .limit(1);
-
-      if (error || !lessons || !lessons.length) {
-        notifyLessonJoinFailure("Lesson not found or not published.");
-        return;
-      }
-
-      const lesson = lessons[0];
-      if (lesson.is_active === false) {
-        notifyLessonJoinFailure("Lesson not found or not published.");
-        return;
-      }
-
-      window.location.href = "lesson-take.html?lessonId=" + encodeURIComponent(lesson.id);
-    } catch (error) {
-      console.error("Unable to validate lesson code:", error);
-      notifyLessonJoinFailure("Unable to join lesson right now.");
-    } finally {
-      state.checkingCode = false;
-      setLessonJoinLoading(false);
+      if (elements.libraryCountBadge) elements.libraryCountBadge.textContent = "0 lessons";
     }
   }
 
   function attachEvents() {
-    if (elements.joinLessonBtn) {
-      elements.joinLessonBtn.addEventListener("click", routeToTakePageByCode);
-    }
-
-    if (elements.lessonCodeInput) {
-      // Sanitize to 6 uppercase alphanumerics and gate the join button, so
-      // incomplete codes can never be submitted.
-      const syncJoinButton = function () {
-        const code = String(elements.lessonCodeInput.value || "").replace(/[^A-Z0-9]/gi, "").toUpperCase().slice(0, 6);
-        if (elements.lessonCodeInput.value !== code) elements.lessonCodeInput.value = code;
-        const ready = code.length === 6 && !state.checkingCode;
-        elements.joinLessonBtn.classList.toggle("active", ready);
-        elements.joinLessonBtn.classList.toggle("inactive", !ready);
-        elements.joinLessonBtn.disabled = !ready;
-      };
-      elements.lessonCodeInput.addEventListener("input", syncJoinButton);
-      syncJoinButton();
-      elements.lessonCodeInput.addEventListener("keydown", function (event) {
-        if (event.key === "Enter") {
-          event.preventDefault();
-          if (String(elements.lessonCodeInput.value || "").length === 6) routeToTakePageByCode();
-        }
-      });
-    }
-
     if (elements.refreshLibraryBtn) {
       elements.refreshLibraryBtn.addEventListener("click", function () {
         loadLibrary();
       });
     }
 
-    if (elements.assessmentLibraryList) {
-      elements.assessmentLibraryList.addEventListener("click", function (event) {
-        const button = event.target.closest("button[data-lesson-id]");
-        if (!button) return;
-        const lessonId = String(button.getAttribute("data-lesson-id") || "").trim();
-        if (!lessonId) return;
-        window.location.href = "lesson-take.html?lessonId=" + encodeURIComponent(lessonId);
-      });
-    }
-
     if (elements.librarySearchInput) {
-      elements.librarySearchInput.addEventListener("input", renderFilteredLibrary);
+      elements.librarySearchInput.addEventListener("input", renderGroups);
     }
 
     if (elements.libraryFilterSelect) {
-      elements.libraryFilterSelect.addEventListener("change", renderFilteredLibrary);
-    }
-
-    if (elements.pinnedContinueBtn) {
-      elements.pinnedContinueBtn.addEventListener("click", function () {
-        if (!state.pinnedLessonId) return;
-        window.location.href = "lesson-take.html?lessonId=" + encodeURIComponent(state.pinnedLessonId);
-      });
+      elements.libraryFilterSelect.addEventListener("change", renderGroups);
     }
   }
 
@@ -542,13 +744,11 @@
 
     if (userError || !userData) {
       console.error("User profile not found:", userError);
-      setJoinFeedback("User profile not found. Please contact administrator.", "error");
-      if (elements.assessmentLibraryList) {
-        elements.assessmentLibraryList.innerHTML = "";
-      }
-      setEmptyState("No Lessons Found", "User profile not found. Please contact administrator.");
+      showHubError("User profile not found. Please contact your administrator.", "Profile unavailable");
+      clearGroups();
+      setEmptyState("No Lessons Found", "User profile not found. Please contact your administrator.", false);
       showEmpty();
-      updateLibraryCount(0);
+      if (elements.libraryCountBadge) elements.libraryCountBadge.textContent = "0 lessons";
       return;
     }
 
@@ -576,7 +776,7 @@
       
       if (!supabaseClient) {
         console.error("Lesson hub: supabase client not found");
-        setJoinFeedback("Authentication not available. Please refresh.", "error");
+        showHubError("Sign-in is not available right now. Please refresh the page.", "Cannot reach sign-in");
         return;
       }
 
@@ -591,11 +791,11 @@
       console.log("Lesson hub: initializing with user", session.user.id);
       initialize(session.user).catch(function (error) {
         console.error("Lesson hub initialize error:", error);
-        setJoinFeedback(error.message || "Unable to initialize lesson hub.", "error");
+        showHubError(error.message || "Unable to load your lessons right now.", "Could not load lessons");
       });
     } catch (err) {
       console.error("Lesson hub supabase init error:", err);
-      setJoinFeedback("Authentication error. Please try again.", "error");
+      showHubError("Sign-in failed. Please refresh the page and try again.", "Sign-in problem");
     }
   })();
 })();

@@ -47,7 +47,7 @@
       --accent-green: #16a34a;
     }
 
-    /* Layout — matches teacherLesson.html shell (grid comes from
+    /* Layout ;  matches teacherLesson.html shell (grid comes from
        shared-sidebar.css 76px<->280px; do not override display here) */
     html {
       scrollbar-gutter: stable;
@@ -75,7 +75,7 @@
     }
 
     /* Fill: stretch short content to the viewport (flex column, never grid
-       rows — hidden toggled sections must not leave phantom tracks). */
+       rows ;  hidden toggled sections must not leave phantom tracks). */
     body.dashboard main.student-main {
       min-width: 0;
       width: 100%;
@@ -95,7 +95,7 @@
     #previewSlideCounter { font-variant-numeric: tabular-nums; }
 
     /* Sidebar stability: reserve icon slots so FA webfont swap can't reflow nav.
-       Page-local guard only — shared sidebar markup stays untouched. */
+       Page-local guard only ,  shared sidebar markup stays untouched. */
     .student-sidebar .student-nav a i,
     .student-sidebar .student-nav a svg,
     .student-sidebar .sidebar-toggle-btn i,
@@ -106,7 +106,7 @@
       flex: none;
     }
 
-    /* Lesson head — deliberately NOT a top bar. Series level owns the command
+    /* Lesson head ;  deliberately NOT a top bar. Series level owns the command
        bar; each lesson stays clean: back + inline title + quiet meta only. */
     .bite-head {
       display: flex;
@@ -199,7 +199,7 @@
       outline-offset: 2px;
     }
 
-    /* Slide strip — scrolls with the page; only the preview sticks now that lessons have no top bar */
+    /* Slide strip ,  scrolls with the page; only the preview sticks now that lessons have no top bar */
     .slide-timeline-container {
       background: #ffffff;
       border: 1px solid var(--border-color);
@@ -214,6 +214,7 @@
     }
 
     .slide-chip {
+      flex: none;
       padding: 8px 16px;
       border-radius: 999px;
       border: 1px solid var(--border-strong);
@@ -265,10 +266,24 @@
       box-sizing: border-box;
     }
     .editor-layout-grid > * { min-width: 0; }
+    .editor-main-col { display: grid; gap: 16px; align-content: start; min-width: 0; }
+    /* Fit-to-window: app shell fills the viewport, columns scroll inside. */
+    main.student-main.lesson-fit { height: 100dvh; overflow: hidden; padding-bottom: 16px; }
+    .lesson-fit .top-action-bar { flex: none; }
+    .lesson-fit .lesson-statusline { flex: none; }
+    .lesson-fit .editor-layout-grid { flex: 1 1 auto; min-height: 0; overflow: hidden; }
+    .lesson-fit .editor-main-col { min-height: 0; overflow-y: auto; padding-right: 4px; }
+    .lesson-fit .preview-phone-card { max-height: 100%; overflow-y: auto; }
+    @media (max-width: 860px) {
+      main.student-main.lesson-fit { height: auto; overflow: visible; }
+    }
     @container (max-width: 720px) {
       .editor-layout-grid { grid-template-columns: 1fr; }
       .preview-phone-card { position: static; }
       .type-picker-grid { grid-template-columns: 1fr; }
+      .lesson-fit .editor-layout-grid { overflow: visible; }
+      .lesson-fit .editor-main-col { overflow: visible; }
+      .lesson-fit .preview-phone-card { max-height: none; overflow: visible; }
     }
 
     .card-panel {
@@ -278,14 +293,14 @@
       padding: 20px;
       box-shadow: 0 22px 50px rgba(15, 23, 42, 0.08);
     }
-    /* Flat settings groups inside the accordion — spacing + dividers, not nested cards */
+    /* Flat settings groups inside the accordion ;  spacing + dividers, not nested cards */
     .settings-group {
       padding: 16px 4px 4px;
       border-top: 1px solid var(--border-color);
     }
     .settings-group:first-of-type { border-top: none; padding-top: 4px; }
 
-    /* Type picker — real buttons, quiet rest, signal selection */
+    /* Type picker ;  real buttons, quiet rest, signal selection */
     .type-picker-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -347,6 +362,8 @@
       min-height: 42px;
     }
     .form-input::placeholder, .form-textarea::placeholder { color: #64748b; opacity: 1; }
+    textarea.form-input { resize: none; overflow: hidden; }
+    .char-count { display: block; text-align: right; font-size: 11px; color: var(--text-faint); margin-top: 4px; font-variant-numeric: tabular-nums; }
     .form-input:focus, .form-textarea:focus, .form-select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-ring); }
 
     /* Multiple Choice Choice Inputs */
@@ -477,8 +494,47 @@
     #builderFeedback[data-tone="error"] { color: #b91c1c; }
     #builderFeedback[data-tone="ok"] { color: #15803d; }
 
+    /* Top action bar (quiz/series command-bar look: sticky white card). */
+    .top-action-bar { position: sticky; top: 12px; z-index: 100; background: rgba(255,255,255,.92); -webkit-backdrop-filter: blur(7px); backdrop-filter: blur(7px); border: 1px solid #e2e8f0; border-radius: 16px; padding: 12px 16px; margin-bottom: 8px; width: 100%; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 12px 16px; box-shadow: 0 22px 50px rgba(15,23,42,.08); }
+    .bar-left { display: flex; align-items: center; gap: 14px; min-width: 0; flex: 1 1 auto; flex-wrap: wrap; }
+    .back-link { color: #64748b; font-size: 13px; font-weight: 700; text-decoration: none; display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+    .back-link:hover { color: #3b82f6; }
+    .back-link:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; border-radius: 6px; }
+    .topic-title-header { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1 1 auto; flex-wrap: wrap; }
+    .topic-title-input { font-size: 20px; font-weight: 800; line-height: 1.3; letter-spacing: -0.02em; border: 1px solid transparent; background: transparent; padding: 4px 8px; border-radius: 8px; color: #0f172a; min-width: 200px; flex: 1 1 220px; max-width: 100%; font-family: inherit; caret-color: #2563eb; transition: background .15s ease, border-color .15s ease, box-shadow .15s ease; }
+    .topic-title-input:hover { background: #f8fafc; border-color: #e2e8f0; }
+    .topic-title-input:focus { background: #fff; border-color: #3b82f6; outline: none; box-shadow: 0 0 0 3px rgba(59,130,246,.22); }
+    .topic-title-input::placeholder { color: #64748b; opacity: 1; }
+    .topic-status { font-size: 12px; font-weight: 700; border-radius: 999px; padding: 3px 12px; border: 1px solid #e2e8f0; background: #f1f5f9; color: #475569; white-space: nowrap; }
+    .topic-status.published { background: #dcfce7; color: #166534; border-color: #bbf7d0; }
+    .topic-status.draft { background: #ffedd5; color: #9a3412; border-color: #fed7aa; }
+    .header-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; flex: none; }
+    .btn-primary { background: #3b82f6; color: #fff; border: 1px solid #3b82f6; border-radius: 8px; padding: 10px 16px; min-height: 44px; font-weight: 800; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; font-family: inherit; }
+    .btn-primary:hover { background: #2563eb; border-color: #2563eb; }
+    .btn-primary:disabled { opacity: .55; cursor: not-allowed; }
+    .btn-secondary { background: #fff; color: #0f172a; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px 16px; min-height: 44px; font-weight: 800; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; font-family: inherit; }
+    .btn-secondary:hover { border-color: #3b82f6; color: #2563eb; }
+    .btn-secondary:disabled { opacity: .55; cursor: not-allowed; }
+    .btn-primary:focus-visible, .btn-secondary:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; }
+    .preview-nav-row { display: flex; gap: 8px; margin-top: 12px; }
+    .preview-nav-row .btn-wg { flex: 1; justify-content: center; }
+    /* Slim save-status line (no card chrome). */
+    .lesson-statusline { display: grid; gap: 2px; margin: 0 0 8px; padding: 2px 4px; }
+    /* Panel titles for the split Lesson / Questions panels. */
+    .qp-title { margin: 0 0 12px; font-size: 16px; font-weight: 800; }
+    /* Rail nested inside the Questions panel: strip the outer card chrome. */
+    .slide-timeline-container--inpanel { background: transparent; border: 0; box-shadow: none; padding: 4px 2px 8px; margin-bottom: 10px; border-radius: 0; }
+    /* While an existing lesson loads, lock the editor so placeholder
+       content can't be mistaken for (or overwrite) the real lesson. */
+    main.lesson-loading .editor-layout-grid, main.lesson-loading .slide-timeline-container { pointer-events: none; opacity: .55; }
+
     @media (max-width: 980px) {
       .student-main { padding: 16px 16px 40px; }
+      .top-action-bar { flex-wrap: wrap; justify-content: center; }
+      .bar-left { justify-content: center; width: 100%; }
+      .topic-title-header { justify-content: center; width: 100%; }
+      .topic-title-input { text-align: center; flex-basis: 100%; }
+      .header-actions { justify-content: center; width: 100%; }
       .bite-head {
         justify-content: center;
         text-align: center;
@@ -501,83 +557,67 @@
   <div class="student-app emulator-app sidebar-collapsed professor-app">
     <div id="sharedSidebarMount" data-active-page="lesson" style="display: contents;"></div>
 
-    <main class="student-main">
-      <!-- Lesson head — no top bar here; series level owns the command bar for cleaner UI -->
-      <div class="bite-head" aria-label="Lesson header">
-        <div class="bite-crumb">
-          <a href="teacherLesson.html" class="back-link" id="studioBackLink">
-            <i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Back to Topic
-          </a>
-          <input type="text" id="lessonTitleInput" class="bite-title-input" value="8086 Register Basics" placeholder="Lesson title..." aria-label="Lesson title" autocomplete="off">
+    <main class="student-main lesson-fit">
+      <!-- Top action bar (quiz/series command-bar look) -->
+      <header class="top-action-bar" aria-label="Lesson actions">
+        <div class="bar-left">
+          <a href="teacherLesson.html" class="back-link" id="studioBackLink"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>Back to Topic</a>
+          <div class="topic-title-header">
+            <label class="visually-hidden" for="lessonTitleInput" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);">Lesson title</label>
+            <input type="text" id="lessonTitleInput" class="topic-title-input" maxlength="200" value="" placeholder="Lesson title..." aria-label="Lesson title" autocomplete="off">
+            <span class="topic-status draft" id="lessonStatusChip">Draft</span>
+          </div>
         </div>
-        <div class="bite-meta">
-          <span class="bite-count" id="headerQuestionCount"><i class="fa-solid fa-list-check" aria-hidden="true"></i> 0 Questions</span>
-          <span id="autosaveIndicator" role="status" aria-live="polite"></span>
+        <div class="header-actions">
+          <button id="saveLessonBtn" class="btn-primary" type="button"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i><span>Save changes</span></button>
         </div>
+      </header>
+
+      <!-- Save status (slim line; publishing happens at topic level) -->
+      <div class="lesson-statusline" aria-label="Save status">
+        <p id="builderFeedback" class="status-note" aria-live="polite" style="font-weight:700;"></p>
+        <p id="lessonStatusText" class="status-note"><span id="autosaveIndicator" role="status" aria-live="polite"></span></p>
+        <div id="lessonCodeBox" class="hidden" style="margin-top:8px; padding:10px 12px; border-radius:10px; background:#dcfce7; border:1px solid #86efac; color:#166534; font-size:13px; font-weight:700;"></div>
       </div>
 
-      <!-- Save status + lesson actions (kept here so they stay with the lesson, not in a sticky bar) -->
-      <section class="card-panel" style="margin-bottom:8px; padding:12px 16px;" aria-label="Save status">
-        <p id="builderFeedback" class="status-note" aria-live="polite" style="font-weight:700;"></p>
-        <p id="lessonStatusText" class="status-note">Draft not saved yet.</p>
-        <div class="bite-actions">
-          <button id="saveDraftBtn" class="btn-wg btn-wg-secondary" type="button">Save Draft</button>
-          <button id="publishLessonBtn" class="btn-wg btn-wg-success" type="button"><i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Publish Lesson</button>
-          <button id="genQuizBtn" type="button" class="btn-wg btn-wg-secondary" style="min-height:44px; padding:10px 14px;" title="Convert current questions to a quiz draft">→ Quiz</button>
-        </div>
-        <div id="lessonCodeBox" class="hidden" style="margin-top:8px; padding:10px 12px; border-radius:10px; background:#dcfce7; border:1px solid #86efac; color:#166534; font-size:13px; font-weight:700;"></div>
-      </section>
-
-      <!-- Question Rail: Lesson + Q1..Qn (mirrors the student map) -->
-      <section class="slide-timeline-container" aria-label="Lesson parts">
-        <div id="slideChipsList" style="display:flex; gap:10px;">
-          <!-- Chips rendered here: Lesson, Q1, Q2... -->
-        </div>
-        <button id="addSlideBtn" class="add-slide-btn" type="button">
-          <i class="fa-solid fa-plus"></i> Add question
-        </button>
-      </section>
-
-      <!-- Main Editor: lesson content + question list (Coddy-style) -->
+      <!-- Main Editor: separate Lesson and Questions panels -->
       <section class="editor-layout-grid">
-        <!-- LEFT: Lesson Editor -->
-        <article class="card-panel">
+        <div class="editor-main-col">
+        <!-- LEFT: Lesson panel (single lesson, no tabs) -->
+        <article class="card-panel" aria-label="Lesson">
+          <h3 class="qp-title">Lesson</h3>
+          <div id="lessonContentBlock">
           <div class="form-group">
-            <label for="biteContentInput">Lesson content — what the student reads first</label>
-            <textarea id="biteContentInput" class="form-textarea" style="min-height:110px;" placeholder="Explain this topic in simple terms..."></textarea>
+            <label for="biteContentInput">Lesson content ;  what the student reads first</label>
+            <textarea id="biteContentInput" class="form-textarea" maxlength="5000" style="min-height:110px;" placeholder="Explain this topic in simple terms..."></textarea>
           </div>
           <div class="form-group">
             <label for="biteCodeInput">Optional Assembly example</label>
-            <textarea id="biteCodeInput" class="form-textarea" style="font-family:'JetBrains Mono', ui-monospace, Consolas, monospace; font-size:12.5px; min-height:60px;" placeholder="MOV AX, 0005H"></textarea>
+            <textarea id="biteCodeInput" class="form-textarea" maxlength="2000" style="font-family:'JetBrains Mono', ui-monospace, Consolas, monospace; font-size:12.5px; min-height:60px;" placeholder="MOV AX, 0005H"></textarea>
+          </div>
           </div>
 
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; margin:20px 0 4px; border-top:1px solid var(--border-color); padding-top:16px; flex-wrap:wrap;">
+        </article>
+
+        <!-- Questions panel (own Q1..Qn tabs) -->
+        <article class="card-panel" aria-label="Questions">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; margin:0 0 4px; flex-wrap:wrap;">
             <h3 style="margin:0; font-size:16px; font-weight:800;">Questions <span id="questionCountLabel" class="status-note" style="font-weight:700;"></span></h3>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
               <button id="autoGenBtn" type="button" class="btn-wg btn-wg-secondary" title="Draft questions from the content above">✦ Auto-generate</button>
               <button id="addQuestionBtn" type="button" class="btn-wg btn-wg-primary">+ Add question</button>
             </div>
           </div>
+          <section class="slide-timeline-container slide-timeline-container--inpanel" aria-label="Question tabs">
+            <div id="slideChipsList" style="display:flex; gap:10px;">
+              <!-- Chips rendered here: Q1, Q2... -->
+            </div>
+            <button id="addSlideBtn" class="add-slide-btn" type="button">
+              <i class="fa-solid fa-plus"></i> Add question
+            </button>
+          </section>
           <p class="status-note" style="margin:0 0 8px;">Students must answer every question to unlock the next part of the map. Minimum 5 to publish.</p>
           <div id="questionList" style="display:grid; gap:12px;"></div>
-
-          <details style="margin-top:12px; border:1px dashed var(--border-color); border-radius:12px; padding:10px 12px;">
-            <summary style="cursor:pointer; font-weight:800; font-size:13px;">Import material (PDF / pasted text)</summary>
-            <div style="display:grid; gap:10px; margin-top:10px;">
-              <div class="form-group" style="margin:0;">
-                <label for="importFileInput">PDF, TXT or MD file</label>
-                <input id="importFileInput" type="file" accept=".pdf,.txt,.md" class="form-input">
-              </div>
-              <div class="form-group" style="margin:0;">
-                <label for="importTextInput">Or paste material text</label>
-                <textarea id="importTextInput" class="form-textarea" style="min-height:80px;" placeholder="Paste lesson text here..."></textarea>
-              </div>
-              <div>
-                <button id="importGenBtn" type="button" class="btn-wg btn-wg-primary">Import → Draft 5+ questions</button>
-                <span class="status-note">PPT: Save as PDF first. Every draft is editable before Save.</span>
-              </div>
-            </div>
-          </details>
 
           <!-- Bloom removed per series-only spec (kept hidden for compat, defaults to remember) -->
           <div class="form-group hidden" style="display:none;" aria-hidden="true">
@@ -591,6 +631,7 @@
             </select>
           </div>
         </article>
+        </div>
 
         <!-- RIGHT: Live Student Preview -->
         <aside class="preview-phone-card" aria-label="Live student preview">
@@ -607,14 +648,13 @@
               <span id="previewBloomBadge" class="hidden" style="display:none;" aria-hidden="true">
                 REMEMBER
               </span>
-              <h3 id="prevHeading" style="font-size:16px; font-weight:800; margin:10px 0 8px;">AX Register Basics</h3>
+              <h3 id="prevHeading" style="font-size:16px; font-weight:800; margin:10px 0 8px;">Lesson</h3>
+              <p id="prevQuestionPrompt" class="hidden" style="font-size:14px; font-weight:800; color:var(--text-main); line-height:1.5; margin:0 0 8px;"></p>
               <p id="prevContent" style="font-size:13px; color:var(--text-muted); line-height:1.5; margin:0 0 12px;">
                 Explanation text will appear here as you type...
               </p>
               
-              <div id="prevCodeBox" class="hidden" style="background:#0b0f1a; color:#e2e8f0; padding:10px; border-radius:8px; font-family:'JetBrains Mono', ui-monospace, Consolas, monospace; font-size:12.5px; line-height:1.6; margin-bottom:12px; border:1px solid #1e293b;">
-                MOV AX, 0005H
-              </div>
+              <div id="prevCodeBox" class="hidden" style="background:#0b0f1a; color:#e2e8f0; padding:10px; border-radius:8px; font-family:'JetBrains Mono', ui-monospace, Consolas, monospace; font-size:12.5px; line-height:1.6; margin-bottom:12px; border:1px solid #1e293b;"></div>
 
               <div id="prevQuizBox" class="hidden">
                 <div class="preview-option-btn" id="prevOpt0">Option A</div>
@@ -623,12 +663,26 @@
               </div>
             </div>
 
-            <button class="btn-wg btn-wg-success" style="width:100%; justify-content:center; margin-top:16px;">
+            <div class="preview-nav-row">
+              <button id="previewPrevBtn" type="button" class="btn-wg btn-wg-secondary">‹ Prev</button>
+              <button id="previewNextBtn" type="button" class="btn-wg btn-wg-secondary">Next ›</button>
+            </div>
+            <button class="btn-wg btn-wg-success" style="width:100%; justify-content:center; margin-top:12px;">
               CONTINUE
             </button>
           </div>
         </aside>
       </section>
+      <div id="lessonConfirmModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="lessonConfirmTitle">
+        <div class="modal-box">
+          <h3 id="lessonConfirmTitle" class="modal-title">Save changes?</h3>
+          <p id="lessonConfirmBody" class="modal-body">Save this lesson draft?</p>
+          <div class="modal-actions">
+            <button id="lessonConfirmCancel" class="ghost-btn" type="button">Cancel</button>
+            <button id="lessonConfirmOk" class="solid-btn" type="button">Save changes</button>
+          </div>
+        </div>
+      </div>
     </main>
   </div>
 
@@ -636,22 +690,21 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.29.0/dist/umd/supabase.min.js"></script>
   <script src="supabase-config.min.js"></script>
   <script src="js/generator.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="js/lesson-import.js"></script>
-  <script src="js/ai-client.js"></script>
+  <script src="js/ai-client.js?v=20260913v"></script>
   <script src="js/shared-sidebar.js"></script>
   <script src="js/dashboard.js"></script>
 
   <!-- Interactive Slide Builder State Engine -->
   <script>
     document.addEventListener('DOMContentLoaded', () => {
-      // Slide State Data
+      // Slide State Data (blank for new lessons; edit mode fills from DB)
       const slides = [
         {
           type: 'concept',
-          title: 'AX Register Basics',
-          content: 'The AX register is the primary accumulator register used in 8086 arithmetic operations.',
-          code: 'MOV AX, 0005H',
+          title: '',
+          content: '',
+          code: '',
           bloom: 'Remember',
           options: ['', '', ''],
           correctIndex: 0,
@@ -663,7 +716,7 @@
 
       let activeIndex = 0;
 
-      // DOM Elements — Coddy-style: one content block + question list
+      // DOM Elements ;  Coddy-style: one content block + question list
       const slideChipsList = document.getElementById('slideChipsList');
       const addSlideBtn = document.getElementById('addSlideBtn');
       const biteContentInput = document.getElementById('biteContentInput');
@@ -734,13 +787,13 @@
         return Boolean(String(s.codeTask || '').trim()) && Boolean(String(s.codeExpected || '').trim());
       }
 
-      // 1. Render Rail: Lesson + Q1..Qn (mirrors the student map)
+      // 1. Render Rail: Q1..Qn tabs in the Questions panel (the Lesson
+      // panel has no tabs). Selection always normalizes onto a question.
       function renderTimeline() {
         ensureContentSlide();
         const qs = questionSlides();
-        let html = `<button type="button" class="slide-chip ${activeIndex === 0 ? 'active' : ''}" data-slide="0" aria-current="${activeIndex === 0 ? 'true' : 'false'}" aria-label="Edit lesson content">`
-          + `<i class="fa-solid fa-book-open" aria-hidden="true"></i><span>Lesson</span></button>`;
-        html += qs.map(q => `
+        if(activeIndex === 0 && qs.length) activeIndex = qs[0].idx;
+        let html = qs.map(q => `
           <button type="button" class="slide-chip ${q.idx === activeIndex ? 'active' : ''}" data-slide="${q.idx}" aria-current="${q.idx === activeIndex ? 'true' : 'false'}" aria-label="Edit question ${questionNumber(q.idx)}">
             <i class="fa-solid fa-circle-question" aria-hidden="true"></i><span>Q${questionNumber(q.idx)}</span>
           </button>`).join('');
@@ -756,7 +809,39 @@
         if(questionCountLabel) questionCountLabel.textContent = total ? `(${total}/5 minimum)` : '(0/5 minimum)';
         const headerCount = document.getElementById('headerQuestionCount');
         if(headerCount) headerCount.innerHTML = `<i class="fa-solid fa-list-check" aria-hidden="true"></i> ${total} Question${total === 1 ? '' : 's'}`;
+        syncPreviewNav();
       }
+
+      function syncLessonStatusChip(published){
+        const chip = document.getElementById('lessonStatusChip');
+        if(!chip) return;
+        chip.textContent = published ? 'Published' : 'Draft';
+        chip.classList.toggle('published', !!published);
+        chip.classList.toggle('draft', !published);
+      }
+
+      // Preview stepper: Q1 -> Q2 ... (mirrors the Questions tabs).
+      function stepPreview(dir){
+        ensureContentSlide();
+        const order = questionSlides().map(q => q.idx);
+        if(!order.length) return;
+        let pos = order.indexOf(activeIndex);
+        if(pos < 0) pos = 0;
+        selectSlide(order[Math.max(0, Math.min(order.length - 1, pos + dir))]);
+      }
+      function syncPreviewNav(){
+        const order = questionSlides().map(q => q.idx);
+        let pos = order.indexOf(activeIndex);
+        if(pos < 0) pos = 0;
+        const pb = document.getElementById('previewPrevBtn');
+        const nb = document.getElementById('previewNextBtn');
+        if(pb) pb.disabled = pos <= 0;
+        if(nb) nb.disabled = pos >= order.length - 1 || !order.length;
+      }
+      const previewPrevBtn = document.getElementById('previewPrevBtn');
+      const previewNextBtn = document.getElementById('previewNextBtn');
+      if(previewPrevBtn) previewPrevBtn.addEventListener('click', () => stepPreview(-1));
+      if(previewNextBtn) previewNextBtn.addEventListener('click', () => stepPreview(1));
 
       window.selectSlide = function(idx) {
         ensureContentSlide();
@@ -769,6 +854,10 @@
         if(card && activeIndex > 0 && typeof card.scrollIntoView === 'function'){
           try { card.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {}
         }
+        const activeChip = slideChipsList.querySelector('[aria-current="true"]');
+        if(activeChip && typeof activeChip.scrollIntoView === 'function'){
+          try { activeChip.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' }); } catch (e) {}
+        }
       };
 
       // 2. Content zone (always slides[0]) + stacked question list
@@ -777,20 +866,27 @@
         if(fill === false) return;
         biteContentInput.value = slides[0].content || '';
         biteCodeInput.value = slides[0].code || '';
+        autoGrowField(biteContentInput); paintCount(biteContentInput);
+        autoGrowField(biteCodeInput); paintCount(biteCodeInput);
       }
 
       function escAttr(v){
         return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
       }
 
+      // Only the selected tab renders its items: Lesson shows the content
+      // block, a question tab shows just that card. No long scroll.
       function renderQuestions() {
         ensureContentSlide();
         const qs = questionSlides();
+        if(activeIndex === 0 && qs.length) activeIndex = qs[0].idx;
         if(!qs.length){
-          questionList.innerHTML = '<p class="status-note" style="padding:12px; border:1px dashed var(--border-color); border-radius:12px;">No questions yet. Click <strong>+ Add question</strong> — every lesson needs at least 5.</p>';
+          questionList.innerHTML = '<p class="status-note" style="padding:12px; border:1px dashed var(--border-color); border-radius:12px;">No questions yet. Click <strong>+ Add question</strong> ;  every lesson needs at least 5.</p>';
           return;
         }
-        questionList.innerHTML = qs.map(q => {
+        const visible = qs.filter(q => q.idx === activeIndex);
+        if(!visible.length){ questionList.innerHTML=''; return; }
+        questionList.innerHTML = visible.map(q => {
           const n = questionNumber(q.idx);
           const kind = q.s.type === 'code' ? 'code' : 'quiz';
           const opts = (q.s.options || []).concat(['', '', '']).slice(0, 3);
@@ -799,15 +895,15 @@
             body = opts.map((o, oi) => `
               <div class="mc-option-row">
                 <input type="radio" name="correct_Q${q.idx}" value="${oi}" class="radio-correct" ${Number(q.s.correctIndex || 0) === oi ? 'checked' : ''} data-q="${q.idx}" data-opt="${oi}" aria-label="Mark option ${oi + 1} of question ${n} as correct">
-                <input type="text" class="form-input" data-q="${q.idx}" data-field="option" data-opt="${oi}" value="${escAttr(o)}" placeholder="Option ${oi + 1}" aria-label="Option ${oi + 1} of question ${n}">
+                <textarea class="form-input" data-q="${q.idx}" data-field="option" data-opt="${oi}" rows="1" maxlength="1000" placeholder="Option ${oi + 1}" aria-label="Option ${oi + 1} of question ${n}">${escAttr(o)}</textarea>
               </div>`).join('');
           } else {
             body = `<div class="form-group" style="margin-bottom:0;">
               <label>Expected answer</label>
-              <input type="text" class="form-input" style="font-family:'JetBrains Mono', ui-monospace, monospace;" data-q="${q.idx}" data-field="expected" value="${escAttr(q.s.codeExpected || '')}" placeholder="e.g. AX" aria-label="Expected answer of question ${n}">
+              <input type="text" class="form-input" style="font-family:'JetBrains Mono', ui-monospace, monospace;" data-q="${q.idx}" data-field="expected" maxlength="200" value="${escAttr(q.s.codeExpected || '')}" placeholder="e.g. AX" aria-label="Expected answer of question ${n}">
             </div>`;
           }
-          return `<div class="question-card" data-card="${q.idx}" style="border:1px solid var(--border-color); border-radius:12px; padding:12px; background:#fff; ${q.idx === activeIndex ? 'border-color:var(--primary); box-shadow:0 0 0 3px var(--primary-ring);' : ''}">
+          return `<div class="question-card" data-card="${q.idx}" style="border:1px solid var(--border-color); border-radius:12px; padding:12px; background:#fff;">
             <div style="display:flex; align-items:center; gap:8px; margin-bottom:8px;">
               <strong>Q${n}</strong>
               <select class="form-select" style="width:auto; padding:6px 8px; font-size:12px;" data-q="${q.idx}" data-field="kind" aria-label="Question ${n} type">
@@ -820,11 +916,12 @@
             </div>
             <div class="form-group" style="margin-bottom:8px;">
               <label>Question</label>
-              <input type="text" class="form-input" data-q="${q.idx}" data-field="prompt" value="${escAttr(kind === 'quiz' ? (q.s.quizQuestion || '') : (q.s.codeTask || ''))}" placeholder="Ask about the content above..." aria-label="Prompt of question ${n}">
+              <textarea class="form-input" data-q="${q.idx}" data-field="prompt" rows="1" maxlength="1000" placeholder="Ask about the content above..." aria-label="Prompt of question ${n}">${escAttr(kind === 'quiz' ? (q.s.quizQuestion || '') : (q.s.codeTask || ''))}</textarea>
             </div>
             ${body}
           </div>`;
         }).join('');
+        growAndCount(questionList);
       }
 
       function activeQuestion(){
@@ -833,40 +930,52 @@
         return qs.length ? qs[0].s : null;
       }
 
-      // 3. Update Preview Screen — content + active question, like the student sees it
+      // 3. Update Preview Screen ;  mirrors the selected tab: lesson content
+      // on the Lesson view, the selected question on a Q tab.
       function updateLivePreview() {
         ensureContentSlide();
         const content = slides[0];
-        const q = activeQuestion();
+        const selQ = (activeIndex > 0 && isQuestion(slides[activeIndex])) ? slides[activeIndex] : null;
+        const promptEl = document.getElementById('prevQuestionPrompt');
 
         prevHeading.innerText = (pageTitleInput && pageTitleInput.value.trim()) || content.title || 'Lesson';
-        prevContent.innerText = content.content || 'Write the lesson explanation on the left...';
 
         prevCodeBox.classList.add('hidden');
         prevQuizBox.classList.add('hidden');
-        if(content.code){
-          prevCodeBox.innerText = content.code;
-          prevCodeBox.classList.remove('hidden');
-        }
-        if(q){
-          if(q.type === 'quiz'){
+        if(promptEl) promptEl.classList.add('hidden');
+        if(selQ){
+          if(promptEl){
+            promptEl.innerText = selQ.type === 'quiz' ? (selQ.quizQuestion || 'Untitled question') : (selQ.codeTask || 'Untitled question');
+            promptEl.classList.remove('hidden');
+          }
+          prevContent.classList.add('hidden');
+          if(selQ.type === 'quiz'){
             prevQuizBox.classList.remove('hidden');
-            prevOpt0.innerText = (q.options || [])[0] || 'Option 1';
-            prevOpt1.innerText = (q.options || [])[1] || 'Option 2';
-            prevOpt2.innerText = (q.options || [])[2] || 'Option 3';
-          } else {
-            prevContent.innerText = (prevContent.innerText + `\n\nQ: ${q.codeTask || 'Short-answer question...'}`).trim();
+            prevOpt0.innerText = (selQ.options || [])[0] || 'Option 1';
+            prevOpt1.innerText = (selQ.options || [])[1] || 'Option 2';
+            prevOpt2.innerText = (selQ.options || [])[2] || 'Option 3';
+          }
+        } else {
+          prevContent.classList.remove('hidden');
+          prevContent.innerText = content.content || 'Write the lesson explanation on the left...';
+          if(content.code){
+            prevCodeBox.innerText = content.code;
+            prevCodeBox.classList.remove('hidden');
           }
         }
       }
 
       // Live sync: content zone + delegated question list + title
-      biteContentInput.addEventListener('input', (e) => { ensureContentSlide(); slides[0].content = e.target.value; updateLivePreview(); });
-      biteCodeInput.addEventListener('input', (e) => { ensureContentSlide(); slides[0].code = e.target.value; updateLivePreview(); });
-      if(pageTitleInput) pageTitleInput.addEventListener('input', () => { updateLivePreview(); });
+      biteContentInput.addEventListener('input', (e) => { ensureContentSlide(); slides[0].content = e.target.value; autoGrowField(e.target); paintCount(e.target); updateLivePreview(); });
+      biteCodeInput.addEventListener('input', (e) => { ensureContentSlide(); slides[0].code = e.target.value; autoGrowField(e.target); paintCount(e.target); updateLivePreview(); });
+      if(pageTitleInput) pageTitleInput.addEventListener('input', () => { updateLivePreview(); updateDirtyIndicator(); });
 
       questionList.addEventListener('input', (e) => {
         const t = e.target;
+        if(t && t.tagName === 'TEXTAREA'){
+          autoGrowField(t);
+          if(t.getAttribute('data-field') === 'prompt') paintCount(t);
+        }
         const qi = Number(t.getAttribute && t.getAttribute('data-q'));
         if(!t.hasAttribute || (!t.hasAttribute('data-field') && !t.hasAttribute('data-opt'))) return;
         const s = slides[qi];
@@ -933,7 +1042,7 @@
         syncSlidesToWindow();
       }
 
-      // Auto-generate questions from the lesson content above (5+) — AI first, offline fallback
+      // Auto-generate questions from the lesson content above (5+) ,  AI first, offline fallback
       const autoGenBtn = document.getElementById('autoGenBtn');
       if (autoGenBtn) autoGenBtn.addEventListener('click', async () => {
         try {
@@ -944,25 +1053,35 @@
           const valid = slides.filter(questionValid).length;
           const need = Math.max(valid >= 5 ? 3 : 5 - valid, 1);
           setFb('Drafting questions with AI...', false);
-          let fresh = [], aiNote = '';
+          let fresh = [], aiNote = '', viaAI = false;
           if (window.AssemblyLabAI) {
             try {
               fresh = await window.AssemblyLabAI.generateQuestions(content, code, need);
+              viaAI = fresh.length > 0;
+              if (!viaAI) aiNote = ' ;  OFFLINE drafts, the AI returned no usable questions';
             } catch (e) {
-              aiNote = (e && e.code === 'not_configured') ? ' (AI not configured — used offline drafts)' : '';
-              if (!aiNote) console.warn('AI question drafting failed, using offline drafts:', e);
+              const reason = window.AssemblyLabAI.describeFailure ? window.AssemblyLabAI.describeFailure(e) : ((e && e.message) || 'the AI request failed');
+              aiNote = ' ;  OFFLINE drafts, the AI was unusable because ' + reason;
+              console.warn('AI question drafting failed:', e);
             }
+          } else {
+            aiNote = ' ;  OFFLINE drafts, the AI client is not loaded on this page';
           }
           if (!fresh.length) {
             fresh = window.AssemblyLabImport.expandQuestions(content, code, need, valid);
-            if (!aiNote) aiNote = ' (offline drafts — AI unavailable)';
+            if (!aiNote) aiNote = ' ;  OFFLINE drafts, the AI returned no usable questions';
           }
           if (!fresh.length) { setFb('Could not draft questions from this content.', true); return; }
           fresh.forEach(s => slides.push(s));
           mergeConcepts(slides); ensureContentSlide();
           selectSlide(slides.length - 1);
           syncSlidesToWindow();
-          setFb(`Added ${fresh.length} draft question${fresh.length === 1 ? '' : 's'}${aiNote} — review, edit or delete before Save.`, false);
+          if (viaAI) {
+            const via = window.AssemblyLabAI && window.AssemblyLabAI.provenance ? window.AssemblyLabAI.provenance() : '';
+            setFb(`Added ${fresh.length} AI draft question${fresh.length === 1 ? '' : 's'}${via ? ' (' + via + ')' : ''} ,  review, edit or delete before Save.`, false);
+          } else {
+            setFb(`Added ${fresh.length} question${fresh.length === 1 ? '' : 's'}${aiNote} ,  review, edit or delete before Save.`, false);
+          }
         } catch (e) { console.error(e); setFb('Auto-generate unavailable.', true); }
       });
       const genQuizBtn = document.getElementById('genQuizBtn');
@@ -976,86 +1095,81 @@
         } catch(e){ console.error(e); setFb('Quiz draft failed.', true); }
       });
 
-      // Import material -> simplified bite content + 5+ auto questions (AI first, offline fallback)
-      const importBtn = document.getElementById('importGenBtn');
-      function aiBitesToSlides(bites) {
-        const out = [];
-        (bites || []).forEach((b) => {
-          const points = (b.points || []).filter(Boolean);
-          if (!points.length) return;
-          let content = points.join('\n');
-          if (b.code) content += (content ? '\n\n' : '') + (b.explain ? 'Example: ' + b.explain : 'Example:');
-          out.push({ type: 'concept', title: b.title || '', content: content, code: b.code || '', bloom: 'Remember', options: ['', '', ''], correctIndex: 0, quizQuestion: '', codeTask: '', codeExpected: '' });
-          (b.questions || []).forEach((q) => {
-            if (q.type === 'code') {
-              out.push({ type: 'code', title: '', content: '', code: '', bloom: 'Remember', options: ['', '', ''], correctIndex: 0, quizQuestion: '', codeTask: q.codeTask || '', codeExpected: q.codeExpected || '' });
-            } else {
-              const opts = (q.options || []).map(o => String(o || '')).slice(0, 3);
-              while (opts.length < 3) opts.push('');
-              out.push({ type: 'quiz', title: '', content: '', code: '', bloom: 'Remember', options: opts, correctIndex: Number(q.correctIndex || 0) || 0, quizQuestion: q.quizQuestion || '', codeTask: '', codeExpected: '' });
-            }
-          });
-        });
-        return out;
-      }
-      if (importBtn) importBtn.addEventListener('click', async () => {
-        try {
-          importBtn.disabled = true;
-          setFb('Reading material...', false);
-          let text = String((document.getElementById('importTextInput')||{}).value || '');
-          const file = (document.getElementById('importFileInput')||{}).files?.[0];
-          if ((!text.trim()) && file) {
-            if (/pdf$/i.test(file.type) || /\.pdf$/i.test(file.name)) {
-              try {
-                if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-                text = await window.AssemblyLabImport.extractPdf(file);
-              } catch (e) { setFb('PDF read failed — paste text instead.', true); importBtn.disabled = false; return; }
-            } else {
-              text = await file.text();
-            }
-          }
-          text = window.AssemblyLabImport.cleanText(text);
-          if (text.length < 200) { setFb('Material too short — paste at least a few paragraphs.', true); importBtn.disabled = false; return; }
-          setFb('Simplifying material into a bite-size lesson...', false);
-          let built = null, partCount = 0, aiNote = '';
-          if (window.AssemblyLabAI) {
-            try {
-              const bites = await window.AssemblyLabAI.generateLesson(text, { maxBites: 1, questionsPerBite: 8, topicTitle: String((document.getElementById('lessonTitleInput')||{}).value || '') });
-              const aiSlides = aiBitesToSlides(bites);
-              if (aiSlides.length) {
-                built = { slides: aiSlides, questionCount: aiSlides.filter(s => s.type !== 'concept').length };
-                partCount = bites.length || 1;
-              }
-            } catch (e) {
-              if (e && e.code === 'not_configured') aiNote = ' (AI not configured — used offline drafts)';
-              else console.warn('AI import failed, using offline drafts:', e);
-            }
-          }
-          if (!built) {
-            const sections = window.AssemblyLabImport.splitSections(text, 5);
-            built = window.AssemblyLabImport.buildSlides(sections, 5);
-            partCount = sections.length;
-            if (!aiNote) aiNote = ' (offline drafts — AI unavailable)';
-          }
-          // Replace placeholder slide if untouched, else append
-          const untouched = slides.length === 1 && !String(slides[0].content||'').trim() && !String(slides[0].quizQuestion||'').trim() && !String(slides[0].codeTask||'').trim();
-          if (untouched) slides.length = 0;
-          const base = slides.length;
-          built.slides.forEach(s => slides.push(Object.assign({ correctIndex: 0, options: s.options||['','',''] }, s)));
-          mergeConcepts(slides); ensureContentSlide();
-          selectSlide(Math.min(base, slides.length - 1));
-          syncSlidesToWindow();
-          setFb(`Imported ${built.questionCount} auto questions from ${partCount} simplified part${partCount === 1 ? '' : 's'}${aiNote}. Review, edit, add or delete before Save.`, false);
-        } catch (e) { console.error(e); setFb('Import failed — try pasted text.', true); }
-        finally { importBtn.disabled = false; }
-      });
 
-      // Add question (rail + list buttons share one action)
       addSlideBtn.addEventListener('click', () => { addQuestion(); });
       if(addQuestionBtn) addQuestionBtn.addEventListener('click', () => { addQuestion(); });
 
       function syncSlidesToWindow() {
         try { window.__lessonSlides = slides; } catch(e) {}
+        updateDirtyIndicator();
+      }
+
+      // Autosave: drafts persist without buttons (publishing lives at topic
+      // level). Fires 2.5s after the last edit; skips silently until the
+      // lesson is savable, and never schedules before the baseline is set.
+      let lastSavedSig = null;
+      function lessonSignature(){
+        try{
+          const t = String((document.getElementById('lessonTitleInput')||{}).value || '');
+          return t + '\n' + JSON.stringify(slides);
+        }catch(e){ return ''; }
+      }
+      function setDirtyMarker(on){
+        try{
+          var ind = document.getElementById('autosaveIndicator');
+          if(!ind){
+            var st = document.getElementById('lessonStatusText');
+            if(!st) return;
+            st.appendChild(document.createTextNode(' '));
+            ind = document.createElement('span');
+            ind.id = 'autosaveIndicator';
+            ind.setAttribute('role', 'status');
+            ind.setAttribute('aria-live', 'polite');
+            st.appendChild(ind);
+          }
+          ind.textContent = on ? '● Unsaved changes' : '';
+        }catch(e){}
+      }
+      function isLessonDirty(){
+        if(lastSavedSig === null) return false;
+        try{ return lessonSignature() !== lastSavedSig; }catch(e){ return false; }
+      }
+      function updateDirtyIndicator(){
+        var dirty = false;
+        try{ dirty = isLessonDirty(); }catch(e){}
+        setDirtyMarker(dirty);
+      }
+      // Auto-growing fields + visible character counters.
+      const AUTOGROW_MAX = { prompt: 160, option: 120, biteContentInput: 320, biteCodeInput: 200 };
+      function autoGrowField(el){
+        if(!el || el.tagName !== 'TEXTAREA') return;
+        const key = el.id || el.getAttribute('data-field') || '';
+        const max = AUTOGROW_MAX[key] || 160;
+        try{
+          el.style.resize = 'none';
+          el.style.overflowY = 'hidden';
+          el.style.height = 'auto';
+          const h = Math.min(el.scrollHeight, max);
+          el.style.height = h + 'px';
+          if(el.scrollHeight > max + 1) el.style.overflowY = 'auto';
+        }catch(e){}
+      }
+      function paintCount(el){
+        try{
+          const max = Number(el.getAttribute('maxlength') || 0);
+          if(!max) return;
+          const host = el.closest('.form-group') || el.parentElement;
+          if(!host) return;
+          let c = host.querySelector(':scope > .char-count');
+          if(!c){ c = document.createElement('span'); c.className = 'char-count'; host.appendChild(c); }
+          c.textContent = String(el.value.length) + ' / ' + max;
+        }catch(e){}
+      }
+      function growAndCount(root){
+        try{
+          root.querySelectorAll('textarea[data-field="prompt"], #biteContentInput, #biteCodeInput').forEach(el => { autoGrowField(el); paintCount(el); });
+          root.querySelectorAll('textarea[data-field="option"]').forEach(autoGrowField);
+        }catch(e){}
       }
       syncSlidesToWindow();
 
@@ -1174,6 +1288,7 @@
         document.getElementById('lessonTitleInput').value=String(data.title||'');
         const mapped=lessonContentToSlides(data.lesson_content);
         if(mapped&&mapped.length){ slides.length=0; mapped.forEach(s=>slides.push(s)); activeIndex=0; }
+        syncLessonStatusChip(String((data&&data.status)||'').toLowerCase()==='published');
         if(data.share_code){
           const box=document.getElementById('lessonCodeBox');
           box.classList.remove('hidden'); box.innerHTML='<strong>Published Code</strong><br>Code: <strong>'+esc(data.share_code)+'</strong>';
@@ -1181,22 +1296,22 @@
         return data;
       }
       async function saveLesson(status){
-        const saveBtn=document.getElementById('saveDraftBtn');
-        const pubBtn=document.getElementById('publishLessonBtn');
-        try{
-          saveBtn.disabled=true; pubBtn.disabled=true;
+          const saveBtn=document.getElementById('saveDraftBtn');
+          const pubBtn=document.getElementById('publishLessonBtn');
+          try{
+            if(saveBtn) saveBtn.disabled=true; if(pubBtn) pubBtn.disabled=true;
           const user=await getUser();
           const title=String(document.getElementById('lessonTitleInput').value||'').trim();
-          if(!title){ setFb('Lesson title is required.', true); return; }
+          if(!title){ setFb('Lesson title is required.', true); return false; }
           ensureContentSlide();
           const content=slidesToLessonContent();
           const validCount=slides.filter(questionValid).length;
           const hasContent=Boolean(String(slides[0].content||'').trim());
           const description=String(slides[0].content||'').trim().slice(0,140);
-          if(!content.length || (!hasContent && !validCount)){ setFb('Write the lesson content or add at least one question.', true); return; }
+          if(!content.length || (!hasContent && !validCount)){ setFb('Write the lesson content or add at least one question.', true); return false; }
           if(status==='published'){
-            if(!hasContent){ setFb('Write the lesson content before publishing.', true); return; }
-            if(validCount < 5){ setFb(`This lesson has ${validCount} complete question${validCount===1?'':'s'} — 5 or more are required to publish.`, true); return; }
+            if(!hasContent){ setFb('Write the lesson content before publishing.', true); return false; }
+            if(validCount < 5){ setFb(`This lesson has ${validCount} complete question${validCount===1?'':'s'} ,  5 or more are required to publish.`, true); return false; }
           }
           const q=new URLSearchParams(window.location.search);
           const lessonId=lessonIdFromUrl();
@@ -1234,18 +1349,120 @@
             const box=document.getElementById('lessonCodeBox');
             box.classList.remove('hidden'); box.innerHTML='<strong>Lesson Published</strong><br>Code: <strong>'+esc(code)+'</strong>';
             document.getElementById('lessonStatusText').textContent='Lesson published and ready.';
+            syncLessonStatusChip(true);
             setFb('Lesson published successfully.', false);
             try { document.getElementById('autosaveIndicator').textContent='● Saved just now'; } catch (e) {}
           } else {
             document.getElementById('lessonStatusText').textContent='Draft saved.';
+            syncLessonStatusChip(false);
             setFb('Draft saved successfully.', false);
             try { document.getElementById('autosaveIndicator').textContent='● Draft saved'; } catch (e) {}
           }
-        }catch(e){ console.error(e); setFb('Unable to save right now.', true); }
-        finally{ document.getElementById('saveDraftBtn').disabled=false; document.getElementById('publishLessonBtn').disabled=false; }
+          return true;
+        }catch(e){ console.error(e); setFb('Unable to save right now.', true); return false; }
+        finally{ const sb=document.getElementById('saveDraftBtn'); if(sb) sb.disabled=false; const pb=document.getElementById('publishLessonBtn'); if(pb) pb.disabled=false; }
       }
-      document.getElementById('saveDraftBtn').addEventListener('click', ()=>saveLesson('draft'));
-      document.getElementById('publishLessonBtn').addEventListener('click', ()=>saveLesson('published'));
+      const saveDraftBtnEl=document.getElementById('saveDraftBtn');
+      if(saveDraftBtnEl) saveDraftBtnEl.addEventListener('click', ()=>saveLesson('draft'));
+      const publishBtnEl=document.getElementById('publishLessonBtn');
+      if(publishBtnEl) publishBtnEl.addEventListener('click', ()=>saveLesson('published'));
+
+      var lessonNavigatingAway = false;
+      var lessonConfirmFn = null;
+      var lessonConfirmLastFocus = null;
+      // Destination captured when the discard confirm is triggered from a
+      // sidebar link. Null means the back link started the flow.
+      var lessonPendingNav = null;
+      function openLessonConfirm(opts){
+        var modal = document.getElementById('lessonConfirmModal');
+        var titleEl = document.getElementById('lessonConfirmTitle');
+        var bodyEl = document.getElementById('lessonConfirmBody');
+        var okBtn = document.getElementById('lessonConfirmOk');
+        var cancelBtn = document.getElementById('lessonConfirmCancel');
+        if(!modal || !okBtn || !cancelBtn) return;
+        lessonConfirmLastFocus = document.activeElement;
+        if(titleEl) titleEl.textContent = opts.title || 'Are you sure?';
+        if(bodyEl) bodyEl.textContent = opts.body || '';
+        okBtn.textContent = opts.confirmText || 'Confirm';
+        try{ okBtn.classList.toggle('modal-confirm-danger', !!opts.danger); }catch(e){}
+        lessonConfirmFn = (typeof opts.onConfirm === 'function') ? opts.onConfirm : null;
+        modal.classList.remove('hidden');
+        setTimeout(function(){ try{ cancelBtn.focus(); }catch(e){} }, 30);
+      }
+      function closeLessonConfirm(){
+        var modal = document.getElementById('lessonConfirmModal');
+        if(modal) modal.classList.add('hidden');
+        lessonConfirmFn = null;
+        if(lessonConfirmLastFocus && typeof lessonConfirmLastFocus.focus === 'function'){ try{ lessonConfirmLastFocus.focus(); }catch(e){} }
+        lessonConfirmLastFocus = null;
+      }
+      var lessonSaveBtn = document.getElementById('saveLessonBtn');
+      if(lessonSaveBtn) lessonSaveBtn.addEventListener('click', function(){
+        if(!isLessonDirty()){ setFb('No changes to save.', false); return; }
+        openLessonConfirm({ title:'Save changes?', body:'Save this lesson draft?', confirmText:'Save changes', onConfirm: function(){
+          setFb('Saving…', false);
+          saveLesson('draft').then(function(ok){
+            if(ok){ lastSavedSig = lessonSignature(); setDirtyMarker(false); }
+          });
+        }});
+      });
+      var lessonBackLink = document.getElementById('studioBackLink');
+      if(lessonBackLink) lessonBackLink.addEventListener('click', function(ev){
+        if(lessonNavigatingAway) return;
+        lessonPendingNav = null;
+        var dirty = false;
+        try{ dirty = isLessonDirty(); }catch(e){}
+        if(!dirty) return;
+        ev.preventDefault();
+        openLessonConfirm({ title:'Discard unsaved changes?', body:'You have unsaved changes. Leaving now will lose them.', confirmText:'Discard changes', danger:true, onConfirm: function(){
+          lessonNavigatingAway = true;
+          window.location.href = lessonBackLink.href;
+        }});
+      });
+      // Sidebar guard: sidebar links bypass the back-link flow, so route
+      // them through the same discard confirm. Otherwise leaving via the
+      // sidebar skips the in-page choice entirely.
+      document.addEventListener('click', function(ev){
+        if(ev.defaultPrevented) return;
+        if(ev.button !== undefined && ev.button !== 0) return;
+        if(ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+        if(lessonNavigatingAway) return;
+        var a = ev.target && ev.target.closest ? ev.target.closest('.student-nav a[href]') : null;
+        if(!a) return;
+        if(a.target && a.target !== '_self') return;
+        var href = a.getAttribute('href') || '';
+        if(!href || href.charAt(0) === '#') return;
+        var modal = document.getElementById('lessonConfirmModal');
+        if(modal && !modal.classList.contains('hidden')){ ev.preventDefault(); return; }
+        var dirty = false;
+        try{ dirty = isLessonDirty(); }catch(e){}
+        if(!dirty) return;
+        ev.preventDefault();
+        if(ev.stopPropagation) ev.stopPropagation();
+        lessonPendingNav = href;
+        openLessonConfirm({ title:'Discard unsaved changes?', body:'You have unsaved changes. Leaving now will lose them.', confirmText:'Discard changes', danger:true, onConfirm: function(){
+          lessonNavigatingAway = true;
+          var dest = lessonPendingNav || (lessonBackLink && lessonBackLink.href) || 'teacherLesson.html';
+          lessonPendingNav = null;
+          window.location.href = dest;
+        }});
+      }, true);
+      var lessonConfirmOk = document.getElementById('lessonConfirmOk');
+      if(lessonConfirmOk) lessonConfirmOk.addEventListener('click', function(){
+        var fn = lessonConfirmFn; closeLessonConfirm(); if(fn){ try{ fn(); }catch(e){} }
+      });
+      var lessonConfirmCancel = document.getElementById('lessonConfirmCancel');
+      if(lessonConfirmCancel) lessonConfirmCancel.addEventListener('click', function(){ lessonPendingNav = null; closeLessonConfirm(); });
+      var lessonConfirmModal = document.getElementById('lessonConfirmModal');
+      if(lessonConfirmModal) lessonConfirmModal.addEventListener('keydown', function(e){
+        if(e.key === 'Escape' || e.key === 'Esc'){ e.preventDefault(); lessonPendingNav = null; closeLessonConfirm(); }
+      });
+      window.addEventListener('beforeunload', function(e){
+        if(lessonNavigatingAway) return;
+        var dirty = false;
+        try{ dirty = isLessonDirty(); }catch(err){}
+        if(dirty){ e.preventDefault(); e.returnValue = ''; }
+      });
 
       // Initial Load
       ensureContentSlide();
@@ -1253,7 +1470,13 @@
       renderQuestions();
       renderTimeline();
       updateLivePreview();
-      getUser().then(loadForEditIfNeeded).then(()=>{ ensureContentSlide(); renderContent(true); renderQuestions(); renderTimeline(); updateLivePreview(); syncSlidesToWindow(); }).catch(()=>{});
+      if(!lessonIdFromUrl()) lastSavedSig = lessonSignature();
+      var lessonMainEl = document.querySelector('main.student-main');
+      var editingExisting = !!lessonIdFromUrl();
+      if(editingExisting){
+        if(lessonMainEl) lessonMainEl.classList.add('lesson-loading');
+      }
+      getUser().then(loadForEditIfNeeded).then(()=>{ ensureContentSlide(); renderContent(true); renderQuestions(); renderTimeline(); updateLivePreview(); lastSavedSig = lessonSignature(); if(lessonMainEl) lessonMainEl.classList.remove('lesson-loading'); }).catch((e)=>{ if(lessonMainEl) lessonMainEl.classList.remove('lesson-loading'); if(e && e.message==='redirect') return; if(editingExisting){ setFb('Could not load this lesson. Check your connection, then refresh.', true); document.getElementById('lessonStatusText').textContent='Could not load this lesson.'; } });
     });
   </script>
 </body>

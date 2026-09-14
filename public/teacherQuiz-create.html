@@ -34,8 +34,11 @@
   </script>
   <style>
     :root {
-      --wg-primary: #6366f1;
-      --wg-primary-hover: #4f46e5;
+      /* One accent only: the system blue (matches the dashboard/sidebar). */
+      --wg-primary: #3157d5;
+      --wg-primary-hover: #203ca6;
+      --accent: #3157d5;
+      --accent-deep: #203ca6;
       --wg-bg-card: #ffffff;
       --wg-border: #e2e8f0;
       --wg-text-main: #0f172a;
@@ -100,77 +103,100 @@
       padding: 24px 36px 40px !important;
       box-sizing: border-box !important;
       overflow: visible !important;
-      /* Prevents inner scrollbox */
+      align-content: start !important;
     }
 
     /* =========================================================
-       2. TOP ACTION BAR (FULL WIDTH CARD)
+       2. TOP ACTION BAR (series command-bar look: sticky white
+       card with back link, title, status chip + actions)
        ========================================================= */
     .top-action-bar {
       position: sticky;
-      top: 16px;
+      top: 12px;
       z-index: 100;
-      background: #ffffff;
-      border: 1px solid var(--wg-border);
+      background: rgba(255, 255, 255, 0.92);
+      -webkit-backdrop-filter: blur(7px);
+      backdrop-filter: blur(7px);
+      border: 1px solid #e2e8f0;
       border-radius: 16px;
-      padding: 14px 24px;
-      margin-bottom: 28px;
+      padding: 12px 16px;
+      margin-bottom: 16px;
       width: 100% !important;
       box-sizing: border-box !important;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.04);
+      gap: 12px 16px;
+      box-shadow: 0 22px 50px rgba(15,23,42,.08);
+      align-self: start !important;
+      height: auto !important;
+      min-height: 0 !important;
     }
+    .bar-left { display: flex; align-items: center; gap: 14px; min-width: 0; flex: 1 1 auto; flex-wrap: wrap; }
 
     .back-link {
-      color: var(--wg-text-muted);
+      color: #64748b;
       font-size: 13px;
       font-weight: 700;
       text-decoration: none;
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      transition: color 0.2s;
+      white-space: nowrap;
     }
 
     .back-link:hover {
-      color: var(--wg-primary);
+      color: #3b82f6;
     }
+    .back-link:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; border-radius: 6px; }
 
-    .quiz-title-header {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
+    .topic-title-header { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1 1 auto; flex-wrap: wrap; }
 
-    .quiz-title-input-header {
-      font-size: 18px;
+    .topic-title-input {
+      font-size: 20px;
       font-weight: 800;
+      line-height: 1.3;
+      letter-spacing: -0.02em;
       border: 1px solid transparent;
       background: transparent;
       padding: 4px 8px;
       border-radius: 8px;
-      color: var(--wg-text-main);
-      transition: all 0.2s;
+      color: #0f172a;
+      min-width: 200px;
+      flex: 1 1 220px;
+      max-width: 100%;
+      font-family: inherit;
+      caret-color: #2563eb;
+      transition: background .15s ease, border-color .15s ease, box-shadow .15s ease;
     }
+    .topic-title-input:hover { background: #f8fafc; border-color: #e2e8f0; }
+    .topic-title-input:focus { background: #fff; border-color: #3b82f6; outline: none; box-shadow: 0 0 0 3px rgba(59,130,246,.22); }
+    .topic-title-input:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; }
+    .topic-title-input::placeholder { color: #64748b; opacity: 1; }
 
-    .quiz-title-input-header:hover,
-    .quiz-title-input-header:focus {
-      background: #ffffff;
-      border-color: var(--wg-border);
-      outline: none;
-    }
+    .topic-status { font-size: 12px; font-weight: 700; border-radius: 999px; padding: 3px 12px; border: 1px solid #e2e8f0; background: #f1f5f9; color: #475569; white-space: nowrap; }
+    .topic-status.published { background: #dcfce7; color: #166534; border-color: #bbf7d0; }
+    .topic-status.draft { background: #ffedd5; color: #9a3412; border-color: #fed7aa; }
 
     .header-actions {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 8px;
       flex-wrap: wrap;
       justify-content: flex-end;
+      flex: none;
     }
 
-    /* Deadline Picker (optional, capped at 1 month ahead via JS) */
+    .btn-primary { background: #3b82f6; color: #fff; border: 1px solid #3b82f6; border-radius: 8px; padding: 10px 16px; min-height: 44px; font-weight: 800; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; font-family: inherit; }
+    .btn-primary:hover { background: #2563eb; border-color: #2563eb; }
+    .btn-primary:disabled { opacity: .55; cursor: not-allowed; }
+    .btn-secondary { background: #fff; color: #0f172a; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px 16px; min-height: 44px; font-weight: 800; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; font-family: inherit; }
+    .btn-secondary:hover { border-color: #3b82f6; color: #2563eb; }
+    .btn-secondary:disabled { opacity: .55; cursor: not-allowed; }
+    .btn-secondary:disabled:hover { border-color: #cbd5e1; color: #0f172a; }
+    .btn-primary:focus-visible, .btn-secondary:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; }
+
+    /* Deadline Picker (optional, capped at 1 year ahead via JS) */
     .deadline-field {
       display: inline-flex;
       align-items: center;
@@ -228,6 +254,79 @@
       margin-bottom: 24px;
     }
 
+    .generate-import-row {
+      display: flex;
+      align-items: stretch;
+      gap: 16px;
+      margin: -12px 0 28px;
+    }
+
+    .generate-import-divider {
+      flex: none;
+      display: flex;
+      align-items: center;
+      padding-right: 16px;
+      border-right: 1px solid var(--wg-border);
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      color: var(--wg-text-muted);
+    }
+
+    #uploadQuizBtn.gen-import-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 18px;
+      border-radius: 12px;
+      border: 2px dashed var(--wg-border);
+      background: var(--wg-bg-card);
+      color: var(--wg-text-main);
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    #uploadQuizBtn.gen-import-btn .fa-wand-magic-sparkles {
+      font-size: 18px;
+      color: var(--wg-primary);
+      flex: none;
+    }
+
+    #uploadQuizBtn.gen-import-btn .gen-import-copy {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    #uploadQuizBtn.gen-import-btn .gen-import-copy strong {
+      font-size: 14px;
+      font-weight: 800;
+    }
+
+    #uploadQuizBtn.gen-import-btn .gen-import-copy small {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--wg-text-muted);
+    }
+
+    #uploadQuizBtn.gen-import-btn:hover {
+      border-color: var(--wg-primary);
+      background: var(--wg-bg-card);
+      transform: translateY(-2px);
+      box-shadow: 0 8px 16px rgba(49, 87, 213, 0.14);
+    }
+
+    #uploadQuizBtn.gen-import-btn:focus-visible {
+      outline: 2px solid var(--wg-primary);
+      outline-offset: 2px;
+    }
+
+    #uploadQuizBtn.gen-import-btn:active {
+      transform: translateY(0);
+    }
+
     .question-type-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -253,7 +352,7 @@
     .type-card:hover {
       border-color: var(--wg-primary);
       transform: translateY(-4px);
-      box-shadow: 0 12px 24px rgba(99, 102, 241, 0.12);
+      box-shadow: 0 12px 24px rgba(49, 87, 213, 0.14);
     }
 
     .type-card-icon {
@@ -278,11 +377,6 @@
     .type-card[data-type="short-answer"] .type-card-icon {
       background: #fef3c7;
       color: #b45309;
-    }
-
-    .type-card[data-type="code-snippet"] .type-card-icon {
-      background: #f3e8ff;
-      color: #6b21a8;
     }
 
     .type-card h4 {
@@ -460,8 +554,8 @@
       display: flex;
       flex-direction: column;
       gap: 12px;
-      /* Long item lists scroll inside the card so the question type cards
-         and the sticky action bar stay in view. */
+      /* Fallback cap only — the selection view overrides max-height below so the
+         list fills the panel and scrolls inside it. */
       max-height: 58vh;
       overflow-y: auto;
       padding-right: 6px;
@@ -479,6 +573,217 @@
     .item-list-container::-webkit-scrollbar-track {
       background: transparent;
     }
+
+    /* ---- Selection view owns the viewport: the Quiz Items panel stretches to
+       the bottom and the item list scrolls inside it, so the page itself never
+       scrolls while adding questions. ---- */
+    html:has(#selectionView:not(.hidden)) { overflow-y: hidden; }
+    html:has(#selectionView:not(.hidden)) .student-app,
+    html:has(#selectionView:not(.hidden)) .professor-app { height: 100vh !important; }
+    /* Both views reach the bottom edge of the window — no leftover gutter. */
+    html:has(#selectionView:not(.hidden)) main.student-main,
+    html:has(#editorView:not(.hidden)) main.student-main {
+      padding-bottom: 0 !important;
+    }
+    html:has(#selectionView:not(.hidden)) main.student-main {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      min-height: 0;
+      overflow: hidden;
+    }
+    #selectionView {
+      display: flex;
+      flex-direction: column;
+      flex: 1 1 auto;
+      min-height: 0;
+    }
+    #selectionView > .panel-card {
+      display: flex;
+      flex-direction: column;
+      flex: 1 1 auto;
+      min-height: 0;
+    }
+    #questionsContainer {
+      flex: 1 1 auto;
+      min-height: 0;
+      max-height: none;
+      overflow-y: auto;
+    }
+    /* Keep the "no questions yet" note centred now that the list fills the panel. */
+    #questionsContainer > .status-note:only-child {
+      margin-top: auto;
+      margin-bottom: auto;
+    }
+
+    /* ---- Code Output editor: readable code boxes + test-case cards ---- */
+    #codeOutEditorContainer .CodeMirror {
+      width: 100% !important;
+      box-sizing: border-box;
+      min-height: 120px;
+      border: 1px solid var(--wg-border);
+      border-radius: 10px;
+      background: #f8fafc;
+      font-size: 13px;
+    }
+    #codeOutEditorContainer .CodeMirror-gutters {
+      background: #f1f5f9;
+      border-right: 1px solid var(--wg-border);
+      border-radius: 10px 0 0 10px;
+    }
+    #codeOutEditorContainer .CodeMirror-linenumber { color: var(--wg-text-muted); }
+    html.dark-mode #codeOutEditorContainer .CodeMirror { background: #1f2226; border-color: #36393e; }
+    html.dark-mode #codeOutEditorContainer .CodeMirror-gutters { background: #232629; border-right-color: #36393e; }
+
+    .co-intro {
+      background: color-mix(in srgb, var(--accent, #3b82f6) 7%, transparent);
+      border: 1px solid color-mix(in srgb, var(--accent, #3b82f6) 22%, transparent);
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 16px;
+      display: grid;
+      gap: 4px;
+      font-size: 12.5px;
+      line-height: 1.55;
+    }
+    .co-intro strong { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--accent, #3b82f6); }
+    .co-label { display: block; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .03em; color: var(--wg-text-muted); margin: 0 0 6px; }
+    .co-hint { font-weight: 600; text-transform: none; letter-spacing: 0; opacity: .85; }
+    .co-help { font-size: 12px; line-height: 1.5; color: var(--wg-text-muted); margin: 0 0 8px; }
+    .co-help code { font-size: 12px; background: color-mix(in srgb, var(--accent, #3b82f6) 10%, transparent); padding: 1px 5px; border-radius: 5px; }
+
+    .co-grading {
+      display: flex; gap: 14px; align-items: center; flex-wrap: wrap;
+      margin: 18px 0 12px; padding: 12px 14px;
+      border: 1px solid var(--wg-border); border-radius: 12px;
+    }
+    .co-grading > label { font-size: 12.5px; display: flex; gap: 6px; align-items: center; cursor: pointer; }
+
+    .co-case-row { border: 1px solid var(--wg-border); border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; display: grid; gap: 6px; }
+    /* `display: grid` above would otherwise beat the [hidden] attribute, so only
+       the active test case (and the register rows) ever render. */
+    .co-case-row[hidden] { display: none !important; }
+    .co-case-head { display: flex; align-items: center; gap: 10px; margin-bottom: 2px; }
+    .co-case-num { font-size: 12px; font-weight: 800; color: var(--ink, var(--wg-text-main)); }
+    .co-case-field-label { font-size: 11.5px; font-weight: 700; color: var(--wg-text-muted); }
+    .co-case-row textarea {
+      width: 100%; box-sizing: border-box; min-height: 38px;
+      resize: none; overflow-y: hidden;
+      font-family: monospace; font-size: 12.5px; line-height: 1.45;
+      padding: 8px 10px; border: 1px solid var(--wg-border); border-radius: 8px;
+      background: var(--wg-bg-card); color: var(--wg-text-main);
+    }
+    .co-case-row textarea:focus { outline: 2px solid var(--accent, #3b82f6); outline-offset: 1px; }
+    /* Input and expected output side by side keeps each test case compact. */
+    .co-case-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    @media (max-width: 860px) { .co-case-fields { grid-template-columns: 1fr; } }
+    .co-case-sample { font-size: 12px; display: flex; gap: 6px; align-items: center; }
+    .editor-actions {
+      display: flex; justify-content: flex-end; gap: 12px;
+      margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--wg-border);
+    }
+
+    /* Tab strips keep the form compact: one code box and one test case visible
+       at a time instead of one very tall column. */
+    .co-code-tabs, .co-case-tabs {
+      display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+      border-bottom: 1px solid var(--wg-border);
+      margin-bottom: 12px;
+    }
+    .co-code-tabs { margin-top: 4px; }
+    .co-code-tab, .co-case-tab {
+      border: 1px solid transparent; border-bottom: 0; background: none; cursor: pointer;
+      font-size: 12.5px; font-weight: 700; color: var(--wg-text-muted);
+      padding: 8px 12px; border-radius: 10px 10px 0 0;
+    }
+    .co-code-tab:hover, .co-case-tab:hover {
+      color: var(--ink, var(--wg-text-main));
+      background: color-mix(in srgb, var(--accent, #3b82f6) 6%, transparent);
+    }
+    .co-code-tab.is-active, .co-case-tab.is-active {
+      color: var(--accent, #3b82f6);
+      border-color: var(--wg-border);
+      background: var(--wg-bg-card);
+      margin-bottom: -1px;
+    }
+    .co-code-tab:focus-visible, .co-case-tab:focus-visible { outline: 2px solid var(--accent, #3b82f6); outline-offset: 2px; }
+    .co-code-tab-note { margin-left: auto; font-size: 11.5px; color: var(--wg-text-muted); }
+    .co-case-tab-dot { color: var(--accent, #3b82f6); }
+
+    /* Two columns: question + code on the left, test cases in their own panel
+       on the right. With no test panel (other question types, fill-in-the-
+       blanks) the layout collapses to a single column. */
+    .co-split { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; align-items: start; }
+    .co-split:has(> .co-test-panel:not([hidden])) { grid-template-columns: minmax(0, 1fr) minmax(320px, 420px); }
+    @media (max-width: 1080px) { .co-split { grid-template-columns: minmax(0, 1fr) !important; } }
+    .co-test-panel {
+      border: 1px solid var(--wg-border);
+      border-radius: 14px;
+      padding: 16px;
+      background: var(--wg-bg-card);
+      min-width: 0;
+      align-self: start;
+    }
+    .co-test-panel .co-case-fields { grid-template-columns: 1fr; }
+    .co-test-title { margin: 0 0 8px; font-size: 13px; font-weight: 800; color: var(--ink, var(--wg-text-main)); }
+    .co-test-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+    .co-case-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .co-case-foot label { font-size: 12px; display: flex; gap: 6px; align-items: center; }
+    .co-case-row .co-remove {
+      margin-left: auto; border: 0; background: none; cursor: pointer;
+      color: #b91c1c; font-size: 11.5px; font-weight: 700; padding: 3px 8px; border-radius: 7px;
+    }
+    .co-case-row .co-remove:hover { background: #fef2f2; }
+    html.dark-mode .co-case-row .co-remove:hover { background: rgba(239, 68, 68, 0.14); }
+
+    #coTestResult { display: none; font-family: monospace; font-size: 12px; white-space: pre-wrap; border-radius: 10px; padding: 12px; margin-top: 12px; }
+    #coTestResult.has-result { display: block; }
+    #coTestResult.is-good { background: rgba(16, 185, 129, 0.10); border: 1px solid rgba(16, 185, 129, 0.35); }
+    #coTestResult.is-bad { background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.30); }
+    #coTestResult .t-pass { color: #047857; font-weight: 700; }
+    #coTestResult .t-fail { color: #b91c1c; font-weight: 700; }
+
+    /* ---- Question editor fits the window: the form scrolls inside the card so
+       the page never scrolls, and the actions stay within reach. ---- */
+    html:has(#editorView:not(.hidden)) { overflow-y: hidden; }
+    html:has(#editorView:not(.hidden)) .student-app,
+    html:has(#editorView:not(.hidden)) .professor-app { height: 100vh !important; }
+    html:has(#editorView:not(.hidden)) main.student-main {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      min-height: 0;
+      overflow: hidden;
+    }
+    html:has(#editorView:not(.hidden)) #editorView { flex: 1 1 auto; min-height: 0; }
+    html:has(#editorView:not(.hidden)) .editor-card {
+      height: 100%;
+      margin-bottom: 0;
+      padding-top: 0;
+      padding-bottom: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+    html:has(#editorView:not(.hidden)) .editor-card > .editor-header {
+      position: sticky;
+      top: 0;
+      z-index: 3;
+      background: #ffffff;
+      margin: 0 -28px 20px;
+      padding: 24px 28px 16px;
+      border-bottom: 1px solid var(--wg-border);
+    }
+    html:has(#editorView:not(.hidden)) .editor-card > .editor-actions {
+      position: sticky;
+      bottom: 0;
+      z-index: 3;
+      background: #ffffff;
+      margin: 24px -28px 0;
+      padding: 16px 28px;
+      border-top: 1px solid var(--wg-border);
+    }
+    html.dark-mode body.dashboard .editor-card > .editor-header,
+    html.dark-mode body.dashboard .editor-card > .editor-actions { background: #232629; }
 
     .question-summary-item {
       background: #ffffff;
@@ -521,12 +826,12 @@
     }
 
     .btn-wg-success {
-      background: #10b981;
+      background: #2563eb;
       color: #fff;
     }
 
     .btn-wg-success:hover {
-      background: #059669;
+      background: #1d4ed8;
     }
 
     .btn-wg-secondary {
@@ -598,9 +903,23 @@
       .top-action-bar {
         flex-wrap: wrap;
         justify-content: center;
-        gap: 10px;
         padding: 12px 14px;
         top: 8px;
+      }
+
+      .bar-left {
+        justify-content: center;
+        width: 100%;
+      }
+
+      .topic-title-header {
+        justify-content: center;
+        width: 100%;
+      }
+
+      .topic-title-input {
+        text-align: center;
+        flex-basis: 100%;
       }
 
       .header-actions {
@@ -620,12 +939,136 @@
         font-size: 18px;
       }
 
+      .generate-import-row {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+        margin: -12px 0 24px;
+      }
+
+      .generate-import-divider {
+        border-right: none;
+        border-bottom: 1px solid var(--wg-border);
+        padding-right: 0;
+        padding-bottom: 10px;
+        justify-content: center;
+      }
+
+      #uploadQuizBtn.gen-import-btn {
+        width: 100%;
+      }
+
       .tf-btn {
         padding: 18px 10px;
         font-size: 16px;
       }
     }
+
+    /* =========================================================
+       Quiz upload modal — mirrors lesson "Upload file" dialog
+       (teacherSeries-build.html). Without this the #quizUploadModal
+       markup has no positioning and renders inline at page bottom.
+       ========================================================= */
+    #quizUploadModal[hidden] { display: none !important; }
+    #quizUploadModal {
+      position: fixed; inset: 0; z-index: 1500;
+      background: rgba(15,23,42,.45);
+      -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px);
+      display: flex; align-items: center; justify-content: center;
+      padding: 20px; box-sizing: border-box;
+      animation: quiz-modal-fade .16s ease;
+    }
+    #quizUploadModal .modal-card {
+      width: min(540px, 100%); max-height: min(88dvh, 760px); overflow-y: auto;
+      background: #fff; border: 1px solid #e2e8f0; border-radius: 18px;
+      box-shadow: 0 30px 70px rgba(15,23,42,.3);
+      padding: 20px; box-sizing: border-box;
+      animation: quiz-modal-rise .18s cubic-bezier(.22, 1, .36, 1);
+    }
+    #quizUploadModal .modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+    #quizUploadModal .modal-head h2 { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -0.01em; color: #0f172a; }
+    #quizUploadModal .modal-head p { margin: 4px 0 0; font-size: 12.5px; font-weight: 600; color: #64748b; }
+    #quizUploadModal .ai-body { display: grid; gap: 10px; }
+    #quizUploadModal .cs-label { margin: 0; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #64748b; }
+    #quizUploadModal .dropzone {
+      position: relative; display: flex; align-items: center; justify-content: center; text-align: center;
+      gap: 10px; flex-wrap: wrap; margin-top: 6px; background: #fff;
+      border: 1.5px dashed #93c5fd; border-radius: 10px; padding: 20px 12px; min-height: 76px;
+      cursor: pointer; font-size: 13px; font-weight: 700; color: #1d4ed8;
+      transition: border-color .15s ease, background .15s ease;
+    }
+    #quizUploadModal .dropzone:hover { border-color: #3b82f6; background: #f8fafc; }
+    #quizUploadModal .dropzone.dragover { border-color: #2563eb; background: #dbeafe; }
+    #quizUploadModal .dropzone input[type="file"] { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+    #quizUploadModal .dropzone .file-name { font-weight: 600; color: #475569; }
+    #quizUploadModal .ai-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    #quizUploadModal .helper { font-size: 12px; font-weight: 600; color: #475569; display: inline-flex; align-items: center; gap: 6px; }
+    #quizUploadModal .pop-x {
+      width: 32px; height: 32px; min-width: 32px; display: inline-flex; align-items: center; justify-content: center;
+      border: 1px solid transparent; background: transparent; border-radius: 8px; cursor: pointer; color: #94a3b8; font-size: 14px;
+    }
+    #quizUploadModal .pop-x:hover { color: #0f172a; background: #f1f5f9; }
+    #quizUploadModal .pop-x:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; }
+    @keyframes quiz-modal-fade { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes quiz-modal-rise { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
+    body.modal-open { overflow: hidden; }
+    @media (prefers-reduced-motion: reduce) {
+      #quizUploadModal, #quizUploadModal .modal-card { animation: none; }
+    }
+
+    /* =========================================================
+       Dark mode (palette vars + key surfaces; text/borders that
+       already use vars adapt automatically)
+       ========================================================= */
+    html.dark-mode {
+      --wg-bg-card: #232629;
+      --wg-border: #36393e;
+      --wg-text-main: #e5e6e8;
+      --wg-text-muted: #9aa1a8;
+      color-scheme: dark;
+    }
+    html.dark-mode, html.dark-mode body { background-color: #1a1c1f !important; }
+    html.dark-mode .top-action-bar { background: rgba(35,38,41,.92); border-color: #36393e; }
+    html.dark-mode .back-link { color: #9aa1a8; }
+    html.dark-mode .topic-title-input { color: #e5e6e8; }
+    html.dark-mode .topic-title-input:hover { background: #1a1c1f; border-color: #36393e; }
+    html.dark-mode .topic-title-input:focus { background: #1a1c1f; border-color: #3b82f6; }
+    html.dark-mode .topic-status { background: #1a1c1f; color: #9aa1a8; border-color: #36393e; }
+    html.dark-mode .topic-status.draft { background: rgba(217,119,6,.14); color: #fbbf24; border-color: rgba(217,119,6,.4); }
+    html.dark-mode .topic-status.published { background: rgba(22,163,74,.14); color: #4ade80; border-color: rgba(22,163,74,.4); }
+    html.dark-mode .btn-secondary { background: #26282d; border-color: #36393e; color: #e5e6e8; }
+    html.dark-mode .btn-secondary:hover { border-color: #3b82f6; color: #93c5fd; background: #2e3138; }
+    html.dark-mode .deadline-field,
+    html.dark-mode .badge-pill { background: #1a1c1f; color: #9aa1a8; }
+    html.dark-mode .deadline-field input[type="datetime-local"] { background: #1a1c1f; border-color: #36393e; color: #e5e6e8; color-scheme: dark; }
+    html.dark-mode .btn-wg-secondary { background: #26282d; border-color: #36393e; color: #e5e6e8; }
+    html.dark-mode .btn-wg-secondary:hover { background: #2e3138; }
+    html.dark-mode .type-card { background: #232629; border-color: #36393e; }
+    html.dark-mode .editor-card { background: #232629; border-color: #36393e; box-shadow: none; }
+    html.dark-mode .tf-btn { background: #232629; border-color: #36393e; color: #e5e6e8; }
+    html.dark-mode .tf-btn.true-btn:hover,
+    html.dark-mode .tf-btn.true-btn.active { background: rgba(16, 185, 129, 0.12); border-color: #10b981; color: #6ee7b7; }
+    html.dark-mode .tf-btn.false-btn:hover,
+    html.dark-mode .tf-btn.false-btn.active { background: rgba(239, 68, 68, 0.12); border-color: #ef4444; color: #f87171; }
+    html.dark-mode .question-summary-item { background: #232629; border-color: #36393e; }
+    html.dark-mode .mc-preset-chip { background: #26282d !important; color: #cbd3da !important; border-color: #36393e !important; }
+    html.dark-mode select,
+    html.dark-mode input[type="text"],
+    html.dark-mode textarea,
+    html.dark-mode input[type="datetime-local"] { color: #e5e6e8; color-scheme: dark; }
+    html.dark-mode .item-list-container::-webkit-scrollbar-thumb { background: #36393e; }
+    html.dark-mode #quizUploadModal .modal-card { background: #232629; border-color: #36393e; }
+    html.dark-mode #quizUploadModal .modal-head h2 { color: #e5e6e8; }
+    html.dark-mode #quizUploadModal .modal-head p,
+    html.dark-mode #quizUploadModal .cs-label,
+    html.dark-mode #quizUploadModal .helper,
+    html.dark-mode #quizUploadModal .dropzone .file-name { color: #9aa1a8; }
+    html.dark-mode #quizUploadModal .dropzone { background: #1a1c1f; border-color: #36393e; color: #93c5fd; }
+    html.dark-mode #quizUploadModal .dropzone:hover { border-color: #3b82f6; background: #232629; }
+    html.dark-mode #quizUploadModal .pop-x { color: #9aa1a8; }
+    html.dark-mode #quizUploadModal .pop-x:hover { color: #e5e6e8; background: #2e3138; }
   </style>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/codemirror.min.css" rel="stylesheet">
 </head>
 
 <body class="dashboard student-theme professor-theme" data-role="professor">
@@ -634,30 +1077,28 @@
     <div id="sharedSidebarMount" data-active-page="quiz" style="display: contents;"></div>
 
     <main class="student-main">
-      <!-- Top Action Bar -->
-      <header class="top-action-bar">
-        <div class="flex items-center gap-4">
-          <a href="teacherQuiz.html" class="back-link">
-            <i class="fa-solid fa-arrow-left"></i> Exit
-          </a>
-          <div class="quiz-title-header">
+      <!-- Top Action Bar (series command-bar look) -->
+      <header class="top-action-bar" aria-label="Quiz actions">
+        <div class="bar-left">
+          <a href="teacherQuiz.html" class="back-link"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>Quizzes</a>
+          <div class="topic-title-header">
             <label class="visually-hidden" for="quizTitleInput" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);">Quiz title</label>
-            <input type="text" id="quizTitleInput" class="quiz-title-input-header" value="Untitled Quiz"
-              placeholder="Enter Quiz Title..." aria-label="Quiz title">
+            <input type="text" id="quizTitleInput" class="topic-title-input" maxlength="200" value="Untitled Quiz"
+              placeholder="e.g. Binary Arithmetic Quiz" aria-label="Quiz title" autocomplete="off">
+            <span class="topic-status draft" id="quizStatusChip">Draft</span>
           </div>
         </div>
 
         <div class="header-actions">
+          <button id="saveDraftQuizBtn" class="btn-primary" type="button"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i>Save</button>
           <span class="badge-pill" id="questionsCountDisplay"><i class="fa-solid fa-list-check"></i> 0 Questions</span>
           <span class="badge-pill" id="totalPointsDisplay"><i class="fa-solid fa-star"></i> 0 Pts</span>
           <label class="deadline-field" for="publishDueAtInput"
-            title="Optional. Students can no longer submit after this time. Maximum 1 month ahead.">
+            title="Optional. Students can no longer submit after this time. Maximum 1 year ahead.">
             <i class="fa-regular fa-clock"></i> Deadline
             <input type="datetime-local" id="publishDueAtInput">
           </label>
-          <button id="saveDraftQuizBtn" class="btn-wg btn-wg-secondary" type="button">Save Draft</button>
-          <button id="publishQuizBtn" class="btn-wg btn-wg-success" type="button"><i
-              class="fa-solid fa-paper-plane"></i> Publish Quiz</button>
+          <button id="publishQuizBtn" class="btn-secondary" type="button"><i class="fa-solid fa-paper-plane" aria-hidden="true"></i><span>Publish</span></button>
         </div>
       </header>
 
@@ -665,6 +1106,17 @@
       <section id="selectionView">
         <h2 class="type-selection-title">Select Question Type</h2>
         <p class="type-selection-subtitle">Choose how you would like to test your students for the next item.</p>
+
+        <div class="generate-import-row">
+          <span class="generate-import-divider" aria-hidden="true">or</span>
+          <button id="uploadQuizBtn" class="gen-import-btn" type="button" aria-haspopup="dialog">
+            <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>
+            <span class="gen-import-copy">
+              <strong>Generate from file</strong>
+              <small>Upload a PDF / TXT / DOCX to draft editable questions</small>
+            </span>
+          </button>
+        </div>
 
         <div class="question-type-grid">
           <div class="type-card" data-type="multiple-choice">
@@ -685,12 +1137,6 @@
             <p>Student fills in brief text answers.</p>
           </div>
 
-          <div class="type-card" data-type="code-snippet">
-            <div class="type-card-icon"><i class="fa-solid fa-code"></i></div>
-            <h4>Code Snippet</h4>
-            <p>Evaluate or complete programming code.</p>
-          </div>
-
           <div class="type-card" data-type="code-output">
             <div class="type-card-icon"><i class="fa-solid fa-terminal"></i></div>
             <h4>Code Output (auto-graded)</h4>
@@ -699,13 +1145,14 @@
         </div>
 
         <!-- Added Questions Summary Section -->
-        <article class="panel-card"
-          style="background:#fff; border-radius:18px; padding:24px; border:1px solid var(--wg-border);">
+        <article class="panel-card" style="background:var(--wg-bg-card); border-radius:18px; padding:24px; border:1px solid var(--wg-border);">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
             <h3 style="margin:0; font-size:16px; font-weight:800;">Quiz Items (<span id="itemCountLabel">0</span>)</h3>
             <button id="clearAllQuestionsBtn" class="btn-wg btn-wg-secondary" style="padding:6px 12px; font-size:12px;"
               type="button">Clear All</button>
           </div>
+          <p class="status-note" id="quizDraftRestoreNote" hidden
+            style="color:#0f766e; font-weight:600; font-size:12.5px; margin:0 0 12px; padding:8px 10px; border:1px solid #99f6e4; background:#f0fdfa; border-radius:10px; text-align:left;"></p>
           <div id="questionsContainer" class="item-list-container">
             <p class="status-note" id="emptyQuestionsNote"
               style="color:var(--wg-text-muted); text-align:center; padding:20px;">No questions added yet. Click a type
@@ -731,11 +1178,16 @@
             </div>
           </div>
 
+          <p id="editorRestoreNote" class="co-help" hidden style="margin:-4px 0 14px;">Restored the question you were writing before the page reloaded.</p>
+
+          <!-- Question + code (left column) with the test-case panel beside it -->
+          <div class="co-split">
+            <div class="co-split-main">
           <div style="margin-bottom: 20px;">
             <label for="questionPromptInput"
               style="display:block; font-size:12px; font-weight:800; text-transform:uppercase; color:var(--wg-text-muted); margin-bottom:6px;">Question
               Prompt / Context</label>
-            <textarea id="questionPromptInput" class="prompt-textarea" aria-label="Question prompt"
+            <textarea id="questionPromptInput" class="prompt-textarea" maxlength="5000" aria-label="Question prompt"
               placeholder="Type your question here..."></textarea>
           </div>
 
@@ -754,25 +1206,25 @@
             <div class="mc-grid">
               <div class="mc-choice-card">
                 <span class="choice-badge badge-a" aria-hidden="true">A</span>
-                <input type="text" class="choice-input" id="mcOptA" placeholder="Option A text..." aria-label="Option A text">
+                <input type="text" class="choice-input" id="mcOptA" maxlength="500" placeholder="Option A text..." aria-label="Option A text">
                 <input type="radio" name="mcCorrectChoice" value="0" class="correct-radio-btn" checked
                   title="Mark as correct answer" aria-label="Mark option A as correct answer">
               </div>
               <div class="mc-choice-card">
                 <span class="choice-badge badge-b" aria-hidden="true">B</span>
-                <input type="text" class="choice-input" id="mcOptB" placeholder="Option B text..." aria-label="Option B text">
+                <input type="text" class="choice-input" id="mcOptB" maxlength="500" placeholder="Option B text..." aria-label="Option B text">
                 <input type="radio" name="mcCorrectChoice" value="1" class="correct-radio-btn"
                   title="Mark as correct answer" aria-label="Mark option B as correct answer">
               </div>
               <div class="mc-choice-card">
                 <span class="choice-badge badge-c" aria-hidden="true">C</span>
-                <input type="text" class="choice-input" id="mcOptC" placeholder="Option C text..." aria-label="Option C text">
+                <input type="text" class="choice-input" id="mcOptC" maxlength="500" placeholder="Option C text..." aria-label="Option C text">
                 <input type="radio" name="mcCorrectChoice" value="2" class="correct-radio-btn"
                   title="Mark as correct answer" aria-label="Mark option C as correct answer">
               </div>
               <div class="mc-choice-card">
                 <span class="choice-badge badge-d" aria-hidden="true">D</span>
-                <input type="text" class="choice-input" id="mcOptD" placeholder="Option D text..." aria-label="Option D text">
+                <input type="text" class="choice-input" id="mcOptD" maxlength="500" placeholder="Option D text..." aria-label="Option D text">
                 <input type="radio" name="mcCorrectChoice" value="3" class="correct-radio-btn"
                   title="Mark as correct answer" aria-label="Mark option D as correct answer">
               </div>
@@ -797,46 +1249,99 @@
             <label
               style="display:block; font-size:12px; font-weight:800; text-transform:uppercase; color:var(--wg-text-muted); margin-bottom:8px;">Expected
               Keywords / Accepted Answer</label>
-            <input type="text" id="saCorrectInput" class="prompt-textarea" style="min-height:auto;"
+            <input type="text" id="saCorrectInput" class="prompt-textarea" maxlength="2000" style="min-height:auto;"
               placeholder="Type correct answer keyword...">
           </div>
 
-          <!-- Code Output Editor (CodeChum-style, 3 cases) -->
+          <!-- Code Output Editor (auto-graded) -->
           <div id="codeOutEditorContainer" class="hidden">
-            <label style="display:block; font-size:12px; font-weight:800; text-transform:uppercase; color:var(--wg-text-muted); margin-bottom:8px;">Starter Code (shown to student)</label>
-            <textarea id="codeOutStarterInput" class="prompt-textarea" style="font-family:monospace; min-height:80px;" placeholder="MOV AX, 0"></textarea>
-            <div style="display:grid; gap:10px; margin-top:12px;">
-              <div style="border:1px solid var(--wg-border); border-radius:12px; padding:10px;">
-                <strong style="font-size:12px;">CASE 1 — sample (visible)</strong>
-                <div style="display:flex; gap:8px; margin-top:6px; flex-wrap:wrap;">
-                  <label style="font-size:11px;">AX<input id="co1ax" type="number" value="2" style="width:70px; margin-left:4px;"></label>
-                  <label style="font-size:11px;">BX<input id="co1bx" type="number" value="3" style="width:70px; margin-left:4px;"></label>
-                  <label style="font-size:11px;">EXP AX<input id="co1exp" type="number" value="5" style="width:70px; margin-left:4px;"></label>
-                </div>
-              </div>
-              <div style="border:1px solid var(--wg-border); border-radius:12px; padding:10px;">
-                <strong style="font-size:12px;">CASE 2 — hidden</strong>
-                <div style="display:flex; gap:8px; margin-top:6px; flex-wrap:wrap;">
-                  <label style="font-size:11px;">AX<input id="co2ax" type="number" value="10" style="width:70px; margin-left:4px;"></label>
-                  <label style="font-size:11px;">BX<input id="co2bx" type="number" value="7" style="width:70px; margin-left:4px;"></label>
-                  <label style="font-size:11px;">EXP AX<input id="co2exp" type="number" value="17" style="width:70px; margin-left:4px;"></label>
-                </div>
-              </div>
-              <div style="border:1px solid var(--wg-border); border-radius:12px; padding:10px;">
-                <strong style="font-size:12px;">CASE 3 — hidden</strong>
-                <div style="display:flex; gap:8px; margin-top:6px; flex-wrap:wrap;">
-                  <label style="font-size:11px;">AX<input id="co3ax" type="number" value="0" style="width:70px; margin-left:4px;"></label>
-                  <label style="font-size:11px;">BX<input id="co3bx" type="number" value="0" style="width:70px; margin-left:4px;"></label>
-                  <label style="font-size:11px;">EXP AX<input id="co3exp" type="number" value="0" style="width:70px; margin-left:4px;"></label>
-                </div>
-              </div>
+            <div class="co-intro">
+              <strong>How this works</strong>
+              <span>Write the correct 8086 program, choose what students do, then add test cases. Everything is graded automatically — students never see your correct program.</span>
             </div>
-            <p class="status-note" style="font-size:11px; margin-top:8px;">Runner checks final AX only (constrained ADD/MOV/SUB model). Student code appended after starter.</p>
+
+            <div class="co-code-tabs" role="tablist" aria-label="Program code">
+              <button type="button" class="co-code-tab is-active" id="coTabRef" role="tab" aria-selected="true" aria-controls="coRefPane">Correct program</button>
+              <button type="button" class="co-code-tab" id="coTabStarter" role="tab" aria-selected="false" aria-controls="coStarterPane">Code students start with</button>
+              <span class="co-code-tab-note" id="coCodeTabNote">Only you see this</span>
+            </div>
+
+            <div id="coRefPane" role="tabpanel" aria-labelledby="coTabRef">
+              <textarea id="codeOutReferenceInput" class="prompt-textarea" maxlength="20000" style="font-family:monospace;" placeholder="; The program that passes every test case&#10;MOV AX, 2&#10;MOV BX, 3&#10;ADD AX, BX"></textarea>
+            </div>
+
+            <div id="coStarterPane" role="tabpanel" aria-labelledby="coTabStarter" hidden>
+              <p class="co-help" style="margin:0 0 8px;">Optional. Leave empty if students should write the whole program; put <code>____</code> where they must fill in a blank.</p>
+              <textarea id="codeOutStarterInput" class="prompt-textarea" maxlength="20000" style="font-family:monospace;" placeholder="MOV AX, 0"></textarea>
+            </div>
+
+            <div class="co-grading">
+              <span class="co-label" style="margin:0;">What students do</span>
+              <label><input type="radio" name="codeGradingKind" value="completion" checked> Complete the starter code <span class="co-hint">— graded on the output it prints</span></label>
+              <label><input type="radio" name="codeGradingKind" value="io"> Write the whole program <span class="co-hint">— graded with test cases</span></label>
+            </div>
+
           </div>
+            </div><!-- /.co-split-main -->
+
+            <aside id="coIOPane" class="co-test-panel" aria-label="Grading details">
+              <h4 class="co-test-title" id="coPanelTitle">Test cases</h4>
+
+              <div id="coCasesBlock">
+                <p class="co-help" style="margin:0 0 10px;">Each case feeds <strong>Input</strong> to the program and compares what it prints with <strong>Expected output</strong>. Tick “Show to students” on one case so students see an example.</p>
+                <div id="coCaseTabs" class="co-case-tabs" role="tablist" aria-label="Test cases"></div>
+                <div id="coCaseRows"></div>
+                <div class="co-test-actions">
+                  <button id="coAddCaseBtn" class="btn-wg btn-wg-secondary" type="button" style="font-size:12px;">+ Add test case</button>
+                  <button id="coTestBtn" class="btn-wg btn-wg-secondary" type="button" style="font-size:12px;">Run tests</button>
+                  <button id="coGenCasesBtn" class="btn-wg btn-wg-secondary" type="button" style="font-size:12px;">Generate test cases with AI</button>
+                </div>
+                <pre id="coTestResult"></pre>
+                <p class="co-help" id="coGenCasesNote" style="margin-top:8px;">AI writes cases from your correct program, then each one is run against it — only cases your program actually passes are kept.</p>
+              </div>
+
+              <div id="coCompletionPane" hidden>
+                <label class="co-label" for="coExpectedOutputInput">What the finished program should print</label>
+                <textarea id="coExpectedOutputInput" class="prompt-textarea" maxlength="10000" style="min-height:60px;" placeholder="One value per line."></textarea>
+                <label class="co-label" for="coSampleInputInput" style="margin-top:12px;">Input for that run <span class="co-hint">— optional</span></label>
+                <textarea id="coSampleInputInput" class="prompt-textarea" maxlength="10000" style="min-height:60px;" placeholder="One value per line. Leave empty if the program reads nothing."></textarea>
+                <p class="co-help" style="margin-top:10px;">Students fill the <code>____</code> blanks in the starter code. Their program is run with this input and passes when it prints this output.</p>
+              </div>
+
+              <div id="coLegacyPane" hidden>
+              <div style="display:grid; gap:10px;">
+                <div class="co-case-row">
+                  <strong style="font-size:12px;">Test 1 — shown to students</strong>
+                  <div style="display:flex; gap:12px; flex-wrap:wrap;">
+                    <label style="font-size:11.5px;">AX starts at<input id="co1ax" type="number" value="2" style="width:70px; margin-left:4px;"></label>
+                    <label style="font-size:11.5px;">BX starts at<input id="co1bx" type="number" value="3" style="width:70px; margin-left:4px;"></label>
+                    <label style="font-size:11.5px;">Expected AX<input id="co1exp" type="number" value="5" style="width:70px; margin-left:4px;"></label>
+                  </div>
+                </div>
+                <div class="co-case-row">
+                  <strong style="font-size:12px;">Test 2 — hidden</strong>
+                  <div style="display:flex; gap:12px; flex-wrap:wrap;">
+                    <label style="font-size:11.5px;">AX starts at<input id="co2ax" type="number" value="10" style="width:70px; margin-left:4px;"></label>
+                    <label style="font-size:11.5px;">BX starts at<input id="co2bx" type="number" value="7" style="width:70px; margin-left:4px;"></label>
+                    <label style="font-size:11.5px;">Expected AX<input id="co2exp" type="number" value="17" style="width:70px; margin-left:4px;"></label>
+                  </div>
+                </div>
+                <div class="co-case-row">
+                  <strong style="font-size:12px;">Test 3 — hidden</strong>
+                  <div style="display:flex; gap:12px; flex-wrap:wrap;">
+                    <label style="font-size:11.5px;">AX starts at<input id="co3ax" type="number" value="0" style="width:70px; margin-left:4px;"></label>
+                    <label style="font-size:11.5px;">BX starts at<input id="co3bx" type="number" value="0" style="width:70px; margin-left:4px;"></label>
+                    <label style="font-size:11.5px;">Expected AX<input id="co3exp" type="number" value="0" style="width:70px; margin-left:4px;"></label>
+                  </div>
+                </div>
+              </div>
+              <p class="co-help" style="margin-top:10px;">Only the final AX value is checked, using the simple ADD/MOV/SUB model. The student's code is appended after the starter code.</p>
+              </div>
+            </aside>
+          </div><!-- /.co-split -->
 
           <!-- Footer Actions -->
-          <div
-            style="display:flex; justify-content:flex-end; gap:12px; margin-top:24px; padding-top:16px; border-top:1px solid var(--wg-border);">
+          <div class="editor-actions">
             <button id="saveQuestionBtn" class="btn-wg btn-wg-primary" type="button"><i class="fa-solid fa-check"></i>
               Save Item & Return</button>
           </div>
@@ -845,7 +1350,7 @@
 
       <!-- Hidden standard form fields for database JS compatibility -->
       <div class="hidden">
-        <textarea id="quizDescriptionInput"></textarea>
+        <textarea id="quizDescriptionInput" maxlength="2000"></textarea>
         <select id="quizTypeInput">
           <option value="General">General</option>
         </select>
@@ -871,14 +1376,60 @@
     </div>
   </div>
 
+  <!-- Quiz Upload Modal -->
+  <div id="quizUploadModal" class="modal-backdrop" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="quizUploadTitle">
+      <div class="modal-head">
+        <div>
+          <h2 id="quizUploadTitle">Upload material</h2>
+          <p>PDF / TXT / DOCX · AI drafts editable quiz questions from it.</p>
+        </div>
+        <button class="pop-x" id="quizUploadModalClose" type="button" aria-label="Close upload dialog"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+      </div>
+      <div class="ai-body">
+        <p class="cs-label" style="margin:0;">Source material</p>
+        <label class="dropzone" id="quizUploadDropzone" for="quizUploadInput"><i class="fa-solid fa-cloud-arrow-up fa-lg" aria-hidden="true"></i><span>Drag and drop or choose file</span><span class="file-name" id="quizUploadFileName">PDF / TXT / DOCX</span>
+          <input id="quizUploadInput" type="file" accept=".pdf,.txt,.docx">
+        </label>
+        <div id="quizGenPlanWrap">
+          <p class="cs-label" style="margin:0;">Generation plan</p>
+          <div id="quizGenPlan"></div>
+        </div>
+        <div id="quizUploadStatus" style="margin-top:12px; color:var(--wg-text-muted); font-size:12px;"></div>
+        <div class="ai-row">
+          <button id="quizGenQuestionsBtn" class="btn-primary" type="button"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>Generate questions</button>
+          <span class="helper"><i class="fa-solid fa-circle-info" aria-hidden="true"></i>Drafts are editable.</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Supabase Client -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.29.0/dist/umd/supabase.min.js"></script>
   <script src="supabase-config.min.js"></script>
   <script src="js/generator.js"></script>
+  <script src="js/lesson-import.js"></script>
+  <script src="js/ai-client.js?v=20260913v"></script>
+  <script src="js/quiz-plan.js?v=20260913u"></script>
+  <style>
+    /* CodeMirror x86-asm token colors — ported verbatim from emulator.html:908-924 */
+    .cm-s-eclipse .cm-asm-instruction { color: #000080; }
+    .cm-s-eclipse .cm-asm-register  { color: #0000a0; }
+    .cm-s-eclipse .cm-asm-directive { color: #008000; }
+    .cm-s-eclipse .cm-asm-label     { color: #800000; }
+    .cm-s-eclipse .cm-asm-comment   { color: #808080; }
+    .cm-s-eclipse .cm-asm-string    { color: #a31515; }
+    .cm-s-eclipse .cm-asm-number    { color: #098658; }
+    .cm-s-eclipse .cm-asm-operator  { color: #000000; }
+  </style>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/codemirror.min.js"></script>
+  <script src="js/asm-editor.js"></script>
+  <script src="js/8086-emulator.js"></script>
+  <script src="js/code-io-judge.js?v=20260913q"></script>
   <script src="js/code-runner.js"></script>
 <script src="js/shared-sidebar.js"></script>
   <script src="js/dashboard.js"></script>
-  <script src="js/teacher-quiz-create.js"></script>
+  <script src="js/teacher-quiz-create.js?v=20260913w"></script>
 
   <!-- DYNAMIC LAYOUT CLEANUP SCRIPT -->
   <script>
@@ -908,10 +1459,321 @@
       let activeType = 'multiple-choice';
       let selectedTfValue = 'True';
       let editingIndex = null; // null = adding a new item, number = editing that item
+
+      // Info + confirm dialogs driving the shared #quizConfirmModal markup.
+      // (The save/publish controller in teacher-quiz-create.js owns this modal
+      // for publishing; every mode below restores it afterwards.)
+      let quizModalMode = null;
+      let quizModalAction = null;
+      const quizConfirmModal = document.getElementById('quizConfirmModal');
+      const quizConfirmTitle = document.getElementById('quizConfirmTitle');
+      const quizConfirmBody = document.getElementById('quizConfirmBody');
+      const quizConfirmOk = document.getElementById('quizConfirmOkBtn');
+      const quizConfirmCancel = document.getElementById('quizConfirmCancelBtn');
+      function closeQuizDialog() {
+        if (quizConfirmModal) quizConfirmModal.classList.add('hidden');
+        if (quizConfirmCancel) quizConfirmCancel.style.display = '';
+        if (quizConfirmOk) quizConfirmOk.style.background = '';
+        quizModalMode = null;
+        quizModalAction = null;
+      }
+      function openQuizDialog(opts) {
+        if (!quizConfirmModal || !quizConfirmTitle || !quizConfirmBody || !quizConfirmOk) return false;
+        quizModalMode = opts.mode === 'confirm' ? 'confirm' : 'info';
+        quizModalAction = typeof opts.onConfirm === 'function' ? opts.onConfirm : null;
+        quizConfirmTitle.textContent = opts.title || (quizModalMode === 'confirm' ? 'Are you sure?' : 'Notice');
+        quizConfirmBody.textContent = opts.body || '';
+        quizConfirmOk.textContent = opts.confirmText || (quizModalMode === 'confirm' ? 'Confirm' : 'OK');
+        quizConfirmOk.style.background = opts.danger ? '#dc2626' : '';
+        if (quizConfirmCancel) quizConfirmCancel.style.display = quizModalMode === 'confirm' ? '' : 'none';
+        quizConfirmModal.classList.remove('hidden');
+        try { quizConfirmOk.focus(); } catch (e) {}
+        return true;
+      }
+      if (quizConfirmOk) quizConfirmOk.addEventListener('click', () => {
+        if (quizModalMode === 'confirm') {
+          const action = quizModalAction;
+          closeQuizDialog();
+          if (typeof action === 'function') action();
+        } else if (quizModalMode === 'info') {
+          closeQuizDialog();
+        }
+      });
+      if (quizConfirmCancel) quizConfirmCancel.addEventListener('click', () => { if (quizModalMode) closeQuizDialog(); });
+      window.showQuizInfo = function (title, body) {
+        if (!openQuizDialog({ mode: 'info', title: title, body: body, confirmText: 'OK' })) {
+          try { window.alert(String(title ? title + '. ' : '') + String(body || '')); } catch (e) {}
+        }
+      };
       // Reuse array created by teacher-quiz-create.js if it exists
       const createdQuestions = Array.isArray(window.teacherQuizQuestions) ? window.teacherQuizQuestions : [];
       // Expose to external database script (teacher-quiz-create.js)
       window.teacherQuizQuestions = createdQuestions;
+
+      // Quiz Upload Modal
+      const uploadModal = document.getElementById('quizUploadModal');
+      const uploadModalClose = document.getElementById('quizUploadModalClose');
+      const uploadBtn = document.getElementById('uploadQuizBtn');
+      const uploadDropzone = document.getElementById('quizUploadDropzone');
+      const uploadFileInput = document.getElementById('quizUploadInput');
+      const uploadFileName = document.getElementById('quizUploadFileName');
+      const uploadStatus = document.getElementById('quizUploadStatus');
+      const genQuestionsBtn = document.getElementById('quizGenQuestionsBtn');
+      const genPlanHost = document.getElementById('quizGenPlan');
+      if (genPlanHost && window.AssemblyLabQuizPlan) {
+        window.AssemblyLabQuizPlan.render(genPlanHost, { total: 10, types: { mc: 10, tf: 0, sa: 0, code: 0 } });
+      }
+
+      function openQuizUploadModal() {
+        if (uploadModal) {
+          uploadModal.removeAttribute('hidden');
+          // Also ensure display is not forced none
+          uploadModal.style.display = '';
+        }
+        document.body.classList.add('modal-open');
+      }
+
+      function closeQuizUploadModal() {
+        if (uploadModal) {
+          uploadModal.setAttribute('hidden', 'true');
+          uploadModal.style.display = 'none';
+        }
+        document.body.classList.remove('modal-open');
+        uploadStatus.textContent = '';
+      }
+
+      uploadBtn.addEventListener('click', openQuizUploadModal);
+      uploadModalClose.addEventListener('click', closeQuizUploadModal);
+
+      // NOTE: no manual click handler here on purpose. The dropzone is a
+      // <label for="quizUploadInput"> wrapping the file input, so clicking it
+      // opens the picker natively (mirrors lesson dialog). An extra .click()
+      // would open the picker twice.
+
+      function setQuizUploadStatus(msg, isErr) {
+        uploadStatus.textContent = msg;
+        uploadStatus.style.color = isErr ? 'var(--wg-error, #dc2626)' : 'var(--wg-text-muted)';
+      }
+
+      // File picked: mirror the lesson dialog — only record the name here.
+      // Reading + generation happen on the "Generate questions" click.
+      uploadFileInput.addEventListener('change', () => {
+        const file = (uploadFileInput.files || [])[0];
+        if (!file) { uploadFileName.textContent = 'PDF / TXT / DOCX'; return; }
+        if (!/\.(pdf|txt|text|docx)$/i.test(file.name || '')) {
+          setQuizUploadStatus('Please choose a PDF, TXT, or DOCX file.', true);
+          uploadFileInput.value = '';
+          uploadFileName.textContent = 'PDF / TXT / DOCX';
+          return;
+        }
+        uploadFileName.textContent = file.name;
+        setQuizUploadStatus('Ready — click Generate questions.');
+      });
+
+      // Engines load lazily on first use (mirrors lesson dialog).
+      let quizPdfLoading = null, quizDocxLoading = null;
+      function ensureQuizPdfJs() {
+        if (window.pdfjsLib) return Promise.resolve();
+        if (quizPdfLoading) return quizPdfLoading;
+        quizPdfLoading = new Promise((resolve, reject) => {
+          const s = document.createElement('script');
+          s.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+          s.onload = () => resolve();
+          s.onerror = () => reject(new Error('PDF engine failed to load — try a TXT file instead.'));
+          document.head.appendChild(s);
+        });
+        return quizPdfLoading;
+      }
+      function ensureQuizMammoth() {
+        if (window.mammoth && typeof window.mammoth.extractRawText === 'function') return Promise.resolve();
+        if (quizDocxLoading) return quizDocxLoading;
+        quizDocxLoading = new Promise((resolve, reject) => {
+          const s = document.createElement('script');
+          s.src = 'https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.12.2/mammoth.browser.min.js';
+          s.onload = () => resolve();
+          s.onerror = () => reject(new Error('DOCX engine failed to load — try a PDF or TXT file instead.'));
+          document.head.appendChild(s);
+        });
+        return quizDocxLoading;
+      }
+
+      // Generate questions from the picked file (mirrors lesson genBites).
+      genQuestionsBtn.addEventListener('click', async () => {
+        try {
+          genQuestionsBtn.disabled = true;
+          if (!window.AssemblyLabImport) { setQuizUploadStatus('Question engine not loaded — refresh and try again.', true); return; }
+          setQuizUploadStatus('Reading material...');
+          const file = (uploadFileInput.files || [])[0];
+          if (!file) { setQuizUploadStatus('Choose a PDF, TXT, or DOCX file first.', true); return; }
+          if (!/\.(pdf|txt|text|docx)$/i.test(file.name || '')) { setQuizUploadStatus('Please choose a PDF, TXT, or DOCX file.', true); return; }
+          let text = '';
+          if (/\.pdf$/i.test(file.name)) {
+            try {
+              await ensureQuizPdfJs();
+              window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+              text = await window.AssemblyLabImport.extractPdf(file);
+            } catch (e) { setQuizUploadStatus(e.message || 'PDF read failed — try a different file.', true); return; }
+          } else if (/\.docx$/i.test(file.name || '')) {
+            try {
+              await ensureQuizMammoth();
+              const buf = await file.arrayBuffer();
+              const out = await window.mammoth.extractRawText({ arrayBuffer: buf });
+              text = String((out && out.value) || '');
+            } catch (e) { setQuizUploadStatus(e.message || 'DOCX read failed — try a different file.', true); return; }
+          } else {
+            text = await file.text();
+          }
+          text = window.AssemblyLabImport.cleanText(text);
+          if (text.length < 200) { setQuizUploadStatus('Could not find enough readable text — try a longer file.', true); return; }
+
+          const QuizPlan = window.AssemblyLabQuizPlan;
+          const plan = QuizPlan && genPlanHost ? QuizPlan.read(genPlanHost) : { total: 5, types: { mc: 5, tf: 0, sa: 0, code: 0 } };
+          const wanted = plan.types.mc + plan.types.tf + plan.types.sa + plan.types.code;
+          if (wanted <= 0) {
+            setQuizUploadStatus('Set at least one question type (multiple choice, true/false, short answer or coding) before generating.', true);
+            return;
+          }
+
+          setQuizUploadStatus('Generating questions with AI...');
+
+          // Every outcome is reported: which items came from the AI (and which
+          // model), or exactly why the offline generator had to run instead.
+          let mapped = null;
+          let aiReason = '';
+          const AI = window.AssemblyLabAI;
+          if (!AI || typeof AI.generateQuiz !== 'function' || !QuizPlan) {
+            aiReason = 'the AI client did not load on this page';
+          } else {
+            try {
+              const questions = await AI.generateQuiz(text, plan);
+              if (questions && questions.length) {
+                mapped = QuizPlan.toBuilderItems(questions);
+                if (!mapped.items.length) aiReason = 'the AI reply did not contain usable quiz items';
+              } else {
+                aiReason = 'the AI returned no questions for this material';
+              }
+            } catch (aiErr) {
+              aiReason = AI.describeFailure ? AI.describeFailure(aiErr) : ((aiErr && aiErr.message) || 'the AI request failed');
+            }
+          }
+
+          if (mapped && mapped.items.length) {
+            createdQuestions.push(...mapped.items);
+            clearEditorDraft();
+            renderQuestionsList();
+            const via = AI && AI.provenance ? AI.provenance() : '';
+            let msg = 'Added ' + mapped.items.length + ' item' + (mapped.items.length === 1 ? '' : 's')
+              + ' (' + mapped.counts.mc + ' MC · ' + mapped.counts.tf + ' T/F · ' + mapped.counts.sa + ' short · ' + mapped.counts.code + ' coding).';
+            if (mapped.skipped) msg += ' ' + mapped.skipped + ' skipped.';
+            msg += via ? ' Drafted by AI (' + via + ').' : ' Drafted by AI.';
+            finishQuizGeneration('AI questions added', msg);
+            return;
+          }
+
+          // AI unavailable or unusable: keep the deterministic path but shape
+          // it to the plan and say plainly what still needs the AI key.
+          const slides = window.AssemblyLabImport.expandQuestions(text, '', Math.max(5, plan.total), 0);
+          const wantMc = plan.types.mc;
+          const wantSa = plan.types.sa;
+          let mcAdded = 0;
+          let saAdded = 0;
+          slides.forEach((slide) => {
+            if (slide.type === 'code') {
+              if (saAdded >= wantSa) return;
+              createdQuestions.push({
+                type: 'short-answer',
+                prompt: slide.codeTask || 'Type the example instruction shown in the material.',
+                points: 1,
+                answer: slide.codeExpected || ''
+              });
+              saAdded++;
+              return;
+            }
+            if (mcAdded >= wantMc) return;
+            const opts = (slide.options || []).map((o) => String(o || '')).filter(Boolean);
+            while (opts.length < 2) opts.push('');
+            createdQuestions.push({
+              type: 'multiple-choice',
+              prompt: slide.quizQuestion || 'Generated question',
+              points: 1,
+              options: opts.slice(0, 4),
+              answer: opts[0] || '',
+              correctIndex: 0
+            });
+            mcAdded++;
+          });
+          if (!mcAdded && !saAdded) {
+            setQuizUploadStatus('Offline drafts could not cover this plan (AI was unusable: ' + (aiReason || 'unknown reason') + '). Add a multiple-choice or short-answer count, or fix the AI setup, then try again.', true);
+            return;
+          }
+          clearEditorDraft();
+          renderQuestionsList();
+          const addedBits = [];
+          if (mcAdded) addedBits.push(mcAdded + ' multiple-choice');
+          if (saAdded) addedBits.push(saAdded + ' short-answer');
+          const gaps = [];
+          if (plan.types.tf) gaps.push('true/false');
+          if (plan.types.code) gaps.push('coding');
+          finishQuizGeneration('Offline drafts added',
+            'These are OFFLINE drafts, not AI questions — the AI was unusable because ' + (aiReason || 'of an unknown reason') + '. '
+            + 'Added ' + addedBits.join(' and ') + ' item' + ((mcAdded + saAdded) === 1 ? '' : 's') + '.'
+            + (gaps.length ? ' ' + gaps.join(' and ') + ' items still need the AI.' : ''));
+        } catch (err) {
+          setQuizUploadStatus('Could not draft questions: ' + (err.message || 'try again'), true);
+        } finally {
+          genQuestionsBtn.disabled = false;
+        }
+      });
+
+      function finishQuizGeneration(title, message) {
+        uploadFileInput.value = '';
+        uploadFileName.textContent = 'PDF / TXT / DOCX';
+        closeQuizUploadModal();
+        window.showQuizInfo(title || 'Questions generated', message);
+      }
+
+      // Also allow drag-and-drop (mirrors lesson dialog: .dragover class)
+      ['dragenter', 'dragover'].forEach((ev) => uploadDropzone.addEventListener(ev, (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        uploadDropzone.classList.add('dragover');
+      }));
+
+      uploadDropzone.addEventListener('dragleave', () => {
+        uploadDropzone.classList.remove('dragover');
+      });
+
+      uploadDropzone.addEventListener('drop', (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        uploadDropzone.classList.remove('dragover');
+        const file = e.dataTransfer?.files?.[0];
+        if (!file) return;
+        try { uploadFileInput.files = e.dataTransfer.files; } catch (err) {}
+        // Mirror the lesson dialog: record the name here; the
+        // Generate button does the reading.
+        if (!/\.(pdf|txt|text|docx)$/i.test(file.name || '')) {
+          setQuizUploadStatus('Please choose a PDF, TXT, or DOCX file.', true);
+          uploadFileInput.value = '';
+          uploadFileName.textContent = 'PDF / TXT / DOCX';
+          return;
+        }
+        uploadFileName.textContent = file.name;
+        setQuizUploadStatus('Ready — click Generate questions.');
+      });
+
+      // Close on overlay click (mirrors lesson aiModal)
+      uploadModal.addEventListener('click', (e) => {
+        if (e.target === uploadModal) {
+          closeQuizUploadModal();
+        }
+      });
+
+      // Escape closes the dialog (mirrors lesson aiModal)
+      document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape') return;
+        if (uploadModal && !uploadModal.hasAttribute('hidden')) closeQuizUploadModal();
+      });
 
       const selectionView = document.getElementById('selectionView');
       const editorView = document.getElementById('editorView');
@@ -950,6 +1812,19 @@
         tfTrueBtn.classList.add('active');
         tfFalseBtn.classList.remove('active');
         document.getElementById('saCorrectInput').value = '';
+        const completionRadio = document.querySelector('input[name="codeGradingKind"][value="completion"]');
+        if (completionRadio) completionRadio.checked = true;
+        coLegacyLoaded = false;
+        setCodeGradingPane('completion');
+        showCodeTab('reference');
+        if (cmRef) cmRef.setValue('');
+        if (cmStarter) cmStarter.setValue('');
+        ['codeOutReferenceInput', 'codeOutStarterInput', 'coExpectedOutputInput', 'coSampleInputInput'].forEach(function (id) {
+          var el = document.getElementById(id);
+          if (el) { el.value = ''; autoGrowTextarea(el); }
+        });
+        document.getElementById('coTestResult').textContent = '';
+        document.getElementById('coTestResult').className = '';
       }
 
       function typeLabel(type) {
@@ -979,12 +1854,17 @@
           tfEditor.classList.remove('hidden');
         } else if (type === 'code-output') {
           if (codeOutEditor) codeOutEditor.classList.remove('hidden');
+          mountCodeMirrors();
+          renderRowDefaults();
         } else {
           saEditor.classList.remove('hidden');
         }
 
+        // Only Code Output has a test-case panel; keep it out of the other types.
+        if (type !== 'code-output') setCodeGradingPane('none');
         editorTypeTitle.innerText = "Add " + typeLabel(type) + " Question";
         document.getElementById('saveQuestionBtn').innerHTML = '<i class="fa-solid fa-check"></i> Save Item & Return';
+        wireAutoGrowTextareas(editorView);
       }
 
       // Load an existing question into the editor for in-place editing.
@@ -1015,26 +1895,51 @@
           tfTrueBtn.classList.toggle('active', selectedTfValue === 'True');
           tfFalseBtn.classList.toggle('active', selectedTfValue === 'False');
         } else if (activeType === 'code-output') {
-          document.getElementById('codeOutStarterInput').value = q.code || q.starterCode || '';
-          const tcs = Array.isArray(q.testCases) ? q.testCases : [];
-          const ids = [['co1ax','co1bx','co1exp'],['co2ax','co2bx','co2exp'],['co3ax','co3bx','co3exp']];
-          ids.forEach((row, i) => {
-            const tc = tcs[i] || {};
-            document.getElementById(row[0]).value = (tc.init&&tc.init.AX!=null)?tc.init.AX:'';
-            document.getElementById(row[1]).value = (tc.init&&tc.init.BX!=null)?tc.init.BX:'';
-            document.getElementById(row[2]).value = (tc.expected&&tc.expected.AX!=null)?tc.expected.AX:'';
-          });
+          const kind = q.gradingKind || (Array.isArray(q.testCases) && q.testCases.length ? 'legacy' : 'completion');
+          coLegacyLoaded = kind === 'legacy';
+          const radio = document.querySelector('input[name="codeGradingKind"][value="' + kind + '"]');
+          if (radio) radio.checked = true;
+          setCodeGradingPane(kind);
+          showCodeTab('reference');
+          setCodeValue('codeOutReferenceInput', cmRef, q.code || '');
+          setCodeValue('codeOutStarterInput', cmStarter, q.starterCode !== undefined ? q.starterCode : (q.code || ''));
+          if (kind === 'io') {
+            coCaseRows.innerHTML = '';
+            (Array.isArray(q.cases) ? q.cases : []).forEach(function (c) { coCaseRows.appendChild(coRowElt(c)); });
+            if (!coCaseRows.children.length) {
+              renderRowDefaults();
+            } else {
+              coActiveCase = 0;
+              renumberCaseRows();
+              wireAutoGrowTextareas(coCaseRows);
+            }
+          } else if (kind === 'completion') {
+            document.getElementById('coExpectedOutputInput').value = q.expectedOutput || '';
+            document.getElementById('coSampleInputInput').value = q.sampleInput || '';
+          } else {
+            const tcs = Array.isArray(q.testCases) ? q.testCases : [];
+            const ids = [['co1ax','co1bx','co1exp'],['co2ax','co2bx','co2exp'],['co3ax','co3bx','co3exp']];
+            ids.forEach((row, i) => {
+              const tc = tcs[i] || {};
+              document.getElementById(row[0]).value = (tc.init&&tc.init.AX!=null)?tc.init.AX:'';
+              document.getElementById(row[1]).value = (tc.init&&tc.init.BX!=null)?tc.init.BX:'';
+              document.getElementById(row[2]).value = (tc.expected&&tc.expected.AX!=null)?tc.expected.AX:'';
+            });
+          }
         } else {
           document.getElementById('saCorrectInput').value = q.answer || '';
         }
 
+        if (activeType !== 'code-output') setCodeGradingPane('none');
         editorTypeTitle.innerText = "Edit " + typeLabel(activeType) + " Question";
         document.getElementById('saveQuestionBtn').innerHTML = '<i class="fa-solid fa-check"></i> Update Item';
+        wireAutoGrowTextareas(editorView);
       }
 
       window.editQuestion = function (idx) { startEditQuestion(idx); };
 
       document.getElementById('cancelEditorBtn').addEventListener('click', () => {
+        clearEditorDraft();
         editingIndex = null;
         setItemEditorFocus(false);
         editorView.classList.add('hidden');
@@ -1056,12 +1961,613 @@
         tfTrueBtn.classList.remove('active');
       });
 
-      document.getElementById('saveQuestionBtn').addEventListener('click', () => {
-        const prompt = document.getElementById('questionPromptInput').value.trim();
+      var codeMirrorsMounted = false;
+      var cmRef = null;
+      var cmStarter = null;
+      function setCodeGradingPane(kind) {
+        // 'none' = this question type has no grading panel (MC / True-False / text).
+        var aside = document.getElementById('coIOPane');
+        if (aside) aside.hidden = kind === 'none';
+        var cases = document.getElementById('coCasesBlock');
+        if (cases) cases.hidden = kind !== 'io';
+        document.getElementById('coCompletionPane').hidden = kind !== 'completion';
+        document.getElementById('coLegacyPane').hidden = kind !== 'legacy';
+        var title = document.getElementById('coPanelTitle');
+        if (title) {
+          title.textContent = kind === 'completion' ? 'What it should print'
+            : kind === 'legacy' ? 'Register checks'
+              : 'Test cases';
+        }
+      }
+      function setCodeValue(elId, cmInst, val) {
+        const s = val === null || val === undefined ? '' : String(val);
+        if (cmInst) cmInst.setValue(s);
+        else document.getElementById(elId).value = s;
+      }
+      // ── Unsaved item draft ────────────────────────────────────────────────
+      // Refreshing the page must not drop the question being written, nor send
+      // the teacher back to the type picker. The open editor is snapshotted to
+      // localStorage and reopened on the next load.
+      var EDITOR_DRAFT_KEY = 'teacherQuizItemDraft:v1:' +
+        (new URLSearchParams(window.location.search).get('quizId') || 'new');
+      var DRAFT_FIELDS = [
+        'mcOptA', 'mcOptB', 'mcOptC', 'mcOptD', 'saCorrectInput',
+        'codeOutReferenceInput', 'codeOutStarterInput',
+        'coExpectedOutputInput', 'coSampleInputInput',
+        'co1ax', 'co1bx', 'co1exp', 'co2ax', 'co2bx', 'co2exp', 'co3ax', 'co3bx', 'co3exp'
+      ];
+
+      function draftValue(id) {
+        var el = document.getElementById(id);
+        return el ? el.value : '';
+      }
+      function snapshotEditor() {
+        var fields = {};
+        DRAFT_FIELDS.forEach(function (id) { fields[id] = draftValue(id); });
+        var mcRadio = document.querySelector('input[name="mcCorrectChoice"]:checked');
+        var kindRadio = document.querySelector('input[name="codeGradingKind"]:checked');
+        return {
+          at: Date.now(),
+          type: activeType,
+          prompt: draftValue('questionPromptInput'),
+          points: draftValue('itemPointsInput'),
+          fields: fields,
+          mcCorrect: mcRadio ? mcRadio.value : '0',
+          tf: selectedTfValue,
+          gradingKind: coLegacyLoaded ? 'legacy' : (kindRadio ? kindRadio.value : 'completion'),
+          cases: Array.prototype.slice.call(coCaseRows.querySelectorAll('.co-case-row')).map(function (row) {
+            return {
+              input: row.querySelector('.co-input').value,
+              output: row.querySelector('.co-output').value,
+              visible: row.querySelector('.co-visible').checked
+            };
+          })
+        };
+      }
+      function clearEditorDraft() {
+        try { localStorage.removeItem(EDITOR_DRAFT_KEY); } catch (e) {}
+      }
+      var draftSaveTimer = 0;
+      function scheduleEditorDraftSave() {
+        clearTimeout(draftSaveTimer);
+        draftSaveTimer = setTimeout(function () {
+          if (!activeType || editorView.classList.contains('hidden')) return;
+          try { localStorage.setItem(EDITOR_DRAFT_KEY, JSON.stringify(snapshotEditor())); } catch (e) {}
+        }, 300);
+      }
+      // Reopen the item that was open before the reload.
+      function restoreEditorDraft() {
+        var raw = null;
+        try { raw = localStorage.getItem(EDITOR_DRAFT_KEY); } catch (e) {}
+        if (!raw) return;
+        var d = null;
+        try { d = JSON.parse(raw); } catch (e) {}
+        if (!d || !d.type || !d.at || (Date.now() - d.at) > 12 * 60 * 60 * 1000) { clearEditorDraft(); return; }
+        openEditor(d.type);
+        var f = d.fields || {};
+        Object.keys(f).forEach(function (id) {
+          var el = document.getElementById(id);
+          if (el && f[id] !== undefined) el.value = f[id];
+        });
+        if (cmRef) cmRef.setValue(f.codeOutReferenceInput || '');
+        if (cmStarter) cmStarter.setValue(f.codeOutStarterInput || '');
+        if (d.prompt !== undefined) document.getElementById('questionPromptInput').value = d.prompt;
+        if (d.points !== undefined) document.getElementById('itemPointsInput').value = d.points;
+        var mcRadio = document.querySelector('input[name="mcCorrectChoice"][value="' + d.mcCorrect + '"]');
+        if (mcRadio) mcRadio.checked = true;
+        if (d.tf === 'True' || d.tf === 'False') {
+          selectedTfValue = d.tf;
+          tfTrueBtn.classList.toggle('active', d.tf === 'True');
+          tfFalseBtn.classList.toggle('active', d.tf === 'False');
+        }
+        var kind = d.gradingKind || 'completion';
+        coLegacyLoaded = kind === 'legacy';
+        var kindRadio = document.querySelector('input[name="codeGradingKind"][value="' + kind + '"]');
+        if (kindRadio) kindRadio.checked = true;
+        setCodeGradingPane(kind);
+        if (kind === 'io' && Array.isArray(d.cases) && d.cases.length) {
+          coCaseRows.innerHTML = '';
+          d.cases.forEach(function (c) { coCaseRows.appendChild(coRowElt(c)); });
+          coActiveCase = 0;
+          renumberCaseRows();
+        }
+        wireAutoGrowTextareas(editorView);
+        var note = document.getElementById('editorRestoreNote');
+        if (note) note.hidden = false;
+      }
+      editorView.addEventListener('input', scheduleEditorDraftSave);
+      editorView.addEventListener('change', scheduleEditorDraftSave);
+      window.addEventListener('beforeunload', function () {
+        if (!activeType || editorView.classList.contains('hidden')) return;
+        try { localStorage.setItem(EDITOR_DRAFT_KEY, JSON.stringify(snapshotEditor())); } catch (e) {}
+      });
+
+      // ── Unsaved quiz draft ────────────────────────────────────────────────
+      // The item list only lived in memory until the quiz was saved, so a
+      // refresh silently threw away every added item. The working copy is
+      // snapshotted to localStorage and restored on the next load, and leaving
+      // with unsaved work asks first (the same guard the lesson editor has).
+      var QUIZ_DRAFT_KEY = 'teacherQuizDraft:v1:' +
+        (new URLSearchParams(window.location.search).get('quizId') || 'new');
+      var QUIZ_DRAFT_MAX_AGE = 12 * 60 * 60 * 1000;
+      var quizNavigatingAway = false;
+      // Set when a fresh lesson/series generation replaced the list, so a stale
+      // draft must not overwrite it.
+      var quizFreshGeneration = false;
+      var quizBaselineSig = '';
+
+      function currentQuizTitle() {
+        var el = document.getElementById('quizTitleInput');
+        return el ? String(el.value || '') : '';
+      }
+      // Identity of the working copy: title + the whole item list.
+      function quizSignature() {
+        try {
+          return JSON.stringify({ title: currentQuizTitle(), questions: createdQuestions });
+        } catch (e) { return ''; }
+      }
+      function isQuizDirty() {
+        if (!quizBaselineSig) return createdQuestions.length > 0;
+        return quizSignature() !== quizBaselineSig;
+      }
+      // The baseline is the last state known to be in the database (or the
+      // empty state for a brand-new quiz).
+      window.__quizMarkBaseline = function () { quizBaselineSig = quizSignature(); };
+      window.__quizIsDirty = isQuizDirty;
+
+      function clearQuizDraft() {
+        try { localStorage.removeItem(QUIZ_DRAFT_KEY); } catch (e) {}
+      }
+      // Called by the save controller once the quiz is safely in the database.
+      window.clearQuizDraft = clearQuizDraft;
+
+      var quizDraftTimer = 0;
+      function writeQuizDraftNow() {
+        try {
+          if (!createdQuestions.length && !String(currentQuizTitle() || '').trim()) { clearQuizDraft(); return; }
+          localStorage.setItem(QUIZ_DRAFT_KEY, JSON.stringify({
+            at: Date.now(),
+            title: currentQuizTitle(),
+            questions: createdQuestions
+          }));
+        } catch (e) { /* storage full/blocked: the guard still protects the user */ }
+      }
+      function scheduleQuizDraftSave() {
+        clearTimeout(quizDraftTimer);
+        quizDraftTimer = setTimeout(writeQuizDraftNow, 250);
+      }
+
+      // Put the teacher back where they were after a refresh.
+      function restoreQuizDraft() {
+        if (quizFreshGeneration) { writeQuizDraftNow(); return false; }
+        var raw = null;
+        try { raw = localStorage.getItem(QUIZ_DRAFT_KEY); } catch (e) {}
+        if (!raw) return false;
+        var d = null;
+        try { d = JSON.parse(raw); } catch (e) {}
+        if (!d || !Array.isArray(d.questions) || !d.at || (Date.now() - d.at) > QUIZ_DRAFT_MAX_AGE) {
+          clearQuizDraft();
+          return false;
+        }
+        if (!d.questions.length && !String(d.title || '').trim()) { clearQuizDraft(); return false; }
+        createdQuestions.length = 0;
+        d.questions.forEach(function (q) { createdQuestions.push(q); });
+        var titleEl = document.getElementById('quizTitleInput');
+        if (titleEl && d.title) titleEl.value = String(d.title);
+        // The draft is newer than the database copy, so the edit-mode load must
+        // not overwrite it (see applyBuilderQuestions in teacher-quiz-create.js).
+        window.__quizDraftRestored = true;
+        renderQuestionsList();
+        var note = document.getElementById('quizDraftRestoreNote');
+        if (note) {
+          note.hidden = false;
+          note.textContent = 'Restored ' + d.questions.length + ' unsaved item'
+            + (d.questions.length === 1 ? '' : 's') + ' from your last session. Save the quiz to keep them.';
+        }
+        return true;
+      }
+
+      // Leaving with unsaved work asks first, exactly like the lesson editor:
+      // the native prompt covers refresh/close, and in-page links get the
+      // shared confirm dialog.
+      window.addEventListener('beforeunload', function (e) {
+        if (quizNavigatingAway || window.__quizNavigatingAway) return;
+        writeQuizDraftNow();
+        if (isQuizDirty()) { e.preventDefault(); e.returnValue = ''; }
+      });
+      var quizTitleEl = document.getElementById('quizTitleInput');
+      if (quizTitleEl) quizTitleEl.addEventListener('input', scheduleQuizDraftSave);
+
+      document.addEventListener('click', function (ev) {
+        if (ev.defaultPrevented) return;
+        if (ev.button !== undefined && ev.button !== 0) return;
+        if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+        if (quizNavigatingAway || window.__quizNavigatingAway) return;
+        var a = ev.target && ev.target.closest ? ev.target.closest('a[href]') : null;
+        if (!a) return;
+        if (a.target && a.target !== '_self') return;
+        var href = a.getAttribute('href') || '';
+        if (!href || href.charAt(0) === '#' || href.indexOf('javascript:') === 0) return;
+        // A dialog is already up (our own, or the save controller's): block the
+        // navigation and make the teacher deal with it first.
+        if (quizConfirmModal && !quizConfirmModal.classList.contains('hidden')) {
+          ev.preventDefault();
+          return;
+        }
+        if (!isQuizDirty()) return;
+        ev.preventDefault();
+        if (ev.stopPropagation) ev.stopPropagation();
+        openQuizDialog({
+          mode: 'confirm',
+          title: 'Leave with unsaved changes?',
+          body: 'You have ' + createdQuestions.length + ' unsaved item'
+            + (createdQuestions.length === 1 ? '' : 's') + '. Leave the builder and lose them?',
+          confirmText: 'Leave and lose changes',
+          danger: true,
+          onConfirm: function () {
+            quizNavigatingAway = true;
+            clearQuizDraft();
+            window.location.href = href;
+          }
+        });
+      }, true);
+
+      function mountCodeMirrors() {
+        if (codeMirrorsMounted || !window.AssemblyLabEditor) return;
+        codeMirrorsMounted = true;
+        cmRef = window.AssemblyLabEditor.mount(document.getElementById('codeOutReferenceInput'), { height: '120px' });
+        cmStarter = window.AssemblyLabEditor.mount(document.getElementById('codeOutStarterInput'), { height: '90px' });
+        autoGrowCodeMirror(cmRef, 110, 340);
+        autoGrowCodeMirror(cmStarter, 80, 280);
+        if (cmRef) cmRef.on('change', scheduleEditorDraftSave);
+        if (cmStarter) cmStarter.on('change', scheduleEditorDraftSave);
+      }
+      const coCaseRows = document.getElementById('coCaseRows');
+      function coEsc(s) {
+        return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      }
+      // Textareas grow with their content, so nobody has to drag a resize grip.
+      function autoGrowTextarea(ta) {
+        if (!ta || ta.tagName !== 'TEXTAREA') return;
+        ta.style.resize = 'none';
+        ta.style.overflowY = 'hidden';
+        ta.style.height = 'auto';
+        ta.style.height = Math.min(Math.max(ta.scrollHeight, 38), 420) + 'px';
+      }
+      function wireAutoGrowTextareas(root) {
+        (root || document).querySelectorAll('textarea').forEach(function (ta) {
+          if (ta.dataset.autoGrow === '1') { autoGrowTextarea(ta); return; }
+          ta.dataset.autoGrow = '1';
+          ta.addEventListener('input', function () { autoGrowTextarea(ta); });
+          autoGrowTextarea(ta);
+        });
+      }
+      // Code boxes grow with their code too (between sensible min/max heights).
+      function autoGrowCodeMirror(editor, minPx, maxPx) {
+        if (!editor || !editor.getScrollInfo) return;
+        var fit = function () {
+          var h = Math.ceil(editor.getScrollInfo().height) + 6;
+          h = Math.max(minPx, Math.min(maxPx, h));
+          editor.setSize('100%', h + 'px');
+        };
+        editor.on('change', fit);
+        fit();
+        setTimeout(fit, 60);
+      }
+      var coActiveCase = 0;
+      var coLegacyLoaded = false;
+      function coCaseRowList() {
+        return Array.prototype.slice.call(coCaseRows.querySelectorAll('.co-case-row'));
+      }
+      function renderCaseTabs() {
+        var strip = document.getElementById('coCaseTabs');
+        if (!strip) return;
+        var rows = coCaseRowList();
+        strip.innerHTML = '';
+        rows.forEach(function (row, i) {
+          var box = row.querySelector('.co-visible');
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'co-case-tab' + (i === coActiveCase ? ' is-active' : '');
+          btn.setAttribute('role', 'tab');
+          btn.setAttribute('aria-selected', i === coActiveCase ? 'true' : 'false');
+          btn.innerHTML = 'Test ' + (i + 1) + ((box && box.checked) ? ' <span class="co-case-tab-dot" title="Shown to students">\u2022</span>' : '');
+          btn.addEventListener('click', function () { coShowCase(i); });
+          strip.appendChild(btn);
+        });
+        if (!rows.length) {
+          var empty = document.createElement('span');
+          empty.className = 'co-code-tab-note';
+          empty.textContent = 'No test cases yet';
+          strip.appendChild(empty);
+        }
+      }
+      function coShowCase(index) {
+        var rows = coCaseRowList();
+        coActiveCase = rows.length ? Math.max(0, Math.min(index, rows.length - 1)) : 0;
+        rows.forEach(function (row, i) { row.hidden = i !== coActiveCase; });
+        renderCaseTabs();
+        // Hidden fields had nothing to measure while hidden — re-fit them now.
+        wireAutoGrowTextareas(coCaseRows);
+      }
+      function renumberCaseRows() {
+        var rows = coCaseRowList();
+        rows.forEach(function (row, i) {
+          var num = row.querySelector('.co-case-num');
+          if (num) num.textContent = 'Test ' + (i + 1);
+        });
+        if (coActiveCase > rows.length - 1) coActiveCase = Math.max(0, rows.length - 1);
+        coShowCase(coActiveCase);
+      }
+      function coRowElt(caseData) {
+        var div = document.createElement('div');
+        div.className = 'co-case-row';
+        div.innerHTML =
+          '<div class="co-case-head">' +
+          '<label class="co-case-sample"><input type="checkbox" class="co-visible" ' + ((caseData && caseData.visible) ? 'checked' : '') + '> Show to students</label>' +
+          '<button type="button" class="co-remove">Remove this test</button>' +
+          '</div>' +
+          '<div class="co-case-fields">' +
+          '<div>' +
+          '<label class="co-case-field-label">Input the program reads <span class="co-hint">(one value per line)</span></label>' +
+          '<textarea class="co-input" placeholder="Leave empty if it reads nothing">' + coEsc(caseData && caseData.input != null ? caseData.input : '') + '</textarea>' +
+          '</div>' +
+          '<div>' +
+          '<label class="co-case-field-label">Output it should print</label>' +
+          '<textarea class="co-output" placeholder="e.g. 5">' + coEsc(caseData && caseData.output != null ? caseData.output : '') + '</textarea>' +
+          '</div>' +
+          '</div>';
+        div.querySelector('.co-remove').addEventListener('click', function () { div.remove(); renumberCaseRows(); });
+        var box = div.querySelector('.co-visible');
+        if (box) box.addEventListener('change', renderCaseTabs);
+        return div;
+      }
+      function renderRowDefaults() {
+        coCaseRows.innerHTML = '';
+        coCaseRows.appendChild(coRowElt({ input: '', output: '', visible: true }));
+        coActiveCase = 0;
+        renumberCaseRows();
+        wireAutoGrowTextareas(coCaseRows);
+      }
+      document.getElementById('coAddCaseBtn').addEventListener('click', function () {
+        coCaseRows.appendChild(coRowElt({ input: '', output: '', visible: false }));
+        coActiveCase = coCaseRowList().length - 1;
+        renumberCaseRows();
+        wireAutoGrowTextareas(coCaseRows);
+      });
+
+      // Tabs for the two code boxes (only one is visible at a time).
+      function showCodeTab(which) {
+        var isRef = which !== 'starter';
+        var refPane = document.getElementById('coRefPane');
+        var starterPane = document.getElementById('coStarterPane');
+        if (!refPane || !starterPane) return;
+        refPane.hidden = !isRef;
+        starterPane.hidden = isRef;
+        ['coTabRef', 'coTabStarter'].forEach(function (id) {
+          var b = document.getElementById(id);
+          if (!b) return;
+          var active = (id === 'coTabRef') === isRef;
+          b.classList.toggle('is-active', active);
+          b.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+        var note = document.getElementById('coCodeTabNote');
+        if (note) note.textContent = isRef ? 'Only you see this' : 'Students see this when they open the question';
+        var ed = isRef ? cmRef : cmStarter;
+        if (ed) setTimeout(function () {
+          try {
+            ed.refresh();
+            // The hidden editor had nothing to measure — re-fit it now.
+            var h = Math.max(140, Math.min(340, Math.ceil(ed.getScrollInfo().height) + 6));
+            ed.setSize('100%', h + 'px');
+          } catch (e) {}
+        }, 0);
+      }
+      document.getElementById('coTabRef').addEventListener('click', function () { showCodeTab('reference'); });
+      document.getElementById('coTabStarter').addEventListener('click', function () { showCodeTab('starter'); });
+
+      document.querySelectorAll('input[name="codeGradingKind"]').forEach(function (r) {
+        r.addEventListener('change', function () {
+          coLegacyLoaded = false;
+          setCodeGradingPane(r.value);
+        });
+      });
+      document.getElementById('coTestBtn').addEventListener('click', async function () {
+        var btn = document.getElementById('coTestBtn');
+        var out = document.getElementById('coTestResult');
+        var ref = document.getElementById('codeOutReferenceInput').value;
+        function showResult(html, good) {
+          out.innerHTML = html;
+          out.className = good ? 'has-result is-good' : 'has-result is-bad';
+        }
+        if (!window.AssemblyLabCodeJudge) { showResult('The code checker is not loaded — reload the page and try again.', false); return; }
+        if (!ref.trim()) { showResult('Add your correct program first, then run the tests.', false); return; }
+        var cases = Array.from(coCaseRows.querySelectorAll('.co-case-row')).map(function (row) {
+          return {
+            input: row.querySelector('.co-input').value,
+            output: row.querySelector('.co-output').value,
+            visible: row.querySelector('.co-visible').checked
+          };
+        });
+        if (!cases.length) { showResult('Add at least one test case first.', false); return; }
+        btn.disabled = true; btn.textContent = 'Running…'; out.textContent = ''; out.className = '';
+        var passed = 0;
+        var lines = [];
+        try {
+          for (var i = 0; i < cases.length; i++) {
+            var r = await window.AssemblyLabCodeJudge.gradeSample({ cases: [cases[i]] }, ref);
+            var ok = !!(r && r.pass);
+            if (ok) passed++;
+            var detail = '';
+            if (!ok) {
+              if (r && r.error) detail = ' — ' + coEsc(r.error);
+              else if (r) detail = ' — printed ' + coEsc(JSON.stringify(r.actual));
+            }
+            lines.push('<span class="t-' + (ok ? 'pass' : 'fail') + '">Test ' + (i + 1) + ': ' + (ok ? 'passed' : 'failed') + '</span>' + detail);
+          }
+          lines.push('');
+          lines.push('<strong>' + passed + ' of ' + cases.length + ' test' + (cases.length === 1 ? '' : 's') + ' passed' +
+            (passed === cases.length ? ' — your correct program works.' : ' — check the program or the test cases above.') + '</strong>');
+          showResult(lines.join('\n'), passed === cases.length);
+        } catch (e) {
+          showResult('Could not run the tests: ' + coEsc(e.message), false);
+        } finally { btn.disabled = false; btn.textContent = 'Run tests'; }
+      });
+      // --- AI test-case drafting -------------------------------------------
+      // The model predicts the correct program's output by tracing it, which is
+      // not always right, and a wrong expected output makes the question
+      // unpassable. So every drafted case is RUN against the correct program
+      // here and only the cases it actually passes are kept.
+      function coRefProgram() {
+        return (document.getElementById('codeOutReferenceInput').value || '').trim()
+          || (document.getElementById('codeOutStarterInput').value || '').trim();
+      }
+      function coQuestionContext() {
+        var bits = [];
+        var prompt = (document.getElementById('questionPromptInput').value || '').trim();
+        if (prompt) bits.push('Question: ' + prompt);
+        var starter = (document.getElementById('codeOutStarterInput').value || '').trim();
+        if (starter) bits.push('Starter code the student sees:\n' + starter);
+        var expOut = String(document.getElementById('coExpectedOutputInput').value || '').trim();
+        if (expOut) bits.push('Known expected output: ' + expOut);
+        return bits.join('\n');
+      }
+      // Force the case to be treated as the sample so the judge scores it.
+      function coProbe(caseData, ref) {
+        return window.AssemblyLabCodeJudge.gradeSample({
+          cases: [{ input: caseData.input, output: caseData.output, visible: true }]
+        }, ref);
+      }
+      async function coVerifyCases(cases, ref) {
+        var kept = [];
+        var dropped = 0;
+        for (var i = 0; i < cases.length; i++) {
+          var c = cases[i];
+          try {
+            var r = await coProbe(c, ref);
+            if (r && r.pass) kept.push({ input: String(c.input || ''), output: String(c.output), visible: false });
+            else dropped++;
+          } catch (e) { dropped++; }
+        }
+        return { kept: kept, dropped: dropped };
+      }
+      function coRenderCases(cases) {
+        coCaseRows.innerHTML = '';
+        cases.forEach(function (c) { coCaseRows.appendChild(coRowElt(c)); });
+        renumberCaseRows();
+        wireAutoGrowTextareas(coCaseRows);
+        coShowCase(0);
+      }
+      // Offline cases are derived by RUNNING the correct program and recording
+      // what it actually prints, so they are correct by construction. They only
+      // prove the program runs on that input — the AI's are the interesting ones.
+      async function coDeriveCases(ref, inputs) {
+        var seen = {};
+        var out = [];
+        for (var i = 0; i < inputs.length; i++) {
+          var input = inputs[i];
+          var r = null;
+          try { r = await coProbe({ input: input, output: '\u0000unset\u0000' }, ref); } catch (e) { r = null; }
+          if (!r || r.error) continue;
+          var actual = String(r.actual == null ? '' : r.actual);
+          if (!actual.trim()) continue;
+          var key = input + '\u0000' + actual;
+          if (seen[key]) continue;
+          seen[key] = true;
+          out.push({ input: input, output: actual, visible: false });
+        }
+        return out;
+      }
+      var coGenCasesBtn = document.getElementById('coGenCasesBtn');
+      if (coGenCasesBtn) coGenCasesBtn.addEventListener('click', async function () {
+        var btn = coGenCasesBtn;
+        var note = document.getElementById('coGenCasesNote');
+        var out = document.getElementById('coTestResult');
+        function say(text, isError) {
+          if (!note) return;
+          note.textContent = text;
+          note.style.color = isError ? '#b91c1c' : '';
+        }
+        var ref = coRefProgram();
+        if (!ref) { say('Write the correct program first — the AI needs it to work out the expected output.', true); return; }
+        if (!window.AssemblyLabCodeJudge) { say('The code checker is not loaded — reload the page and try again.', true); return; }
+
+        var AI = window.AssemblyLabAI;
+        btn.disabled = true;
+        btn.textContent = 'Generating\u2026';
+        out.textContent = '';
+        out.className = '';
+        say('Asking the AI to trace your correct program\u2026', false);
+
+        var drafted = [];
+        var aiReason = '';
+        if (!AI || typeof AI.generateTestCases !== 'function') {
+          aiReason = 'the AI client did not load on this page';
+        } else {
+          try {
+            drafted = await AI.generateTestCases(ref, coQuestionContext(), 3);
+            if (!drafted.length) aiReason = 'the AI returned no test cases';
+          } catch (e) {
+            aiReason = AI.describeFailure ? AI.describeFailure(e) : ((e && e.message) || 'the AI request failed');
+          }
+        }
+
+        try {
+          if (drafted.length) {
+            var verified = await coVerifyCases(drafted, ref);
+            if (verified.kept.length) {
+              verified.kept[0].visible = true;
+              coRenderCases(verified.kept);
+              var via = AI && AI.provenance ? AI.provenance() : '';
+              var serverDropped = AI && AI.lastDropped ? AI.lastDropped() : 0;
+              say('AI wrote ' + verified.kept.length + ' test case' + (verified.kept.length === 1 ? '' : 's')
+                + (via ? ' (' + via + ')' : '')
+                + ', each one run against your correct program'
+                + (verified.dropped || serverDropped
+                  ? '. ' + (verified.dropped + serverDropped) + ' dropped: your program did not print the output the AI predicted.'
+                  : '.')
+                + ' Review them, then Save item.', false);
+              return;
+            }
+            aiReason = 'none of the AI cases matched what your correct program actually prints';
+          }
+
+          // AI unusable: fall back to cases derived from the program itself.
+          var fallback = [];
+          var expectedOut = String(document.getElementById('coExpectedOutputInput').value || '').trim();
+          if (expectedOut) {
+            fallback.push({ input: document.getElementById('coSampleInputInput').value, output: expectedOut, visible: false });
+          }
+          var derived = await coDeriveCases(ref, ['', '2', '5']);
+          fallback = fallback.concat(derived);
+          var merged = [];
+          var seenCase = {};
+          fallback.forEach(function (c) {
+            var k = c.input + '\u0000' + c.output;
+            if (seenCase[k]) return;
+            seenCase[k] = true;
+            merged.push(c);
+          });
+          if (!merged.length) {
+            say('Could not draft test cases: ' + (aiReason || 'unknown reason') + '. Add them by hand, or fix the AI setup and try again.', true);
+            return;
+          }
+          merged[0].visible = true;
+          coRenderCases(merged);
+          say('OFFLINE test cases, not AI ones \u2014 the AI was unusable because ' + (aiReason || 'of an unknown reason')
+            + '. These ' + merged.length + ' case' + (merged.length === 1 ? '' : 's')
+            + ' were derived by running your correct program, so they only check that it runs. Review them, then Save item.', false);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Generate test cases with AI';
+        }
+      });
+
+      document.getElementById('saveQuestionBtn').addEventListener('click', () => {        const prompt = document.getElementById('questionPromptInput').value.trim();
         const points = parseInt(document.getElementById('itemPointsInput').value) || 1;
 
         if (!prompt) {
-          alert('Please enter a question prompt.');
+          window.showQuizInfo('Missing prompt', 'Please enter a question prompt.');
           return;
         }
 
@@ -1083,18 +2589,51 @@
           itemData.answer = selectedTfValue;
           itemData.correctIndex = selectedTfValue === 'False' ? 1 : 0;
         } else if (activeType === 'code-output') {
-          const starter = document.getElementById('codeOutStarterInput').value || '';
-          const mk = (axId, bxId, expId, name, visible) => ({
-            name, visible: !!visible,
-            init: { AX: Number(document.getElementById(axId).value||0)||0, BX: Number(document.getElementById(bxId).value||0)||0 },
-            expected: { AX: Number(document.getElementById(expId).value||0)||0 }
-          });
-          itemData.code = starter;
+          const ref = document.getElementById('codeOutReferenceInput').value;
+          const starter = document.getElementById('codeOutStarterInput').value;
+          const kind = coLegacyLoaded ? 'legacy' : String(document.querySelector('input[name="codeGradingKind"]:checked').value);
+          itemData.code = ref || starter;
           itemData.starterCode = starter;
-          itemData.testCases = [mk('co1ax','co1bx','co1exp','Sample',true), mk('co2ax','co2bx','co2exp','Hidden 1',false), mk('co3ax','co3bx','co3exp','Hidden 2',false)];
-          itemData.answer = 'auto: 3 cases';
-          itemData.gradingMode = 'testcases';
-          itemData.gradingRule = { mode: 'testcases', passThreshold: 100 };
+          itemData.answer = kind === 'completion'
+            ? 'auto: completion'
+            : kind === 'io'
+              ? 'auto: ' + coCaseRows.querySelectorAll('.co-case-row').length + ' cases'
+              : 'auto: 3 cases';
+          if (kind === 'io') {
+            const rows = Array.from(coCaseRows.querySelectorAll('.co-case-row')).map((row, i) => ({
+              id: 'c' + (i + 1),
+              input: row.querySelector('.co-input').value,
+              output: row.querySelector('.co-output').value,
+              visible: row.querySelector('.co-visible').checked
+            }));
+            const bad = rows.findIndex((c) => !String(c.output).trim());
+            if (bad !== -1) { window.showQuizInfo('Missing expected output', 'Case ' + (bad + 1) + ' needs an expected output.'); return; }
+            itemData.gradingKind = 'io';
+            itemData.cases = rows;
+            itemData.gradingMode = 'io';
+            itemData.gradingRule = { mode: 'code-io', passThreshold: 100 };
+            itemData.backend = '8086';
+          } else if (kind === 'completion') {
+            const expOut = document.getElementById('coExpectedOutputInput').value;
+            if (!String(expOut).trim()) { window.showQuizInfo('Missing expected output', 'Completion questions need one expected output.'); return; }
+            itemData.gradingKind = 'completion';
+            itemData.expectedCode = ref || starter;
+            itemData.expectedOutput = expOut;
+            itemData.sampleInput = document.getElementById('coSampleInputInput').value;
+            itemData.sampleOutput = expOut;
+            itemData.gradingMode = 'completion';
+            itemData.gradingRule = { mode: 'code-completion', passThreshold: 100 };
+            itemData.backend = '8086';
+          } else {
+            const mk = (axId, bxId, expId, name, visible) => ({
+              name, visible: !!visible,
+              init: { AX: Number(document.getElementById(axId).value || 0) || 0, BX: Number(document.getElementById(bxId).value || 0) || 0 },
+              expected: { AX: Number(document.getElementById(expId).value || 0) || 0 }
+            });
+            itemData.testCases = [mk('co1ax','co1bx','co1exp','Sample',true), mk('co2ax','co2bx','co2exp','Hidden 1',false), mk('co3ax','co3bx','co3exp','Hidden 2',false)];
+            itemData.gradingMode = 'testcases';
+            itemData.gradingRule = { mode: 'testcases', passThreshold: 100 };
+          }
         } else {
           itemData.answer = document.getElementById('saCorrectInput').value;
         }
@@ -1109,6 +2648,7 @@
         editingIndex = null;
         renderQuestionsList();
 
+        clearEditorDraft();
         setItemEditorFocus(false);
         editorView.classList.add('hidden');
         selectionView.classList.remove('hidden');
@@ -1160,6 +2700,9 @@
         document.getElementById('itemCountLabel').innerText = createdQuestions.length;
         const totalPts = createdQuestions.reduce((acc, curr) => acc + curr.points, 0);
         document.getElementById('totalPointsDisplay').innerText = `${totalPts} Pts`;
+        // Every add/edit/delete/clear/generate funnels through here, so this is
+        // the one place the working copy needs snapshotting.
+        scheduleQuizDraftSave();
       }
 
       window.deleteQuestion = function (idx) {
@@ -1171,11 +2714,18 @@
       };
 
       document.getElementById('clearAllQuestionsBtn').addEventListener('click', () => {
-        if (confirm('Clear all items?')) {
-          createdQuestions.length = 0;
-          editingIndex = null;
-          renderQuestionsList();
-        }
+        openQuizDialog({
+          mode: 'confirm',
+          title: 'Clear all items?',
+          body: 'This cannot be undone.',
+          confirmText: 'Clear all',
+          danger: true,
+          onConfirm: () => {
+            createdQuestions.length = 0;
+            editingIndex = null;
+            renderQuestionsList();
+          }
+        });
       });
 
       // Quick Fill chips: one-click option sets for repeated choice patterns.
@@ -1196,7 +2746,7 @@
                 break;
               }
             }
-            if (!values) { alert('No multiple-choice item exists yet to reuse options from.'); return; }
+            if (!values) { window.showQuizInfo('No options to reuse', 'No multiple-choice item exists yet to reuse options from.'); return; }
           } else {
             values = mcPresetSets[preset];
           }
@@ -1221,13 +2771,35 @@
               gen.questions.forEach(q => createdQuestions.push(q));
               const titleEl = document.getElementById('quizTitleInput');
               if (titleEl && !titleEl.value) titleEl.value = String(gen.title || 'Generated Quiz') + ' (from lesson)';
+              // Fresh generated items replace any item that was mid-edit and
+              // must not be clobbered by a draft from a previous session.
+              quizFreshGeneration = true;
+              clearEditorDraft();
               renderQuestionsList();
               try { if (gen.source_series_id) sessionStorage.setItem('al_generated_source', gen.source_series_id); } catch (e) {}
+              try {
+                const notice = sessionStorage.getItem('al_generated_notice');
+                const via = sessionStorage.getItem('al_generated_via');
+                sessionStorage.removeItem('al_generated_notice');
+                sessionStorage.removeItem('al_generated_via');
+                if (notice) {
+                  window.showQuizInfo(via === 'ai' ? 'Quiz drafted by AI' : 'Quiz drafted offline', notice);
+                }
+              } catch (e) {}
             }
             sessionStorage.removeItem('al_generated_quiz');
           }
         }
       } catch(e) { console.warn('fromLesson preload failed', e); }
+
+      // A brand-new quiz starts from an empty list; an edit-mode quiz gets its
+      // baseline when the database copy lands (applyBuilderQuestions).
+      window.__quizMarkBaseline();
+      // Put back unsaved items from the last session (skipped when a fresh
+      // generation just replaced the list).
+      restoreQuizDraft();
+      // If a question was open when the page reloaded, put the teacher back in it.
+      restoreEditorDraft();
     });
   </script>
 </body>

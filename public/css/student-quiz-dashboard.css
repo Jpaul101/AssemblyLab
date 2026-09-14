@@ -288,13 +288,13 @@ body.quiz-page {
     background: var(--surface);
     box-shadow: 0 7px 22px rgba(28, 44, 76, .04);
     cursor: default;
-    transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease;
+    transition: transform .2s ease, box-shadow .2s ease, background-color .2s ease, border-color .2s ease, filter .2s ease, opacity .2s ease, color .2s ease;
 }
 
 .quiz-page .quiz-card:hover {
-    transform: translateY(-2px);
-    border-color: color-mix(in srgb, var(--accent) 34%, var(--border));
-    box-shadow: 0 12px 26px rgba(28, 44, 76, .08);
+    transform: translateY(-4px);
+    border-color: rgba(59,130,246,0.35);
+    box-shadow: 0 18px 36px -10px rgba(15,23,42,0.14);
 }
 
 .quiz-page .quiz-card:focus-within {
@@ -709,3 +709,8 @@ body.quiz-page {
 
 /* Reserve the scrollbar gutter so showing/hiding the page scrollbar never shifts layout (e.g. entering fixed-height pages). */
 :root{scrollbar-gutter:stable}
+
+/* Dark-mode card lift: quiz cards sit on a same-tone panel, so give them
+   a lighter surface + real shadow to read as separate cards. */
+html.dark-mode body.dashboard .quiz-page .quiz-card { background: #2b3038; border-color: #454e59; box-shadow: 0 10px 28px -10px rgba(0,0,0,0.55); }
+html.dark-mode body.dashboard .quiz-page .quiz-card:hover { border-color: rgba(59,130,246,0.55); box-shadow: 0 14px 32px -10px rgba(59,130,246,0.28); }

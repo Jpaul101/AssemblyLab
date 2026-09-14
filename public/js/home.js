@@ -11,7 +11,8 @@ function sendToRoleDashboard(role, approved) {
 
 if (normalizedRole === "professor" || normalizedRole === "teacher") {
         if (approved === false) {
-            window.location.href = "teacher-pending.html";
+            localStorage.setItem("assemblyLabActiveWorkspace", "student");
+            window.location.href = "student-home.html";
             return;
         }
         window.location.href = "professor-dashboard.html";
@@ -19,7 +20,7 @@ if (normalizedRole === "professor" || normalizedRole === "teacher") {
     }
 
     if (normalizedRole === "student") {
-        window.location.href = "student-dashboard.html";
+        window.location.href = "student-home.html";
         return;
     }
 

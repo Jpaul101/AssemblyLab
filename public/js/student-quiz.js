@@ -1,4 +1,4 @@
-﻿(function () {
+(function () {
   const state = {
     user: null,
     userData: null,
@@ -13,7 +13,7 @@
     joinLoading: false
   };
 
-  // Uniform 60s SWR — same as lesson/class hubs
+  // Uniform 60s SWR .  same as lesson/class hubs
   const QUIZ_CACHE_KEY = "al_student_quiz_cache_v1";
   const QUIZ_CACHE_TTL = 60000;
   function quizSaveCache(payload) {
@@ -514,6 +514,13 @@
         : []
     };
 
+    // Code-question grading metadata. Visible cases only reach the client —
+    // hidden case inputs/outputs are graded server-side (POST /api/judge) and
+    // are never surfaced here.
+    const gradingKind = String(rawQuestion.gradingKind || "").toLowerCase();
+    const rawCases = Array.isArray(rawQuestion.cases) ? rawQuestion.cases : [];
+    const visibleCases = gradingKind === "io" ? rawCases.filter(function (c) { return c.visible; }) : rawCases;
+
     return {
       id: String(rawQuestion.id || rawQuestion.questionId || ("q" + (index + 1))),
       type: type,
@@ -523,6 +530,13 @@
       code: String(rawQuestion.code || rawQuestion.starterCode || rawQuestion.codeSnippet || rawQuestion.snippet || ""),
       starterCode: String(rawQuestion.starterCode || rawQuestion.code || ""),
       testCases: Array.isArray(rawQuestion.testCases) ? rawQuestion.testCases : [],
+      gradingKind: gradingKind || null,
+      cases: gradingKind ? visibleCases.map(function (c) {
+        return { id: String(c.id), input: String(c.input == null ? "" : c.input), output: String(c.output == null ? "" : c.output), visible: !!c.visible };
+      }) : [],
+      caseCount: gradingKind === "io" ? Math.max(visibleCases.length, rawCases.length) : (gradingKind === "completion" ? 1 : 0),
+      expectedOutput: gradingKind === "completion" ? String(rawQuestion.expectedOutput || "") : "",
+      sampleInput: gradingKind === "completion" ? String(rawQuestion.sampleInput || "") : "",
       correctIndex: correctIndex,
       correctValue: correctValue,
       gradingRule: normalizedRule
@@ -792,7 +806,7 @@
 
   async function fetchUserGrants(quizId) {
     // Returns { grants: [...ms...], unavailable: bool }. Unavailable means the
-    // quiz_retakes table (migration 019) does not exist yet — callers fail open.
+    // quiz_retakes table (migration 019) does not exist yet .  callers fail open.
     try {
       if (!state.user || !window.supabase || !quizId) return { grants: [], unavailable: true };
       var res = await window.supabase
@@ -866,7 +880,7 @@
         .update({ answers: buildAnswerPayload() })
         .eq("id", state.sessionRowId);
     } catch (e) {
-      // update_own policy (migration 019) may not exist yet — local draft
+      // update_own policy (migration 019) may not exist yet .  local draft
       // autosave above already preserved the answers on this device.
     }
   }
@@ -912,7 +926,7 @@
         console.warn("Retake grants unavailable (apply migration 019 for teacher overrides). Allowing start.");
         try {
           if (window.StudentQuiz && typeof window.StudentQuiz.toast === "function") {
-            window.StudentQuiz.toast("Retake controls unavailable — starting anyway.");
+            window.StudentQuiz.toast("Retake controls unavailable .  starting anyway.");
           }
         } catch (e) {}
         return { allowed: true };
@@ -1212,6 +1226,51 @@
     } catch (e) { /* ignore */ }
   }
 
+  // ── Code-question answer editor + sample-test wiring ──
+  // The shared #shortAnswerInput serves short-answer/code-snippet/code-output
+  // questions. CodeMirror mounts over it ONLY while a gradingKind code
+  // question is showing; navigating away restores the plain textarea.
+  function unmountAnswerCodeMirror() {
+    try {
+      var input = elements.shortAnswerInput;
+      if (input && input._cm) {
+        input._cm.toTextArea();
+        input._cm = null;
+        input.removeAttribute('data-cm-mounted');
+        input.style.display = '';
+      }
+    } catch (e) { /* leave the plain textarea in place */ }
+  }
+
+  function hideCodeTestButton() {
+    var row = document.getElementById("codeRunRow");
+    var result = document.getElementById("codeTestResult");
+    if (row) row.classList.add("hidden");
+    if (result) result.textContent = "";
+  }
+
+  function wireCodeTestButton(question) {
+    var btn = document.getElementById("codeTestBtn");
+    var result = document.getElementById("codeTestResult");
+    if (!btn || !result) return;
+    document.getElementById("codeRunRow").classList.remove("hidden");
+    result.textContent = "";
+    btn.onclick = async function () {
+      if (!window.AssemblyLabCodeJudge) { result.textContent = "Judge not loaded."; return; }
+      var code = String(elements.shortAnswerInput.value || "");
+      if (!code.trim()) { result.textContent = "Write some code first."; return; }
+      btn.disabled = true;
+      result.textContent = "Testing…";
+      try {
+        var r = await window.AssemblyLabCodeJudge.gradeSample(question, code);
+        if (!r) { result.textContent = "No sample case for this question."; }
+        else if (r.error) { result.textContent = "Error: " + r.error; }
+        else { result.textContent = r.pass ? "Sample PASS" : "Sample FAIL — got " + JSON.stringify(r.actual) + ", expected " + JSON.stringify(r.expected); }
+      } catch (e) { result.textContent = "Test error: " + e.message; }
+      finally { btn.disabled = false; }
+    };
+  }
+
   function renderCurrentQuestion() {
     if (!state.currentQuiz || state.currentQuiz.questions.length === 0) {
       return;
@@ -1240,23 +1299,77 @@
     elements.choiceOptions.classList.toggle("hidden", usesTextAnswer);
 
     if (usesTextAnswer) {
-      if (question.type === "code-output") {
-        elements.shortAnswerInput.placeholder = "Write your 8086 code here (e.g. ADD AX, BX)...";
-        // Show starter + visible sample case in code block
-        var sample = (question.testCases || []).filter(function (t) { return t.visible; })[0] || (question.testCases || [])[0];
-        var info = (question.starterCode ? 'Starter:\n' + question.starterCode + '\n\n' : '') + (sample ? 'Sample: AX=' + ((sample.init||{}).AX) + ', BX=' + ((sample.init||{}).BX) + ' -> expect AX=' + ((sample.expected||{}).AX) + ' (+2 hidden cases)' : '3 test cases (1 sample + 2 hidden)');
-        elements.questionCodeBlock.textContent = info;
+      if (question.type === "code-output" && question.gradingKind) {
+        // NEW modes: editor pre-filled with starter; the WHOLE text is the program.
+        elements.shortAnswerInput.placeholder = "Write your 8086 code here…";
+        var starter = question.starterCode || "";
+        if (!String(state.answers[question.id] || "").trim()) {
+          elements.shortAnswerInput.value = starter;
+        } else {
+          elements.shortAnswerInput.value = String(state.answers[question.id]);
+        }
+        var sample = (question.cases || []).filter(function (t) { return t.visible; })[0] || (question.cases || [])[0];
+        if (question.gradingKind === "io") {
+          var info = (starter ? "Starter:\n" + starter + "\n\n" : "") + (sample ? "Sample: input=" + JSON.stringify(sample.input) + " -> expected output:\n" + String(sample.output || "") : "No sample shown") + "\n(server grades all cases)";
+          elements.questionCodeBlock.textContent = info;
+        } else {
+          elements.questionCodeBlock.textContent = (starter ? "Starter (fill the ____ blank):\n" + starter + "\n\n" : "") + "Expected output: " + String(question.expectedOutput || "");
+        }
         elements.questionCodeBlock.classList.remove("hidden");
+        elements.shortAnswerInput.style.height = "180px";
+        // CodeMirror mount (safe no-op when CodeMirror missing)
+        try {
+          if (window.AssemblyLabEditor && elements.shortAnswerInput._cm) {
+            elements.shortAnswerInput._cm.setValue(elements.shortAnswerInput.value);
+            elements.shortAnswerInput._cm.refresh();
+          } else if (window.AssemblyLabEditor) {
+            elements.shortAnswerInput._cm = window.AssemblyLabEditor.mount(elements.shortAnswerInput, { height: '200px' });
+            if (elements.shortAnswerInput._cm) {
+              elements.shortAnswerInput._cm.on('change', function () {
+                setAnswerForQuestion(question, elements.shortAnswerInput.value);
+              });
+            }
+          }
+        } catch (e) {}
+        elements.shortAnswerInput.oninput = function () {
+          setAnswerForQuestion(question, elements.shortAnswerInput.value);
+        };
+        wireCodeTestButton(question);
+      } else if (question.type === "code-output") {
+        // legacy: keep the EXISTING behavior (placeholder, sample AX/BX info)
+        unmountAnswerCodeMirror();
+        elements.shortAnswerInput.placeholder = "Write your 8086 code here (e.g. ADD AX, BX)...";
+        var legacySample = (question.testCases || []).filter(function (t) { return t.visible; })[0] || (question.testCases || [])[0];
+        var legacyInfo = (question.starterCode ? 'Starter:\n' + question.starterCode + '\n\n' : '') + (legacySample ? 'Sample: AX=' + ((legacySample.init || {}).AX) + ', BX=' + ((legacySample.init || {}).BX) + ' -> expect AX=' + ((legacySample.expected || {}).AX) + ' (+2 hidden cases)' : '3 test cases (1 sample + 2 hidden)');
+        elements.questionCodeBlock.textContent = legacyInfo;
+        elements.questionCodeBlock.classList.remove("hidden");
+        elements.shortAnswerInput.oninput = function () {
+          setAnswerForQuestion(question, elements.shortAnswerInput.value);
+        };
+        hideCodeTestButton();
       } else if (question.type === "code-snippet") {
+        unmountAnswerCodeMirror();
+        hideCodeTestButton();
         elements.shortAnswerInput.placeholder = "Type your answer based on the code snippet…";
       } else {
+        unmountAnswerCodeMirror();
+        hideCodeTestButton();
         elements.shortAnswerInput.placeholder = "Type your answer here…";
       }
-      elements.shortAnswerInput.value = String(state.answers[question.id] || "");
-      elements.shortAnswerInput.oninput = function () {
-        setAnswerForQuestion(question, elements.shortAnswerInput.value);
-      };
+      if (question.type !== "code-output" || !question.gradingKind) {
+        elements.shortAnswerInput.value = String(state.answers[question.id] || "");
+      }
+      if (question.type !== "code-output" || !question.gradingKind) {
+        elements.shortAnswerInput.style.height = "";
+      }
+      if (question.type !== "code-output") {
+        elements.shortAnswerInput.oninput = function () {
+          setAnswerForQuestion(question, elements.shortAnswerInput.value);
+        };
+      }
     } else {
+      unmountAnswerCodeMirror();
+      hideCodeTestButton();
       renderOptions(question);
     }
 
@@ -1322,6 +1435,8 @@
 
   function hasScorableAnswer(question) {
     if (question.type === "code-output") {
+      if (question.gradingKind === "io") return Number(question.caseCount) > 0;
+      if (question.gradingKind === "completion") return Boolean(String(question.expectedOutput || "").trim());
       return Array.isArray(question.testCases) && question.testCases.length > 0;
     }
     const mode = String((question.gradingRule && question.gradingRule.mode) || "manual").toLowerCase();
@@ -1350,6 +1465,15 @@
 
   function scoreQuestion(question, answerValue) {
     if (answerValue == null || String(answerValue).trim() === "") {
+      return null;
+    }
+    if (question.type === "code-output" && question.gradingKind) {
+      // New modes (io/completion): the authoritative score arrives from the
+      // server judge at submit. Before submit this stays null so non-take
+      // previews show nothing for these questions.
+      if (state.authoritativeScores && state.authoritativeScores[question.id] != null) {
+        return state.authoritativeScores[question.id];
+      }
       return null;
     }
     // CodeChum-style: run 3 test cases via constrained runner, partial credit
@@ -1618,6 +1742,46 @@
     } catch (e) { console.warn('launchConfetti error', e); }
   }
 
+  // ── Authoritative server judge for code questions ──
+  async function authBearer() {
+    try {
+      var sess = await window.supabase.auth.getSession();
+      return (sess && sess.data && sess.data.session && sess.data.session.access_token) || null;
+    } catch (e) { return null; }
+  }
+
+  // Authoritative server grading for gradingKind code questions. Returns
+  // { scores: {qid: number|null}, failed: boolean }. A null score means the
+  // judge could not grade it (offline/401) — the attempt goes pending_review.
+  async function judgeRemoteCodeQuestions(questions) {
+    var scores = {};
+    var failed = false;
+    var token = await authBearer();
+    for (var i = 0; i < questions.length; i++) {
+      var q = questions[i];
+      if (q.type !== "code-output" || !q.gradingKind) continue;
+      var answer = state.answers[q.id];
+      if (answer == null || String(answer).trim() === "") { scores[q.id] = 0; continue; }
+      if (!token) { scores[q.id] = null; failed = true; continue; }
+      try {
+        var resp = await fetch("/api/judge", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
+          body: JSON.stringify({ quizId: state.currentQuiz.id, questionId: q.id, sourceCode: String(answer) })
+        });
+        if (!resp.ok) throw new Error("judge " + resp.status);
+        var data = await resp.json();
+        scores[q.id] = Number(data.earnedPoints) || 0;
+        state.liveJudgeSummary = state.liveJudgeSummary || {};
+        state.liveJudgeSummary[q.id] = { passed: data.passed, total: data.total, kind: data.gradingKind };
+      } catch (e) {
+        scores[q.id] = null;
+        failed = true;
+      }
+    }
+    return { scores: scores, failed: failed };
+  }
+
   async function submitQuiz(options) {
     if (!state.currentQuiz || state.submitting) {
       return;
@@ -1630,6 +1794,11 @@
     elements.submitBtn.textContent = "Submitting…";
 
     try {
+      // Authoritative judge for code questions BEFORE composing the payload.
+      const remoteJudge = await judgeRemoteCodeQuestions(state.currentQuiz.questions);
+      state.authoritativeScores = remoteJudge.scores;
+      if (remoteJudge.failed) state.judgeUnavailable = true;
+
       const result = calculateSubmissionResult();
       const durationSeconds = Math.max(1, Math.floor((Date.now() - state.startedAtMs) / 1000));
       const quizAuthorName =
@@ -1660,7 +1829,7 @@
         percent: result.percent,
         status: (timeoutSubmit && (result.totalQuestions - result.answeredCount) > 0)
           ? "auto_submitted"
-          : (result.manualReviewCount > 0 ? "pending_review" : "submitted"),
+          : ((state.judgeUnavailable || result.manualReviewCount > 0) ? "pending_review" : "submitted"),
         quizType: state.currentQuiz.type,
         source: state.currentQuiz.source || { kind: "global" }
       };
@@ -1702,13 +1871,28 @@
       state.sessionRowId = null;
       state.pendingResumeRowId = null;
       stopHeartbeatLoop();
+      state.authoritativeScores = null;
+      state.judgeUnavailable = false;
+      state.liveJudgeSummary = {};
 
       const message = submissionData.status === "pending_review"
         ? "Quiz submitted. Auto-score: " + result.earnedPoints + "/" + result.autoGradablePoints + (result.percent == null ? "" : " (" + result.percent + "%)") + ". Waiting for teacher review on manual items."
         : "Quiz submitted. Score: " + result.earnedPoints + "/" + result.autoGradablePoints + " (" + result.percent + "%).";
 
+      // Per-question code-judge feedback appended to the result message.
+      var judgeLines = [];
+      var liveSummary = state.liveJudgeSummary || {};
+      state.currentQuiz.questions.forEach(function (question) {
+        var entry = liveSummary[question.id];
+        if (!entry) return;
+        judgeLines.push('Code: ' + String(question.prompt || "").slice(0, 40) + (entry.kind === "completion"
+          ? (entry.passed === entry.total ? " — passed" : " — failed")
+          : " — passed " + entry.passed + "/" + entry.total + " cases"));
+      });
+      var fullMessage = judgeLines.length ? message + "\n" + judgeLines.join("\n") : message;
+
       // show result modal instead of alert
-      showResultModal(result, message, function () {
+      showResultModal(result, fullMessage, function () {
         if (window.__QUIZ_TAKE_MODE) {
           window.location.href = "studentQuiz.html";
           return;
@@ -1719,7 +1903,13 @@
       });
     } catch (error) {
       console.error("Error submitting quiz:", error);
-      alert("Unable to submit quiz right now. Your progress is still saved.");
+      if (typeof showInfoModal === "function") {
+        try { showInfoModal("Could not submit", "Unable to submit quiz right now. Your progress is still saved."); } catch (e) {}
+      } else if (typeof showProfileAlert === "function") {
+        try { showProfileAlert("Could not submit", "Unable to submit quiz right now. Your progress is still saved."); } catch (e) {}
+      } else {
+        try { alert("Unable to submit quiz right now. Your progress is still saved."); } catch (e) {}
+      }
       elements.submitBtn.textContent = "Submit Quiz";
       elements.submitBtn.disabled = false;
       elements.submitBtn.classList.remove("opacity-60", "cursor-not-allowed");
@@ -2296,6 +2486,9 @@
     state.submitting = false;
     state.sessionRowId = null;
     state.pendingResumeRowId = null;
+    state.authoritativeScores = null;
+    state.judgeUnavailable = false;
+    state.liveJudgeSummary = {};
     stopHeartbeatLoop();
     setView("join");
     setElementText(elements.quizTitle, "Student Quiz Hub");
@@ -2684,7 +2877,7 @@
       console.warn('lucide not available:', e);
     }
     attachEvents();
-    // Uniform skeleton + 60s cache — instant feel like lesson/class
+    // Uniform skeleton + 60s cache .  instant feel like lesson/class
     try { quizInjectSkeleton(); } catch (e) {}
     try {
       const cached = quizRestoreCache();

@@ -1359,7 +1359,12 @@ document.addEventListener('DOMContentLoaded', async () => {
       .select('*', { count: 'exact', head: true })
       .eq('role', 'student');
 
-    if (!error && count !== null) {
+    if (error) {
+      console.error('Error loading student count:', error);
+      showToast('Could not load student count: ' + error.message, 'error');
+      return;
+    }
+    if (count !== null) {
       setStudentCount(count);
     }
   }
@@ -1399,6 +1404,15 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       if (error) {
         console.error('Error loading teachers:', error);
+        if (pendingListEl) {
+          pendingListEl.innerHTML = '<div class="queue-item queue-empty">Could not load teacher requests: '
+            + escapeHtml(error.message)
+            + '<br><span class="queue-hint">If counts are 0 after enabling RLS, run scripts/migrations/026_fix_user_profiles_admin_select.sql in Supabase.</span></div>';
+        }
+        if (typeof showToast === 'function') {
+          showToast('Could not load teacher requests: ' + error.message, 'error');
+        }
+        hideAllSkeletons();
         return;
       }
 
@@ -1700,7 +1714,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     if (error) {
       console.error('Error loading users:', error);
-      usersListEl.innerHTML = '<div class="queue-item queue-empty">Failed to load users.</div>';
+      usersListEl.innerHTML = '<div class="queue-item queue-empty">Failed to load users: '
+        + escapeHtml(error.message)
+        + '<br><span class="queue-hint">If the directory is empty after enabling RLS, run scripts/migrations/026_fix_user_profiles_admin_select.sql in Supabase.</span></div>';
       return;
     }
 

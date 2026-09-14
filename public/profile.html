@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script>try{if(localStorage.getItem('dashboardTheme')==='dark')document.documentElement.classList.add('dark-mode')}catch(e){}</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>Profile | AssemblyLab</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<link rel="stylesheet" href="css/dashboard.css">
+<link rel="stylesheet" href="css/shared-sidebar.css">
+<link rel="stylesheet" href="css/profile.css?v=2">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+</head>
+<body class="dashboard student-theme profile-page">
+<div class="student-app emulator-app sidebar-collapsed">
+<div id="sharedSidebarMount" data-active-page="profile" class="sidebar-mount-contents"></div>
+<div id="confirmModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+<div class="modal-box">
+<h3 id="modalTitle" class="modal-title">Sign Out?</h3>
+<p id="modalBody" class="modal-body">Are you sure you want to sign out?</p>
+<div class="modal-actions">
+<button id="modalCancelBtn" class="ghost-btn" type="button">Cancel</button>
+<button id="modalConfirmBtn" class="solid-btn modal-confirm-danger" type="button">Sign Out</button>
+</div>
+</div>
+</div>
+<div id="profileConfirmModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="profileConfirmTitle">
+<div class="modal-box">
+<h3 id="profileConfirmTitle" class="modal-title">Save changes?</h3>
+<p id="profileConfirmBody" class="modal-body">Update your name and profile photo with these changes?</p>
+<div class="modal-actions">
+<button id="profileConfirmCancel" class="ghost-btn" type="button">Cancel</button>
+<button id="profileConfirmOk" class="solid-btn" type="button">Save changes</button>
+</div>
+</div>
+</div>
+<div id="profileToastRegion" class="profile-toast-region" aria-live="polite" aria-atomic="false"></div>
+<main class="student-main dashboard-main profile-page-main">
+<div class="profile-page-wrap">
+<a id="profilePageBack" class="profile-page-back" href="student-home.html"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Back</a>
+<div class="profile-page-head"><div><p class="eyebrow">Account Profile</p><h1 id="profilePageTitle" tabindex="-1">Manage your account</h1><p class="profile-page-sub">Update your name and photo, review your record, or request the teacher role.</p></div></div>
+<div id="profilePageError" class="profile-page-error" style="display:none" role="alert"></div>
+<section class="profile-page-card" aria-label="Profile">
+<div class="profile-preview"><div class="student-profile-avatar profile-large" id="profileAvatar" data-has-photo="false" aria-hidden="true"><i class="fa-solid fa-user" aria-hidden="true"></i></div><div><div class="profile-preview-name" id="profilePreviewName">User</div><div class="profile-preview-sub" id="profilePreviewSub">student</div></div></div>
+<div class="profile-photo-actions"><label class="upload-btn" for="profilePhotoInput"><i class="fa-regular fa-image"></i> Upload profile photo</label><button class="ghost-btn" type="button" onclick="clearProfilePhoto()"><i class="fa-regular fa-trash-can"></i> Remove photo</button><input id="profilePhotoInput" type="file" accept="image/*" hidden></div>
+<p class="profile-section-title">Personal information</p>
+<div class="profile-form-grid"><label class="profile-field"><span>First name</span><input id="profileFirstName" type="text" maxlength="120" placeholder="First name" autocomplete="given-name"></label><label class="profile-field"><span>Last name</span><input id="profileLastName" type="text" maxlength="120" placeholder="Last name" autocomplete="family-name"></label><label class="profile-field full"><span>Email</span><input id="profileEmail" type="email" readonly></label><label class="profile-field full"><span>Role</span><input id="profileRole" type="text" readonly></label></div>
+<div id="profileAcademicSection" style="display:none"><p class="profile-section-title">Academic information</p>
+<p class="profile-note">Provisioned by your administrator; contact them to correct these records.</p>
+<div class="profile-form-grid"><div class="profile-field"><span>Student ID</span><div class="profile-value" id="profileStudentId">-</div></div><div class="profile-field"><span>Program</span><div class="profile-value" id="profileProgram">-</div></div><div class="profile-field"><span>Section</span><div class="profile-value" id="profileSection">-</div></div><div class="profile-field"><span>Year level</span><div class="profile-value" id="profileYearLevel">-</div></div></div></div>
+<div id="profileTeacherSection" style="display:none"><p class="profile-section-title">Teaching</p><div id="teacherRequestForm"><p class="profile-note">Manage classes, create assessments, and review student progress as a teacher.</p><button class="solid-btn" type="button" id="submitTeacherRequestBtn" onclick="submitTeacherRoleRequest()"><i class="fa-solid fa-paper-plane"></i> Submit role request</button><p id="requestStatusMessage" class="request-status-msg" style="display:none" role="status"></p></div><div id="teacherRequestPending" style="display:none"><p class="profile-note">Your teacher request is pending review. You will gain access once an administrator approves it.</p><p class="profile-note" id="requestPendingMeta" role="status"></p></div><div id="teacherRequestRejected" style="display:none"><p class="profile-note"><strong>Your teacher request was not approved.</strong></p><p class="profile-note" id="requestRejectReason" role="status"></p><button class="solid-btn" type="button" id="requestReapplyBtn" onclick="submitTeacherRoleRequest(this)"><i class="fa-solid fa-rotate-right"></i> Submit a new request</button><p id="reapplyStatusMessage" class="request-status-msg" style="display:none" role="status"></p></div></div>
+<div class="profile-page-savebar"><p id="profilePageStatus" class="profile-page-status" role="status" aria-live="polite"></p><button id="profileSaveBtn" class="solid-btn" type="button"><i class="fa-solid fa-floppy-disk"></i> Save changes</button></div>
+</section>
+</div>
+</main>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.29.0/dist/umd/supabase.min.js"></script>
+<script src="supabase-config.min.js"></script>
+<script src="js/shared-sidebar.js"></script>
+<script src="js/shared-profile.js"></script>
+<script src="js/profile-page.js"></script>
+</body>
+</html>

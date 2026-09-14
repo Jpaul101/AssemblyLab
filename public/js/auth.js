@@ -113,11 +113,33 @@ async function getUserProfile(userId) {
     }
 }
 
+/* Styled info dialog replacing native alert() on auth pages. Falls back
+   to native alert only when its markup is absent from the page. */
+function showAuthAlert(title, body) {
+    var modal = document.getElementById("authAlertModal");
+    var titleEl = document.getElementById("authAlertTitle");
+    var bodyEl = document.getElementById("authAlertBody");
+    var okBtn = document.getElementById("authAlertOkBtn");
+    if (!modal || !titleEl || !bodyEl || !okBtn) {
+        try { window.alert(String(title ? title + ". " : "") + String(body || "")); } catch (e) {}
+        return;
+    }
+    titleEl.textContent = title || "Notice";
+    bodyEl.textContent = body || "";
+    modal.classList.remove("hidden");
+    try { okBtn.focus(); } catch (e) {}
+}
+
+function closeAuthAlert() {
+    var modal = document.getElementById("authAlertModal");
+    if (modal) modal.classList.add("hidden");
+}
+
 /* ========================= */
 /* REGISTER FUNCTION */
 /* ========================= */
 function registerUser() {
-    alert("Registration is currently disabled. Please contact your administrator to be added to the system.");
+    showAuthAlert("Registration disabled", "Registration is currently disabled. Please contact your administrator to be added to the system.");
     return;
 }
 
@@ -201,7 +223,7 @@ function loginUser() {
                     msg = error.message;
                 }
             }
-            alert(msg);
+            showAuthAlert("Sign-in failed", msg);
         })
         .finally(() => {
             btn.disabled = false;
@@ -213,7 +235,7 @@ function loginUser() {
 /* GOOGLE SIGN-IN */
 /* ========================= */
 function signInWithGoogle() {
-    alert("Google sign-in is currently disabled. Please use email and password to login.");
+    showAuthAlert("Google sign-in disabled", "Google sign-in is currently disabled. Please use email and password to login.");
 }
 
 /* ========================= */
@@ -226,14 +248,14 @@ function redirectUser(role, approved) {
 
     if (normalizedRole === "student" || normalizedRole === "teacher_pending") {
         localStorage.setItem("assemblyLabActiveWorkspace", "student");
-        window.location.href = "student-dashboard.html";
+        window.location.href = "student-home.html";
         return;
     }
 
     if (normalizedRole === "professor" || normalizedRole === "teacher") {
         if (approved === false) {
             localStorage.setItem("assemblyLabActiveWorkspace", "student");
-            window.location.href = "teacher-pending.html";
+            window.location.href = "student-home.html";
             return;
         }
         localStorage.setItem("assemblyLabActiveWorkspace", "professor");
@@ -271,7 +293,7 @@ async function logoutUser() {
         await window.AssemblyLabAuth.signOut({ redirectTo: "/" });
     } catch (err) {
         console.error("Logout error:", err);
-        alert("Logout failed. Your session is still active. Please try again.");
+        showAuthAlert("Sign-out failed", "Logout failed. Your session is still active. Please try again.");
     }
 }
 
@@ -279,6 +301,17 @@ async function logoutUser() {
 /* CHECK AUTH STATE ON PAGE LOAD */
 /* ========================= */
 document.addEventListener("DOMContentLoaded", async () => {
+    const authOkBtn = document.getElementById("authAlertOkBtn");
+    if (authOkBtn) authOkBtn.addEventListener("click", closeAuthAlert);
+    const authModal = document.getElementById("authAlertModal");
+    if (authModal) {
+        authModal.addEventListener("click", function (event) {
+            if (event.target === authModal) closeAuthAlert();
+        });
+        document.addEventListener("keydown", function (event) {
+            if ((event.key === "Escape" || event.key === "Esc") && !authModal.classList.contains("hidden")) closeAuthAlert();
+        });
+    }
     const resetSuccess = document.getElementById("resetSuccess");
     if (resetSuccess && new URLSearchParams(window.location.search).get("reset") === "success") {
         resetSuccess.classList.add("show");

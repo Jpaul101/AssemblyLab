@@ -586,7 +586,7 @@ function formatShortTimestamp(value) {
 
 function isDashboardLandingPage() {
   const path = (window.location.pathname || "").toLowerCase();
-  return path.indexOf("student-dashboard.html") !== -1 || path.indexOf("professor-dashboard.html") !== -1;
+  return path.indexOf("student-home.html") !== -1 || path.indexOf("professor-home.html") !== -1 || path.indexOf("student-dashboard.html") !== -1 || path.indexOf("professor-dashboard.html") !== -1;
 }
 
 function escDashHtml(value) {
@@ -621,6 +621,16 @@ function dashboardElement(id) {
 function setDashboardHtml(id, html) {
   const element = dashboardElement(id);
   if (element) element.innerHTML = html;
+}
+
+// The Continue-learning container itself carries .continue-card (flex + surface).
+// When it holds a full lesson card we switch it to a plain block so the card
+// stretches to the panel width instead of shrinking as a flex item.
+function setContinueCard(html, isLessonCard) {
+  const element = dashboardElement("studentContinueCard");
+  if (!element) return;
+  element.innerHTML = html;
+  if (element.classList) element.classList.toggle("continue-card--lesson", !!isLessonCard);
 }
 
 function dashboardTimestamp(value) {
@@ -799,12 +809,19 @@ function dashboardErrorHtml(title, message, containerId, details) {
 function renderDashboardListError(containerId, title, message, details) {
   __dashboardLastError[containerId] = details || message || title;
   dashboardSetBusy(containerId, false);
-  setDashboardHtml(containerId, dashboardErrorHtml(title, message, containerId, details));
+  // Error/empty states use the plain .continue-card treatment.
+  if (containerId === "studentContinueCard") setContinueCard(dashboardErrorHtml(title, message, containerId, details), false);
+  else setDashboardHtml(containerId, dashboardErrorHtml(title, message, containerId, details));
   bindDashboardErrorActions();
 }
 
 function dashboardShowLoading(containerId) {
   dashboardSetBusy(containerId, true);
+  if (containerId === "studentContinueCard") {
+    // Skeleton uses the plain .continue-card treatment, not the lesson card.
+    setContinueCard(dashboardSkeletonFor(containerId), false);
+    return;
+  }
   setDashboardHtml(containerId, dashboardSkeletonFor(containerId));
 }
 
@@ -925,7 +942,7 @@ function bindDashboardKeys() {
       if (event.ctrlKey || event.metaKey || event.altKey) return;
       if (isDashboardModalOpen()) return;
       var path = (window.location.pathname || "").toLowerCase();
-      var isStud = path.indexOf("student-dashboard.html") !== -1;
+      var isStud = path.indexOf("student-home.html") !== -1 || path.indexOf("student-dashboard.html") !== -1;
       var target = event.target;
       var typing = isDashboardTypingTarget(target);
       if (isStud) {
@@ -949,6 +966,26 @@ function bindDashboardKeys() {
       }
     } catch (e) {}
   });
+}
+
+// Stable 0-3 cover index for a lesson key (same hash as the Lessons hub's
+// stableCoverIndex) so cover art stays consistent across pages.
+function dashboardCoverIndex(key) {
+  const s = String(key || "");
+  let h = 0;
+  for (let i = 0; i < s.length; i += 1) {
+    h = ((h << 5) - h + s.charCodeAt(i)) | 0;
+  }
+  return Math.abs(h) % 4;
+}
+
+// Bite question count: lesson_content items that carry an interaction — same
+// rule the teacher Lessons page uses for its topic cards.
+function dashboardCountQuestions(lesson) {
+  const content = Array.isArray(lesson && lesson.lesson_content) ? lesson.lesson_content : [];
+  return content.filter(function (x) {
+    return x && x.interaction && String(x.interaction.type || "none") !== "none";
+  }).length;
 }
 
 function renderStudentDashboard(data) {
@@ -984,14 +1021,26 @@ function renderStudentDashboard(data) {
 
   if (nextLesson) {
     const progressPercent = Math.max(0, Math.min(100, Number(nextLesson.progress_percent) || 0));
-    setDashboardHtml("studentContinueCard", "<div class='continue-card-icon' aria-hidden='true'>" + dashboardFeatherSvg("<path d=\"M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z\"></path><path d=\"M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z\"></path>", 21) + "</div><div class='continue-card-copy'><strong>" + escDashHtml(nextLesson.lesson_title || "Untitled Lesson") + "</strong><span>" + (nextLesson.completed ? "Completed. Review the lesson anytime." : progressPercent + "% complete \u00b7 Last opened " + dashboardTimestamp(nextLesson.last_accessed_at)) + "</span><div class='continue-progress'><span style='width:" + progressPercent + "%'></span></div></div><a class='dashboard-btn dashboard-btn-primary dashboard-btn-small' href='lesson-take.html?lessonId=" + encodeURIComponent(nextLesson.lesson_id || "") + "'>" + (nextLesson.completed ? "Review" : "Resume") + " " + dashboardFeatherSvg("<line x1=\"5\" y1=\"12\" x2=\"19\" y2=\"12\"></line><polyline points=\"12 5 19 12 12 19\"></polyline>", 14) + "</a>");
+    // Render the SAME unified lesson card used by the Lessons hub and the
+    // teacher Lessons page (pastel cover band, title, progress, Continue).
+    // Same deterministic cover hash so the art matches everywhere.
+    const lessonCover = "cover-" + dashboardCoverIndex(nextLesson.lesson_id || nextLesson.lesson_title);
+    const lessonHref = "lesson-take.html?lessonId=" + encodeURIComponent(nextLesson.lesson_id || "");
+    setContinueCard(
+      "<a class='dashboard-lesson-card' href='" + lessonHref + "' aria-label='" + (nextLesson.completed ? "Review lesson: " : "Continue lesson: ") + escDashHtml(nextLesson.lesson_title || "Untitled Lesson") + "'>"
+      + "<div class='lesson-card-cover " + lessonCover + "' aria-hidden='true'><i class='fa-solid fa-book-open'></i></div>"
+      + "<div class='lesson-card-main'>"
+      + "<h4 class='library-title'>" + escDashHtml(nextLesson.lesson_title || "Untitled Lesson") + "</h4>"
+      + "<p class='library-desc'>" + (nextLesson.completed ? "Completed. Review the lesson anytime." : progressPercent + "% complete \u00b7 Last opened " + dashboardTimestamp(nextLesson.last_accessed_at)) + "</p>"
+      + "</div></a>", true);
   } else {
-    setDashboardHtml("studentContinueCard", "<div class='continue-card-icon' aria-hidden='true'>" + dashboardFeatherSvg("<circle cx=\"12\" cy=\"12\" r=\"10\"></circle><polygon points=\"16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76\"></polygon>", 21) + "</div><div class='continue-card-copy'><strong>Start your first lesson</strong><span>Join a lesson from the Lessons hub to begin building your learning history.</span></div><a class='dashboard-btn dashboard-btn-primary dashboard-btn-small' href='studentLesson.html'>Browse lessons " + dashboardFeatherSvg("<line x1=\"5\" y1=\"12\" x2=\"19\" y2=\"12\"></line><polyline points=\"12 5 19 12 12 19\"></polyline>", 14) + "</a>");
+    setContinueCard("<div class='continue-card-icon' aria-hidden='true'>" + dashboardFeatherSvg("<circle cx=\"12\" cy=\"12\" r=\"10\"></circle><polygon points=\"16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76\"></polygon>", 21) + "</div><div class='continue-card-copy'><strong>Start your first lesson</strong><span>Join a lesson from the Lessons hub to begin building your learning history.</span></div><a class='dashboard-btn dashboard-btn-primary dashboard-btn-small' href='studentLesson.html'>Browse lessons " + dashboardFeatherSvg("<line x1=\"5\" y1=\"12\" x2=\"19\" y2=\"12\"></line><polyline points=\"12 5 19 12 12 19\"></polyline>", 14) + "</a>", false);
   }
 
-  // Due & upcoming: assigned quizzes with due dates first (overdue on top),
-  // then assigned lessons not yet completed. Falls back to in-progress
-  // lessons when the assignments feed is unavailable.
+  // Due & upcoming: ONLY real deadlines — assigned quizzes that are not yet
+  // attempted and carry a due date, nearest first (overdue on top). Lessons
+  // have no due dates in the data model and in-progress lessons are not "due",
+  // so neither is listed here.
   var assigned = (data.assignments && typeof data.assignments === "object") ? data.assignments : null;
   var assignedQuizzes = assigned && Array.isArray(assigned.quizzes) ? assigned.quizzes : [];
   var assignedLessons = assigned && Array.isArray(assigned.lessons) ? assigned.lessons : [];
@@ -1006,44 +1055,34 @@ function renderStudentDashboard(data) {
   });
   var nowMs = Date.now();
   var datedDue = [];
-  var undatedDue = [];
   assignedQuizzes.forEach(function (q) {
     if (!q || !q.id || attemptedQuizIds[String(q.id)]) return;
     var dueMs = getSubmittedMs(q.dueAt);
-    var entry = {
+    if (!dueMs) return;
+    datedDue.push({
       ref: q,
-      dueMs: dueMs || Number.MAX_SAFE_INTEGER,
-      html: "<a class='dashboard-list-row dashboard-list-link' href='quiz-take.html?quiz=" + encodeURIComponent(q.id) + "'><div class='list-row-icon' aria-hidden='true'>" + dashboardFeatherSvg("<polyline points=\"9 11 12 14 22 4\"></polyline><path d=\"M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11\"></path>", 21) + "</div><div class='list-row-copy'><strong>" + escDashHtml(q.title || "Quiz") + "</strong><span>" + (dueMs ? "Due " + escDashHtml(dashboardShortDate(q.dueAt)) : "No due date") + "</span></div>" + (dueMs ? (dueMs < nowMs ? "<b class='list-row-value value-danger'>Overdue</b>" : "<b class='list-row-value value-warning'>Due " + escDashHtml(dashboardShortDate(q.dueAt)) + "</b>") : "") + "</a>"
-    };
-    if (dueMs) datedDue.push(entry);
-    else undatedDue.push(entry);
+      dueMs: dueMs,
+      html: "<a class='dashboard-list-row dashboard-list-link' href='quiz-take.html?quiz=" + encodeURIComponent(q.id) + "'><div class='list-row-icon' aria-hidden='true'>" + dashboardFeatherSvg("<polyline points=\"9 11 12 14 22 4\"></polyline><path d=\"M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11\"></path>", 21) + "</div><div class='list-row-copy'><strong>" + escDashHtml(q.title || "Quiz") + "</strong><span>Due " + escDashHtml(dashboardShortDate(q.dueAt)) + "</span></div>" + (dueMs < nowMs ? "<b class='list-row-value value-danger'>Overdue</b>" : "<b class='list-row-value value-warning'>Due " + escDashHtml(dashboardShortDate(q.dueAt)) + "</b>") + "</a>"
+    });
   });
   datedDue.sort(function (a, b) { return a.dueMs - b.dueMs; });
-  assignedLessons.forEach(function (l) {
-    if (!l || !l.id || doneLessonIds[String(l.id)]) return;
-    undatedDue.push({
-      dueMs: Number.MAX_SAFE_INTEGER,
-      html: "<a class='dashboard-list-row dashboard-list-link' href='lesson-take.html?lessonId=" + encodeURIComponent(l.id) + "'><div class='list-row-icon' aria-hidden='true'>" + dashboardFeatherSvg("<path d=\"M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z\"></path><path d=\"M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z\"></path>", 21) + "</div><div class='list-row-copy'><strong>" + escDashHtml(l.title || "Lesson") + "</strong><span>Assigned · no due date</span></div></a>"
-    });
-  });
-  if (!datedDue.length && !undatedDue.length) {
-    inProgressLessons.slice().sort(function (a, b) { return getSubmittedMs(b.last_accessed_at || b.updated_at) - getSubmittedMs(a.last_accessed_at || a.updated_at); }).slice(0, 3).forEach(function (item) {
-      undatedDue.push({
-        dueMs: Number.MAX_SAFE_INTEGER,
-        html: "<a class='dashboard-list-row dashboard-list-link' href='lesson-take.html?lessonId=" + encodeURIComponent(item.lesson_id || "") + "'><div class='list-row-icon' aria-hidden='true'>" + dashboardFeatherSvg("<path d=\"M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z\"></path><path d=\"M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z\"></path>", 21) + "</div><div class='list-row-copy'><strong>" + escDashHtml(item.lesson_title || "Lesson") + "</strong><span>In progress</span></div></a>"
-      });
-    });
-  }
-  var dueHtml = datedDue.concat(undatedDue).slice(0, 5).map(function (entry) { return entry.html; }).join("");
+  var dueHtml = datedDue.slice(0, 5).map(function (entry) { return entry.html; }).join("");
   if (!dueHtml) {
-    dueHtml = assigned
-      ? "<div class='dashboard-empty-state'>" + dashboardFeatherSvg("<circle cx=\"12\" cy=\"12\" r=\"10\"></circle><polyline points=\"12 6 12 12 16 14\"></polyline>", 16) + "<span>Nothing due — you're all caught up.</span></div>"
-      : "<div class='dashboard-empty-state'>" + dashboardFeatherSvg("<circle cx=\"12\" cy=\"12\" r=\"10\"></circle><polyline points=\"12 6 12 12 16 14\"></polyline>", 16) + "<span>No assigned work yet — check My Class.</span></div>";
+    dueHtml = "<div class='dashboard-empty-state dashboard-empty-state--panel'>"
+      + "<span class='dashboard-empty-icon' aria-hidden='true'>" + dashboardFeatherSvg("<circle cx=\"12\" cy=\"12\" r=\"10\"></circle><polyline points=\"12 6 12 12 16 14\"></polyline>", 26) + "</span>"
+      + (assigned
+        ? "<strong>Nothing due right now</strong><span class='dashboard-empty-copy'>You're all caught up. Quizzes with deadlines will show up here.</span>"
+        : "<strong>No assigned work yet</strong><span class='dashboard-empty-copy'>Join a class to see your assigned quizzes and lessons here.</span>")
+      + "</div>";
   }
   setDashboardHtml("studentDueList", dueHtml);
   try {
     var dueHint = document.getElementById("studentDueHint");
-    if (dueHint) dueHint.textContent = datedDue.length ? "Dated work first — overdue at the top." : "No dated quizzes assigned — lessons below.";
+    if (dueHint) {
+      // The empty state already explains the situation — drop the duplicate hint.
+      dueHint.textContent = datedDue.length ? "Nearest deadline first — overdue at the top." : "";
+      dueHint.style.display = datedDue.length ? "" : "none";
+    }
   } catch(e){}
 
   // Recent grades: latest attempts with color-coded scores.
@@ -1067,14 +1106,28 @@ function renderStudentDashboard(data) {
     }
     return "";
   }
+  var coverIdx = 0;
+  function nextStudentCover() { var c = coverIdx; coverIdx = (coverIdx + 1) % 4; return c; }
   function railAssignedCard(kind, href, title, sub, dueMs) {
-    var dueLine = "";
+    var dueBadge = "";
     if (kind === "quiz") {
-      dueLine = !dueMs ? "<span class='wg-due wg-due--none'>No due date</span>"
-        : (dueMs < nowMs ? "<span class='wg-due wg-due--over'>Overdue · " + escDashHtml(dashboardShortDate(dueMs)) + "</span>"
-        : "<span class='wg-due wg-due--soon'>Due " + escDashHtml(dashboardShortDate(dueMs)) + "</span>");
+      dueBadge = !dueMs ? "Assigned quiz"
+        : (dueMs < nowMs ? "Overdue · " + dashboardShortDate(dueMs)
+        : "Due " + dashboardShortDate(dueMs));
+    } else {
+      dueBadge = "Assigned lesson";
     }
-    return "<a class='wg-card' href='" + href + "'><span class='wg-cover'><span class='wg-pill'>Assigned</span><span class='wg-cover-mono'>" + (kind === "quiz" ? "Quiz" : "Lesson") + "</span></span><span class='wg-card-body'><span class='wg-title'>" + escDashHtml(title) + "</span><span class='wg-sub'>" + escDashHtml(sub) + "</span>" + dueLine + "</span></a>";
+    var iconClass = kind === "quiz" ? "fa-clipboard-list" : "fa-book-open";
+    return "<a class='home-lib-card' href='" + href + "' aria-label='Open " + kind + ": " + escDashHtml(title) + "'>"
+      + "<span class='home-cover cover-" + nextStudentCover() + "' aria-hidden='true'>"
+      + "<i class='fa-solid " + iconClass + "'></i>"
+      + "<span class='cover-qs'>" + escDashHtml(dueBadge) + "</span>"
+      + "</span>"
+      + "<div class='home-card-body'>"
+      + "<strong>" + escDashHtml(title) + "</strong>"
+      + "<small>" + escDashHtml(sub) + "</small>"
+      + "</div>"
+      + "</a>";
   }
   var railCards = [];
   datedDue.slice(0, 4).forEach(function (entry) {
@@ -1091,14 +1144,26 @@ function renderStudentDashboard(data) {
   });
   attempts.slice().sort(function (a, b) { return getSubmittedMs(b.submittedAt || b.finished_at || b.created_at) - getSubmittedMs(a.submittedAt || a.finished_at || a.created_at); }).slice(0, 6).forEach(function (attempt) {
     var pct = dashboardPercent(attempt);
-    var accCls = pct === null ? "" : (pct >= 70 ? "wg-acc--pass" : (pct >= 40 ? "wg-acc--warn" : "wg-acc--fail"));
-    var bar = pct === null ? "" : "<span class='wg-acc " + accCls + "' aria-hidden='true'><span style='width:" + pct + "%'></span></span><span class='wg-acc-label'>" + pct + "% accuracy</span>";
+    var gradePill = pct === null ? "Graded" : (pct + "% accuracy");
     var acls = railClassForQuiz(dashboardAttemptQuizId(attempt));
-    railCards.push("<a class='wg-card' href='pastResults.html'><span class='wg-cover'><span class='wg-pill'>Graded</span><span class='wg-cover-mono'>" + (pct === null ? "Pending" : pct + "%") + "</span></span><span class='wg-card-body'><span class='wg-title'>" + escDashHtml(attempt.quizTitle || attempt.quiz_title || "Quiz attempt") + "</span><span class='wg-sub'>" + escDashHtml((acls ? "Class: " + acls + " · " : "") + dashboardTimestamp(attempt.submittedAt || attempt.finished_at || attempt.created_at)) + "</span>" + bar + "</span></a>");
+    var subText = (acls ? acls + " · " : "") + dashboardTimestamp(attempt.submittedAt || attempt.finished_at || attempt.created_at);
+    railCards.push("<a class='home-lib-card' href='pastResults.html' aria-label='View result: " + escDashHtml(attempt.quizTitle || attempt.quiz_title || "Quiz attempt") + "'>"
+      + "<span class='home-cover cover-" + nextStudentCover() + "' aria-hidden='true'>"
+      + "<i class='fa-solid fa-clipboard-check'></i>"
+      + "<span class='cover-qs'>" + escDashHtml(gradePill) + "</span>"
+      + "</span>"
+      + "<div class='home-card-body'>"
+      + "<strong>" + escDashHtml(attempt.quizTitle || attempt.quiz_title || "Quiz attempt") + "</strong>"
+      + "<small>" + escDashHtml(subText) + "</small>"
+      + "</div>"
+      + "</a>");
   });
   var railHtml = railCards.slice(0, 8).join("");
   if (!railHtml) {
-    railHtml = "<div class='dashboard-empty-state'>" + dashboardFeatherSvg("<circle cx=\"12\" cy=\"12\" r=\"10\"></circle><polyline points=\"12 6 12 12 16 14\"></polyline>", 16) + "<span>Nothing here yet — join a class and take your first quiz.</span></div>";
+    railHtml = "<div class='dashboard-empty-state dashboard-empty-state--panel'>"
+      + "<span class='dashboard-empty-icon' aria-hidden='true'>" + dashboardFeatherSvg("<polyline points=\"22 12 18 12 15 21 9 3 6 12 2 12\"></polyline>", 26) + "</span>"
+      + "<strong>Nothing here yet</strong><span class='dashboard-empty-copy'>Join a class with your class code to see your quizzes and lessons here.</span>"
+      + "</div>";
   }
   setDashboardHtml("studentActivityRail", railHtml);
 
@@ -1141,6 +1206,186 @@ async function loadStudentStats(userId, supabaseClient) {
   }
 }
 
+// ---- Home library carousel (Published lessons & quizzes) ----
+// Horizontal snap rail + prev/next arrows + mouse drag-to-scroll + eased
+// wheel glide (same interaction set as the quiz carousel on studentQuiz.html).
+const homeLibRail = { track: null, prev: null, next: null, dragging: false, moved: false, ticking: false, startX: 0, startLeft: 0, wheelAnim: 0, wheelTarget: 0, lastWheelTs: 0, wheelAccum: 0 };
+
+function homeLibRailReducedMotion() {
+  return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function homeLibRailStep() {
+  const track = homeLibRail.track;
+  if (!track) return 210;
+  const card = track.querySelector(".home-lib-card");
+  const w = card ? card.getBoundingClientRect().width + 12 : 210;
+  return Math.max(180, Math.round(w * 2));
+}
+
+// One card (plus gap) — the wheel advances exactly one card per notch.
+function homeLibRailCardStep() {
+  const track = homeLibRail.track;
+  if (!track) return 220;
+  const card = track.querySelector(".home-lib-card");
+  return card ? Math.max(140, Math.round(card.getBoundingClientRect().width + 12)) : 220;
+}
+
+function homeLibRailUpdate() {
+  const track = homeLibRail.track;
+  if (!track || !homeLibRail.prev || !homeLibRail.next) return;
+  const max = track.scrollWidth - track.clientWidth;
+  const can = max > 8;
+  homeLibRail.prev.disabled = !can || track.scrollLeft <= 4;
+  homeLibRail.next.disabled = !can || track.scrollLeft >= max - 4;
+}
+
+function homeLibRailSnapTarget(track, target) {
+  const cards = track.querySelectorAll(".home-lib-card");
+  if (cards.length === 0) return target;
+  let best = 0;
+  let bestDist = Infinity;
+  for (let i = 0; i < cards.length; i++) {
+    const edge = cards[i].offsetLeft;
+    const dist = Math.abs(edge - target);
+    if (dist < bestDist) { bestDist = dist; best = edge; }
+  }
+  return best;
+}
+
+function homeLibRailCancelGlide() {
+  const rail = homeLibRail;
+  if (rail.wheelAnim) { cancelAnimationFrame(rail.wheelAnim); rail.wheelAnim = 0; }
+  if (rail.track) rail.track.classList.remove("gliding");
+}
+
+// Glide with the browser's own smooth scrolling rather than a hand-rolled rAF
+// loop, so the library rail feels exactly like the student rail (which relies
+// on native scrolling + CSS scroll-snap). The destination is always a card edge,
+// so scroll-snap stays satisfied and re-targeting mid-flight stays smooth.
+function homeLibRailWheelTo(track, target) {
+  const rail = homeLibRail;
+  const max = track.scrollWidth - track.clientWidth;
+  const dest = Math.max(0, Math.min(max, homeLibRailSnapTarget(track, target)));
+  rail.wheelTarget = dest;
+  homeLibRailCancelGlide();
+  if (homeLibRailReducedMotion()) {
+    track.scrollLeft = dest;
+    homeLibRailUpdate();
+    return;
+  }
+  try {
+    track.scrollTo({ left: dest, behavior: "smooth" });
+  } catch (e) {
+    track.scrollLeft = dest;
+  }
+  homeLibRailUpdate();
+}
+
+function wireHomeLibRailControls() {
+  const track = document.getElementById("professorLibRail");
+  const prev = document.getElementById("libRailPrev");
+  const next = document.getElementById("libRailNext");
+  if (!track || !prev || !next) return;
+  homeLibRail.track = track;
+  homeLibRail.prev = prev;
+  homeLibRail.next = next;
+
+  if (__homeLibRailWired.prev !== prev) {
+    __homeLibRailWired.prev = prev;
+    prev.addEventListener("click", function () {
+      if (homeLibRail.track) homeLibRailWheelTo(homeLibRail.track, homeLibRail.track.scrollLeft - homeLibRailStep());
+      setTimeout(homeLibRailUpdate, 350);
+    });
+  }
+  if (__homeLibRailWired.next !== next) {
+    __homeLibRailWired.next = next;
+    next.addEventListener("click", function () {
+      if (homeLibRail.track) homeLibRailWheelTo(homeLibRail.track, homeLibRail.track.scrollLeft + homeLibRailStep());
+      setTimeout(homeLibRailUpdate, 350);
+    });
+  }
+
+  track.addEventListener("scroll", function () {
+    if (homeLibRail.ticking) return;
+    homeLibRail.ticking = true;
+    requestAnimationFrame(function () { homeLibRail.ticking = false; homeLibRailUpdate(); });
+  }, { passive: true });
+
+  track.addEventListener("wheel", function (e) {
+    if (e.ctrlKey) return;
+    if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+    const max = track.scrollWidth - track.clientWidth;
+    if (max <= 8) return;
+    const unit = e.deltaMode === 1 ? 16 : (e.deltaMode === 2 ? track.clientWidth : 1);
+    const delta = e.deltaY * unit;
+    if (!delta) return;
+    const now = Date.now();
+    if (now - homeLibRail.lastWheelTs > 400) homeLibRail.wheelAccum = 0;
+    if (homeLibRail.wheelAccum && (homeLibRail.wheelAccum > 0) !== (delta > 0)) homeLibRail.wheelAccum = 0;
+    const dir = delta > 0 ? 1 : -1;
+    const base = homeLibRail.wheelAnim ? homeLibRail.wheelTarget : track.scrollLeft;
+    // At either end, hand the wheel back to the page instead of swallowing it.
+    if ((dir > 0 && base >= max - 1) || (dir < 0 && base <= 1)) return;
+    homeLibRail.lastWheelTs = now;
+    homeLibRail.wheelAccum += delta;
+    e.preventDefault();
+    // Accumulate small trackpad deltas; one full notch moves one card so the
+    // rail never snaps back to where it started.
+    const threshold = 60;
+    if (Math.abs(homeLibRail.wheelAccum) < threshold) return;
+    homeLibRail.wheelAccum -= dir * threshold;
+    const target = Math.max(0, Math.min(max, base + dir * homeLibRailCardStep()));
+    homeLibRailWheelTo(track, target);
+  }, { passive: false });
+
+  track.addEventListener("pointerdown", function (e) {
+    if (e.pointerType !== "mouse" || e.button !== 0) return;
+    if (homeLibRail.wheelAnim) { cancelAnimationFrame(homeLibRail.wheelAnim); homeLibRail.wheelAnim = 0; }
+    homeLibRail.wheelTarget = track.scrollLeft;
+    homeLibRail.dragging = true;
+    homeLibRail.moved = false;
+    homeLibRail.startX = e.clientX;
+    homeLibRail.startLeft = track.scrollLeft;
+  });
+
+  track.addEventListener("click", function (e) {
+    if (homeLibRail.moved) {
+      e.stopPropagation();
+      e.preventDefault();
+      homeLibRail.moved = false;
+    }
+  }, true);
+
+  homeLibRailUpdate();
+  if (window.requestAnimationFrame) {
+    window.requestAnimationFrame(function () { homeLibRailUpdate(); });
+  }
+}
+
+var __homeLibRailWired = { prev: null, next: null };
+
+(function bindHomeLibRailGlobal() {
+  if (window.__homeLibRailGlobal) return;
+  window.__homeLibRailGlobal = true;
+  window.addEventListener("pointermove", function (e) {
+    const rail = homeLibRail;
+    if (!rail.dragging || !rail.track) return;
+    const dx = e.clientX - rail.startX;
+    if (Math.abs(dx) > 6) {
+      rail.moved = true;
+      rail.track.classList.add("dragging");
+    }
+    if (rail.moved) rail.track.scrollLeft = rail.startLeft - dx;
+  });
+  window.addEventListener("pointerup", function () {
+    const rail = homeLibRail;
+    rail.dragging = false;
+    if (rail.track) rail.track.classList.remove("dragging");
+  });
+  window.addEventListener("resize", function () { homeLibRailUpdate(); });
+})();
+
 function renderProfessorDashboard(data) {
   const quizzes = data.quizzes || [];
   const attempts = data.attempts || [];
@@ -1154,9 +1399,18 @@ function renderProfessorDashboard(data) {
   setText("professorStat2Hint", average === null ? "Awaiting graded submissions" : "Class average " + average + "% — " + attempts.length + " submission" + (attempts.length === 1 ? "" : "s"));
 
   const recentAttempts = attempts.slice().sort(function (a, b) { return getSubmittedMs(b.submittedAt || b.created_at) - getSubmittedMs(a.submittedAt || a.created_at); }).slice(0, 4);
+  const studentProfiles = data.studentProfileMap || {};
   setDashboardHtml("professorRecentActivity", recentAttempts.length ? recentAttempts.map(function (attempt) {
     const percent = dashboardPercent(attempt);
-    return "<div class='dashboard-list-row'><div class='list-row-icon' aria-hidden='true'>" + dashboardFeatherSvg("<path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"></path><circle cx=\"9\" cy=\"7\" r=\"4\"></circle><polyline points=\"16 11 18 13 22 9\"></polyline>", 21) + "</div><div class='list-row-copy'><strong>" + escDashHtml(attempt.studentName || attempt.userEmail || "Student submission") + "</strong><span>" + escDashHtml(attempt.quizTitle || "Quiz") + " \u00b7 " + dashboardTimestamp(attempt.submittedAt || attempt.created_at) + "</span></div>" + dashboardScoreValueHtml(percent, "") + "</div>";
+    const uid = String(attempt.user_id || attempt.userId || "");
+    const prof = uid ? studentProfiles[uid] : null;
+    const pfp = prof ? (prof.profilePhotoDataUrl || prof.profilePhotoUrl) : (attempt.profilePhotoDataUrl || attempt.profilePhotoUrl || "");
+    const name = attempt.studentName || (prof ? (prof.firstname + " " + prof.lastname).trim() : "") || attempt.userEmail || "Student submission";
+    const initials = name.split(" ").map(function (n) { return n[0]; }).filter(Boolean).slice(0, 2).join("").toUpperCase() || "S";
+    const avatarHtml = pfp
+      ? "<img class='list-row-avatar' src='" + escDashHtml(pfp) + "' alt='" + escDashHtml(name) + "' />"
+      : "<div class='list-row-avatar list-row-avatar-initials' aria-hidden='true'>" + escDashHtml(initials) + "</div>";
+    return "<div class='dashboard-list-row'>" + avatarHtml + "<div class='list-row-copy'><strong>" + escDashHtml(name) + "</strong><span>" + escDashHtml(attempt.quizTitle || "Quiz") + " \u00b7 " + dashboardTimestamp(attempt.submittedAt || attempt.created_at) + "</span></div>" + dashboardScoreValueHtml(percent, "") + "</div>";
   }).join("") : "<div class='dashboard-empty-state'>" + dashboardFeatherSvg("<circle cx=\"12\" cy=\"12\" r=\"10\"></circle><polyline points=\"12 6 12 12 16 14\"></polyline>", 16) + "<span>Publish a quiz, share the code, submissions land here.</span></div>");
 
 
@@ -1210,24 +1464,98 @@ function renderProfessorDashboard(data) {
     var cid = String((cls && cls.id) || "");
     var title = (cls && cls.title) || "Section";
     var students = Number(classStudentCounts[cid] || 0);
-    var classScores = [];
     var classSubs = 0;
     attempts.forEach(function (attempt) {
       var qid = dashboardAttemptQuizId(attempt);
-      if (qid && quizClassMap[qid] === cid) {
-        classSubs++;
-        var pct3 = dashboardPercent(attempt);
-        if (pct3 !== null) classScores.push(pct3);
-      }
+      if (qid && quizClassMap[qid] === cid) classSubs++;
     });
-    var classAvg = classScores.length ? Math.round(classScores.reduce(function (s, v) { return s + v; }, 0) / classScores.length) : null;
     var sub = students + (students === 1 ? " student" : " students") + " \u00b7 " + classSubs + (classSubs === 1 ? " submission" : " submissions");
-    return "<a class='dashboard-list-row dashboard-list-link' href='class-detail.html?classId=" + encodeURIComponent(cid) + "'><div class='list-row-icon' aria-hidden='true'>" + dashboardFeatherSvg("<path d=\"M17 21v-2a4 4 0 0 0-4 4H5a4 4 0 0 0-4 4v2\"></path><circle cx=\"9\" cy=\"7\" r=\"4\"></circle><path d=\"M23 21v-2a4 4 0 0 0-3-3.87\"></path><path d=\"M16 3.13a4 4 0 0 1 0 7.75\"></path>", 21) + "</div><div class='list-row-copy'><strong>" + escDashHtml(title) + "</strong><span>" + escDashHtml(sub) + "</span></div>" + (classAvg === null ? "<b class='list-row-value'>\u2014</b>" : dashboardScoreValueHtml(classAvg, dashboardScoreClass(classAvg))) + "</a>";
+    return "<a class='dashboard-list-row dashboard-list-link' href='class-detail.html?classId=" + encodeURIComponent(cid) + "'><div class='list-row-icon' aria-hidden='true'><i class='fa-solid fa-user-group'></i></div><div class='list-row-copy'><strong>" + escDashHtml(title) + "</strong><span>" + escDashHtml(sub) + "</span></div></a>";
   }).join("");
   if (!sectionsHtml) {
-    sectionsHtml = "<div class='dashboard-empty-state'>" + dashboardFeatherSvg("<path d=\"M17 21v-2a4 4 0 0 0-4 4H5a4 4 0 0 0-4 4v2\"></path><circle cx=\"9\" cy=\"7\" r=\"4\"></circle><path d=\"M23 21v-2a4 4 0 0 0-3-3.87\"></path><path d=\"M16 3.13a4 4 0 0 1 0 7.75\"></path>", 16) + "<span>No sections yet \u2014 create one in My Sections.</span></div>";
+    sectionsHtml = "<div class='dashboard-empty-state'><i class='fa-solid fa-user-group' aria-hidden='true'></i><span>No sections yet \u2014 create one in My Sections.</span></div>";
   }
   setDashboardHtml("professorSectionsSnapshot", sectionsHtml);
+  setDashboardHtml("professorClassPreview", sectionsHtml);
+
+  // Published lessons & quizzes -> horizontal snap rail carousel.
+  var publishedQuizzes = quizzes.filter(function (q) { return String(q.status || "").toLowerCase() === "published"; });
+  var publishedLessons = Array.isArray(data.lessons) ? data.lessons.filter(function (l) { return String(l.status || "").toLowerCase() === "published"; }) : [];
+  // The library mirrors the teacher Lessons page: a card is a whole TOPIC
+  // (lesson_series) with its bites inside, not an individual bite. Group the
+  // published bites by series; bites whose series is gone fall back to a card.
+  var teacherSeries = Array.isArray(data.series) ? data.series : [];
+  var seriesById = {};
+  teacherSeries.forEach(function (s) { if (s && s.id) seriesById[String(s.id)] = s; });
+  var bitesBySeries = {};
+  var ungroupedBites = [];
+  publishedLessons.forEach(function (lesson) {
+    var sid = lesson && lesson.series_id ? String(lesson.series_id) : "";
+    if (sid && seriesById[sid]) (bitesBySeries[sid] = bitesBySeries[sid] || []).push(lesson);
+    else ungroupedBites.push(lesson);
+  });
+  var coverIdx = 0;
+  function nextCover() { var c = coverIdx; coverIdx = (coverIdx + 1) % 4; return c; }
+  var publishedItems = [];
+  publishedQuizzes.forEach(function (quiz) {
+    var title = quiz.title || quiz.name || "Untitled quiz";
+    var qCount = Array.isArray(quiz.questions) ? quiz.questions.length : (quiz.question_count || 0);
+    publishedItems.push({
+      ts: getSubmittedMs(quiz.createdAt || quiz.created_at || quiz.updatedAt),
+      html: "<a class='home-lib-card' href='teacherQuiz.html' aria-label='Open quiz: " + escDashHtml(title) + "'>"
+        + "<span class='home-cover cover-" + nextCover() + "' aria-hidden='true'>"
+        + "<i class='fa-solid fa-clipboard-list'></i>"
+        + "<span class='cover-qs'>" + (qCount === 1 ? "1 question" : qCount + " questions") + "</span>"
+        + "</span>"
+        + "<div class='home-card-body'>"
+        + "<strong>" + escDashHtml(title) + "</strong>"
+        + "<small>Quiz &middot; " + qCount + " question" + (qCount === 1 ? "" : "s") + "</small>"
+        + "</div>"
+        + "</a>"
+    });
+  });
+  Object.keys(bitesBySeries).forEach(function (sid) {
+    var series = seriesById[sid];
+    var bites = bitesBySeries[sid];
+    var title = series.title || "Untitled topic";
+    var qTotal = bites.reduce(function (n, b) { return n + dashboardCountQuestions(b); }, 0);
+    publishedItems.push({
+      ts: getSubmittedMs(series.updated_at || series.created_at),
+      html: "<a class='home-lib-card' href='teacherLesson.html' aria-label='Open topic: " + escDashHtml(title) + "'>"
+        + "<span class='home-cover cover-" + nextCover() + "' aria-hidden='true'>"
+        + "<i class='fa-solid fa-book-open'></i>"
+        + "<span class='cover-qs'>" + bites.length + (bites.length === 1 ? " lesson" : " lessons") + "</span>"
+        + "</span>"
+        + "<div class='home-card-body'>"
+        + "<strong>" + escDashHtml(title) + "</strong>"
+        + "<small>Topic &middot; " + qTotal + " question" + (qTotal === 1 ? "" : "s") + "</small>"
+        + "</div>"
+        + "</a>"
+    });
+  });
+  ungroupedBites.forEach(function (lesson) {
+    var title = lesson.title || lesson.name || "Untitled lesson";
+    publishedItems.push({
+      ts: getSubmittedMs(lesson.createdAt || lesson.created_at || lesson.updatedAt),
+      html: "<a class='home-lib-card' href='teacherLesson.html' aria-label='Open lesson: " + escDashHtml(title) + "'>"
+        + "<span class='home-cover cover-" + nextCover() + "' aria-hidden='true'>"
+        + "<i class='fa-solid fa-book-open'></i>"
+        + "</span>"
+        + "<div class='home-card-body'>"
+        + "<strong>" + escDashHtml(title) + "</strong>"
+        + "<small>Lesson</small>"
+        + "</div>"
+        + "</a>"
+    });
+  });
+  publishedItems.sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
+  var publishedHtml = publishedItems.length
+    ? "<div class='home-lib-rail' id='professorLibRail' aria-label='Published lessons and quizzes'>" + publishedItems.map(function (item) { return item.html; }).join("") + "</div>"
+    : "<div class='dashboard-empty-state'>" + dashboardFeatherSvg("<circle cx='12' cy='12' r='10'></circle><line x1='12' y1='8' x2='12' y2='12'></line><line x1='12' y1='16' x2='12.01' y2='16'></line>", 21) + "</div><div class='dashboard-empty-state'>" + dashboardFeatherSvg("<circle cx='12' cy='12' r='10'></circle><line x1='12' y1='8' x2='12' y2='12'></line><line x1='12' y1='16' x2='12.01' y2='16'></line>", 16) + "<span>Nothing published yet — finish a draft to see it here.</span></div>";
+  setDashboardHtml("professorPublishedList", publishedHtml);
+  wireHomeLibRailControls();
+  var ppEl = document.getElementById("professorPublishedList");
+  if (ppEl) ppEl.setAttribute("aria-busy", "false");
 
   ["professorNeedsAttention", "professorRecentActivity", "professorSectionsSnapshot"].forEach(function (id) {
     var el = document.getElementById(id);
@@ -1241,7 +1569,9 @@ async function loadProfessorStats(userId, supabaseClient) {
   bindDashboardKeys();
   const quizResults = await Promise.all([
     supabaseClient.from("quizzes").select("*").eq("createdBy", userId).limit(80),
-    supabaseClient.from("quizzes").select("*").eq("created_by", userId).limit(80)
+    supabaseClient.from("quizzes").select("*").eq("created_by", userId).limit(80),
+    supabaseClient.from("lessons").select("*").eq("created_by", userId).limit(80),
+    supabaseClient.from("lesson_series").select("*").eq("created_by", userId).limit(80)
   ]);
   const quizzesFailed = Boolean(quizResults[0].error && quizResults[1].error);
   if (quizzesFailed) {
@@ -1249,6 +1579,8 @@ async function loadProfessorStats(userId, supabaseClient) {
     return;
   }
   const quizzes = dashboardRows((quizResults[0].error ? [] : (quizResults[0].data || [])).concat(quizResults[1].error ? [] : (quizResults[1].data || [])));
+  const lessons = dashboardRows((quizResults[2] && !quizResults[2].error) ? (quizResults[2].data || []) : []);
+  const series = dashboardRows((quizResults[3] && !quizResults[3].error) ? (quizResults[3].data || []) : []);
   const quizIds = quizzes.map(function (quiz) { return quiz.id; }).filter(Boolean);
   let attempts = [];
   let attemptsFailed = false;
@@ -1285,7 +1617,19 @@ async function loadProfessorStats(userId, supabaseClient) {
       } catch (e3) {}
     }
   } catch (e) {}
-  renderProfessorDashboard({ quizzes: quizzes, attempts: attemptsFailed ? [] : attempts, classes: teacherClasses, quizClassMap: quizClassMap, classStudentCounts: classStudentCounts });
+  var studentProfileMap = {};
+  if (attempts.length) {
+    try {
+      var studentUserIds = Array.from(new Set(attempts.map(function (a) { return a.user_id || a.userId; }).filter(Boolean)));
+      if (studentUserIds.length) {
+        var spRes = await supabaseClient.from("user_profiles").select("id,firstname,lastname,profilePhotoUrl,profilePhotoDataUrl").in("id", studentUserIds).limit(100);
+        if (!spRes.error && Array.isArray(spRes.data)) {
+          spRes.data.forEach(function (p) { if (p && p.id) studentProfileMap[String(p.id)] = p; });
+        }
+      }
+    } catch (ePfp) {}
+  }
+  renderProfessorDashboard({ quizzes: quizzes, attempts: attemptsFailed ? [] : attempts, classes: teacherClasses, quizClassMap: quizClassMap, classStudentCounts: classStudentCounts, lessons: lessons, series: series, studentProfileMap: studentProfileMap });
   if (attemptsFailed) {
     var aerr = dashboardFailureCopy("Submissions", attemptsError);
     renderDashboardListError("professorRecentActivity", "Could not load recent submissions", "Check your connection and try again.", aerr.details);
@@ -1298,7 +1642,7 @@ async function loadProfessorStats(userId, supabaseClient) {
 // Initialize dashboard with Supabase session
 async function initDashboard() {
   const path = (window.location.pathname || "").toLowerCase();
-  const isDashboardPage = path.indexOf("student-dashboard.html") !== -1 || path.indexOf("professor-dashboard.html") !== -1;
+  const isDashboardPage = path.indexOf("student-home.html") !== -1 || path.indexOf("professor-home.html") !== -1 || path.indexOf("student-dashboard.html") !== -1 || path.indexOf("professor-dashboard.html") !== -1;
   const isProtectedPage = Boolean(document.body && document.body.getAttribute("data-role"));
   if (!isDashboardPage && !isProtectedPage) {
     return;
@@ -1417,10 +1761,10 @@ async function initDashboard() {
       : "student";
     const targetDashboard = effectiveWorkspace === "professor"
       ? "professor-dashboard.html"
-      : "student-dashboard.html";
+      : "student-home.html";
     const currentDashboard = expectedRole === "professor"
       ? "professor-dashboard.html"
-      : "student-dashboard.html";
+      : "student-home.html";
 
     if (currentDashboard !== targetDashboard) {
       if (isApprovedTeacher) {
@@ -1484,5 +1828,36 @@ document.addEventListener("click", function (event) {
 
 try { bindDashboardErrorActions(); } catch (e) {}
 try { bindDashboardKeys(); } catch (e) {}
+
+// ── Reveal watchdog ─────────────────────────────────────────────────────────
+// `.reveal` starts at opacity:0 and only becomes visible via the card-in
+// entrance animation (dashboard.css). If that animation is suppressed or
+// interrupted, the panel — e.g. the hero banner — would stay invisible.
+function ensureDashboardReveals() {
+  try {
+    var nodes = document.querySelectorAll('.reveal');
+    for (var i = 0; i < nodes.length; i++) {
+      var el = nodes[i];
+      var cs = window.getComputedStyle ? window.getComputedStyle(el) : null;
+      // Only intervene when the entrance animation left the node transparent.
+      if (cs && Number(cs.opacity) < 1) {
+        el.style.opacity = '1';
+        el.style.transform = 'none';
+      }
+    }
+  } catch (e) {}
+}
+
+function scheduleDashboardReveals() {
+  // 900ms > longest .reveal delay (360ms) + duration (450ms).
+  setTimeout(ensureDashboardReveals, 900);
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", scheduleDashboardReveals);
+} else {
+  scheduleDashboardReveals();
+}
+window.addEventListener("load", scheduleDashboardReveals);
 
 initDashboardSidebar();

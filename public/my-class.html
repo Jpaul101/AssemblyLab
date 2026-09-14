@@ -151,6 +151,10 @@
       border-radius: var(--card-radius);
       box-shadow: var(--card-shadow);
       overflow: visible;
+      /* Fill the remaining viewport height so the panel doesn't leave a big
+         empty gutter under the class list. */
+      flex: 1 1 auto;
+      min-height: 0;
     }
     .tab-bar {
       display: flex;
@@ -211,138 +215,148 @@
       position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
       overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
     }
-    .myclass-grid { display: grid; gap: 16px; margin-top: 4px; flex: 1 0 auto; }
-    .myclass-grid .dashboard-panel {
-      background: linear-gradient(180deg, #fbfdff 0, #ffffff 70%);
-      border: 1px solid var(--card-border);
-      border-radius: 16px;
-      padding: 1.25rem;
-      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+    /* Class list rows -- mirrors professor-sections (compact, content only
+       visible inside the class view) */
+    .class-list {
+      background: transparent; border: none; border-top: 1px solid var(--card-border, #e2e8f0);
+      border-radius: 0; overflow: hidden;
+      box-shadow: none;
+      display: grid;
     }
-    .myclass-grid .dashboard-panel:hover {
-      border-color: #3b82f6;
-      box-shadow: 0 12px 24px -4px rgba(15, 23, 42, 0.08);
-    }
-    .myclass-card h2 {
-      margin: 0; font-size: 16px; font-weight: 800;
-      letter-spacing: -0.01em; color: #0f172a;
-    }
-    .myclass-teacher { margin: 2px 0 0; font-size: 12.5px; color: #64748b; }
-    .myclass-section { margin-top: 14px; }
-    .myclass-section > h3 {
-      margin: 0 0 8px; font-size: 13px; font-weight: 800; color: #0f172a;
-    }
-    .myclass-work { display: grid; gap: 8px; }
-    /* Teacher table-row treatment for posted work (mirrors ltable-row / quiz-table-row) */
-    .work-row {
+    .class-row {
       display: flex; align-items: center; gap: 12px;
-      background: #ffffff; border: 1px solid #e2e8f0; border-left: 2px solid transparent;
-      border-radius: 12px;
-      padding: 10px 12px;
-      transition: background 0.15s ease, border-color 0.15s ease;
+      padding: 14px 18px;
+      background: #ffffff; border-bottom: 1px solid #e2e8f0;
+      border-left: 2px solid transparent;
+      transition: background 0.15s ease;
+      position: relative;
     }
-    .work-row:hover { background: #f8fafc; border-color: #e2e8f0; border-left-color: #3b82f6; }
-    .work-row[data-href] { cursor: pointer; }
-    .work-row .work-copy { flex: 1; min-width: 0; display: grid; gap: 2px; }
-    .work-row strong {
-      font-size: 13.5px; color: #0f172a;
-      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    .class-row:last-child { border-bottom: none; }
+    .class-row:hover { background: #f8fafc; border-left-color: #3b82f6; }
+    .class-row:hover .class-main small { color: #5b6b7f; }
+    .class-row:hover .class-chevron { color: var(--ink); transform: translateX(2px); }
+    /* Keyboard focus only (not mouse clicks): a soft accent wash + left bar
+       instead of a hard blue outline across the whole row. */
+    .class-row:has(:focus-visible) {
+      background: color-mix(in srgb, var(--accent, #3b82f6) 7%, #ffffff);
+      border-left-color: var(--accent, #3b82f6);
     }
-    .work-row small { font-size: 12px; color: #64748b; }
-    .work-kind {
-      color: #2563eb; background: #eff6ff; border: 1px solid #dbeafe;
-      border-radius: 999px; padding: 5px; white-space: nowrap; flex: none;
-      display: inline-flex; align-items: center; justify-content: center;
+    .class-row:focus-within .class-main { outline: none; box-shadow: none; }
+    .class-main {
+      flex: 1; min-width: 0; text-align: left; cursor: pointer;
+      border: none; background: none; font: inherit; color: var(--ink);
+      padding: 4px; display: flex; align-items: center; gap: 12px; border-radius: 8px;
     }
-    .work-kind svg { display: block; }
-    .join-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-    .join-row .sec-input { flex: 1; min-width: 0; }
-    .sec-input {
-      display: block; width: 100%; box-sizing: border-box;
-      padding: 9px 12px; min-height: 44px;
-      border: 1px solid #e2e8f0; border-radius: 10px;
-      background: #fff; color: #0f172a;
-      font: inherit; font-size: 13px;
+    .class-main:focus-visible { outline: none; }
+    .class-copy { flex: 1; min-width: 0; display: grid; gap: 2px; }
+    .class-main strong { font-size: 16px; font-weight: 700; line-height: 1.35; letter-spacing: -0.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .class-main small { color: #5b6b7f; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .class-chevron {
+      flex: none; color: #5b6b7f; font-size: 12px;
+      transition: transform 0.15s ease, color 0.15s ease;
     }
-    .sec-input::placeholder { color: #94a3b8; }
-    .sec-input:focus {
-      outline: none; border-color: #3b82f6;
-      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.18);
+    .class-count-chip {
+      flex: none; font-size: 11px; font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: var(--blue-deep); background: #eff6ff;
+      border: 1px solid #dbeafe;
+      border-radius: 999px; padding: 4px 10px; white-space: nowrap;
     }
-    .sec-input[aria-invalid="true"] { border-color: #dc2626; }
     .link-danger {
       color: #ef4444; border: none; background: none; cursor: pointer;
       font: inherit; font-size: 12px; font-weight: 700; padding: 4px 2px;
       white-space: nowrap;
     }
     .link-danger:hover { color: #dc2626; }
-    .class-foot {
-      display: flex; align-items: center; justify-content: space-between;
-      gap: 8px; margin-top: 12px; padding-top: 12px;
-      border-top: 1px solid #e2e8f0;
+    .page-sub { margin: 6px 0 0; color: #64748b; font-size: 13.5px; }
+    .sr-only {
+      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
     }
-    .class-foot .status-note { margin: 0; font-size: 12px; }
-    /* Full-page panel with inner scroll (desktop) — compact cards */
+    /* Empty state (first-run onboarding) */
+    .sec-empty {
+      margin: 12px 0 0; padding: 40px 24px; text-align: center;
+      border: 1.5px dashed #cbd5e1; border-radius: 12px;
+      background: #f8fafc;
+    }
+    .sec-empty-icon {
+      width: 48px; height: 48px; border-radius: 12px; margin: 0 auto 12px;
+      display: grid; place-items: center; font-size: 16px;
+      background: #eff6ff; color: var(--blue-deep); border: 1px solid #dbeafe;
+    }
+    .sec-empty-title { margin: 0; font-size: 16px; font-weight: 800; letter-spacing: -0.01em; color: var(--ink); }
+    .sec-empty-text { margin: 6px auto 16px; max-width: 44ch; color: var(--muted); font-size: 13px; line-height: 1.6; }
+    .sec-empty-cta { display: inline-flex; align-items: center; gap: 8px; }
+    /* Full-page panel with inner scroll (desktop): header/toolbar/tabs stay
+       fixed, only the class rows scroll inside the tabbed card. */
     @media (min-width: 769px) {
       body.dashboard main.student-main {
         height: 100vh;
         height: 100dvh;
         overflow: hidden !important;
       }
-      .myclass-grid {
+      .tabbed-manager-card {
+        flex: 1 1 auto !important;
+        min-height: 0 !important;
+        display: flex !important;
+        flex-direction: column !important;
+      }
+      .tab-bar { flex: none !important; }
+      .tab-panels {
+        flex: 1 1 auto !important;
+        min-height: 0 !important;
+        display: flex !important;
+        flex-direction: column !important;
+        overflow: hidden !important;
+      }
+      .tab-panel.is-active {
+        flex: 1 1 auto !important;
+        min-height: 0 !important;
+        display: flex !important;
+        flex-direction: column !important;
+        overflow: hidden !important;
+      }
+      .class-list {
         flex: 1 1 auto !important;
         min-height: 0 !important;
         overflow-y: auto !important;
         -webkit-overflow-scrolling: touch;
+        align-content: start !important;
         padding-right: 4px;
-        display: grid !important;
-        gap: 16px !important;
-        align-content: start !important;
-        align-items: start !important;
-      }
-      .myclass-grid .dashboard-panel {
-        display: flex !important;
-        flex-direction: column !important;
-        min-height: 0 !important;
-        overflow: hidden !important;
-        height: auto !important;
-      }
-      .myclass-work {
-        display: grid !important;
-        gap: 8px !important;
-        align-content: start !important;
-        max-height: 36vh;
-        overflow-y: auto !important;
-        -webkit-overflow-scrolling: touch;
-        padding-right: 2px;
-      }
-      .work-row {
-        min-height: 56px !important;
-        height: auto !important;
-        flex: none !important;
-        align-self: start !important;
-      }
-      main.student-main > article.dashboard-panel:last-of-type {
-        flex: none !important;
       }
       .page-header { flex: none !important; }
+      #myClassFeedback { flex: none !important; }
+      .lesson-toolbar { flex: none !important; }
+      /* Fixed content + inner scroll: let the card clip instead of painting
+         its shadow past the viewport. */
+      .tabbed-manager-card { overflow: hidden !important; }
+    }
+    @media (max-width: 560px) {
+      .class-row { gap: 8px; padding: 12px 8px 12px 14px; }
+      .class-main { gap: 8px; }
     }
     @media (max-width: 900px) {
       body.dashboard main.student-main { padding: 20px 16px 40px !important; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .class-row, .class-chevron { transition: none; }
+      .class-row:hover .class-chevron { transform: none; }
     }
     html.dark-mode body.dashboard .lesson-toolbar,
     html.dark-mode body.dashboard .tabbed-manager-card { background: #232629; border-color: #36393e; }
     html.dark-mode body.dashboard .toolbar-search { background: #1a1c1f; border-color: #36393e; }
     html.dark-mode body.dashboard .toolbar-search input { color: #e5e6e8; }
+    html.dark-mode { --ink-2: #cbd3da; }
     html.dark-mode body.dashboard .tab-btn { background: #1a1c1f; border-color: #36393e; color: #9aa1a8; }
-    html.dark-mode body.dashboard .tab-btn.is-active { background: #3b82f6; border-color: #3b82f6; color: #fff; }
-    html.dark-mode body.dashboard .myclass-grid .dashboard-panel { background: #232629; border-color: #36393e; }
-    html.dark-mode body.dashboard .work-row { background: #232629; border-color: #36393e; }
-    html.dark-mode body.dashboard .work-row:hover { background: #2a2d33; }
+    html.dark-mode body.dashboard .tab-btn.is-active { background: #3b82f6; border-color: #3b82f6; color: #fff; box-shadow: none; }
+    html.dark-mode body.dashboard .btn-hero-primary, html.dark-mode body.dashboard .btn-hero-primary:hover { box-shadow: none; }
+    html.dark-mode body.dashboard .class-list { border-top-color: #36393e; }
+    html.dark-mode body.dashboard .class-row { background: #232629; border-color: #36393e; }
+    html.dark-mode body.dashboard .class-row:hover { background: #2a2d33; }
+    html.dark-mode body.dashboard .class-row:has(:focus-visible) { background: color-mix(in srgb, var(--accent, #60a5fa) 18%, transparent); border-left-color: var(--accent, #60a5fa); }
+    html.dark-mode body.dashboard .class-count-chip { background: rgba(96, 165, 250, 0.14); border-color: rgba(96, 165, 250, 0.4); color: #93c5fd; }
+    html.dark-mode body.dashboard .sec-empty { background: #1a1c1f; border-color: #36393e; }
+    html.dark-mode body.dashboard .sec-empty-icon { background: rgba(96, 165, 250, 0.14); border-color: rgba(96, 165, 250, 0.4); }
   </style>
 </head>
 <body class="dashboard student-theme" data-role="student">
@@ -351,18 +365,18 @@
     <main class="student-main">
       <section class="page-header" aria-label="Class library">
         <div class="page-head-left">
-          <h1><span class="page-title-icon"><i class="fa-solid fa-user-group" aria-hidden="true"></i></span>My class <span class="count-badge" id="myClassCount">0 classes</span></h1>
+          <h1>My class</h1>
           <p class="page-sub">Lessons and quizzes your teachers post, plus joining with a class code.</p>
         </div>
         <div class="page-head-actions">
-          <button id="joinClassFocusBtn" class="btn-hero-primary" type="button"><i class="fa-solid fa-plus" aria-hidden="true"></i>Join class</button>
+          <a id="joinClassLink" class="btn-hero-primary" href="join.html" style="text-decoration:none;"><i class="fa-solid fa-plus" aria-hidden="true"></i>Join class</a>
         </div>
       </section>
-      <p id="myClassFeedback" class="status-note" style="font-weight:700;" role="status" aria-live="polite"></p>
-      <section class="lesson-toolbar" aria-label="Search and filter classes">
+      <p id="myClassFeedback" class="status-note" style="font-weight:700; flex:none;" role="status" aria-live="polite"></p>
+      <section class="lesson-toolbar" aria-label="Search and filter classes" style="flex:none;">
         <label class="toolbar-search" for="myClassSearchInput">
           <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-          <input id="myClassSearchInput" type="search" placeholder="Search classes, teachers, or work" autocomplete="off">
+          <input id="myClassSearchInput" type="search" maxlength="120" placeholder="Search classes, teachers, or work" autocomplete="off">
         </label>
       </section>
       <section class="tabbed-manager-card" aria-label="Class manager">
@@ -371,20 +385,10 @@
         </div>
         <div class="tab-panels">
           <div class="tab-panel is-active" role="tabpanel" aria-label="All classes">
-            <div id="myClassList" class="myclass-grid" aria-live="polite"><article class="dashboard-panel" aria-hidden="true"><div class="skel-row"><span class="skel skel-ic"></span><span class="skel skel-ln"></span></div><div class="skel-row"><span class="skel skel-ic"></span><span class="skel skel-ln"></span></div></article></div>
+            <div id="myClassList" class="class-list" aria-live="polite"><div class="skel-row" aria-hidden="true"><span class="skel skel-ic"></span><span class="skel skel-ln"></span></div><div class="skel-row" aria-hidden="true"><span class="skel skel-ic"></span><span class="skel skel-ln"></span></div><span class="sr-only">Loading your classes…</span></div>
           </div>
         </div>
       </section>
-      <article class="dashboard-panel" aria-label="Join another class" id="joinClassPanel">
-        <h2 style="margin:0 0 4px;font-size:15px;font-weight:800;letter-spacing:-0.01em;">Join another class</h2>
-        <p class="page-sub" style="margin-bottom:10px;">Ask your teacher for the 6-character class code.</p>
-        <div class="join-row">
-            <label class="sr-only" for="joinCodeInput">Class code</label>
-          <input id="joinCodeInput" class="sec-input" placeholder="e.g. X7KQ2M" autocomplete="off" maxlength="12" style="font-family:'JetBrains Mono',ui-monospace,monospace;letter-spacing:0.08em;">
-          <button id="joinCodeBtn" class="btn-hero-primary" type="button">Join class</button>
-        </div>
-        <p id="joinCodeFeedback" class="status-note" role="status" aria-live="polite" style="margin:8px 0 0;"></p>
-      </article>
     </main>
   </div>
   <!-- Leave class confirm -->
@@ -394,7 +398,7 @@
       <p class="modal-body" id="leaveClassBody">You will lose access to its lessons and quizzes.</p>
       <div class="modal-actions">
         <button id="leaveClassCancelBtn" class="ghost-btn" type="button">Cancel</button>
-        <button id="leaveClassConfirmBtn" class="solid-btn primary" type="button">Leave class</button>
+        <button id="leaveClassConfirmBtn" class="solid-btn modal-confirm-danger" type="button">Leave class</button>
       </div>
     </div>
   </div>
@@ -406,32 +410,33 @@
   <script src="js/my-class.js"></script>
   <script>
     (function () {
-      var focusBtn = document.getElementById('joinClassFocusBtn');
-      var panel = document.getElementById('joinClassPanel');
-      var codeInput = document.getElementById('joinCodeInput');
-      if (focusBtn) focusBtn.addEventListener('click', function () {
-        if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        if (codeInput) setTimeout(function () { codeInput.focus({ preventScroll: true }); }, 350);
-      });
+      // Invite links (?code=...) now join via the dedicated join page.
+      try {
+        var p = new URLSearchParams(location.search);
+        var raw = p.get('code') || p.get('c') || p.get('share_code') || p.get('invite');
+        if (raw && /^[A-Za-z0-9]{6}$/.test(String(raw).trim())) {
+          window.location.replace('join.html?code=' + encodeURIComponent(String(raw).trim()));
+          return;
+        }
+      } catch (e) {}
       var search = document.getElementById('myClassSearchInput');
       var list = document.getElementById('myClassList');
       function applyFilter() {
         if (!search || !list) return;
         var q = (search.value || '').toLowerCase().trim();
-        list.querySelectorAll(':scope > article.dashboard-panel').forEach(function (card) {
-          if (!q) { card.style.display = ''; return; }
-          card.style.display = card.textContent.toLowerCase().indexOf(q) !== -1 ? '' : 'none';
+        list.querySelectorAll(':scope > .class-row').forEach(function (row) {
+          if (!q) { row.style.display = ''; return; }
+          row.style.display = row.textContent.toLowerCase().indexOf(q) !== -1 ? '' : 'none';
         });
       }
       if (search) search.addEventListener('input', applyFilter);
       if (list && 'MutationObserver' in window) {
         new MutationObserver(function () {
           applyFilter();
-          var badge = document.getElementById('myClassCount');
           var tab = document.getElementById('tabCountAll');
-          if (badge && tab) {
-            var m = (badge.textContent || '').match(/(\d+)/);
-            if (m) tab.textContent = m[1];
+          if (tab) {
+            var rows = list.querySelectorAll(':scope > .class-row').length;
+            tab.textContent = String(list.querySelector('.sec-empty') ? 0 : rows);
           }
         }).observe(list, { childList: true, subtree: true });
       }

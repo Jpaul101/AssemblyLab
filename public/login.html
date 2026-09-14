@@ -119,6 +119,19 @@ body{
 .access-note{margin-top:15px;color:#475569;text-align:center;font-size:11px;line-height:1.5;}
 .access-note a{color:#1d4ed8;font-weight:600;text-decoration:none;}
 
+/* Auth alert dialog (styled replacement for native alert()). */
+.auth-modal-overlay{position:fixed;inset:0;z-index:9998;background:rgba(15,23,42,0.5);display:flex;align-items:center;justify-content:center;padding:18px;animation:fade-in 0.2s ease both;}
+.auth-modal-overlay.hidden{display:none !important;}
+.auth-modal-box{background:#fff;border-radius:20px;padding:28px;max-width:420px;width:100%;box-shadow:0 30px 60px rgba(15,23,42,0.2);}
+.auth-modal-title{margin:0 0 10px;font-size:1.2rem;font-weight:800;color:#0f172a;}
+.auth-modal-body{margin:0 0 22px;color:#475569;line-height:1.5;font-size:0.92rem;}
+.auth-modal-actions{display:flex;justify-content:flex-end;}
+.auth-modal-ok{width:auto !important;min-width:120px;}
+.auth-modal-ok:focus-visible{outline:3px solid #bfdbfe;outline-offset:2px;}
+html.dark-mode .auth-modal-box{background:#26282d;color:#e2e8f0;}
+html.dark-mode .auth-modal-title{color:#e2e8f0;}
+html.dark-mode .auth-modal-body{color:#9aa1a8;}
+
 /* Floating theme toggle (same dashboardTheme key + html.dark-mode
    contract as the rest of the app). */
 .theme-toggle{
@@ -162,6 +175,7 @@ html.dark-mode .field-label{color:#cbd3da;}
 html.dark-mode .input-group input{background:#1a1c1f;border-color:#36393e;color:#e6e8ea;}
 html.dark-mode .input-group input::placeholder{color:#6b7280;}
 html.dark-mode .input-group input:focus{border-color:#3b82f6;box-shadow:0 0 0 3px rgba(59,130,246,0.25);}
+html.dark-mode .login-btn{box-shadow:none;}
 html.dark-mode .toggle-eye{color:#9aa1a8;}
 html.dark-mode .toggle-eye:hover{background:rgba(255,255,255,0.06);color:#93c5fd;}
 html.dark-mode .extra a{color:#93c5fd;}
@@ -170,7 +184,7 @@ html.dark-mode .access-note a{color:#93c5fd;font-weight:600;}
 html.dark-mode .reset-success{background:rgba(34,197,94,0.12);border-color:rgba(34,197,94,0.35);color:#86efac;}
 html.dark-mode .auth-notice{background:rgba(217,119,6,0.12);border-color:rgba(217,119,6,0.4);color:#fcd34d;}
 html.dark-mode .auth-notice a{color:#93c5fd;}
-/* The logo mark is dark navy — same light chip as the landing footer. */
+/* The logo mark is dark navy ;  same light chip as the landing footer. */
 html.dark-mode .brand img{background:rgba(255,255,255,0.92);}
 
 /* Smooth theme cross-fade (same pattern as landing + dashboards): the
@@ -206,7 +220,7 @@ html.dark-mode .brand img{background:rgba(255,255,255,0.92);}
 
 <body>
 <script>
-  /* Apply saved theme before first paint to avoid a light flash —
+  /* Apply saved theme before first paint to avoid a light flash ; 
      same key as the rest of the app. */
   try {
     if (localStorage.getItem('dashboardTheme') === 'dark') {
@@ -237,18 +251,18 @@ html.dark-mode .brand img{background:rgba(255,255,255,0.92);}
       </div>
 
       <h2 id="loginTitle">Welcome back</h2>
-      <p class="sub">Sign in to your academic dashboard.</p>
+      <p class="sub">Sign in to your academic home.</p>
       <p id="authReason" class="auth-notice" role="alert" hidden></p>
       <p id="resetSuccess" class="reset-success" role="status">Your password was updated. You can now sign in with your new password.</p>
 
       <div class="input-group">
         <label class="field-label" for="loginEmail">Email address</label>
-        <input type="email" id="loginEmail" placeholder="name@university.edu" autocomplete="email">
+        <input type="email" id="loginEmail" maxlength="254" placeholder="name@university.edu" autocomplete="email">
       </div>
 
       <div class="input-group password-wrapper">
         <label class="field-label" for="loginPassword">Password</label>
-        <input type="password" id="loginPassword" placeholder="Enter your password" autocomplete="current-password">
+        <input type="password" id="loginPassword" maxlength="128" placeholder="Enter your password" autocomplete="current-password">
         <button type="button" class="toggle-eye" onclick="toggleLoginPassword()" aria-label="Show password">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"></path>
@@ -260,17 +274,27 @@ html.dark-mode .brand img{background:rgba(255,255,255,0.92);}
       <div class="extra"><a href="forgot-password.html">Forgot password?</a></div>
       <button id="loginBtn" onclick="loginUser()" class="login-btn">Sign In</button>
 
-      <p class="access-note">Accounts are provisioned by your administrator. Contact them if you need access.<br>By signing in you acknowledge the <a href="privacy.html">Privacy Notice</a> and <a href="terms.html">Terms of Use</a>. No advertising cookies are used — see <a href="cookies.html">Cookies &amp; Storage</a>.</p>
+      <p class="access-note">Accounts are provisioned by your administrator. Contact them if you need access.<br>By signing in you acknowledge the <a href="privacy.html">Privacy Notice</a> and <a href="terms.html">Terms of Use</a>. No advertising cookies are used; see <a href="cookies.html">Cookies &amp; Storage</a>.</p>
     </div>
   </section>
 </main>
+
+<div id="authAlertModal" class="auth-modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="authAlertTitle">
+  <div class="auth-modal-box">
+    <h3 id="authAlertTitle" class="auth-modal-title">Notice</h3>
+    <p id="authAlertBody" class="auth-modal-body"></p>
+    <div class="auth-modal-actions">
+      <button id="authAlertOkBtn" class="login-btn auth-modal-ok" type="button">OK</button>
+    </div>
+  </div>
+</div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.29.0/dist/umd/supabase.min.js"></script>
 <script src="supabase-config.min.js"></script>
 <script src="js/auth.js"></script>
 <script src="js/page-transitions.js"></script>
 <script>
-  /* Theme toggle — same dashboardTheme key as the rest of the app, with the
+  /* Theme toggle ;  same dashboardTheme key as the rest of the app, with the
      smooth is-theming cross-fade used on landing + dashboards. */
   (function () {
     var btn = document.getElementById('themeToggle');
@@ -317,7 +341,7 @@ html.dark-mode .brand img{background:rgba(255,255,255,0.92);}
 </script>
 <script>
   /* Quiz-routing reasons (?reason=signin-required | no-profile): explain what
-     happened and how to recover. Institutional voice — no public sign-up. */
+     happened and how to recover. Institutional voice ;  no public sign-up. */
   (function () {
     try {
       var params = new URLSearchParams(window.location.search);
@@ -326,7 +350,7 @@ html.dark-mode .brand img{background:rgba(255,255,255,0.92);}
       var el = document.getElementById('authReason');
       if (!el) return;
       var messages = {
-        'no-profile': 'We couldn\u2019t confirm your class enrollment. Sign in again \u2014 if it keeps happening, <a href="register.html#access">show this access guide to your instructor</a> so they can confirm your roster entry.',
+        'no-profile': 'We couldn\u2019t confirm your class enrollment. Sign in again \u2014 if it keeps happening, <a href="register.html#access">show this access guide to your instructor</a> so they can confirm your class list entry.',
         'signin-required': 'Sign in to open quizzes. Your sign-in details come from your instructor \u2014 you can still <a href="emulator.html">try the emulator without an account</a>.'
       };
       if (!messages[reason]) return;

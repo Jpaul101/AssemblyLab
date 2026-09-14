@@ -1,4 +1,4 @@
-﻿(function () {
+(function () {
   const state = {
     user: null,
     userData: null,

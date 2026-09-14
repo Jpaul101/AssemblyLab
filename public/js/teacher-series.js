@@ -12,7 +12,7 @@
       el('saveSeriesBtn').addEventListener('click', () => saveSeries('draft'));
       el('publishSeriesBtn').addEventListener('click', () => saveSeries('published'));
       const btn = el('createSeriesBtn');
-      if (btn) btn.addEventListener('click', () => { state.active = null; el('seriesTitleInput').value = ''; el('seriesDescInput').value = ''; fb('New series — type title and Save.'); });
+      if (btn) btn.addEventListener('click', () => { state.active = null; el('seriesTitleInput').value = ''; el('seriesDescInput').value = ''; fb('New series .  type title and Save.'); });
       await reload();
     } catch (e) { console.error(e); }
   }
@@ -36,7 +36,7 @@
       + `<span class="status-pill ${esc(s.status) === 'published' ? 'published' : 'draft'}" style="flex:none;">${esc(s.status)}</span></button>`).join('') +
       `<div class="series-qa-row" style="display:flex; gap:8px; margin-top:8px; flex-wrap:wrap;">
         <button id="genQuizFromSeriesBtn" class="qa-tag" type="button"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>Generate Quiz</button>
-        <button id="postSeriesBtn" class="qa-tag" type="button"><i class="fa-solid fa-users" aria-hidden="true"></i>Post to Section</button>
+        <button id="postSeriesBtn" class="qa-tag" type="button"><i class="fa-solid fa-users" aria-hidden="true"></i>Assign to Class</button>
       </div>`;
     box.querySelectorAll('button[data-id]').forEach(b => b.addEventListener('click', async () => {
       state.active = state.series.find(x => x.id === b.dataset.id);
@@ -68,13 +68,13 @@
     const inSeries = (state.lessons || []).filter(l => l.series_id === state.active.id).sort((a, b) => (a.order_index || 0) - (b.order_index || 0));
     const free = (state.lessons || []).filter(l => !l.series_id);
     box.innerHTML =
-      `<p class="status-note">In series — use ↑ ↓ to reorder, × to remove:</p>` +
+      `<p class="status-note">In series .  use ↑ ↓ to reorder, × to remove:</p>` +
       (inSeries.map((l, i) =>
         `<div class="order-row">
           <strong>${i + 1}.</strong><span style="flex:1;">${esc(l.title)} <small style="color:#64748b;">(${esc(l.status)})</small></span>
           <button data-mv="-1" data-id="${esc(l.id)}" aria-label="Move up">↑</button><button data-mv="1" data-id="${esc(l.id)}" aria-label="Move down">↓</button>
           <button data-rm="${esc(l.id)}" aria-label="Remove from series">×</button>
-        </div>`).join('') || '<p class="status-note">Empty — add a lesson below.</p>') +
+        </div>`).join('') || '<p class="status-note">Empty; add a lesson below.</p>') +
       `<p class="status-note" style="margin-top:10px;">Add published lesson:</p>
        <div style="display:flex; gap:8px;">
         <select id="addLessonSel">${free.map(l => `<option value="${esc(l.id)}">${esc(l.title)} (${esc(l.status)})</option>`).join('')}</select>

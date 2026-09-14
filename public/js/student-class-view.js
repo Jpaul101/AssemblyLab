@@ -24,7 +24,7 @@
       + `<span class="work-copy"><strong>${esc(title)}</strong>`
       + (meta ? `<small>${meta}</small>` : '')
       + (desc ? `<small>${esc(desc)}</small>` : '')
-      + `</span><a class="solid-btn primary" href="${href}">Open</a></div>`;
+      + `</span><a class="panel-link" href="${href}">Open <i class="fa-solid fa-chevron-right" aria-hidden="true"></i></a></div>`;
   }
   function dueChip(iso) {
     const t = Date.parse(iso || '');
@@ -52,7 +52,7 @@
       if (titleEl) titleEl.textContent = 'Class not found';
       if (teacherEl) teacherEl.textContent = '';
       if (metaEl) metaEl.textContent = '';
-      if (badge) badge.textContent = '—';
+      if (badge) badge.textContent = '. ';
       if (box) box.innerHTML = '<p class="status-note">This class is not available or you are not enrolled.</p>';
       if (leaveBtn) leaveBtn.style.display = 'none';
       fb('Class not found. Go back to My classes.', true);

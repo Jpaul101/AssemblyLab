@@ -117,14 +117,14 @@
       const { data, error } = await sb().rpc('join_class_by_code', { p_code: c });
       if (!error) return data;
       const m = String(error.message || '');
-      if (/INVALID_CODE/i.test(m)) throw new Error('No class uses that code — check it and try again');
+      if (/INVALID_CODE/i.test(m)) throw new Error('No class uses that code .  check it and try again');
       if (!/not exist|schema cache|function|not found|PGRST202/i.test(m)) throw error;
       // RPC missing from the database (migration 022 not applied) — fall through to direct path.
     } catch (e) {
       const m = String((e && e.message) || '');
       if (/No class uses that code/.test(m)) throw e;
       if (!/not exist|schema cache|function|not found|PGRST202|Failed to fetch|Load failed|network/i.test(m)) throw e;
-      // RPC missing — fall through to direct path.
+      // RPC missing .  fall through to direct path.
     }
     // Fallback when migration 022_join is not deployed: direct lookup + insert.
     // Works only if RLS permits; otherwise the errors below say to apply 022.
@@ -137,15 +137,15 @@
       if (found.error) throw found.error;
       cls = found.data || null;
     } catch (e) {
-      throw new Error('Join service unavailable — ask your teacher to apply migration 022_class_join_codes.');
+      throw new Error('Join service unavailable .  ask your teacher to apply migration 022_class_join_codes.');
     }
-    if (!cls) throw new Error('No class uses that code — check it and try again');
+    if (!cls) throw new Error('No class uses that code .  check it and try again');
     try {
       const { error: insErr } = await sb().from('class_students')
         .upsert({ class_id: cls.id, student_id: uid }, { onConflict: 'class_id,student_id' });
       if (insErr) throw insErr;
     } catch (e) {
-      throw new Error('Could not join — ask your teacher to apply migration 022_class_join_codes.');
+      throw new Error('Could not join .  ask your teacher to apply migration 022_class_join_codes.');
     }
     return { class_id: cls.id, title: cls.title, joined: true };
   }
@@ -165,7 +165,7 @@
       const m = String((e && e.message) || '');
       if (/permission|denied|policy|not allowed|RLS/i.test(m)) throw e;
       if (!/not exist|schema cache|function|not found|Failed to fetch|Load failed|network/i.test(m)) {
-        // Unknown RPC failure — still try the direct delete so the server decides.
+        // Unknown RPC failure .  still try the direct delete so the server decides.
       }
     }
     const { data: { session } } = await sb().auth.getSession();
@@ -174,7 +174,7 @@
     const { error } = await sb().from('class_students').delete().eq('class_id', id).eq('student_id', uid);
     if (error) {
       if (/permission|policy|denied|not allowed|RLS|violates/i.test(String(error.message || ''))) {
-        throw new Error('Could not leave — ask your professor to remove you.');
+        throw new Error('Could not leave .  ask your teacher to remove you.');
       }
       throw error;
     }
@@ -319,7 +319,7 @@
     return result;
   }
 
-  // Display names for a batch of user ids. Never throws — unknown ids resolve to ''.
+  // Display names for a batch of user ids. Never throws .  unknown ids resolve to ''.
   async function profileNames(ids) {
     const map = {};
     const list = [...new Set((ids || []).filter(Boolean))];
@@ -334,9 +334,31 @@
     return map;
   }
 
+  // ---- Join-code flood guard (client-side): class codes are short and
+  // enumerable, so cap attempts at 5 per rolling minute. This stops casual
+  // enumeration scripts; the server RPC remains authoritative.
+  const JOIN_ATTEMPT_KEY = 'joinCodeAttempts';
+  const JOIN_MAX_ATTEMPTS = 5;
+  const JOIN_WINDOW_MS = 60 * 1000;
+  function readJoinAttempts() {
+    try {
+      const raw = localStorage.getItem(JOIN_ATTEMPT_KEY);
+      if (!raw) return [];
+      const arr = JSON.parse(raw);
+      if (!Array.isArray(arr)) return [];
+      const cutoff = Date.now() - JOIN_WINDOW_MS;
+      return arr.filter(t => typeof t === 'number' && t > cutoff);
+    } catch (e) { return []; }
+  }
   // Invalidate assignment caches on join/leave/assign
   const _origJoin = joinClassByCode, _origLeave = leaveClass, _origAL = assignLesson, _origAQ = assignQuiz, _origUnassign = unassign;
   async function joinClassByCodeWrap(code) {
+    const attempts = readJoinAttempts();
+    if (attempts.length >= JOIN_MAX_ATTEMPTS) {
+      throw new Error('Too many join attempts .  wait a minute and try again.');
+    }
+    attempts.push(Date.now());
+    try { localStorage.setItem(JOIN_ATTEMPT_KEY, JSON.stringify(attempts)); } catch (e) {}
     const r = await _origJoin(code);
     try { invalidateAssignCache((await sessionUser()).id); } catch (e) { try { sessionStorage.clear(); } catch(x){} }
     return r;

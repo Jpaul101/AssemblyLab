@@ -74,7 +74,7 @@
     lastFeedback = { msg: message || "", tone: tone || "ok", at: Date.now() };
     paintFeedback(message, tone);
     if (message) {
-      // Auto-dismiss toast so confirmations never linger — but long enough to read.
+      // Auto-dismiss toast so confirmations never linger .  but long enough to read.
       window.__alFbTimer = setTimeout(function () {
         lastFeedback = { msg: "", tone: "ok", at: 0 };
         paintFeedback("", "ok");
@@ -179,16 +179,10 @@
     }
 
     container.innerHTML = items.map(function (item) {
-      const status = String(item.status || "draft");
-      const updatedAt = item.updated_at ? formatDate(item.updated_at) : "No updates yet";
       const sectionCount = Array.isArray(item.lesson_content) ? item.lesson_content.length : 0;
-      const shareCode = String(item.share_code || "").trim();
       const isLesson = item.id && !item.attemptId;
       const cardStatus = isLesson ? String(item.status || "draft").toLowerCase() : "pending";
       const cardLabel = escapeHtml(item.title || (isLesson ? "Untitled Lesson" : "Unknown Lesson"));
-      const pillCls = statusPillClass(isLesson ? status : "pending");
-      const pillText = escapeHtml(isLesson ? statusPillLabel(status) : "Pending");
-      const seriesBadge = "";
       const questionCount = (function () {
         if (!isLesson || !Array.isArray(item.lesson_content)) return 0;
         return item.lesson_content.filter(function (x) {
@@ -197,22 +191,30 @@
       })();
       const emptyDraft = isLesson && String(item.status || "draft").toLowerCase() === "draft"
         && sectionCount === 0 && (!item.title || /untitled/i.test(item.title || ""));
-      return ""
-        + "<article class='lesson-home-item" + (isLesson ? "" : " attempt-card") + (emptyDraft ? " is-empty-draft" : "") + "' data-status='" + escapeHtml(cardStatus) + "'" + (isLesson ? " data-drawer-lesson='" + escapeHtml(item.id || "") + "' role='button' tabindex='0' aria-label='Open details for " + cardLabel + "'" : "") + ">"
-        + "<div class='lesson-card-cover' aria-hidden='true'><i class='fa-solid fa-code cover-glyph' aria-hidden='true'></i></div>"
-        + (isLesson ? "<input type='checkbox' class='select-box' data-select-lesson='" + escapeHtml(item.id || "") + "' aria-label='Select " + cardLabel + "'>" : "")
-        + "<div class='card-top-row'><span style='display:inline-flex;align-items:center;gap:8px;'><span class='topic-icon'><i class='fa-solid fa-code' aria-hidden='true'></i></span></span><span class='card-arrow' aria-hidden='true'>→</span></div>"
-        + "<div class='lesson-card-main'>"
-        + "<h4>" + escapeHtml(item.title || (isLesson ? "Untitled Lesson" : "Unknown Lesson")) + "</h4>"
-        + (isLesson
-          ? "<p class='lesson-meta'>" + sectionCount + " Lessons &bull; " + questionCount + " Questions &bull; " + escapeHtml(fmtShort(item.updated_at)) + "</p>"
-          : "<p class='lesson-meta'>Student: " + escapeHtml(item.studentName || item.userEmail || "Unknown") + "</p>"
+      if (!isLesson) {
+        return ""
+          + "<article class='lesson-home-item attempt-card" + (emptyDraft ? " is-empty-draft" : "") + "' data-status='" + escapeHtml(cardStatus) + "'>"
+          + "<div class='lesson-card-cover' aria-hidden='true'><i class='fa-solid fa-code cover-glyph' aria-hidden='true'></i></div>"
+          + "<div class='card-top-row'><span style='display:inline-flex;align-items:center;gap:8px;'><span class='topic-icon'><i class='fa-solid fa-code' aria-hidden='true'></i></span></span><span class='card-arrow' aria-hidden='true'>→</span></div>"
+          + "<div class='lesson-card-main'>"
+          + "<h4>" + escapeHtml(item.title || "Unknown Lesson") + "</h4>"
+          + "<p class='lesson-meta'>Student: " + escapeHtml(item.studentName || item.userEmail || "Unknown") + "</p>"
           + "<p class='lesson-meta'>Lesson: " + escapeHtml(item.lessonTitle || "Unknown Lesson") + "</p>"
-          + "<p class='lesson-meta'>Submitted: " + escapeHtml(formatDate(item.submittedAt)) + "</p>")
+          + "<p class='lesson-meta'>Submitted: " + escapeHtml(formatDate(item.submittedAt)) + "</p>"
+          + "</div>"
+          + "<div class='card-actions'><button type='button' class='mini-btn accent progress-review-btn' data-id='" + escapeHtml(item.id) + "' aria-label='Review attempt: " + cardLabel + "'><i class='fa-solid fa-eye' aria-hidden='true'></i>Review</button></div>"
+          + "</article>";
+      }
+      var cover = "cover-" + stableCoverIndex(item.id || item.title);
+      return ""
+        + "<article class='lesson-home-item library-card " + cover + (emptyDraft ? " is-empty-draft" : "") + "' data-status='" + escapeHtml(cardStatus) + "' data-drawer-lesson='" + escapeHtml(item.id || "") + "' role='button' tabindex='0' aria-label='Open details for " + cardLabel + "'>"
+        + "<div class='card-cover lesson-card-cover " + cover + "' aria-hidden='true'><i class='fa-solid fa-code' aria-hidden='true'></i></div>"
+        + "<input type='checkbox' class='select-box' data-select-lesson='" + escapeHtml(item.id || "") + "' aria-label='Select " + cardLabel + "'>"
+        + "<div class='card-body lesson-card-main'>"
+        + "<h4 class='library-title'>" + escapeHtml(item.title || "Untitled Lesson") + "</h4>"
+        + "<p class='library-desc'>" + sectionCount + " Lessons &bull; " + questionCount + " Questions</p>"
+        + "<p class='library-meta'><span>" + escapeHtml(fmtShort(item.updated_at)) + "</span></p>"
         + "</div>"
-        + ((!isLesson)
-          ? "<div class='card-actions'><button type='button' class='mini-btn accent progress-review-btn' data-id='" + escapeHtml(item.id) + "' aria-label='Review attempt: " + cardLabel + "'><i class='fa-solid fa-eye' aria-hidden='true'></i>Review</button></div>"
-          : "")
         + "</article>";
     }).join("");
 
@@ -242,13 +244,18 @@
         const lessonId = button.getAttribute("data-id") || "";
         var lesson = state.lessons.filter(function (l) { return String(l.id) === String(lessonId); })[0];
         try {
-          if (lesson && Array.isArray(lesson.lesson_content) && window.AssemblyLabGenerator) {
-            var qs = window.AssemblyLabGenerator.lessonToQuizQuestions(lesson.lesson_content);
-            if (qs && qs.length) {
-              sessionStorage.setItem("al_generated_quiz", JSON.stringify({ title: (lesson.title || "Lesson") + " Quiz", questions: qs, source_lesson_id: lessonId }));
-              window.location.href = "teacherQuiz-create.html?fromLesson=1";
-              return;
-            }
+          if (lesson && Array.isArray(lesson.lesson_content) && lesson.lesson_content.length && window.AssemblyLabQuizPlan) {
+            var content = lesson.lesson_content;
+            var label = lesson.title || "Lesson";
+            if (window.AssemblyLabQuizPlan.openModal({
+              title: "Generate quiz \u2014 " + label,
+              subtitle: content.length + " lesson slide" + (content.length === 1 ? "" : "s") + " from this lesson will be used as source material.",
+              quizTitle: label + " Quiz",
+              material: lessonContentToMaterial(content),
+              sourceLessonId: lessonId,
+              fromSeries: false,
+              offline: function (plan) { return offlineQuizFromLessonContent(content, plan); }
+            })) return;
           }
         } catch (e) {}
         window.location.href = "teacherQuiz-create.html?fromLesson=" + encodeURIComponent(lessonId);
@@ -266,16 +273,16 @@ title: "Archive lesson?",
       danger: true
         });
         if (!ok) return;
+        applyLessonStatusLocal([lessonId], "archived");
+        renderLessonHome();
+        setActionFeedback("Lesson archived.", "success");
         try {
-          button.disabled = true;
           const { error } = await window.supabase.from("lessons").update({ status: "archived", is_active: false }).eq("id", lessonId);
           if (error) throw error;
-          setActionFeedback("Lesson archived.", "success");
-          await loadLessons();
         } catch (e) {
           console.error("Archive failed:", e);
+          await reloadLibrary();
           setActionFeedback("Unable to archive right now.", "error");
-          button.disabled = false;
         }
       });
     });
@@ -297,31 +304,36 @@ title: "Archive lesson?",
   // ---- Lesson Detail Drawer (outline + students) ----
 
   function fmtShort(value) {
-    if (!value) return "—";
+    if (!value) return ". ";
     try {
       const d = new Date(value);
-      if (Number.isNaN(d.getTime())) return "—";
+      if (Number.isNaN(d.getTime())) return ". ";
       return d.toLocaleString([], { month: "short", day: "numeric" });
-    } catch (e) { return "—"; }
+    } catch (e) { return ". "; }
   }
 
   // ---- Topics-first rendering: bites live in the drawer, cards stay clean ----
+  function stableCoverIndex(key) {
+    var s = String(key || "");
+    var h = 0;
+    for (var i = 0; i < s.length; i++) h = ((h << 5) - h + s.charCodeAt(i)) | 0;
+    return Math.abs(h) % 4;
+  }
   function seriesCardHTML(group) {
     var s = group.series;
     var bites = group.bites || [];
     var status = String(s.status || "draft");
     var totalQ = bites.reduce(function (n, b) { return n + countQuestions(b); }, 0);
     var emptyDraft = String(status).toLowerCase() === "draft" && !bites.length && (!s.title || /untitled/i.test(s.title));
-    var iconTone = String(status).toLowerCase() === "published" ? "green" : "";
+    var cover = "cover-" + stableCoverIndex(s.id || s.title);
     return ""
-      + "<article class='lesson-home-item series-group" + (emptyDraft ? " is-empty-draft" : "") + "' data-status='" + escapeHtml(status.toLowerCase()) + "' data-drawer-series='" + escapeHtml(s.id) + "' role='button' tabindex='0' aria-label='Open details for " + escapeHtml(s.title || "Untitled Topic") + "'>"
-      + "<div class='lesson-card-cover' aria-hidden='true'><i class='fa-solid fa-book-open cover-glyph' aria-hidden='true'></i></div>"
+      + "<article class='lesson-home-item series-group library-card " + cover + "' data-status='" + escapeHtml(status.toLowerCase()) + "' data-drawer-series='" + escapeHtml(s.id) + "' role='button' tabindex='0' aria-label='Open details for " + escapeHtml(s.title || "Untitled Topic") + "'>"
+      + "<div class='card-cover lesson-card-cover " + cover + "' aria-hidden='true'><i class='fa-solid fa-book-open' aria-hidden='true'></i></div>"
       + "<input type='checkbox' class='select-box' data-select-series='" + escapeHtml(s.id) + "' aria-label='Select " + escapeHtml(s.title || "Untitled Topic") + "'>"
-      + "<div class='card-top-row'><span style='display:inline-flex;align-items:center;gap:8px;'><span class='topic-icon " + iconTone + "'><i class='fa-solid fa-book-open' aria-hidden='true'></i></span></span>"
-      + "<span class='card-arrow' aria-hidden='true'>→</span></div>"
-      + "<div class='lesson-card-main'>"
-      + "<h4>" + escapeHtml(s.title || "Untitled Topic") + "</h4>"
-      + "<p class='lesson-meta'>" + bites.length + " Lessons &bull; " + totalQ + " Questions &bull; " + escapeHtml(fmtShort(s.updated_at)) + "</p>"
+      + "<div class='card-body lesson-card-main'>"
+      + "<h4 class='library-title'>" + escapeHtml(s.title || "Untitled Topic") + "</h4>"
+      + "<p class='library-desc'>" + bites.length + " Lessons &bull; " + totalQ + " Questions</p>"
+      + "<p class='library-meta'><span>" + escapeHtml(fmtShort(s.updated_at)) + "</span></p>"
       + "</div>"
       + "</article>";
   }
@@ -395,7 +407,7 @@ title: "Archive lesson?",
       + mainGroups.map(seriesRowHTML).join("")
       + ungrouped.map(lessonRowHTML).join("") + "</div>";
     if (emptyGroups.length) {
-      html += "<details class='empty-drafts'><summary>Empty drafts (" + emptyGroups.length + ") — untitled topics with no lessons</summary>"
+      html += "<details class='empty-drafts'><summary>Empty drafts (" + emptyGroups.length + ") .  untitled topics with no lessons</summary>"
         + "<div class='ltable' role='table'>" + emptyGroups.map(seriesRowHTML).join("") + "</div></details>";
     }
     container.innerHTML = html;
@@ -444,7 +456,7 @@ title: "Archive lesson?",
   }
 
   function bindSeriesActions(container) {
-    // Whole-card click (and keyboard) opens the detail drawer. Guarded — safe to call twice.
+    // Whole-card click (and keyboard) opens the detail drawer. Guarded .  safe to call twice.
     container.querySelectorAll("[data-drawer-series]").forEach(function (node) {
       if (node.dataset.drawerBound) return;
       node.dataset.drawerBound = "1";
@@ -698,65 +710,152 @@ title: "Archive lesson?",
       danger: !restore
     });
     if (!proceed) return;
+    var toMoveBits = biteIds.concat(lessonIds);
+    var toMoveStatus = restore ? "draft" : "archived";
+    applySeriesStatusLocal(seriesIds, toMoveStatus);
+    applyLessonStatusLocal(toMoveBits, toMoveStatus);
+    setSelectMode(false);
+    renderLessonHome();
+    setActionFeedback(restore ? "Restored to drafts." : "Archived.", "success");
     try {
-      setActionFeedback(label === "Restore" ? "Restoring..." : "Archiving...", "ok");
-      var sb = window.supabase;
-      if (restore) {
-        if (seriesIds.length) {
-          const { error } = await sb.from("lesson_series").update({ status: "draft", is_active: false }).in("id", seriesIds);
-          if (error) throw error;
-        }
-        var toDraft = biteIds.concat(lessonIds);
-        if (toDraft.length) {
-          const { error } = await sb.from("lessons").update({ status: "draft", is_active: false }).in("id", toDraft);
-          if (error) throw error;
-        }
-      } else {
-        if (seriesIds.length) {
-          const { error } = await sb.from("lesson_series").update({ status: "archived", is_active: false }).in("id", seriesIds);
-          if (error) throw error;
-        }
-        var toArch = biteIds.concat(lessonIds);
-        if (toArch.length) {
-          const { error } = await sb.from("lessons").update({ status: "archived", is_active: false }).in("id", toArch);
-          if (error) throw error;
-        }
-      }
-      setActionFeedback(restore ? "Restored to drafts." : "Archived.", "success");
-      setSelectMode(false);
-      await loadLessons();
-      await loadSeries();
-      renderLessonHome();
+      var sb2 = window.supabase;
+      var moveJobs = [];
+      if (seriesIds.length) moveJobs.push(sb2.from("lesson_series").update(restore ? { status: "draft", is_active: false } : { status: "archived", is_active: false }).in("id", seriesIds).then(function (r) { if (r.error) throw r.error; }));
+      if (toMoveBits.length) moveJobs.push(sb2.from("lessons").update(restore ? { status: "draft", is_active: false } : { status: "archived", is_active: false }).in("id", toMoveBits).then(function (r) { if (r.error) throw r.error; }));
+      await Promise.all(moveJobs);
     } catch (e) {
       console.error(e);
+      await reloadLibrary();
       setActionFeedback("Bulk action failed. Please try again.", "error");
     }
   }
 
   // Permanent delete helpers. Assignments cascade; quizzes keep working
-  // (provenance nulls out). Bites with student records can't be deleted
-  // (teacher RLS) — those stay archived and are reported, never lost.
+  // (provenance nulls out). Bites that students have touched can't be deleted:
+  // lesson_progress / lesson_attempts / lesson_feedback reference lessons(id)
+  // with the default NO ACTION FK, so Postgres rejects the delete (23503).
+  // Those rows stay archived and are reported, never lost.
   async function tryDeleteLesson(id) {
     const { error } = await window.supabase.from("lessons").delete().eq("id", id);
     if (error) throw error;
   }
 
-  async function deleteSeriesEverywhere(seriesId, biteIds) {
-    var gone = 0, kept = 0;
-    for (const bid of (biteIds || [])) {
-      try { await tryDeleteLesson(bid); gone++; }
-      catch (e) {
-        await window.supabase.from("lessons").update({ status: "archived", is_active: false }).eq("id", bid);
-        kept++;
-      }
+  // Force delete (migration 027): the student rows that block a plain delete
+  // (lesson_progress / lesson_attempts / lesson_feedback, NO ACTION FKs) are
+  // counted first so the confirm dialog can say exactly what will be removed.
+  async function lessonRecordTotals(ids) {
+    var list = (ids || []).filter(Boolean);
+    if (!list.length) return { progress: 0, attempts: 0, feedback: 0, total: 0 };
+    try {
+      const { data, error } = await window.supabase.rpc("lesson_record_counts", { p_lesson_ids: list });
+      if (error) throw error;
+      var d = data || {};
+      var progress = Number(d.progress || 0);
+      var attempts = Number(d.attempts || 0);
+      var feedback = Number(d.feedback || 0);
+      return { progress: progress, attempts: attempts, feedback: feedback, total: progress + attempts + feedback };
+    } catch (e) {
+      console.error("Record count failed:", e);
+      return { progress: 0, attempts: 0, feedback: 0, total: 0, unknown: true };
+    }
+  }
+
+  async function forceDeleteLesson(id) {
+    const { error } = await window.supabase.rpc("delete_lesson_force", { p_lesson_id: id });
+    if (error) throw error;
+  }
+
+  // Takes precomputed totals (see lessonRecordTotals) and asks before student
+  // work is destroyed. Returns true to force-delete; false keeps today's
+  // behaviour (the protected lessons stay archived instead).
+  async function confirmRecordRemoval(totals) {
+    if (!totals || totals.unknown || !totals.total) return false;
+    var parts = [];
+    if (totals.progress) parts.push(totals.progress + " progress entr" + (totals.progress === 1 ? "y" : "ies"));
+    if (totals.attempts) parts.push(totals.attempts + " submission" + (totals.attempts === 1 ? "" : "s"));
+    if (totals.feedback) parts.push(totals.feedback + " feedback");
+    return await confirmDialog({
+      title: "Delete student records too?",
+      body: "Students have already worked on this: " + parts.join(", ") + ". Those records are removed with the lesson and cannot be recovered. Choose Cancel to keep the lesson archived instead.",
+      confirmText: "Delete everything",
+      danger: true
+    });
+  }
+
+  // Surfaced in the first confirm dialog when the force-delete RPCs are missing,
+  // so a silent "it didn't delete" never happens again.
+  function forceDeleteUnavailableNote(totals) {
+    return (totals && totals.unknown)
+      ? " Heads up: the force-delete helper (migration 027) is not installed, so lessons students have worked on can only be archived."
+      : "";
+  }
+
+  // ---- Local state helpers: optimistic updates so archive/publish/delete
+  // feel instant. The server stays authoritative: any failure reloads truth.
+  function applyLessonStatusLocal(ids, status) {
+    var set = {};
+    (ids || []).forEach(function (id) { set[String(id)] = true; });
+    state.lessons.forEach(function (l) { if (set[String(l.id)]) l.status = status; });
+  }
+  function applySeriesStatusLocal(ids, status) {
+    var set = {};
+    (ids || []).forEach(function (id) { set[String(id)] = true; });
+    state.series.forEach(function (s) { if (set[String(s.id)]) s.status = status; });
+  }
+  function removeLessonsLocal(ids) {
+    var set = {};
+    (ids || []).forEach(function (id) { set[String(id)] = true; });
+    state.lessons = state.lessons.filter(function (l) { return !set[String(l.id)]; });
+  }
+  function removeSeriesLocal(ids) {
+    var set = {};
+    (ids || []).forEach(function (id) { set[String(id)] = true; });
+    state.series = state.series.filter(function (s) { return !set[String(s.id)]; });
+  }
+  async function reloadLibrary() {
+    await Promise.all([loadLessons(), loadSeries()]);
+    renderLessonHome();
+  }
+  // Parallel delete with a single batched archive fallback for rows that
+  // cannot be deleted (e.g. student records block them via RLS).
+  async function deleteLessonsParallel(ids, force) {
+    var list = (ids || []).slice();
+    if (!list.length) return { goneIds: [], keptIds: [] };
+    var outcomes = await Promise.all(list.map(function (id) {
+      var attempt = force ? forceDeleteLesson(id) : tryDeleteLesson(id);
+      return attempt.then(
+        function () { return { id: id, ok: true }; },
+        function () { return { id: id, ok: false }; }
+      );
+    }));
+    var keptIds = outcomes.filter(function (o) { return !o.ok; }).map(function (o) { return o.id; });
+    var goneIds = outcomes.filter(function (o) { return o.ok; }).map(function (o) { return o.id; });
+    if (keptIds.length) {
+      const { error } = await window.supabase.from("lessons").update({ status: "archived", is_active: false }).in("id", keptIds);
+      if (error) throw error;
+    }
+    return { goneIds: goneIds, keptIds: keptIds };
+  }
+
+  async function deleteSeriesEverywhere(seriesId, biteIds, force) {
+    var res = await deleteLessonsParallel(biteIds, force);
+    // A bite students have touched can't be deleted (lesson_progress /
+    // lesson_attempts / lesson_feedback FK with NO ACTION). When that happens
+    // the topic is KEPT (archived) rather than deleted: lessons.series_id is
+    // `on delete set null`, so removing the series would orphan the surviving
+    // bite and it would show up in the Archive tab as a standalone lesson.
+    if (res.keptIds.length) {
+      const { error } = await window.supabase.from("lesson_series").update({ status: "archived", is_active: false }).eq("id", seriesId);
+      if (error) console.error(error);
+      return { gone: res.goneIds.length, kept: res.keptIds.length, seriesGone: false, keptIds: res.keptIds };
     }
     try {
       const { error } = await window.supabase.from("lesson_series").delete().eq("id", seriesId);
       if (error) throw error;
-      return { gone: gone, kept: kept, seriesGone: true };
+      return { gone: res.goneIds.length, kept: 0, seriesGone: true, keptIds: [] };
     } catch (e) {
       await window.supabase.from("lesson_series").update({ status: "archived", is_active: false }).eq("id", seriesId);
-      return { gone: gone, kept: kept, seriesGone: false };
+      return { gone: res.goneIds.length, kept: 0, seriesGone: false, keptIds: [] };
     }
   }
 
@@ -780,44 +879,71 @@ title: "Archive lesson?",
   async function bulkDelete() {
     if (!state.selected.size) return;
     var n = state.selected.size;
+    var t = selectedTargets();
+    var recTotals = await lessonRecordTotals(t.biteIds.concat(t.lessonIds));
     var go = await confirmDialog({
       title: "Permanently delete " + n + " selected item" + (n === 1 ? "" : "s") + "?",
-      body: "This cannot be undone. Lessons with student records will be kept (archived) instead.",
+      body: "This cannot be undone." + forceDeleteUnavailableNote(recTotals),
       confirmText: "Delete",
       danger: true
     });
     if (!go) return;
+    var force = await confirmRecordRemoval(recTotals);
+    var snapLessons = {};
+    state.lessons.forEach(function (l) { snapLessons[String(l.id)] = l; });
+    var snapSeries = {};
+    state.series.forEach(function (s) { snapSeries[String(s.id)] = s; });
+    removeLessonsLocal(t.biteIds.concat(t.lessonIds));
+    removeSeriesLocal(t.seriesIds);
+    setSelectMode(false);
+    renderLessonHome();
+    setActionFeedback("Deleting...", "ok");
     try {
-      setActionFeedback("Deleting...", "ok");
-      var t = selectedTargets();
       var gone = 0, kept = 0;
-      for (const sid of t.seriesIds) {
+      var restoreKeptBite = function (bid) {
+        var l = snapLessons[String(bid)];
+        if (l) { l.status = "archived"; state.lessons.push(l); }
+      };
+      var seriesOutcomes = await Promise.all(t.seriesIds.map(function (sid) {
         var bites = [];
-        state.lessons.forEach(function (l) {
-          if (String(l.series_id || "") === String(sid)) bites.push(l.id);
+        t.biteIds.forEach(function (bid) {
+          var l = snapLessons[String(bid)];
+          if (l && String(l.series_id || "") === String(sid)) bites.push(bid);
         });
-        var r = await deleteSeriesEverywhere(sid, bites);
-        gone += r.gone + (r.seriesGone ? 1 : 0);
-        kept += r.kept + (r.seriesGone ? 0 : 1);
-      }
-      for (const lid of t.lessonIds) {
-        try { await tryDeleteLesson(lid); gone++; }
-        catch (e) {
-          await window.supabase.from("lessons").update({ status: "archived", is_active: false }).eq("id", lid);
-          kept++;
+        return deleteSeriesEverywhere(sid, bites, force).then(function (r) { return { sid: sid, r: r }; });
+      }));
+      seriesOutcomes.forEach(function (o) {
+        gone += o.r.gone + (o.r.seriesGone ? 1 : 0);
+        kept += o.r.kept + (o.r.seriesGone ? 0 : 1);
+        (o.r.keptIds || []).forEach(restoreKeptBite);
+        if (!o.r.seriesGone && snapSeries[String(o.sid)]) {
+          snapSeries[String(o.sid)].status = "archived";
+          state.series.push(snapSeries[String(o.sid)]);
         }
+      });
+      var lidOutcomes = await Promise.all(t.lessonIds.map(function (lid) {
+        return (force ? forceDeleteLesson(lid) : tryDeleteLesson(lid)).then(
+          function () { return { id: lid, ok: true }; },
+          function () { return { id: lid, ok: false }; }
+        );
+      }));
+      var lidFailed = lidOutcomes.filter(function (o) { return !o.ok; }).map(function (o) { return o.id; });
+      gone += lidOutcomes.length - lidFailed.length;
+      if (lidFailed.length) {
+        const { error: archErr } = await window.supabase.from("lessons").update({ status: "archived", is_active: false }).in("id", lidFailed);
+        if (archErr) throw archErr;
+        lidFailed.forEach(restoreKeptBite);
+        kept += lidFailed.length;
       }
       setActionFeedback(
-        kept ? ("Deleted " + gone + ", kept " + kept + " with student records (archived).") : ("Deleted " + gone + " item" + (gone === 1 ? "" : "s") + "."),
+        kept ? ("Deleted " + gone + ". Kept " + kept + " with student records \u2014 still archived inside their topic.") : ("Deleted " + gone + " item" + (gone === 1 ? "" : "s") + "."),
         "success"
       );
-      setSelectMode(false);
-      await loadLessons();
-      await loadSeries();
       renderLessonHome();
     } catch (e) {
       console.error(e);
       setActionFeedback("Delete failed. Please try again.", "error");
+      await reloadLibrary();
     }
   }
 
@@ -846,12 +972,19 @@ title: "Archive lesson?",
         .update({ status: "published", is_active: true })
         .in("id", found.bites.map(function (b) { return b.id; }));
       if (lErr) throw lErr;
-      setActionFeedback("Topic published — post it to a section to make it visible.", "success");
-      await loadLessons();
-      await loadSeries();
+      applySeriesStatusLocal([seriesId], "published");
+      applyLessonStatusLocal(found.bites.map(function (b) { return b.id; }), "published");
       renderLessonHome();
+      const pubResults = await Promise.all([
+        window.supabase.from("lesson_series").update({ status: "published", is_active: true }).eq("id", seriesId),
+        window.supabase.from("lessons").update({ status: "published", is_active: true }).in("id", found.bites.map(function (b) { return b.id; }))
+      ]);
+      if (pubResults[0].error) throw pubResults[0].error;
+      if (pubResults[1].error) throw pubResults[1].error;
+      setActionFeedback("Topic published .  post it to a section to make it visible.", "success");
     } catch (e) {
       console.error(e);
+      await reloadLibrary();
       setActionFeedback("Unable to publish topic right now.", "error");
     }
   }
@@ -961,7 +1094,7 @@ title: "Archive lesson?",
     if (d.archive) d.archive.innerHTML = String(status).toLowerCase() === "archived"
       ? "<i class='fa-solid fa-trash' aria-hidden='true'></i>Delete"
       : "<i class='fa-solid fa-box-archive' aria-hidden='true'></i>Archive";
-    // Students class list is the only pane — load it right away
+    // Students class list is the only pane .  load it right away
     d.rosterSummary.innerHTML = "";
     d.roster.innerHTML = "<p class='status-note'>Loading class list...</p>";
     loadDrawerRoster();
@@ -1013,7 +1146,7 @@ title: "Archive lesson?",
         var last = rowsFor.map(function (r) { return r.last_accessed_at; }).filter(Boolean).sort().pop() || null;
         var st = done >= total && total > 0 ? ["done", "Completed"] : (done > 0 ? ["progress", "In Progress"] : ["todo", "Not Started"]);
         if (st[0] === "done") doneCount++;
-        return { name: name, st: st, done: done, pct: pct, last: last ? formatDate(last) : "—" };
+        return { name: name, st: st, done: done, pct: pct, last: last ? formatDate(last) : ". " };
       }).sort(function (a, b) { return b.pct - a.pct; });
       var pctAll = studentIds.length ? Math.round((doneCount / studentIds.length) * 100) : 0;
       d.rosterSummary.innerHTML = "<span class='roster-summary'>" + doneCount + "/" + studentIds.length + " Students Completed (" + pctAll + "%)</span>";
@@ -1040,46 +1173,128 @@ title: "Archive lesson?",
       if (isSeries) {
         if (toPublished) { await publishSeries(ctx.series.id); }
         else {
-          const { error } = await window.supabase.from("lesson_series").update({ status: "draft", is_active: false }).eq("id", ctx.series.id);
-          if (error) throw error;
+          applySeriesStatusLocal([ctx.series.id], "draft");
+          renderLessonHome();
+          renderDrawer();
           setActionFeedback("Topic unpublished.", "success");
-          await loadLessons(); await loadSeries(); renderLessonHome();
+          const { error } = await window.supabase.from("lesson_series").update({ status: "draft", is_active: false }).eq("id", ctx.series.id);
+          if (error) { await reloadLibrary(); throw error; }
         }
       } else {
+        applyLessonStatusLocal([ctx.lesson.id], toPublished ? "published" : "draft");
+        renderLessonHome();
+        renderDrawer();
+        setActionFeedback(toPublished ? "Lesson published." : "Lesson unpublished.", "success");
         const { error } = await window.supabase.from("lessons").update(
           toPublished ? { status: "published", is_active: true } : { status: "draft", is_active: false }
         ).eq("id", ctx.lesson.id);
-        if (error) throw error;
-        setActionFeedback(toPublished ? "Lesson published." : "Lesson unpublished.", "success");
-        await loadLessons(); renderLessonHome();
+        if (error) { await reloadLibrary(); throw error; }
       }
       renderDrawer();
     } catch (e) {
       console.error(e);
+      await reloadLibrary();
       setActionFeedback("Unable to change status right now.", "error");
     }
   }
 
-  // Draft a quiz from the open topic/lesson (same pipeline as the series builder).
+  // ---- Generate-quiz plan modal (teacher sets total + per-type counts) ----
+  function lessonContentToMaterial(content) {
+    return (Array.isArray(content) ? content : []).map(function (section, index) {
+      if (!section) return "";
+      var parts = ["Lesson " + (index + 1) + ": " + String(section.title || "")];
+      if (section.content) parts.push(String(section.content));
+      var inter = section.interaction || {};
+      if (inter.prompt) parts.push("Question: " + String(inter.prompt));
+      if (Array.isArray(inter.options) && inter.options.length) parts.push("Options: " + inter.options.join(" | "));
+      if (inter.codeTemplate) parts.push("Code: " + String(inter.codeTemplate));
+      if (inter.answer) parts.push("Answer: " + String(inter.answer));
+      return parts.filter(Boolean).join("\n");
+    }).filter(Boolean).join("\n\n");
+  }
+
+  // Offline fallback: deterministic multiple choice and short answer only.
+  // True/false and fill-in-the-blank coding items need the AI key, so the
+  // notice says so and nothing fails silently.
+  function offlineQuizFromLessonContent(content, plan) {
+    var all = window.AssemblyLabGenerator ? window.AssemblyLabGenerator.lessonToQuizQuestions(content) : [];
+    var types = (plan && plan.types) || {};
+    var wantMc = types.mc != null ? types.mc : (plan ? plan.total : 5);
+    var wantSa = types.sa || 0;
+    var out = [];
+    var mcAdded = 0;
+    var saAdded = 0;
+    all.forEach(function (q) {
+      if (!q) return;
+      if (q.type === "multiple-choice") {
+        if (mcAdded >= wantMc) return;
+        out.push(q);
+        mcAdded++;
+        return;
+      }
+      if (q.type === "code-snippet") {
+        if (saAdded >= wantSa) return;
+        var answer = String(q.answer || q.correctAnswer || "").trim();
+        if (!answer) return;
+        out.push({
+          id: (q.id || "sa") + "_" + (saAdded + 1),
+          type: "short-answer",
+          prompt: String(q.prompt || ""),
+          points: 1,
+          options: [],
+          correctIndex: 0,
+          answer: answer,
+          gradingMode: "keyword"
+        });
+        saAdded++;
+      }
+    });
+    var bits = [];
+    if (mcAdded) bits.push(mcAdded + " multiple-choice");
+    if (saAdded) bits.push(saAdded + " short-answer");
+    var gaps = [];
+    if (types.tf) gaps.push("true/false");
+    if (types.code) gaps.push("coding");
+    var notice = "AI not configured — added " + (bits.join(" and ") || "0") + " item" + ((mcAdded + saAdded) === 1 ? "" : "s")
+      + (gaps.length ? ". " + gaps.join(" and ") + " items still need the AI key." : ".");
+    return { questions: out, notice: notice };
+  }
+
+  // Draft a quiz from the open topic/lesson (teacher sets the plan first).
   async function genDrawerQuiz() {
     var ctx = drawerContext();
     if (!ctx) return;
     try {
-      var ids = ctx.kind === "series"
+      var isSeries = ctx.kind === "series";
+      var ids = isSeries
         ? ctx.bites.map(function (b) { return b.id; })
         : [ctx.lesson.id];
       if (!ids.length) { setActionFeedback("Add at least one lesson before generating a quiz.", "error"); return; }
       var content = [];
-      for (var i = 0; i < ids.length; i++) {
-        var res = await window.supabase.from("lessons").select("lesson_content").eq("id", ids[i]).maybeSingle();
-        if (res.error) throw res.error;
-        if (res.data && Array.isArray(res.data.lesson_content)) content = content.concat(res.data.lesson_content);
-      }
+      var contentRes = await window.supabase.from("lessons").select("id,title,lesson_content").in("id", ids);
+      if (contentRes.error) throw contentRes.error;
+      (contentRes.data || []).forEach(function (row) {
+        if (row && Array.isArray(row.lesson_content)) content = content.concat(row.lesson_content);
+      });
+      if (!content.length) { setActionFeedback("No quiz-able content in this topic yet.", "error"); return; }
+
+      var label = isSeries ? (ctx.series.title || "Topic") : (ctx.lesson.title || "Lesson");
+      if (window.AssemblyLabQuizPlan && window.AssemblyLabQuizPlan.openModal({
+        title: "Generate quiz \u2014 " + label,
+        subtitle: content.length + " lesson slide" + (content.length === 1 ? "" : "s") + " from all lessons will be used as source material.",
+        quizTitle: label + " Quiz",
+        material: lessonContentToMaterial(content),
+        sourceSeriesId: isSeries ? ctx.series.id : null,
+        sourceLessonId: isSeries ? null : ctx.lesson.id,
+        fromSeries: isSeries,
+        offline: function (plan) { return offlineQuizFromLessonContent(content, plan); }
+      })) return;
+
+      // Helper unavailable: keep the previous deterministic behaviour.
       var qs = window.AssemblyLabGenerator.lessonToQuizQuestions(content);
       if (!qs.length) { setActionFeedback("No quiz-able content in this topic yet.", "error"); return; }
-      var title = (ctx.kind === "series" ? (ctx.series.title || "Topic") : (ctx.lesson.title || "Lesson")) + " Quiz";
-      sessionStorage.setItem("al_generated_quiz", JSON.stringify({ title: title, questions: qs }));
-      try { sessionStorage.setItem("al_generated_source", ctx.kind === "series" ? ctx.series.id : ctx.lesson.id); } catch (e) {}
+      sessionStorage.setItem("al_generated_quiz", JSON.stringify({ title: label + " Quiz", questions: qs }));
+      try { sessionStorage.setItem("al_generated_source", isSeries ? ctx.series.id : ctx.lesson.id); } catch (e) {}
       window.location.href = "teacherQuiz-create.html?fromSeries=1";
     } catch (e) { setActionFeedback("Quiz draft failed.", "error"); }
   }
@@ -1113,27 +1328,51 @@ title: "Archive lesson?",
       if (!ctx) return;
       var alreadyArchived = (ctx.kind === "series" ? String(ctx.series.status || "") : String(ctx.lesson.status || "")).toLowerCase() === "archived";
       if (alreadyArchived) {
+        var forceTargets = ctx.kind === "series" ? ctx.bites.map(function (b) { return b.id; }) : [ctx.lesson.id];
+        var recTotals = await lessonRecordTotals(forceTargets);
         if (!await confirmDialog({
           title: "Permanently delete this " + (ctx.kind === "series" ? "topic and all its lessons" : "lesson") + "?",
-          body: "This cannot be undone. Lessons with student records will be kept (archived) instead.",
+          body: "This cannot be undone." + forceDeleteUnavailableNote(recTotals),
           confirmText: "Delete",
           danger: true
         })) return;
+        var force = await confirmRecordRemoval(recTotals);
         try {
           if (ctx.kind === "series") {
-            var r = await deleteSeriesEverywhere(ctx.series.id, ctx.bites.map(function (b) { return b.id; }));
-            setActionFeedback(r.kept ? ("Deleted topic. Kept " + r.kept + " lesson(s) with student records (archived).") : "Topic deleted.", "success");
+            var delBites = ctx.bites.map(function (b) { return b.id; });
+            var delSeries = ctx.series;
+            var snapBites = ctx.bites.slice();
+            removeLessonsLocal(delBites);
+            removeSeriesLocal([delSeries.id]);
+            closeDrawer();
+            renderLessonHome();
+            var r = await deleteSeriesEverywhere(delSeries.id, delBites, force);
+            (r.keptIds || []).forEach(function (bid) {
+              for (var i = 0; i < snapBites.length; i++) {
+                if (String(snapBites[i].id) === String(bid)) { snapBites[i].status = "archived"; state.lessons.push(snapBites[i]); }
+              }
+            });
+            if (!r.seriesGone) { delSeries.status = "archived"; state.series.push(delSeries); }
+            renderLessonHome();
+            setActionFeedback(r.kept ? ("Topic kept in Archive \u2014 " + r.kept + " lesson(s) have student records and can't be removed.") : "Topic deleted.", "success");
           } else {
-            try { await tryDeleteLesson(ctx.lesson.id); setActionFeedback("Lesson deleted.", "success"); }
-            catch (e) {
-              await window.supabase.from("lessons").update({ status: "archived", is_active: false }).eq("id", ctx.lesson.id);
-              setActionFeedback("Has student records — kept archived instead.", "success");
+            var doomed = ctx.lesson;
+            removeLessonsLocal([doomed.id]);
+            closeDrawer();
+            renderLessonHome();
+            try { await (force ? forceDeleteLesson(doomed.id) : tryDeleteLesson(doomed.id)); setActionFeedback("Lesson deleted.", "success"); }
+            catch (eDelete) {
+              const { error: archErr } = await window.supabase.from("lessons").update({ status: "archived", is_active: false }).eq("id", doomed.id);
+              if (archErr) throw archErr;
+              doomed.status = "archived";
+              state.lessons.push(doomed);
+              renderLessonHome();
+              setActionFeedback("Has student records .  kept archived instead.", "success");
             }
           }
-          closeDrawer();
-          await loadLessons(); await loadSeries(); renderLessonHome();
         } catch (e) {
           console.error(e);
+          await reloadLibrary();
           setActionFeedback("Delete failed. Please try again.", "error");
         }
         return;
@@ -1144,23 +1383,28 @@ title: "Archive lesson?",
         confirmText: "Archive",
         danger: true
       })) return;
+      var archBiteIds = ctx.kind === "series" ? ctx.bites.map(function (b) { return b.id; }) : [];
+      if (ctx.kind === "series") {
+        applySeriesStatusLocal([ctx.series.id], "archived");
+        applyLessonStatusLocal(archBiteIds, "archived");
+      } else {
+        applyLessonStatusLocal([ctx.lesson.id], "archived");
+      }
+      setActionFeedback("Archived.", "success");
+      closeDrawer();
+      renderLessonHome();
       try {
+        var archJobs = [];
         if (ctx.kind === "series") {
-          const { error: sErr } = await window.supabase.from("lesson_series").update({ status: "archived", is_active: false }).eq("id", ctx.series.id);
-          if (sErr) throw sErr;
-          if (ctx.bites.length) {
-            const { error: lErr } = await window.supabase.from("lessons").update({ status: "archived", is_active: false }).in("id", ctx.bites.map(function (b) { return b.id; }));
-            if (lErr) throw lErr;
-          }
+          archJobs.push(window.supabase.from("lesson_series").update({ status: "archived", is_active: false }).eq("id", ctx.series.id).then(function (r) { if (r.error) throw r.error; }));
+          if (archBiteIds.length) archJobs.push(window.supabase.from("lessons").update({ status: "archived", is_active: false }).in("id", archBiteIds).then(function (r) { if (r.error) throw r.error; }));
         } else {
-          const { error } = await window.supabase.from("lessons").update({ status: "archived", is_active: false }).eq("id", ctx.lesson.id);
-          if (error) throw error;
+          archJobs.push(window.supabase.from("lessons").update({ status: "archived", is_active: false }).eq("id", ctx.lesson.id).then(function (r) { if (r.error) throw r.error; }));
         }
-        setActionFeedback("Archived.", "success");
-        closeDrawer();
-        await loadLessons(); await loadSeries(); renderLessonHome();
+        await Promise.all(archJobs);
       } catch (e) {
         console.error(e);
+        await reloadLibrary();
         setActionFeedback("Unable to archive right now.", "error");
       }
     });
@@ -1200,6 +1444,27 @@ title: "Archive lesson?",
   }
 
   // Section-assignment badges for table rows (batched, silent on failure).
+  // Assignment badges never change from this page (assigning happens in
+  // Sections / class detail), so fetch once per page load and repaint from
+  // cache on every re-render instead of refetching every time.
+  var assignBadgeCache = null; // { key, byTarget }
+  function invalidateAssignBadges() { assignBadgeCache = null; }
+  if (typeof window !== "undefined") { window.__alInvalidateAssignBadges = invalidateAssignBadges; }
+  function paintAssignBadges(nodes, byTarget) {
+    nodes.forEach(function (n) {
+      var key = String(n.getAttribute("data-assign-for") || "");
+      var list = byTarget[key] || [];
+      if (!list.length) {
+        n.textContent = ". ";
+        n.className = "assign-none";
+        return;
+      }
+      n.className = "";
+      n.innerHTML = list.slice(0, 3).map(function (t) {
+        return "<span class='assign-tag'>" + escapeHtml(t) + "</span>";
+      }).join("") + (list.length > 3 ? "<span class='assign-none'>+" + (list.length - 3) + "</span>" : "");
+    });
+  }
   async function refreshAssignBadges() {
     try {
       var nodes = Array.prototype.slice.call(document.querySelectorAll("[data-assign-for]"));
@@ -1210,15 +1475,20 @@ title: "Archive lesson?",
         if (key.indexOf("series:") === 0) seriesIds.push(key.slice(7));
         else if (key.indexOf("lesson:") === 0) lessonIds.push(key.slice(7));
       });
-      var links = [];
-      if (seriesIds.length) {
-        var sRes = await window.supabase.from("lesson_assignments").select("series_id,lesson_id,class_id").in("series_id", seriesIds);
-        links = links.concat(sRes.data || []);
+      var key = "s:" + seriesIds.slice().sort().join(",") + "|l:" + lessonIds.slice().sort().join(",");
+      if (assignBadgeCache && assignBadgeCache.key === key) {
+        paintAssignBadges(nodes, assignBadgeCache.byTarget);
+        return;
       }
-      if (lessonIds.length) {
-        var lRes = await window.supabase.from("lesson_assignments").select("series_id,lesson_id,class_id").in("lesson_id", lessonIds);
-        links = links.concat(lRes.data || []);
-      }
+      var settled = await Promise.all([
+        seriesIds.length
+          ? window.supabase.from("lesson_assignments").select("series_id,lesson_id,class_id").in("series_id", seriesIds)
+          : Promise.resolve({ data: [] }),
+        lessonIds.length
+          ? window.supabase.from("lesson_assignments").select("series_id,lesson_id,class_id").in("lesson_id", lessonIds)
+          : Promise.resolve({ data: [] })
+      ]);
+      var links = (settled[0].data || []).concat(settled[1].data || []);
       var classIds = [...new Set(links.map(function (r) { return r.class_id; }).filter(Boolean))];
       var titles = {};
       if (classIds.length) {
@@ -1234,19 +1504,8 @@ title: "Archive lesson?",
         (byTarget[k] = byTarget[k] || []);
         if (byTarget[k].indexOf(t) === -1) byTarget[k].push(t);
       });
-      nodes.forEach(function (n) {
-        var key = String(n.getAttribute("data-assign-for") || "");
-        var list = byTarget[key] || [];
-        if (!list.length) {
-          n.textContent = "—";
-          n.className = "assign-none";
-          return;
-        }
-        n.className = "";
-        n.innerHTML = list.slice(0, 3).map(function (t) {
-          return "<span class='assign-tag'>" + escapeHtml(t) + "</span>";
-        }).join("") + (list.length > 3 ? "<span class='assign-none'>+" + (list.length - 3) + "</span>" : "");
-      });
+      assignBadgeCache = { key: key, byTarget: byTarget };
+      paintAssignBadges(nodes, byTarget);
     } catch (e) { /* badges stay neutral */ }
   }
 
@@ -1304,7 +1563,6 @@ title: "Archive lesson?",
     if (error) {
       console.error("Error loading lessons:", error);
       state.lessons = [];
-      renderLessonHome();
       setActionFeedback("Unable to load your lessons. Please refresh to try again.", "error");
       return;
     }
@@ -1312,14 +1570,12 @@ title: "Archive lesson?",
     state.lessons = (lessons || []).map(function (lesson) {
       return Object.assign({ id: lesson.id }, lesson);
     });
-
-    renderLessonHome();
   }
 
   async function loadPendingProgress() {
     const { data: attempts, error } = await window.supabase
       .from("lesson_attempts")
-      .select("*")
+      .select("id,lesson_id,lesson_title,student_name,user_email,started_at,updated_at,status")
       .eq("created_by_uid", state.user.uid)
       .in("status", ["in_progress", "pending_review"])
       .order("started_at", { ascending: false })
@@ -1352,7 +1608,7 @@ title: "Archive lesson?",
 
     const { data: userData, error: userError } = await window.supabase
       .from("user_profiles")
-      .select("*")
+      .select("id,role")
       .eq("id", state.user.uid)
       .single();
 
@@ -1367,7 +1623,7 @@ title: "Archive lesson?",
 
     const role = String(userData.role || "student").toLowerCase();
     if (role !== "teacher" && role !== "professor") {
-      window.location.href = role === "student" ? "student-dashboard.html" : "/";
+      window.location.href = role === "student" ? "student-home.html" : "/";
       return;
     }
 

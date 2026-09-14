@@ -5,7 +5,7 @@
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function fb(msg, tone) { const n = el('secFeedback'); if (n) { n.textContent = msg || ''; const isErr = (tone === true || tone === 'error') && !!msg; const isInfo = tone === 'info' && !!msg; n.classList.toggle('is-err', isErr); n.classList.toggle('is-info', isInfo); n.classList.toggle('is-ok', !!msg && !isErr && !isInfo); } }
 
-  // —— Cache + skeleton for fast Posted paint (60s stale-while-revalidate) ——
+  // . — Cache + skeleton for fast Posted paint (60s stale-while-revalidate) ——
   const DETAIL_CACHE_TTL = 60000;
   function detailCacheKey(id) { return 'classDetail:' + String(id || ''); }
   function readDetailCache(id) {
@@ -79,7 +79,6 @@
       on('copyLinkBtn', 'click', copyInviteLink);
       on('inviteLinkInput', 'click', (e) => { try { e.target.select(); } catch(_){} });
       on('regenCodeBtn', 'click', onRegenCode);
-      on('rosterSearch', 'input', applyRosterFilter);
       on('addWorkBtn', 'click', () => togglePicker());
       on('postPicker', 'click', (e) => {
         if (e.target === el('postPicker')) closePicker(false);
@@ -264,7 +263,7 @@
   const picker = { open: false, type: null, selected: null };
   function pickItems() {
     // Lesson tab shows whole topics (series) + standalone lessons only.
-    // Bite-size lessons that belong to a topic (series_id set) are hidden —
+    // Bite-size lessons that belong to a topic (series_id set) are hidden . 
     // teachers post the whole topic, never individual parts.
     const standalone = state.lessons.filter(l => !l.series_id);
     const all = picker.type === 'quiz'
@@ -418,7 +417,7 @@
       if (btn) {
         btn.click();
         selectTab('posted');
-        fb('Topic preselected below — pick Post to publish it to this class.', 'info');
+        fb('Topic preselected below .  pick Post to publish it to this class.', 'info');
       }
     } catch (e) {}
   }
@@ -883,7 +882,7 @@
     } catch (e) { console.warn('progress unavailable', e); }
   }
 
-  // —— Modal focus trap + row-menu keyboard (Vanilla, preserves hooks/tokens) ——
+  // . — Modal focus trap + row-menu keyboard (Vanilla, preserves hooks/tokens) ——
   function focusableInModal(modal) {
     if (!modal) return [];
     const sel = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -1084,7 +1083,7 @@
       updateRowCode(pending.id, String(code).toUpperCase());
       const copied = await copyText(code);
       closeNewCodeModal(false);
-      fb(copied ? 'New code minted and copied — the old one no longer works.' : 'New code minted: ' + code + ' — the old one no longer works. Copy it manually.', copied ? undefined : 'info');
+      fb(copied ? 'New code minted and copied .  the old one no longer works.' : 'New code minted: ' + code + ' .  the old one no longer works. Copy it manually.', copied ? undefined : 'info');
       const row = rowElFor(pending.id);
       const menuBtn = row ? row.querySelector('[data-menu]') : null;
       if (menuBtn) menuBtn.focus();
@@ -1325,7 +1324,7 @@
             updateRowCode(id, String(code).toUpperCase());
             clearRowError(id);
             const copied = await copyText(code);
-            fb(copied ? 'Invite code copied — share it with students.' : 'Invite code: ' + code + ' — copy it manually.', copied ? undefined : 'info');
+            fb(copied ? 'Invite code copied .  share it with students.' : 'Invite code: ' + code + ' .  copy it manually.', copied ? undefined : 'info');
           } catch (copyErr) {
             showRowError(id, (copyErr && copyErr.message) || 'Could not get the invite code. Try again.');
           } finally {
@@ -1349,7 +1348,7 @@
             clearRowError(id);
             const link = inviteLinkFor(code);
             const copied = await copyText(link);
-            fb(copied ? 'Invite link copied — share it with students.' : 'Invite link: ' + link + ' — copy it manually.', copied ? undefined : 'info');
+            fb(copied ? 'Invite link copied .  share it with students.' : 'Invite link: ' + link + ' .  copy it manually.', copied ? undefined : 'info');
           } catch (copyErr) {
             showRowError(id, (copyErr && copyErr.message) || 'Could not get the invite link. Try again.');
           } finally {
@@ -1396,6 +1395,7 @@
     input.className = 'class-rename-input';
     input.value = cls.title || '';
     input.setAttribute('aria-label', 'Rename class');
+    input.setAttribute('maxlength', '120');
     const errId = 'rename-err-' + String(cls.id).replace(/[^a-zA-Z0-9_-]/g, '');
     input.setAttribute('aria-describedby', errId);
     input.setAttribute('aria-invalid', 'false');
@@ -1431,7 +1431,7 @@
         e.preventDefault();
         if (done) return;
         const v = input.value.trim();
-        if (!v) { setRenameError('Enter a class name — it cannot be empty.'); input.focus(); return; }
+        if (!v) { setRenameError('Enter a class name .  it cannot be empty.'); input.focus(); return; }
         setRenameError('');
         done = true;
         input.disabled = true;
@@ -1489,7 +1489,7 @@
     const c = state.activeClass;
     el('secDetailTitle').textContent = c ? c.title : 'Class';
     const codeEl = el('secCodeLabel');
-    if (codeEl) codeEl.textContent = (c && c.share_code) || '—';
+    if (codeEl) codeEl.textContent = (c && c.share_code) || '. ';
     setInviteLink((c && c.share_code) || '');
     syncInviteMeta();
     const profiles = ((state.roster && state.roster.profiles) || []);
@@ -1553,7 +1553,7 @@
     const titleEl = el('secTitleInput');
     const title = titleEl ? titleEl.value.trim() : '';
     if (!title) {
-      setNewClassError('Enter a class name — for example “BSIT 3-A”.');
+      setNewClassError('Enter a class name .  for example “BSIT 3-A”.');
       return;
     }
     clearNewClassError();
@@ -1605,10 +1605,10 @@
   async function copyInviteCode() {
     const codeEl = el('secCodeLabel');
     const code = ((codeEl && codeEl.textContent) || '').trim();
-    if (!code || code === '—') { fb('No invite code yet.', true); return; }
+    if (!code || code === '. ') { fb('No invite code yet.', true); return; }
     try {
       await navigator.clipboard.writeText(code);
-    } catch (e) { fb('Copy blocked — long-press the code to copy it.', true); return; }
+    } catch (e) { fb('Copy blocked .  long-press the code to copy it.', true); return; }
     if (codeEl) {
       codeEl.textContent = 'Copied';
       setTimeout(() => {
@@ -1616,8 +1616,8 @@
         if (cur && cur.textContent === 'Copied' && state.activeClass) cur.textContent = state.activeClass.share_code || code;
       }, 1200);
     }
-    showInviteFeedback('Code copied — share it with students.');
-    fb('Invite code copied — share it with students.');
+    showInviteFeedback('Code copied .  share it with students.');
+    fb('Invite code copied .  share it with students.');
   }
   async function copyInviteLink() {
     const input = el('inviteLinkInput');
@@ -1631,11 +1631,11 @@
       await navigator.clipboard.writeText(link);
     } catch (e) {
       if (input) { try { input.select(); document.execCommand('copy'); } catch(_){} }
-      fb('Copy blocked — long-press the link to copy it.', true);
+      fb('Copy blocked .  long-press the link to copy it.', true);
       return;
     }
-    showInviteFeedback('Link copied — send it to students to join directly.');
-    fb('Invite link copied — students can tap it to join.');
+    showInviteFeedback('Link copied .  send it to students to join directly.');
+    fb('Invite link copied .  students can tap it to join.');
     if (input) { try { input.select(); } catch(_){} }
   }
   async function onRegenCode() {
@@ -1651,8 +1651,8 @@
         const c = readDetailCache(state.activeClass.id);
         if (c) { c.share_code = code; c.ts = Date.now(); sessionStorage.setItem(detailCacheKey(state.activeClass.id), JSON.stringify(c)); }
       } catch (e) {}
-      fb('New class code minted — the old one no longer works.');
-      showInviteFeedback('New link minted — the old link no longer works.');
+      fb('New class code minted .  the old one no longer works.');
+      showInviteFeedback('New link minted .  the old link no longer works.');
     } catch (e) { fb(e.message, true); }
   }
   document.addEventListener('DOMContentLoaded', init);
