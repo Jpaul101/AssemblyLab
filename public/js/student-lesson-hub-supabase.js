@@ -1,15 +1,12 @@
 (function () {
   const elements = {
     librarySearchInput: document.getElementById("librarySearchInput"),
-    libraryFilterSelect: document.getElementById("libraryFilterSelect"),
     refreshLibraryBtn: document.getElementById("refreshLibraryBtn"),
     assessmentLibraryEmpty: document.getElementById("assessmentLibraryEmpty"),
     emptyCta: document.getElementById("emptyBrowseBtn"),
     libraryCountBadge: document.getElementById("libraryCountBadge"),
-    // One group per status. Each holds its own card grid and count badge.
-    groupNew: document.getElementById("groupNew"),
-    groupRecent: document.getElementById("groupRecent"),
-    groupCompleted: document.getElementById("groupCompleted"),
+    // One list per tab. The tabs are the status filter, so there is no status
+    // dropdown to disagree with the active tab.
     listNew: document.getElementById("listNew"),
     listRecent: document.getElementById("listRecent"),
     listCompleted: document.getElementById("listCompleted"),
@@ -20,9 +17,11 @@
 
   const state = {
     user: null,
-    // One display list: lessons with progress (tracked) + lessons/series/quizzes
-    // posted to the student's sections (untracked). See buildLibraryItems.
-    libraryItems: []
+    // One display list: lessons with progress (tracked) + lessons/series posted
+    // to the student's sections (untracked). See buildLibraryItems.
+    libraryItems: [],
+    // Which tab is showing: 'new' | 'recent' | 'completed'.
+    activeTab: "new"
   };
 
   /* Errors used to be written into the inline join-code feedback line. The join
@@ -176,20 +175,18 @@
   // started. They are merged into one list so there is a single surface, and
   // nothing the teacher posts becomes unreachable.
   //
-  // kind: 'lesson' | 'series' | 'quiz'
+  // kind: 'lesson' | 'series'
   // tracked: the student has a lesson_progress row (drives the stat strip)
-  const COVER_GLYPH = { lesson: "fa-book-open", series: "fa-layer-group", quiz: "fa-circle-question" };
+  const COVER_GLYPH = { lesson: "fa-book-open", series: "fa-layer-group" };
   const KIND_META = {
     // No "Self-paced" label: it said nothing about the lesson. A lesson shows
     // its last-opened date instead, and nothing at all when it has neither.
     lesson: { icon: "fa-regular fa-clock", label: "" },
-    series: { icon: "fa-solid fa-layer-group", label: "Topic" },
-    quiz: { icon: "fa-solid fa-circle-question", label: "Quiz" }
+    series: { icon: "fa-solid fa-layer-group", label: "Topic" }
   };
 
   function lessonHref(id) { return "lesson-take.html?lessonId=" + encodeURIComponent(String(id || "")); }
   function seriesHref(id) { return "series-take.html?seriesId=" + encodeURIComponent(String(id || "")); }
-  function quizHref(id) { return "quiz-take.html?quiz=" + encodeURIComponent(String(id || "")); }
 
   function trackedLesson(item) {
     var game = (item.progress_data && item.progress_data.gamification) || {};
@@ -308,28 +305,9 @@
       return !rolledUp[String(s.id)];
     }).map(seriesItem);
 
-    var postedQuizzes = ((assignments && assignments.quizzes) || []).filter(function (q) {
-      return q && q.id;
-    }).map(function (q) {
-      return {
-        kind: "quiz",
-        tracked: false,
-        showProgress: false,
-        coverKey: "quiz:" + String(q.id),
-        title: String(q.title || "Untitled quiz"),
-        description: String(q.description || ""),
-        href: quizHref(q.id),
-        progressPercent: 0,
-        completed: false,
-        xp: 0,
-        lastAccessed: 0,
-        lastAccessedLabel: "",
-        dueLabel: q.dueAt ? formatLastAccessed(q.dueAt) : ""
-      };
-    });
-
-    var all = trackedStandalone
-      .concat(trackedSeries, postedLessons, postedSeries, postedQuizzes);
+    // Quizzes are deliberately NOT listed here: they belong to the Quiz page,
+    // not the lesson library. Only lessons and topics appear on this page.
+    var all = trackedStandalone.concat(trackedSeries, postedLessons, postedSeries);
 
     // trackedStandalone is what the old stat strip counted; kept for callers
     // that need the raw progress rows.
@@ -363,7 +341,6 @@
   function itemDescription(item) {
     if (item.description) return item.description;
     if (item.kind === "series") return "A series of lessons from your teacher.";
-    if (item.kind === "quiz") return "A quiz assigned to your section.";
     if (item.tracked) {
       if (item.completed) return "Lesson completed. Review anytime to reinforce your skills.";
       if ((Number(item.progressPercent || 0) || 0) > 0) return "Pick up right where you left off and keep building your skills.";
@@ -373,7 +350,6 @@
 
   function itemCta(item) {
     if (item.kind === "series") return "Open series";
-    if (item.kind === "quiz") return "Take quiz";
     if (item.completed) return "Review lesson";
     return (Number(item.progressPercent || 0) || 0) > 0 ? "Continue lesson" : "Start lesson";
   }
@@ -424,69 +400,14 @@
   }
 
   // ---- Rails ---------------------------------------------------------------
-  // One step = one card + the gap, so an arrow press lands on a card edge and
-  // the CSS scroll-snap stays satisfied. The gap is read from the computed
-  // style rather than hardcoded, so the CSS stays the single source of truth.
-  function railStep(rail) {
-    var card = rail.querySelector(".library-card");
-    if (!card) return rail.clientWidth;
-    var gap = parseFloat(window.getComputedStyle(rail).columnGap) || 0;
-    return card.getBoundingClientRect().width + gap;
-  }
-
-  function railButtons(railId) {
-    return document.querySelectorAll('.rail-arrow-btn[data-rail="' + railId + '"]');
-  }
-
-  // Arrows are disabled at the ends, and when the rail does not overflow at all.
-  function updateRailButtons(rail) {
-    if (!rail) return;
-    var max = rail.scrollWidth - rail.clientWidth;
-    var overflow = max > 2;
-    railButtons(rail.id).forEach(function (btn) {
-      var dir = Number(btn.getAttribute("data-dir")) || 1;
-      if (!overflow) { btn.disabled = true; return; }
-      btn.disabled = dir < 0 ? rail.scrollLeft <= 2 : rail.scrollLeft >= max - 2;
-    });
-  }
-
-  function wireRails() {
-    document.querySelectorAll(".lesson-rail").forEach(function (rail) {
-      if (rail.dataset.railWired === "1") {
-        updateRailButtons(rail);
-        return;
-      }
-      rail.dataset.railWired = "1";
-      rail.addEventListener("scroll", function () { updateRailButtons(rail); }, { passive: true });
-      updateRailButtons(rail);
-    });
-
-    document.querySelectorAll(".rail-arrow-btn[data-rail]").forEach(function (btn) {
-      if (btn.dataset.railBtnWired === "1") return;
-      btn.dataset.railBtnWired = "1";
-      btn.addEventListener("click", function () {
-        var rail = document.getElementById(btn.getAttribute("data-rail"));
-        if (!rail) return;
-        var dir = Number(btn.getAttribute("data-dir")) || 1;
-        try {
-          rail.scrollBy({ left: dir * railStep(rail), behavior: "smooth" });
-        } catch (e) {
-          rail.scrollLeft += dir * railStep(rail);
-        }
-      });
-    });
-  }
-
-  if (!window.__lessonRailsResizeWired) {
-    window.__lessonRailsResizeWired = true;
-    window.addEventListener("resize", function () {
-      document.querySelectorAll(".lesson-rail").forEach(updateRailButtons);
-    });
-  }
+  // The rails scroll natively (CSS `overflow-x: auto` + scroll-snap), so there
+  // are no arrow controls to wire. Kept as a named no-op because renderGroups
+  // calls it after replacing cards; if arrows return, this is where they bind.
+  function wireRails() {}
 
   // Every item belongs to exactly one group, so the page never shows the same
   // lesson twice:
-  //   new       everything posted and not opened (includes series + quizzes)
+  //   new       everything posted and not opened (lessons + topics)
   //   recent    opened, not finished, newest first
   //   completed finished lessons
   function groupItems(items) {
@@ -506,21 +427,23 @@
     return groups;
   }
 
+  // One tab per group. `list`/`count` are the elements the tab owns; `label` is
+  // for reader-facing copy about that group.
   const GROUP_SECTIONS = [
     {
-      key: "new", section: "groupNew", list: "listNew", count: "countNew",
-      emptyTitle: "Nothing new right now",
+      key: "new", label: "Available", list: "listNew", count: "countNew",
+      emptyTitle: "Nothing available right now",
       emptyCopy: "Lessons your teacher posts to your section will appear here.",
       emptyIcon: "fa-solid fa-bullhorn"
     },
     {
-      key: "recent", section: "groupRecent", list: "listRecent", count: "countRecent",
+      key: "recent", label: "Recent", list: "listRecent", count: "countRecent",
       emptyTitle: "Nothing in progress",
       emptyCopy: "Start a lesson and it will appear here so you can pick up where you left off.",
       emptyIcon: "fa-solid fa-clock-rotate-left"
     },
     {
-      key: "completed", section: "groupCompleted", list: "listCompleted", count: "countCompleted",
+      key: "completed", label: "Completed", list: "listCompleted", count: "countCompleted",
       emptyTitle: "Nothing completed yet",
       emptyCopy: "Finish a lesson and it will appear here, ready to review.",
       emptyIcon: "fa-solid fa-circle-check"
@@ -530,7 +453,15 @@
   // Same empty-state markup the dashboard panels use
   // (css/dashboard.css .dashboard-empty-state--panel): a centered icon tile,
   // a title, and one line of copy.
-  function groupEmptyHtml(group) {
+  function groupEmptyHtml(group, query) {
+    // While searching, an empty tab means "no match here", not "nothing posted".
+    if (query) {
+      return "<div class='dashboard-empty-state dashboard-empty-state--panel'>"
+        + "<span class='dashboard-empty-icon' aria-hidden='true'><i class='fa-solid fa-magnifying-glass'></i></span>"
+        + "<strong>No matches in " + escHubHtml(group.label || group.key) + "</strong>"
+        + "<span class='dashboard-empty-copy'>Nothing here matches \u201c" + escHubHtml(query) + "\u201d.</span>"
+        + "</div>";
+    }
     return "<div class='dashboard-empty-state dashboard-empty-state--panel'>"
       + "<span class='dashboard-empty-icon' aria-hidden='true'><i class='" + group.emptyIcon + "'></i></span>"
       + "<strong>" + escHubHtml(group.emptyTitle) + "</strong>"
@@ -546,12 +477,10 @@
   // empty state inside each rail carries the message.
   function clearGroups() {
     GROUP_SECTIONS.forEach(function (g) {
-      if (elements[g.list]) {
-        elements[g.list].innerHTML = groupEmptyHtml(g);
-        elements[g.list].hidden = false;
-      }
+      if (elements[g.list]) elements[g.list].innerHTML = groupEmptyHtml(g);
       if (elements[g.count]) elements[g.count].textContent = "0";
     });
+    showActiveTab();
   }
 
   function showSkeletons() {
@@ -559,29 +488,60 @@
       var list = elements[g.list];
       if (!list) return;
       list.innerHTML = skeletonHtml() + skeletonHtml() + skeletonHtml();
-      list.hidden = false;
+    });
+    showActiveTab();
+  }
+
+  // The tabs are the status filter, so switching one is the whole interaction.
+  function showActiveTab() {
+    GROUP_SECTIONS.forEach(function (g) {
+      var list = elements[g.list];
+      if (list) list.hidden = g.key !== state.activeTab;
+    });
+    document.querySelectorAll(".lib-tab").forEach(function (tab) {
+      var on = tab.getAttribute("data-tab") === state.activeTab;
+      tab.classList.toggle("is-active", on);
+      tab.setAttribute("aria-selected", on ? "true" : "false");
     });
   }
 
-  // Renders the three groups. Search and the status filter narrow all of them.
-  // A group with nothing to show keeps its panel and shows an empty state, so
-  // the page keeps a stable shape (an absent "Completed" panel read as a bug).
+  function setActiveTab(key) {
+    if (key !== "new" && key !== "recent" && key !== "completed") return;
+    state.activeTab = key;
+    renderGroups();
+  }
+
+  /* Renders every tab's list (so each tab's count is known) but shows only the
+     active one. Search narrows all of them, so the counts always describe what
+     the search matched. */
   function renderGroups() {
     var groups = groupItems(state.libraryItems);
+    var query = String((elements.librarySearchInput && elements.librarySearchInput.value) || "").trim();
+    var filtered = {};
     var total = 0;
+
+    GROUP_SECTIONS.forEach(function (g) {
+      filtered[g.key] = filterItems(groups[g.key]);
+      total += filtered[g.key].length;
+    });
+
+    // A search that only matches another tab would otherwise look like it found
+    // nothing, so follow the results to the first tab that has them.
+    if (query && !filtered[state.activeTab].length) {
+      var firstWithResults = GROUP_SECTIONS.filter(function (g) { return filtered[g.key].length; })[0];
+      if (firstWithResults) state.activeTab = firstWithResults.key;
+    }
 
     GROUP_SECTIONS.forEach(function (g) {
       var list = elements[g.list];
       var count = elements[g.count];
       if (!list) return;
-
-      var items = filterItems(groups[g.key]);
-      total += items.length;
-
-      list.innerHTML = items.length ? items.map(renderCardHtml).join("") : groupEmptyHtml(g);
-      list.hidden = false;
+      var items = filtered[g.key];
+      list.innerHTML = items.length ? items.map(renderCardHtml).join("") : groupEmptyHtml(g, query);
       if (count) count.textContent = String(items.length);
     });
+
+    showActiveTab();
 
     if (elements.libraryCountBadge) {
       elements.libraryCountBadge.textContent = total + (total === 1 ? " lesson" : " lessons");
@@ -590,20 +550,20 @@
     // Cards were just replaced, so re-measure the rails and their arrows.
     wireRails();
 
-    // An empty page and an empty result set need different words, and only the
+    // An empty library and an empty search need different words, and only the
     // former should offer "Join a class".
     if (!total) {
       if (!state.libraryItems.length) {
         setEmptyState("No Lessons Found", "Lessons your teacher posts to your section will appear here.", true);
       } else {
-        setEmptyState("No Lessons Found", "No lessons match your current search or filter. Try a different keyword or clear your filters.", false);
+        setEmptyState("No Lessons Found", "No lessons match \u201c" + query + "\u201d. Try a different keyword.", false);
       }
       showEmpty();
     } else {
       hideEmpty();
     }
 
-    return total;
+    return filtered[state.activeTab].length;
   }
 
   function stableCoverIndex(key) {
@@ -624,22 +584,13 @@
       .replace(/'/g, "&#39;");
   }
 
-  // Search + status filter, applied per group so the sections stay coherent.
-  // Series and quizzes carry no status, so a status filter excludes them.
+  // Search only. Status is handled by the tabs: the active tab already IS the
+  // status, so a second status control could only contradict it.
   function filterItems(items) {
     const query = String((elements.librarySearchInput && elements.librarySearchInput.value) || "").trim().toLowerCase();
-    const filter = String((elements.libraryFilterSelect && elements.libraryFilterSelect.value) || "all");
-
     return (items || []).filter(function (item) {
-      const title = String(item.title || "").toLowerCase();
-      if (query && title.indexOf(query) === -1) return false;
-      if (filter === "all") return true;
-      if (item.kind !== "lesson") return false;
-      const progress = Number(item.progressPercent || 0) || 0;
-      if (filter === "completed") return item.completed;
-      if (filter === "in-progress") return !item.completed && progress > 0;
-      if (filter === "not-started") return !item.completed && progress <= 0;
-      return true;
+      if (!query) return true;
+      return String(item.title || "").toLowerCase().indexOf(query) !== -1;
     });
   }
 
@@ -728,9 +679,14 @@
       elements.librarySearchInput.addEventListener("input", renderGroups);
     }
 
-    if (elements.libraryFilterSelect) {
-      elements.libraryFilterSelect.addEventListener("change", renderGroups);
-    }
+    // One delegate covers the tab bar, including tabs added later.
+    document.querySelectorAll(".lib-tab").forEach(function (tab) {
+      if (tab.dataset.tabWired === "1") return;
+      tab.dataset.tabWired = "1";
+      tab.addEventListener("click", function () {
+        setActiveTab(tab.getAttribute("data-tab"));
+      });
+    });
   }
 
   async function initialize(user) {
