@@ -351,11 +351,7 @@ title: "Archive lesson?",
   }
 
   function tableHeadHTML() {
-    return "<div class='ltable-head' role='row' aria-hidden='true'><span class='c-check'></span><span>Topic Title</span><span>Lesson</span><span>Section</span><span>Modified</span><span></span></div>";
-  }
-
-  function assignSlot(kind, id) {
-    return "<span data-assign-for='" + kind + ":" + escapeHtml(id || "") + "' class='assign-none'>…</span>";
+    return "<div class='ltable-head' role='row' aria-hidden='true'><span class='c-check'></span><span>Topic Title</span><span>Lesson</span><span>Modified</span><span></span></div>";
   }
 
   function seriesRowHTML(group) {
@@ -369,7 +365,6 @@ title: "Archive lesson?",
       + "<span class='c-check select-box' role='cell'><input type='checkbox' data-select-series='" + escapeHtml(s.id) + "' aria-label='Select " + escapeHtml(s.title || "Untitled Topic") + "'></span>"
       + "<span class='c-title' role='cell'><span class='topic-icon " + iconTone + "'><i class='fa-solid fa-book-open' aria-hidden='true'></i></span><span>" + escapeHtml(s.title || "Untitled Topic") + "</span></span>"
       + "<span class='c-struct c-meta' role='cell'>" + bites.length + (bites.length === 1 ? " lesson" : " lessons") + "</span>"
-      + "<span class='c-sections' role='cell'>" + assignSlot("series", s.id) + "</span>"
       + "<span class='c-modified c-meta' role='cell'>" + escapeHtml(fmtShort(s.updated_at)) + "</span>"
       + "<span class='c-actions' role='cell'><button type='button' class='row-chevron' data-drawer-series='" + escapeHtml(s.id) + "' aria-label='Open details'>›</button></span>"
       + "</div>";
@@ -383,7 +378,6 @@ title: "Archive lesson?",
       + "<span class='c-check select-box' role='cell'><input type='checkbox' data-select-lesson='" + escapeHtml(item.id || "") + "' aria-label='Select " + escapeHtml(item.title || "Untitled Lesson") + "'></span>"
       + "<span class='c-title' role='cell'><span class='topic-icon'><i class='fa-solid fa-code' aria-hidden='true'></i></span><span>" + escapeHtml(item.title || "Untitled Lesson") + "</span></span>"
       + "<span class='c-struct c-meta' role='cell'>1 lesson</span>"
-      + "<span class='c-sections' role='cell'>" + assignSlot("lesson", item.id) + "</span>"
       + "<span class='c-modified c-meta' role='cell'>" + escapeHtml(fmtShort(item.updated_at)) + "</span>"
       + "<span class='c-actions' role='cell'><button type='button' class='row-chevron' data-drawer-lesson='" + escapeHtml(item.id || "") + "' aria-label='Open details'>›</button></span>"
       + "</div>";
