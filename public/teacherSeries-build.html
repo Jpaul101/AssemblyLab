@@ -81,6 +81,9 @@
       box-shadow: 0 22px 50px rgba(15,23,42,.08);
     }
     .bar-left { display: flex; align-items: center; gap: 14px; min-width: 0; flex: 1 1 auto; flex-wrap: wrap; }
+    .back-link { color: #64748b; font-size: 13px; font-weight: 700; text-decoration: none; display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+    .back-link:hover { color: #3b82f6; }
+    .back-link:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; border-radius: 6px; }
     .topic-title-header { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1 1 auto; flex-wrap: wrap; }
     .topic-title-input {
       font-size: 20px;
@@ -345,6 +348,7 @@
       <!-- Top Action Bar ,  series level owns topic identity + lifecycle so lessons stay clean -->
       <header class="top-action-bar" aria-label="Topic actions">
         <div class="bar-left">
+          <a href="teacherLesson.html" class="back-link" id="studioBackLink"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>Back to Lesson Home</a>
           <div class="topic-title-header">
             <input id="topicTitleInput" class="topic-title-input" maxlength="200" placeholder="e.g. Assembly Introduction" aria-label="Topic title" autocomplete="off">
             <span class="topic-status draft" id="topicStatusChip">Draft<span id="dirtyDot" class="hidden" aria-hidden="true"> •</span></span>
@@ -733,6 +737,18 @@
         });
         el('saveOrderBtn').addEventListener('click', saveReorder);
         el('discardOrderBtn').addEventListener('click', discardReorder);
+        // Back link: use the same exit-guard plumbing as sidebar nav links.
+        var backLink = el('studioBackLink');
+        if (backLink) {
+          backLink.addEventListener('click', (e) => {
+            if (exitModalOpen()) { e.preventDefault(); return; }
+            if (state.isNew || hasUnsavedWork()) {
+              e.preventDefault();
+              pendingNav = 'teacherLesson.html';
+              openExitModal();
+            }
+          });
+        }
         if (DRAG_DEBUG && !window.__dragScrollBound) {
           window.__dragScrollBound = true;
           document.addEventListener('scroll', () => { if (state.reordering) dlog('scroll'); }, true);
