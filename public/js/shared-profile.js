@@ -166,13 +166,42 @@ function renderAvatar(target, userData) {
   target.setAttribute("aria-hidden", "true");
 }
 
+/* The footer sub-label names the workspace the user is actually in, not their
+   database role. A guest - or an approved teacher who switched - working in the
+   teacher workspace must read "Teacher workspace", which is what
+   shared-sidebar.js already prints in the brand line right above it. Deriving
+   this from userData.role instead made the two disagree: a guest in the teacher
+   workspace showed "Teacher workspace" up top and "Student workspace" below.
+   AssemblyLabWorkspace.getActive() is the canonical resolver; the fallback
+   mirrors its rules for the standalone profile page. */
+function resolveProfileWorkspaceLabel(role) {
+  var dbRole = String(role || "student").trim().toLowerCase();
+  var workspace = "";
+  try {
+    if (window.AssemblyLabWorkspace && typeof window.AssemblyLabWorkspace.getActive === "function") {
+      workspace = window.AssemblyLabWorkspace.getActive(dbRole);
+    }
+  } catch (e) {}
+  if (workspace !== "professor" && workspace !== "student") {
+    var canUseTeacher = dbRole === "professor" || dbRole === "teacher" || dbRole === "guest";
+    if (!canUseTeacher) {
+      workspace = "student";
+    } else {
+      try {
+        workspace = localStorage.getItem("assemblyLabActiveWorkspace") === "student" ? "student" : "professor";
+      } catch (e2) { workspace = "professor"; }
+    }
+  }
+  return workspace === "professor" ? "Teacher workspace" : "Student workspace";
+}
+
 function syncProfileUI(userData) {
   if (!userData) return;
   const isProfessor = (userData.role === "professor" || userData.role === "teacher");
   const fullName = getDisplayName(userData) || (isProfessor ? "Teacher User" : "Student User");
   const role = userData.role || "student";
   setProfileText("sidebarProfileName", fullName);
-  setProfileText("sidebarProfileSub", isProfessor ? "Teacher workspace" : "Student workspace");
+  setProfileText("sidebarProfileSub", resolveProfileWorkspaceLabel(role));
   setProfileText("profilePreviewName", fullName);
   setProfileText("profilePreviewSub", displayRoleName(role));
 
