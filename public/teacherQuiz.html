@@ -320,11 +320,12 @@
     .t-quiz-card .select-box { position: absolute; top: 10px; left: 10px; z-index: 2; background: #fff; border-radius: 6px; }
     .quiz-table-row .select-box { align-self: center; }
     /* Table view (mirrors lesson ltable) */
-    .quiz-table { display: grid; }
+    .quiz-table { display: grid; width: 100%; }
     .quiz-table-head, .quiz-table-row {
       display: grid; align-items: center; gap: 12px;
       grid-template-columns: minmax(0, 2.2fr) minmax(0, 0.8fr) minmax(0, 1fr) 140px;
       padding: 14px 18px;
+      width: 100%;
     }
     .is-selecting .quiz-table-head, .is-selecting .quiz-table-row {
       grid-template-columns: 34px minmax(0, 2.2fr) minmax(0, 0.8fr) minmax(0, 1fr) 140px;
@@ -461,6 +462,14 @@
       box-sizing: border-box;
       grid-template-columns: repeat(5, minmax(0, 1fr));
       gap: 16px;
+    }
+    /* Table view: single column, full width */
+    #ongoingList:has(.quiz-table),
+    #endedList:has(.quiz-table),
+    #draftList:has(.quiz-table),
+    #archiveList:has(.quiz-table) {
+      grid-template-columns: 1fr;
+      gap: 0;
     }
     .t-quiz-card,
     .quiz-card {
