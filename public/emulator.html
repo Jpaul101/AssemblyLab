@@ -13,8 +13,8 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/theme/eclipse.min.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/addon/edit/matchbrackets.min.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/addon/lint/lint.min.css">
-<link rel="stylesheet" href="css/dashboard.css">
-<link rel="stylesheet" href="css/shared-sidebar.css">
+<link rel="stylesheet" href="css/dashboard.css?v=20260915c">
+<link rel="stylesheet" href="css/shared-sidebar.css?v=20260915c">
 <!-- Sidebar preload: restore cached sidebar before first paint to prevent FOUC/CLS -->
 <script>
 (function(){
@@ -2799,7 +2799,7 @@
 <!-- Emulator core loads BEFORE the inline linter below: the linter consumes
      its globals (splitArgs and the window.EMU_TABLES opcode tables) instead
      of keeping drift-prone copies. -->
-<script src="js/8086-emulator.js?v=20260911-1"></script>
+<script src="js/8086-emulator.js?v=20260915a"></script>
 <script src="js/emulator-tour.js?v=20260912-1"></script>
 
 <script>
@@ -3665,9 +3665,9 @@
 </script>
 
   <!-- Supabase Client -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.29.0/dist/umd/supabase.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.42.0/dist/umd/supabase.min.js"></script>
   <script src="supabase-config.min.js"></script>
   <script src="js/shared-sidebar.js"></script>
-  <script src="js/dashboard.js"></script>
+  <script src="js/dashboard.js?v=20260915c"></script>
 </body>
 </html>

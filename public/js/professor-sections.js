@@ -1488,6 +1488,30 @@
     if (!el('secDetailTitle')) return;
     const c = state.activeClass;
     el('secDetailTitle').textContent = c ? c.title : 'Class';
+    // Guest-owned classes are private sandboxes: no invite code, no roster
+    // paths. Server-side blocks (migration 028) are the real enforcement;
+    // this keeps the UI honest about it.
+    const isGuestViewer = (window.AssemblyLabGuest && window.AssemblyLabGuest.isGuest && window.AssemblyLabGuest.isGuest());
+    const inviteStrip = document.querySelector('.invite-strip');
+    if (inviteStrip) {
+      if (isGuestViewer) {
+        inviteStrip.style.display = 'none';
+        let note = document.getElementById('guestInviteNote');
+        if (!note) {
+          note = document.createElement('p');
+          note.id = 'guestInviteNote';
+          note.className = 'status-note';
+          note.setAttribute('role', 'note');
+          note.innerHTML = 'This class is your private guest sandbox &mdash; students can&rsquo;t join it. ' +
+            '<button type="button" style="font:inherit;background:none;border:0;padding:0;cursor:pointer;color:#2563eb;font-weight:700;text-decoration:underline;" onclick="window.location.href=(window.AssemblyLabGuest?window.AssemblyLabGuest.signInUrl(\'class-detail.html\'):\'login.html?reason=guest-mode\')">Sign in</button> to invite real students.';
+          if (inviteStrip.parentNode) inviteStrip.parentNode.insertBefore(note, inviteStrip);
+        }
+      } else {
+        inviteStrip.style.display = '';
+        const note = document.getElementById('guestInviteNote');
+        if (note) note.remove();
+      }
+    }
     const codeEl = el('secCodeLabel');
     if (codeEl) codeEl.textContent = (c && c.share_code) || '. ';
     setInviteLink((c && c.share_code) || '');

@@ -5,8 +5,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Teacher Home | AssemblyLab</title>
-  <link rel="stylesheet" href="css/dashboard.css?v=20260913q">
-  <link rel="stylesheet" href="css/shared-sidebar.css?v=20260913q">
+  <link rel="stylesheet" href="css/dashboard.css?v=20260915c">
+  <link rel="stylesheet" href="css/shared-sidebar.css?v=20260915c">
   <!-- Sidebar preload: restore cached sidebar before first paint to prevent FOUC/CLS -->
   <script>
   (function(){
@@ -86,7 +86,7 @@
   </div>
 
   <!-- Supabase Client -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.29.0/dist/umd/supabase.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.42.0/dist/umd/supabase.min.js"></script>
   <script src="supabase-config.min.js"></script>
 <script>
     // Prevent unapproved professors from accessing the dashboard using Supabase
@@ -109,7 +109,7 @@ if (profile && (profile.role === 'teacher' || profile.role === 'professor') && p
     })();
   </script>
   <script src="js/shared-sidebar.js"></script>
-  <script src="js/dashboard.js?v=20260913q"></script>
+  <script src="js/dashboard.js?v=20260915c"></script>
   <script>
   // Legacy disclosures removed ;  dashboard now shows a single Recent submissions panel.
   // This stub keeps localStorage migration clean and preserves error auto-expand if a details is reintroduced.

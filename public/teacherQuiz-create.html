@@ -6,8 +6,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Create Quiz | AssemblyLab</title>
-  <link rel="stylesheet" href="css/dashboard.css">
-  <link rel="stylesheet" href="css/shared-sidebar.css">
+  <link rel="stylesheet" href="css/dashboard.css?v=20260915c">
+  <link rel="stylesheet" href="css/shared-sidebar.css?v=20260915c">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
   <!-- Sidebar preload: restore cached sidebar before first paint to prevent FOUC/CLS -->
   <script>
@@ -1399,6 +1399,7 @@
           <p class="cs-label" style="margin:0;">Generation plan</p>
           <div id="quizGenPlan"></div>
         </div>
+        <p id="quizGuestQuotaNote" class="helper" style="display:none;margin:8px 0 0;color:#92400e;"><i class="fa-solid fa-user-secret" aria-hidden="true"></i><span></span></p>
         <div id="quizUploadStatus" style="margin-top:12px; color:var(--wg-text-muted); font-size:12px;"></div>
         <div class="ai-row">
           <button id="quizGenQuestionsBtn" class="btn-primary" type="button"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>Generate questions</button>
@@ -1409,7 +1410,7 @@
   </div>
 
   <!-- Supabase Client -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.29.0/dist/umd/supabase.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.42.0/dist/umd/supabase.min.js"></script>
   <script src="supabase-config.min.js"></script>
   <script src="js/generator.js"></script>
   <script src="js/lesson-import.js"></script>
@@ -1428,12 +1429,12 @@
   </style>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/codemirror.min.js"></script>
   <script src="js/asm-editor.js"></script>
-  <script src="js/8086-emulator.js"></script>
+  <script src="js/8086-emulator.js?v=20260915a"></script>
   <script src="js/code-io-judge.js?v=20260913q"></script>
   <script src="js/code-runner.js"></script>
 <script src="js/assign-class-modal.js?v=20260914a"></script>
   <script src="js/shared-sidebar.js"></script>
-  <script src="js/dashboard.js"></script>
+  <script src="js/dashboard.js?v=20260915c"></script>
   <script src="js/teacher-quiz-create.js?v=20260913w"></script>
 
   <!-- DYNAMIC LAYOUT CLEANUP SCRIPT -->
@@ -1528,6 +1529,25 @@
       if (genPlanHost && window.AssemblyLabQuizPlan) {
         window.AssemblyLabQuizPlan.render(genPlanHost, { total: 10, types: { mc: 10, tf: 0, sa: 0, code: 0 } });
       }
+
+      // Guest hint: shows the remaining daily AI quiz generations. js/guest.js
+      // is injected by shared-sidebar.js with defer, so wait for it briefly.
+      (async function guestQuotaHint() {
+        var note = document.getElementById('quizGuestQuotaNote');
+        if (!note) return;
+        for (var i = 0; i < 100 && !window.AssemblyLabGuest; i++) {
+          await new Promise(function (r) { setTimeout(r, 20); });
+        }
+        if (!window.AssemblyLabGuest) return;
+        var guest = await window.AssemblyLabGuest.isGuestSession();
+        if (!guest) return;
+        var left = await window.AssemblyLabGuest.aiRemaining();
+        var text = left
+          ? left.quiz_left + ' AI quiz generation' + (left.quiz_left === 1 ? '' : 's') + ' left today (guest mode).'
+          : 'Guest mode: 1 AI quiz generation per day.';
+        note.querySelector('span').textContent = ' ' + text + ' Sign in for unlimited drafting.';
+        note.style.display = '';
+      })();
 
       function openQuizUploadModal() {
         if (uploadModal) {
@@ -1659,6 +1679,10 @@
               }
             } catch (aiErr) {
               aiReason = AI.describeFailure ? AI.describeFailure(aiErr) : ((aiErr && aiErr.message) || 'the AI request failed');
+              if (aiErr && String(aiErr.code || '') === 'guest_daily_quota'
+                  && window.AssemblyLabGuest && typeof window.AssemblyLabGuest.gate === 'function') {
+                window.AssemblyLabGuest.gate('keep generating quizzes with AI');
+              }
             }
           }
 
@@ -2522,6 +2546,10 @@
             if (!drafted.length) aiReason = 'the AI returned no test cases';
           } catch (e) {
             aiReason = AI.describeFailure ? AI.describeFailure(e) : ((e && e.message) || 'the AI request failed');
+            if (e && String(e.code || '') === 'guest_daily_quota'
+                && window.AssemblyLabGuest && typeof window.AssemblyLabGuest.gate === 'function') {
+              window.AssemblyLabGuest.gate('keep generating test cases with AI');
+            }
           }
         }
 

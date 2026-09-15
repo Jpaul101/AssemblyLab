@@ -28,6 +28,14 @@
     _sp.defer = true;
     document.head.appendChild(_sp);
   }
+  // Guest-mode helpers (gate modal, welcome, sign-in URLs). Pages that load
+  // js/guest.js themselves are skipped.
+  if (!document.querySelector('script[src="js/guest.js"]')) {
+    var _gj = document.createElement('script');
+    _gj.src = 'js/guest.js';
+    _gj.defer = true;
+    document.head.appendChild(_gj);
+  }
 
   function normalizeRole(value) {
     return String(value || '').trim().toLowerCase();
@@ -38,19 +46,29 @@
     return role === 'professor' || role === 'teacher';
   }
 
+  function isGuestRole(value) {
+    return normalizeRole(value) === 'guest';
+  }
+
   function getDatabaseRole() {
     return normalizeRole(localStorage.getItem('userRole') || sessionStorage.getItem('cachedRole') || 'student');
   }
 
+  // Guests may use the teacher workspace (that is the point of guest mode),
+  // so their active workspace is honored like an approved teacher's.
+  function canUseTeacherWorkspace(databaseRole) {
+    return isApprovedTeacherRole(databaseRole) || isGuestRole(databaseRole);
+  }
+
   function getActiveWorkspace(databaseRole) {
     var dbRole = normalizeRole(databaseRole || getDatabaseRole());
-    if (!isApprovedTeacherRole(dbRole)) return 'student';
+    if (!canUseTeacherWorkspace(dbRole)) return 'student';
     return localStorage.getItem('assemblyLabActiveWorkspace') === 'student' ? 'student' : 'professor';
   }
 
   function switchWorkspace(workspace) {
     var dbRole = getDatabaseRole();
-    if (!isApprovedTeacherRole(dbRole)) return;
+    if (!canUseTeacherWorkspace(dbRole)) return;
     var next = workspace === 'student' ? 'student' : 'professor';
     localStorage.setItem('assemblyLabActiveWorkspace', next);
     window.location.href = next === 'student' ? 'student-home.html' : 'professor-dashboard.html';
@@ -62,11 +80,12 @@
     isApprovedTeacher: isApprovedTeacherRole,
     canAccessStudent: function (role) {
       var value = normalizeRole(role);
-      return value === 'student' || value === 'teacher_pending'
+      return value === 'student' || value === 'teacher_pending' || value === 'guest'
         || (isApprovedTeacherRole(value) && getActiveWorkspace(value) === 'student');
     },
     canAccessTeacher: function (role) {
-      return isApprovedTeacherRole(role) && getActiveWorkspace(role) === 'professor';
+      var value = normalizeRole(role);
+      return (isApprovedTeacherRole(value) || value === 'guest') && getActiveWorkspace(value) === 'professor';
     },
     switchTo: switchWorkspace
   };
@@ -74,7 +93,7 @@
 
   function getCurrentRole() {
     const storedRole = getDatabaseRole();
-    if (isApprovedTeacherRole(storedRole)) return getActiveWorkspace(storedRole);
+    if (canUseTeacherWorkspace(storedRole)) return getActiveWorkspace(storedRole);
 
     const bodyRole = (document.body && document.body.getAttribute("data-role")) || "";
     if (bodyRole) return bodyRole.toLowerCase();
@@ -98,6 +117,25 @@
       var file = String(window.location.pathname || '').split('/').pop() || '';
       window.location.href = 'profile.html' + (file ? '?return=' + encodeURIComponent(file) : '');
     } catch (e2) { window.location.href = 'profile.html'; }
+  };
+
+  // Guest menu actions: "Sign in" and a gated "Edit profile". Both defer to
+  // js/guest.js when present and degrade to a plain login redirect otherwise.
+  window.alGuestSignInFromSidebar = function () {
+    try { if (typeof closeProfileMenu === 'function') closeProfileMenu(); } catch (e) {}
+    if (window.AssemblyLabGuest && typeof window.AssemblyLabGuest.gate === 'function') {
+      window.AssemblyLabGuest.gate('save your work');
+    } else {
+      window.location.href = 'login.html?reason=guest-mode';
+    }
+  };
+  window.alOpenProfileFromMenu = function () {
+    try { if (typeof closeProfileMenu === 'function') closeProfileMenu(); } catch (e) {}
+    if (isGuestRole(getDatabaseRole()) && window.AssemblyLabGuest && typeof window.AssemblyLabGuest.gate === 'function') {
+      window.AssemblyLabGuest.gate('edit your profile');
+      return;
+    }
+    if (typeof window.openProfileModalFromMenu === 'function') window.openProfileModalFromMenu();
   };
 
   function getActivePage() {
@@ -133,9 +171,10 @@
   function buildSidebarMarkup() {
     const activePage = getActivePage();
     const role = getCurrentRole();
-const isProfessor = role === "professor" || role === "teacher";
+    const isProfessor = role === "professor" || role === "teacher";
     const databaseRole = getDatabaseRole();
-    const canSwitchWorkspace = isApprovedTeacherRole(databaseRole);
+    const isGuest = isGuestRole(databaseRole);
+    const canSwitchWorkspace = canUseTeacherWorkspace(databaseRole);
     const brandSub = isProfessor ? "Teacher workspace" : "Student workspace";
 
     const links = isProfessor
@@ -162,7 +201,7 @@ const isProfessor = role === "professor" || role === "teacher";
       '    </span>',
       '    <div>',
       '      <div class="student-brand-title">Assembly Lab</div>',
-      '      <div class="student-brand-sub">' + brandSub + '</div>',
+      '      <div class="student-brand-sub">' + brandSub + (isGuest ? ' &middot; guest' : '') + '</div>',
       '    </div>',
       '  </div>',
       '',
@@ -184,13 +223,19 @@ const isProfessor = role === "professor" || role === "teacher";
       '      <div class="student-profile-avatar" id="sidebarAvatar" data-has-photo="false" aria-hidden="true"><i class="fa-solid fa-user" aria-hidden="true"></i></div>',
       '      <div class="student-profile-meta">',
       '        <div class="student-profile-name" id="sidebarProfileName">' + (isProfessor ? "Teacher User" : "Student User") + '</div>',
-      '        <div class="student-profile-sub" id="sidebarProfileSub">' + (isProfessor ? "Teacher workspace" : "Account details") + '</div>',
+      '        <div class="student-profile-sub" id="sidebarProfileSub">' + (isGuest ? 'Guest session' : (isProfessor ? "Teacher workspace" : "Account details")) + '</div>',
       '      </div>',
       '      <i class="fa-solid fa-chevron-up profile-caret"></i>',
       '    </button>',
       '',
       '    <div class="profile-menu" id="profileMenu">',
-      '      <button type="button" class="profile-menu-item" onclick="openProfileModalFromMenu()">',
+      isGuest
+        ? '      <div class="profile-menu-item" style="cursor:default;opacity:.75;"><i class="fa-solid fa-user-secret"></i><span>Guest mode &mdash; work is temporary</span></div>'
+        : '',
+      isGuest
+        ? '      <button type="button" class="profile-menu-item" onclick="alGuestSignInFromSidebar()"><i class="fa-solid fa-right-to-bracket"></i><span>Sign in</span></button>'
+        : '',
+      '      <button type="button" class="profile-menu-item" onclick="alOpenProfileFromMenu()">',
       '        <i class="fa-solid fa-user"></i>',
       '        <span>Edit profile</span>',
       '      </button>',
@@ -199,7 +244,7 @@ const isProfessor = role === "professor" || role === "teacher";
         : '',
       '      <button type="button" class="profile-menu-item danger" onclick="logoutFromMenu()">',
       '        <i class="fa-solid fa-right-from-bracket"></i>',
-      '        <span>Logout</span>',
+      '        <span>' + (isGuest ? 'Exit guest mode' : 'Logout') + '</span>',
       '      </button>',
       '    </div>',
       '',

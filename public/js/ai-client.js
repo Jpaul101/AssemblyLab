@@ -32,6 +32,9 @@
     var msg = String(err.message || '');
     if (code === 'auth') return 'you are not signed in, so the request was not sent';
     if (code === 'not_configured') return 'AI is not configured on the server (no API key)';
+    if (code === 'guest_daily_quota' || /guest_daily_quota/i.test(msg)) {
+      return 'you have used your daily guest AI generation — sign in with a real account to keep drafting';
+    }
     var http = msg.match(/AI_HTTP_(\d{3})/);
     if (http) {
       var status = Number(http[1]);
@@ -84,7 +87,9 @@
     }
     if (!res.ok || !data || !data.success) {
       var e2 = new Error((data && data.error) || ('AI request failed (' + res.status + ')'));
-      e2.code = 'api';
+      // Server-provided codes (e.g. guest_daily_quota) ride along so callers
+      // can branch on them; anything else stays 'api'.
+      e2.code = (data && data.code) || 'api';
       e2.status = res.status;
       throw e2;
     }

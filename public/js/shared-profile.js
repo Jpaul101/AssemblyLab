@@ -122,6 +122,7 @@ function displayRoleName(role) {
   if (v === "professor" || v === "teacher") return "Teacher";
   if (v === "teacher_pending") return "Teacher (pending)";
   if (v === "admin" || v === "administrator") return "Administrator";
+  if (v === "guest") return "Guest";
   return "Student";
 }
 
@@ -196,6 +197,10 @@ function syncProfileUI(userData) {
     try { roleField.value = displayRoleName(role); } catch (e) {}
   }
 
+  // Guest profiles are read-only (the database blocks guest updates too).
+  // Instead of the teacher-role request card, guests get a sign-in prompt.
+  applyGuestProfileState(String(role || "").trim().toLowerCase());
+
   // Academic records belong to students (plus pending teacher requests,
   // who are still students). Teachers and admins never see this block.
   var academicSection = document.getElementById("profileAcademicSection");
@@ -250,6 +255,51 @@ function syncProfileUI(userData) {
 function setAcademicValue(id, value) {
   const text = value === "" || value === null || value === undefined ? ". " : String(value);
   setProfileText(id, text);
+}
+
+// Guest mode: lock the editable fields, hide the save control, and show a
+// banner where the teacher-role request card would be. Non-guests are fully
+// restored (banner removed, fields writable).
+function applyGuestProfileState(normalizedRole) {
+  var isGuest = normalizedRole === "guest";
+  var ids = ["profileFirstName", "profileLastName"];
+  for (var i = 0; i < ids.length; i++) {
+    var field = document.getElementById(ids[i]);
+    if (field) field.readOnly = isGuest;
+  }
+  var saveBtn = document.getElementById("profileSaveBtn");
+  if (saveBtn) saveBtn.style.display = isGuest ? "none" : "";
+
+  var banner = document.getElementById("profileGuestBanner");
+  if (!isGuest) {
+    if (banner) banner.remove();
+    return;
+  }
+  if (banner) return;
+  var anchor = document.getElementById("profileFirstName");
+  var host = anchor ? (anchor.closest(".input-group") || anchor.parentNode) : null;
+  if (!host || !host.parentNode) return;
+  banner = document.createElement("div");
+  banner.id = "profileGuestBanner";
+  banner.setAttribute("role", "note");
+  banner.style.cssText = "grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:12px 14px;border:1px solid #fcd34d;border-radius:12px;background:#fffbeb;color:#92400e;font-size:12.5px;line-height:1.5;";
+  var text = document.createElement("span");
+  text.innerHTML = "<strong>Guest mode.</strong> Profiles are read-only for guests, and teacher access needs a real account.";
+  var signIn = document.createElement("button");
+  signIn.type = "button";
+  signIn.className = "solid-btn primary";
+  signIn.style.cssText = "padding:8px 14px;font-size:12.5px;";
+  signIn.textContent = "Sign in";
+  signIn.addEventListener("click", function () {
+    if (window.AssemblyLabGuest && window.AssemblyLabGuest.gate) {
+      window.AssemblyLabGuest.gate("edit your profile");
+    } else {
+      window.location.href = "login.html?reason=guest-mode";
+    }
+  });
+  banner.appendChild(text);
+  banner.appendChild(signIn);
+  host.parentNode.insertBefore(banner, host);
 }
 
 // Styled info dialog replacing native alert(). Prefers the dashboard

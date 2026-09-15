@@ -137,6 +137,7 @@
               Try the emulator <span class="arrow" aria-hidden="true">&rarr;</span>
             </a>
             <a class="btn on-dark" href="login.html">Log in to your class</a>
+            <a class="btn guest-link" href="login.html" data-guest-continue>Continue as guest</a>
           </div>
 
           <div class="hero-meta" data-reveal data-reveal-delay="240">
@@ -403,8 +404,9 @@
     </div>
   </footer>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.29.0/dist/umd/supabase.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.42.0/dist/umd/supabase.min.js"></script>
   <script src="supabase-config.min.js"></script>
+  <script src="js/guest.js" defer></script>
   <script src="js/landing.js" defer></script>
   <script>
     async function goToQuiz(event) {

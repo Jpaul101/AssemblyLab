@@ -1479,7 +1479,7 @@ function renderLessonPath() {
       window.location.href = "professor-dashboard.html";
       return;
     }
-    if (role !== "student" && role !== "teacher_pending" && !isApprovedTeacher) {
+    if (role !== "student" && role !== "teacher_pending" && role !== "guest" && !isApprovedTeacher) {
       window.location.href = "/";
       return;
     }

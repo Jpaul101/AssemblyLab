@@ -669,7 +669,7 @@
     if (userError || !userData) throw new Error("User profile not found.");
 
     var role = String(userData.role || "student").toLowerCase();
-    if (role !== "teacher" && role !== "professor") {
+    if (role !== "teacher" && role !== "professor" && role !== "guest") {
       window.location.href = role === "student" ? "student-home.html" : "/";
       return;
     }

@@ -39,6 +39,14 @@
       session = r.data.session;
     } catch (e) { return; }
     if (!session || !session.user) return;
+
+    // Guests never see the join-class flow: their classes are private
+    // sandboxes (migration 028 blocks joining server-side too).
+    if (session.user.is_anonymous) {
+      renderGuestNotice();
+      return;
+    }
+
     let data;
     try { data = await window.AssemblyLabSections.myAssignments(session.user.id); }
     catch (e) { console.warn('section feed unavailable', e); return; }
@@ -79,6 +87,24 @@
   }
 
   var JOIN_CODE_RE = /^[A-Za-z0-9]{6}$/;
+
+  // Replaces the join-class hero side with a guest explainer. The guest's
+  // own sandbox class lives in the teacher workspace (Class nav item).
+  function renderGuestNotice() {
+    const host = document.querySelector('.student-hero-side') || document.getElementById('joinClassFeedback');
+    if (!host) return;
+    const signInHref = (window.AssemblyLabGuest && window.AssemblyLabGuest.signInUrl)
+      ? window.AssemblyLabGuest.signInUrl('student-home.html')
+      : 'login.html?reason=guest-mode';
+    host.innerHTML =
+      '<div class="wg-guest-note" style="display:flex;flex-direction:column;gap:8px;align-items:flex-start;">' +
+      '<strong style="font-size:14px;">You&rsquo;re exploring as a guest</strong>' +
+      '<span class="status-note">Guests can&rsquo;t join classes &mdash; your lessons and quizzes come from a real account. ' +
+      'Your own sandbox class is in the teacher workspace (Class in the sidebar).</span>' +
+      '<button type="button" class="solid-btn primary" style="align-self:flex-start;" onclick="window.location.href=\'' + signInHref.replace(/'/g, '&#39;') + '\'">Sign in</button>' +
+      '</div>';
+  }
+
   function normalizeJoinCode(v) {
     var s = String(v == null ? '' : v).trim();
     // allow pasting full invite link like https://.../join.html?code=ABC123 or ?code=ABC123

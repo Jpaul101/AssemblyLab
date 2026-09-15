@@ -346,7 +346,10 @@
       return { questions: mapped.items, notice: via ? msg + ' Model: ' + via + '.' : msg, viaAI: true, reason: '' };
     }, function (err) {
       var reason = (AI && typeof AI.describeFailure === 'function') ? AI.describeFailure(err) : ((err && err.message) || 'the AI request failed');
-      return offlineRun(reason);
+      var guestQuota = !!(err && String(err.code || '') === 'guest_daily_quota');
+      var fallen = offlineRun(reason);
+      if (guestQuota && fallen) fallen.guestQuota = true;
+      return fallen;
     });
   }
 
@@ -416,6 +419,9 @@
       if (!result.questions.length) {
         if (els.generate) els.generate.disabled = false;
         setModalStatus('Nothing could be drafted. ' + (result.reason ? 'AI was unusable because ' + result.reason + '. ' : '') + 'Add a few lessons with questions first.', true);
+        if (result.guestQuota && global.AssemblyLabGuest && typeof global.AssemblyLabGuest.gate === 'function') {
+          global.AssemblyLabGuest.gate('keep generating quizzes with AI');
+        }
         return;
       }
       // Always tell the builder which path produced these items.

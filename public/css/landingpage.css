@@ -135,6 +135,16 @@ html.dark-mode .btn.secondary:hover { color: #93c5fd; border-color: rgba(147,197
   color: #fff;
 }
 .btn.on-dark:hover { background: rgba(255, 255, 255, 0.1); }
+/* Continue-as-guest: quiet text-style link after the hero CTAs. */
+.btn.guest-link {
+  background: transparent;
+  border-color: transparent;
+  color: rgba(255, 255, 255, 0.82);
+}
+.btn.guest-link:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
 .btn.white { background: #fff; color: #1e3a8a; }
 .btn.white:hover { background: #eef4ff; }
 .btn.ghost-light {

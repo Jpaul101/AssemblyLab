@@ -133,6 +133,8 @@ function closeProfileMenu() {
       menu.style.zIndex = '';
       menu.style.background = '';
       menu.style.boxShadow = '';
+      menu.style.maxHeight = '';
+      menu.style.overflowY = '';
     } catch (e) { }
     if (menu._outsideHandler) {
       try {
@@ -179,7 +181,6 @@ function toggleProfileMenu(event) {
       let width = Math.min(desiredWidth, Math.max(160, vw - margin * 2));
       if (left + width + margin > vw) left = Math.max(margin, vw - width - margin);
       if (left < margin) left = margin;
-      if (top + 220 > vh) top = Math.max(margin, vh - 220 - margin);
       menu.style.position = 'fixed';
       menu.style.left = left + 'px';
       menu.style.top = top + 'px';
@@ -197,6 +198,18 @@ function toggleProfileMenu(event) {
       menu.style.boxShadow = '0 10px 30px rgba(2,6,23,0.12)';
       menu.style.display = 'grid';
       menu.style.overflow = 'visible';
+      /* Measure the real height after layout instead of assuming 220px: the
+         guest menu adds two rows and wraps items onto two lines, so the old
+         fixed budget left "Exit guest mode" below the viewport. */
+      const menuHeight = menu.getBoundingClientRect().height;
+      if (menuHeight > vh - margin * 2) {
+        menu.style.maxHeight = (vh - margin * 2) + 'px';
+        menu.style.overflowY = 'auto';
+        top = margin;
+      } else if (top + menuHeight + margin > vh) {
+        top = Math.max(margin, vh - menuHeight - margin);
+      }
+      menu.style.top = top + 'px';
     } catch (e) { }
     menu.classList.add("show");
     trigger.classList.add("menu-open");
@@ -227,6 +240,8 @@ function toggleProfileMenu(event) {
           menu.style.zIndex = '';
           menu.style.background = '';
           menu.style.boxShadow = '';
+          menu.style.maxHeight = '';
+          menu.style.overflowY = '';
         } catch (e) { }
         try { trigger.classList.remove('menu-open'); } catch (e) { }
         document.removeEventListener('mousedown', menu._outsideHandler, true);
@@ -556,10 +571,13 @@ function showConfirmModal(title, body, confirmText, onConfirm) {
 }
 
 function logoutUser() {
+  const isGuestSession = String(localStorage.getItem("userRole") || "").toLowerCase() === "guest";
   showConfirmModal(
-    'Sign Out?',
-    'Are you sure you want to sign out? You will be redirected to the landing page.',
-    'Sign Out',
+    isGuestSession ? 'Exit guest mode?' : 'Sign Out?',
+    isGuestSession
+      ? 'Are you sure you want to exit guest mode? Anything you made as a guest stays in that guest session, but you will need to return to it from this browser. Your AI Tutor conversation is cleared.'
+      : 'Are you sure you want to sign out? Your AI Tutor conversation is cleared. You will be redirected to the landing page.',
+    isGuestSession ? 'Exit guest mode' : 'Sign Out',
     async function () {
       try {
         if (!window.AssemblyLabAuth) throw new Error("Authentication is unavailable.");
@@ -1851,9 +1869,12 @@ async function initDashboard() {
 
     // Resolve the dashboard target once from the database role and the
     // selected workspace. Do not let the database role override a deliberate
-    // student-workspace selection for an approved teacher.
+    // student-workspace selection for an approved teacher. Guests may use
+    // both workspaces (teacher tools are the point of guest mode) but always
+    // start on the student home.
     const isApprovedTeacher = isProfessorRole(role) && profileData.approved !== false;
-    const effectiveWorkspace = isApprovedTeacher
+    const canUseTeacherWorkspace = isApprovedTeacher || role === "guest";
+    const effectiveWorkspace = canUseTeacherWorkspace
       ? (activeWorkspace === "student" ? "student" : "professor")
       : "student";
     const targetDashboard = effectiveWorkspace === "professor"
@@ -1864,7 +1885,7 @@ async function initDashboard() {
       : "student-home.html";
 
     if (currentDashboard !== targetDashboard) {
-      if (isApprovedTeacher) {
+      if (canUseTeacherWorkspace) {
         localStorage.setItem("assemblyLabActiveWorkspace", effectiveWorkspace);
       }
       window.location.href = targetDashboard;

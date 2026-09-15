@@ -116,6 +116,24 @@ body{
 .login-btn:hover{filter:brightness(1.05);transform:translateY(-1px);}
 .login-btn:hover::after{opacity:1;}
 .login-btn:focus-visible,.back-btn:focus-visible,.toggle-eye:focus-visible{outline:3px solid #bfdbfe;outline-offset:2px;}
+/* Secondary "Continue as guest" action under Sign In. */
+.guest-btn{
+  margin-top:10px;
+  background:#fff;
+  border:1.5px solid #bfdbfe;
+  box-shadow:none;
+  color:#1d4ed8;
+}
+.guest-btn:hover{filter:none;background:#eff6ff;}
+.guest-btn:disabled{opacity:.7;cursor:default;transform:none;}
+.guest-note{margin-top:9px;color:#64748b;text-align:center;font-size:11px;line-height:1.5;}
+html.dark-mode .guest-btn{background:#1a1c1f;border-color:#1d4ed8;color:#60a5fa;}
+html.dark-mode .guest-btn:hover{background:#232629;}
+html.dark-mode .guest-note{color:#9aa1a8;}
+/* Cloudflare Turnstile slot: reserved height so the card does not jump while the
+   widget loads. Supabase's CAPTCHA protection requires the token it produces. */
+.turnstile-field{display:flex;justify-content:center;margin-bottom:14px;}
+.turnstile-field .cf-turnstile{min-height:65px;}
 .access-note{margin-top:15px;color:#475569;text-align:center;font-size:11px;line-height:1.5;}
 .access-note a{color:#1d4ed8;font-weight:600;text-decoration:none;}
 
@@ -284,10 +302,14 @@ html.dark-mode .brand img{background:rgba(255,255,255,0.92);}
         </button>
       </div>
 
+      <div class="turnstile-field">
+        <div class="cf-turnstile" id="loginTurnstile" data-sitekey="0x4AAAAAAE1RONDqcpyMr8Rf" data-action="login"></div>
+      </div>
+
       <div class="extra"><a href="forgot-password.html">Forgot password?</a></div>
       <button id="loginBtn" onclick="loginUser()" class="login-btn">Sign In</button>
-
-      <p class="access-note">Accounts are provisioned by your administrator. Contact them if you need access.<br>By signing in you acknowledge the <a href="privacy.html">Privacy Notice</a> and <a href="terms.html">Terms of Use</a>. No advertising cookies are used; see <a href="cookies.html">Cookies &amp; Storage</a>.</p>
+      <button id="guestBtn" type="button" class="login-btn guest-btn" data-guest-continue>Continue as guest</button>
+      <p class="access-note">By signing in you acknowledge the <a href="privacy.html">Privacy Notice</a> and <a href="terms.html">Terms of Use</a>. No advertising cookies are used; see <a href="cookies.html">Cookies &amp; Storage</a>.</p>
     </div>
   </section>
 </main>
@@ -302,9 +324,14 @@ html.dark-mode .brand img{background:rgba(255,255,255,0.92);}
   </div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.29.0/dist/umd/supabase.min.js"></script>
+<!-- Cloudflare Turnstile (explicit rendering: js/auth.js keeps the widget id so
+     the single-use token can be reset after every attempt). Supabase's CAPTCHA
+     protection requires that token on password sign-in and on guest sign-in. -->
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.42.0/dist/umd/supabase.min.js"></script>
 <script src="supabase-config.min.js"></script>
 <script src="js/auth.js"></script>
+<script src="js/guest.js"></script>
 <script src="js/page-transitions.js"></script>
 <script>
   /* Theme toggle ;  same dashboardTheme key as the rest of the app, with the
@@ -341,6 +368,7 @@ html.dark-mode .brand img{background:rgba(255,255,255,0.92);}
       }
       document.documentElement.classList.toggle('dark-mode', dark);
       sync(dark);
+      try { if (window.alRefreshTurnstileTheme) window.alRefreshTurnstileTheme(); } catch (e) {}
     });
 
     // A dashboard/landing tab changing the theme carries over live.
@@ -348,6 +376,7 @@ html.dark-mode .brand img{background:rgba(255,255,255,0.92);}
       if (e && e.key === 'dashboardTheme') {
         sync(e.newValue === 'dark');
         document.documentElement.classList.toggle('dark-mode', e.newValue === 'dark');
+        try { if (window.alRefreshTurnstileTheme) window.alRefreshTurnstileTheme(); } catch (err) {}
       }
     });
   })();
@@ -364,7 +393,8 @@ html.dark-mode .brand img{background:rgba(255,255,255,0.92);}
       if (!el) return;
       var messages = {
         'no-profile': 'We couldn\u2019t confirm your class enrollment. Sign in again \u2014 if it keeps happening, <a href="register.html#access">show this access guide to your instructor</a> so they can confirm your class list entry.',
-        'signin-required': 'Sign in to open quizzes. Your sign-in details come from your instructor \u2014 you can still <a href="emulator.html">try the emulator without an account</a>.'
+        'signin-required': 'Sign in to open quizzes. Your sign-in details come from your instructor \u2014 you can still <a href="emulator.html">try the emulator without an account</a>.',
+        'guest-mode': 'Sign in to pick up where guest mode left off. Anything you created as a guest stays in that guest session.'
       };
       if (!messages[reason]) return;
       el.innerHTML = messages[reason];

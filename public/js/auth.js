@@ -144,9 +144,121 @@ function registerUser() {
 }
 
 /* ========================= */
+/* CLOUDFLARE TURNSTILE */
+/* ========================= */
+/* Supabase Auth CAPTCHA protection is enabled on this project, so
+   signInWithPassword — and anonymous guest sign-in — must carry a Turnstile
+   token, or Supabase answers "captcha protection: request disallowed
+   (no captcha found)". The widget is rendered explicitly so its id is kept:
+   siteverify tokens are single-use, so the widget is reset after every attempt.
+   Fail closed: with no token no request is sent. */
+const TURNSTILE_ACTION = "login";
+const TURNSTILE_TOKEN_WAIT_MS = 10000;
+let loginTurnstileWidgetId = null;
+let loginTurnstileToken = "";
+
+function loginTurnstileElement() {
+    return document.getElementById("loginTurnstile");
+}
+
+function turnstileThemeName() {
+    return document.documentElement.classList.contains("dark-mode") ? "dark" : "light";
+}
+
+function renderLoginTurnstileWidget() {
+    const container = loginTurnstileElement();
+    if (!container) return;
+    if (!window.turnstile || typeof window.turnstile.render !== "function") return;
+    const sitekey = container.getAttribute("data-sitekey");
+    if (!sitekey) return;
+    try {
+        loginTurnstileWidgetId = window.turnstile.render(container, {
+            sitekey,
+            action: container.getAttribute("data-action") || TURNSTILE_ACTION,
+            theme: turnstileThemeName(),
+            callback: (token) => { loginTurnstileToken = token || ""; },
+            "expired-callback": () => { loginTurnstileToken = ""; },
+            "error-callback": () => { loginTurnstileToken = ""; }
+        });
+    } catch (error) {
+        console.warn("Turnstile widget could not be rendered:", error);
+        loginTurnstileWidgetId = null;
+    }
+}
+
+/* api.js is loaded async, so wait briefly for it before rendering. */
+function renderLoginTurnstileWhenReady(attempt) {
+    if (!loginTurnstileElement()) return;
+    if (!window.turnstile || typeof window.turnstile.render !== "function") {
+        if (attempt < 20) window.setTimeout(() => renderLoginTurnstileWhenReady(attempt + 1), 250);
+        return;
+    }
+    renderLoginTurnstileWidget();
+}
+
+function currentLoginTurnstileToken() {
+    if (loginTurnstileWidgetId !== null && window.turnstile && typeof window.turnstile.getResponse === "function") {
+        try {
+            const response = window.turnstile.getResponse(loginTurnstileWidgetId);
+            if (response) return response;
+        } catch (error) {}
+    }
+    return loginTurnstileToken;
+}
+
+/* Managed mode usually solves itself; give it a moment before failing. */
+function waitForLoginTurnstileToken() {
+    const token = currentLoginTurnstileToken();
+    if (token || loginTurnstileWidgetId === null) return Promise.resolve(token || "");
+    return new Promise((resolve) => {
+        let waited = 0;
+        const poll = window.setInterval(() => {
+            const next = currentLoginTurnstileToken();
+            waited += 250;
+            if (next || waited >= TURNSTILE_TOKEN_WAIT_MS) {
+                window.clearInterval(poll);
+                resolve(next || "");
+            }
+        }, 250);
+    });
+}
+
+/* Tokens are single-use: clear the widget so a retry gets a fresh one. */
+function resetLoginTurnstileWidget() {
+    loginTurnstileToken = "";
+    if (loginTurnstileWidgetId === null) return;
+    try {
+        window.turnstile.reset(loginTurnstileWidgetId);
+    } catch (error) {}
+}
+
+/* The page's theme toggle re-renders the widget so it matches the card. */
+window.alRefreshTurnstileTheme = function () {
+    if (loginTurnstileWidgetId === null) return;
+    try {
+        window.turnstile.remove(loginTurnstileWidgetId);
+    } catch (error) {}
+    loginTurnstileWidgetId = null;
+    loginTurnstileToken = "";
+    renderLoginTurnstileWidget();
+};
+
+/* Guest sign-in (js/guest.js -> AssemblyLabAuth.continueAsGuest) is
+   captcha-gated too, so hand those helpers to the guest button as well. */
+window.alLoginCaptcha = {
+    token: currentLoginTurnstileToken,
+    wait: waitForLoginTurnstileToken,
+    reset: resetLoginTurnstileWidget
+};
+
+document.addEventListener("DOMContentLoaded", () => {
+    if (loginTurnstileElement()) renderLoginTurnstileWhenReady(0);
+});
+
+/* ========================= */
 /* LOGIN FUNCTION */
 /* ========================= */
-function loginUser() {
+async function loginUser() {
     const email = document.getElementById("loginEmail").value;
     const password = document.getElementById("loginPassword").value;
 
@@ -156,9 +268,25 @@ function loginUser() {
 
     console.log("Login: attempting login for", email);
     
-    supabase.auth.signInWithPassword({
+    // Supabase CAPTCHA protection is on, so a sign-in without a Turnstile token
+    // is rejected. Fail closed: with no token no request is sent.
+    const captchaToken = await waitForLoginTurnstileToken();
+    if (!captchaToken) {
+        resetLoginTurnstileWidget();
+        btn.disabled = false;
+        btn.innerText = "Login";
+        if (loginTurnstileWidgetId === null) {
+            showAuthAlert("Verification unavailable", "The verification challenge could not load. Allow challenges.cloudflare.com for this page, then reload and try again.");
+        } else {
+            showAuthAlert("Verification required", "Please complete the verification challenge above, then try again.");
+        }
+        return;
+    }
+
+    return supabase.auth.signInWithPassword({
         email,
-        password
+        password,
+        options: { captchaToken }
     })
         .then(async ({ data, error }) => {
             console.log("Login: response received", { error: error ? error.message : "none", hasUser: !!data.user });
@@ -219,6 +347,8 @@ function loginUser() {
                     msg = "Invalid email or password. Please try again.";
                 } else if (error.message.includes("Email not confirmed")) {
                     msg = "Please confirm your email address.";
+                } else if (/captcha/i.test(error.message)) {
+                    msg = "Verification failed. Please complete the verification challenge and try again.";
                 } else {
                     msg = error.message;
                 }
@@ -228,6 +358,8 @@ function loginUser() {
         .finally(() => {
             btn.disabled = false;
             btn.innerText = "Login";
+            // Turnstile tokens are single-use: a retry needs a fresh widget state.
+            resetLoginTurnstileWidget();
         });
 }
 
@@ -251,6 +383,25 @@ function redirectUser(role, approved) {
         window.location.href = "student-home.html";
         return;
     }
+
+    // Guest sessions always land on the student home (teacher tools stay
+    // reachable through the workspace switch).
+    if (normalizedRole === "guest") {
+        localStorage.setItem("assemblyLabActiveWorkspace", "student");
+        window.location.href = "student-home.html";
+        return;
+    }
+
+    // Guest-gate flows pass ?next=<page.html> so a real sign-in returns to
+    // the gated page. Only same-directory .html targets are honored; the
+    // target page's own role guard still applies.
+    try {
+        const rawNext = new URLSearchParams(window.location.search).get("next");
+        if (rawNext && /^[A-Za-z0-9_\-]+\.html(\?[^#]*)?(#.*)?$/.test(rawNext)) {
+            window.location.href = rawNext;
+            return;
+        }
+    } catch (nextError) { /* fall through to role routing */ }
 
     if (normalizedRole === "professor" || normalizedRole === "teacher") {
         if (approved === false) {

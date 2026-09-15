@@ -97,12 +97,109 @@
     }
   }
 
+  /* Cloudflare Turnstile widget (used only by the forgot-password request).
+     The widget is rendered explicitly so its id is kept: siteverify tokens are
+     single-use, so the widget is reset after every submit. The action must
+     match TURNSTILE_ACTION in api/_password-reset.js.
+     Fail closed: with no token the request is not sent, and the backend would
+     reject it anyway. */
+  var turnstileAction = "password_reset";
+  var turnstileWidgetId = null;
+  var turnstileToken = "";
+  var turnstileTokenWaitMs = 10000;
+
+  function turnstileTheme() {
+    return document.documentElement.classList.contains("dark-mode") ? "dark" : "light";
+  }
+
+  function turnstileElement() {
+    return document.getElementById("resetTurnstile");
+  }
+
+  function renderTurnstileWidget() {
+    var container = turnstileElement();
+    if (!container) return;
+    if (typeof window.turnstile === "undefined" || !window.turnstile || typeof window.turnstile.render !== "function") return;
+    var sitekey = container.getAttribute("data-sitekey");
+    if (!sitekey) return;
+    try {
+      turnstileWidgetId = window.turnstile.render(container, {
+        sitekey: sitekey,
+        action: container.getAttribute("data-action") || turnstileAction,
+        theme: turnstileTheme(),
+        callback: function (token) { turnstileToken = token || ""; },
+        "expired-callback": function () { turnstileToken = ""; },
+        "error-callback": function () { turnstileToken = ""; }
+      });
+    } catch (error) {
+      console.warn("Turnstile widget could not be rendered:", error);
+      turnstileWidgetId = null;
+    }
+  }
+
+  /* api.js is loaded async, so wait briefly for it before rendering. */
+  function renderTurnstileWhenReady(attempt) {
+    if (!turnstileElement()) return;
+    if (typeof window.turnstile === "undefined" || !window.turnstile || typeof window.turnstile.render !== "function") {
+      if (attempt < 20) window.setTimeout(function () { renderTurnstileWhenReady(attempt + 1); }, 250);
+      return;
+    }
+    renderTurnstileWidget();
+  }
+
+  function currentTurnstileToken() {
+    if (turnstileWidgetId !== null && window.turnstile && typeof window.turnstile.getResponse === "function") {
+      try {
+        var response = window.turnstile.getResponse(turnstileWidgetId);
+        if (response) return response;
+      } catch (error) {}
+    }
+    return turnstileToken;
+  }
+
+  /* Managed mode usually solves itself; give it a moment before failing. */
+  function waitForTurnstileToken() {
+    var token = currentTurnstileToken();
+    if (token || turnstileWidgetId === null) return Promise.resolve(token || "");
+    return new Promise(function (resolve) {
+      var waited = 0;
+      var poll = window.setInterval(function () {
+        var next = currentTurnstileToken();
+        waited += 250;
+        if (next || waited >= turnstileTokenWaitMs) {
+          window.clearInterval(poll);
+          resolve(next || "");
+        }
+      }, 250);
+    });
+  }
+
+  /* Tokens are single-use: clear the widget so a retry gets a fresh one. */
+  function resetTurnstileWidget() {
+    turnstileToken = "";
+    if (turnstileWidgetId === null) return;
+    try {
+      window.turnstile.reset(turnstileWidgetId);
+    } catch (error) {}
+  }
+
+  /* The page's theme toggle re-renders the widget so it matches the card. */
+  window.alRefreshTurnstileTheme = function () {
+    if (turnstileWidgetId === null) return;
+    try {
+      window.turnstile.remove(turnstileWidgetId);
+    } catch (error) {}
+    turnstileWidgetId = null;
+    turnstileToken = "";
+    renderTurnstileWidget();
+  };
+
   /* Backend-first reset: the app server generates the recovery link and mails
      it via Gmail (Supabase's own SMTP is unreliable on this project).
-     Returns "sent" | "invalid" | "limited" | "failed" | "fallback".
+     Returns "sent" | "invalid" | "limited" | "forbidden" | "failed" | "fallback".
      "fallback" means the backend is unreachable/missing — only then does the
      caller try Supabase directly. */
-  async function tryBackendReset(email) {
+  async function tryBackendReset(email, turnstileResponseToken) {
     if (typeof fetch !== "function") return "fallback";
     var controller = null;
     var timer = null;
@@ -110,7 +207,7 @@
       var fetchOptions = {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email, redirectTo: getRecoveryRedirectUrl() })
+        body: JSON.stringify({ email: email, "cf-turnstile-response": turnstileResponseToken, redirectTo: getRecoveryRedirectUrl() })
       };
       if (typeof AbortController !== "undefined") {
         controller = new AbortController();
@@ -121,6 +218,7 @@
       if (response.ok) return "sent";
       if (response.status === 400) return "invalid";
       if (response.status === 429) return "limited";
+      if (response.status === 403) return "forbidden";
       if (response.status === 404 || response.status === 501) return "fallback";
       return "failed";
     } catch (error) {
@@ -139,6 +237,9 @@
     var message = document.getElementById("resetRequestMessage");
     if (!emailField || !button) return;
 
+    /* Widget exists only on this page (reset-password.html has none). */
+    renderTurnstileWhenReady(0);
+
     form.addEventListener("submit", async function (event) {
       event.preventDefault();
       var rawValue = emailField.value != null ? String(emailField.value) : "";
@@ -155,10 +256,20 @@
 
       button.disabled = true;
       button.textContent = "Sending...";
+      /* The backend's Turnstile gate needs this token; without it the request
+         is refused, so do not send one. */
+      var turnstileResponseToken = await waitForTurnstileToken();
+      if (!turnstileResponseToken) {
+        resetTurnstileWidget();
+        button.disabled = false;
+        button.textContent = "Send reset link";
+        showMessage(message, "Please complete the verification challenge, then try again.", "error");
+        return;
+      }
       message.className = "message";
 
       try {
-        var backendResult = await tryBackendReset(email);
+        var backendResult = await tryBackendReset(email, turnstileResponseToken);
         if (backendResult === "sent") {
           showMessage(message, "If an account exists for this email, a secure reset link has been sent. Check your inbox and spam folder.", "success");
           try { form.reset(); } catch (resetError) {}
@@ -173,6 +284,10 @@
           showMessage(message, "Too many reset attempts. Please wait a few minutes and try again.", "error");
           return;
         }
+        if (backendResult === "forbidden") {
+          showMessage(message, "Verification failed. Please complete the verification challenge and try again.", "error");
+          return;
+        }
         if (backendResult === "failed") {
           showMessage(message, "We could not send the reset email right now. Please try again in a moment.", "error");
           return;
@@ -182,17 +297,29 @@
           showMessage(message, "Password reset is unavailable right now. Check your connection and try again.", "error");
           return;
         }
-        var result = await supabase.auth.resetPasswordForEmail(email, { redirectTo: getRecoveryRedirectUrl() });
+        var result = await supabase.auth.resetPasswordForEmail(email, {
+          redirectTo: getRecoveryRedirectUrl(),
+          /* The fallback bypasses the backend's Turnstile gate, but Supabase's
+             CAPTCHA protection needs a token too — this is the one the user
+             just solved above (the gate never consumed it on this path). */
+          captchaToken: turnstileResponseToken
+        });
         if (result.error) throw result.error;
         showMessage(message, "If an account exists for this email, a secure reset link has been sent. Check your inbox and spam folder.", "success");
         try { form.reset(); } catch (resetError) {}
         try { emailField.value = ""; } catch (clearError) {}
       } catch (error) {
         console.error("Password reset request failed:", error);
-        showMessage(message, "We could not send the reset email right now. Please try again in a moment.", "error");
+        if (/captcha/i.test(String((error && error.message) || ""))) {
+          showMessage(message, "Verification failed. Please complete the verification challenge and try again.", "error");
+        } else {
+          showMessage(message, "We could not send the reset email right now. Please try again in a moment.", "error");
+        }
       } finally {
         button.disabled = false;
         button.textContent = "Send reset link";
+        /* Tokens are single-use, so a retry needs a fresh widget state. */
+        resetTurnstileWidget();
       }
     });
   }

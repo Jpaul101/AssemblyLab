@@ -1702,14 +1702,21 @@ a.dashboard-metric:focus-visible { outline: 3px solid color-mix(in srgb, var(--a
 .panel-carousel { display: contents; }
 .panel-carousel-dots { display: none; }
 @media (max-width: 620px) {
-  /* One column below the carousel — the 1.15fr/.85fr split would otherwise
-     trap the rail in a ~55%-wide track (the "half-size panel" bug). */
-  .professor-dashboard-content { grid-template-columns: 1fr; }
+  /* One column below the carousel — and minmax(0,1fr), NOT plain 1fr:
+     plain 1fr = minmax(auto,1fr), whose auto minimum lets the carousel's
+     intrinsic width (two 100% panels + gap) inflate the track past the
+     viewport — the "half-size / cut-off panel" page-overflow bug. The
+     carousel's own tracks need the same treatment: 100% = minmax(auto,100%),
+     whose auto minimum blows the document wider than the phone. */
+  .professor-dashboard-content { grid-template-columns: minmax(0, 1fr); }
   .panel-carousel {
     grid-column: 1 / -1;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
     display: grid;
     grid-auto-flow: column;
-    grid-auto-columns: 100%;
+    grid-auto-columns: minmax(0, 100%);
     gap: 12px;
     overflow-x: auto;
     scroll-snap-type: x mandatory;
@@ -1818,8 +1825,8 @@ html.dark-mode body.dashboard .request-status-msg.error { background: rgba(248, 
 html.dark-mode body.dashboard .continue-card span,
 html.dark-mode body.dashboard .dashboard-panel-muted p { color: var(--muted); }
 
-@media (max-width: 900px) { .dashboard-v2 { padding: 26px 22px 40px; }.dashboard-heading { align-items: flex-start; flex-direction: column; }.dashboard-heading-actions { justify-content: flex-start; }.dashboard-content-grid { grid-template-columns: 1fr; }.dashboard-panel-featured { grid-row: auto; } }
-@media (max-width: 900px) { .student-dashboard-content { grid-template-columns: 1fr; } .professor-dashboard-content { grid-template-columns: 1fr; } }
+@media (max-width: 900px) { .dashboard-v2 { padding: 26px 22px 40px; }.dashboard-heading { align-items: flex-start; flex-direction: column; }.dashboard-heading-actions { justify-content: flex-start; }.dashboard-content-grid { grid-template-columns: minmax(0, 1fr); }.dashboard-panel-featured { grid-row: auto; } }
+@media (max-width: 900px) { .student-dashboard-content { grid-template-columns: minmax(0, 1fr); } .professor-dashboard-content { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 620px) { .dashboard-v2 { padding: 22px 16px 34px; gap: 16px; }.dashboard-metric-grid, .dashboard-metric-grid--two, .dashboard-metric-grid--three { grid-template-columns: 1fr; }.dashboard-metric { padding: 14px; }.dashboard-content-grid { gap: 12px; }.dashboard-panel { padding: 16px; }.continue-card { align-items: flex-start; flex-wrap: wrap; }.continue-card .dashboard-btn { margin-left: 56px; }.dashboard-heading-actions, .dashboard-heading-actions .dashboard-btn { width: 100%; }.dashboard-heading-actions .dashboard-btn { justify-content: center; } .dashboard-quick-row { grid-template-columns: 1fr; } .dashboard-quick-row--compact { grid-template-columns: repeat(2, minmax(0,1fr)); } .dashboard-metric-strip { flex-wrap:wrap; } .strip-item { flex:1 1 40%; justify-content:flex-start; padding:12px 14px; border-left:0; border-top:1px solid var(--border); } .strip-item:nth-child(1), .strip-item:nth-child(3) { border-top:0; } .strip-item:nth-child(3), .strip-item:nth-child(7) { border-left:1px solid var(--border); } }
 
 /* Extracted inline styles (audit: tokenize element style="" — preserve layout/behavior). */
@@ -1844,9 +1851,17 @@ html.dark-mode body.dashboard .join-feedback-error { color: #f87171; }
 /* Dashboard shell fill (was inline <style> in both dashboards): stretch short content to the viewport. Flex column, never grid rows — hidden toggled sections must not leave phantom tracks. */
 main.student-main.student-dashboard-main { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
 main.student-main.student-dashboard-main > section:last-child { flex: 1 0 auto; min-height: 0; align-items: stretch; align-content: stretch; }
+@media (max-width: 900px) {
+  main.student-main.student-dashboard-main > section:last-child { flex: 0 0 auto; }
+}
 /* Full-window measure: the teacher dashboard spans the viewport (student keeps the 1260px reading cap). */
 main.dashboard-main.professor-dashboard-main { display: flex; flex-direction: column; width: 100%; max-width: none; min-height: 100vh; min-height: 100dvh; }
 main.dashboard-main.professor-dashboard-main > section:last-child { flex: 1 0 auto; min-height: 0; align-items: stretch; align-content: stretch; }
+/* The desktop fill rule above must not add a dead zone after the last
+   panel on phones — cap the growth once the layout stacks. */
+@media (max-width: 900px) {
+  main.dashboard-main.professor-dashboard-main > section:last-child { flex: 0 0 auto; }
+}
 /* Section feed cards (was JS-injected style="" in section-feed.js): quiet surface cards with Signal-rare accent. */
 .section-feed-card { border: 1px solid var(--border); border-radius: 12px; padding: 10px; margin-bottom: 8px; background: var(--surface); }
 .section-feed-kind { color: var(--accent); display: inline-flex; align-items: center; }
@@ -1931,7 +1946,7 @@ html.dark-mode body.dashboard .kbd-hint--on-dark kbd { background: rgba(255, 255
 .student-dashboard-content { grid-template-columns: 1.15fr .85fr; }
 .student-dashboard-content .dashboard-panel-featured { grid-column: 1 / -1; }
 .student-dashboard-content .dashboard-panel-quick { align-self:start; }
-.professor-dashboard-content { grid-template-columns: 1.15fr .85fr; }
+@media (min-width: 901px) { .professor-dashboard-content { grid-template-columns: 1.15fr .85fr; } }
 .professor-dashboard-content .class-preview-panel { grid-column: 1 / -1; }
 .professor-dashboard-content .dashboard-panel:not(.professor-quick-panel) { min-height: 280px; }
 .professor-dashboard-content .quick-actions-panel { grid-column: 1; align-self: start; }
@@ -2274,5 +2289,12 @@ html.dark-mode .list-row-avatar-initials { background: color-mix(in srgb, var(--
 /* Touch targets: interactive controls reach 44px on mobile. */
 @media (max-width: 768px) {
   .lib-tab { min-height: 44px; }
+}
+
+/* Hard safety net: no sideways panning on phones, ever. Any stray wide
+   element gets clipped instead of dragging the whole page into empty
+   space (the rail carousels scroll internally, so nothing is lost). */
+@media (max-width: 620px) {
+  body.dashboard { overflow-x: clip; }
 }
 

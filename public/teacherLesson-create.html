@@ -5,8 +5,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Create Lesson | AssemblyLab</title>
-  <link rel="stylesheet" href="css/dashboard.css">
-  <link rel="stylesheet" href="css/shared-sidebar.css">
+  <link rel="stylesheet" href="css/dashboard.css?v=20260915c">
+  <link rel="stylesheet" href="css/shared-sidebar.css?v=20260915c">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
   <!-- Sidebar preload: restore cached sidebar before first paint to prevent FOUC/CLS -->
   <script>
@@ -608,6 +608,7 @@
               <button id="addQuestionBtn" type="button" class="btn-wg btn-wg-primary">+ Add question</button>
             </div>
           </div>
+          <p id="lessonGuestQuotaNote" class="status-note" style="display:none;margin:0 0 8px;color:#92400e;"><i class="fa-solid fa-user-secret" aria-hidden="true"></i> <span></span></p>
           <section class="slide-timeline-container slide-timeline-container--inpanel" aria-label="Question tabs">
             <div id="slideChipsList" style="display:flex; gap:10px;">
               <!-- Chips rendered here: Q1, Q2... -->
@@ -687,14 +688,14 @@
   </div>
 
   <!-- Supabase Client -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.29.0/dist/umd/supabase.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.42.0/dist/umd/supabase.min.js"></script>
   <script src="supabase-config.min.js"></script>
   <script src="js/generator.js"></script>
   <script src="js/lesson-import.js"></script>
   <script src="js/ai-client.js?v=20260913v"></script>
   <script src="js/assign-class-modal.js?v=20260914a"></script>
   <script src="js/shared-sidebar.js"></script>
-  <script src="js/dashboard.js"></script>
+  <script src="js/dashboard.js?v=20260915c"></script>
 
   <!-- Interactive Slide Builder State Engine -->
   <script>
@@ -1045,6 +1046,24 @@
 
       // Auto-generate questions from the lesson content above (5+) ,  AI first, offline fallback
       const autoGenBtn = document.getElementById('autoGenBtn');
+      // Guest hint: remaining daily AI generations. js/guest.js is injected by
+      // shared-sidebar.js with defer, so wait for it briefly.
+      (async function lessonGuestHint() {
+        var note = document.getElementById('lessonGuestQuotaNote');
+        if (!note) return;
+        for (var i = 0; i < 100 && !window.AssemblyLabGuest; i++) {
+          await new Promise(function (r) { setTimeout(r, 20); });
+        }
+        if (!window.AssemblyLabGuest) return;
+        var guest = await window.AssemblyLabGuest.isGuestSession();
+        if (!guest) return;
+        var left = await window.AssemblyLabGuest.aiRemaining();
+        var base = left
+          ? left.lesson_left + ' AI generation' + (left.lesson_left === 1 ? '' : 's') + ' left today'
+          : 'Guest mode: 1 AI generation per day';
+        note.querySelector('span').textContent = base + ' \u2014 guests can save 1 lesson. Sign in for unlimited drafting.';
+        note.style.display = '';
+      })();
       if (autoGenBtn) autoGenBtn.addEventListener('click', async () => {
         try {
           ensureContentSlide();
@@ -1063,6 +1082,10 @@
             } catch (e) {
               const reason = window.AssemblyLabAI.describeFailure ? window.AssemblyLabAI.describeFailure(e) : ((e && e.message) || 'the AI request failed');
               aiNote = ' ;  OFFLINE drafts, the AI was unusable because ' + reason;
+              if (e && String(e.code || '') === 'guest_daily_quota'
+                  && window.AssemblyLabGuest && typeof window.AssemblyLabGuest.gate === 'function') {
+                window.AssemblyLabGuest.gate('keep drafting questions with AI');
+              }
               console.warn('AI question drafting failed:', e);
             }
           } else {
@@ -1395,7 +1418,17 @@
             }
           } catch (e) {}
           return true;
-        }catch(e){ console.error(e); setFb('Unable to save right now.', true); return false; }
+        }catch(e){
+          console.error(e);
+          if (window.AssemblyLabGuest && typeof window.AssemblyLabGuest.handleLimitError === 'function'
+              && window.AssemblyLabGuest.handleLimitError(e, setFb)) {
+            // GUEST_LESSON_LIMIT (or another guest limit) already explained
+            // with a sign-in prompt; nothing else to add.
+          } else {
+            setFb('Unable to save right now.', true);
+          }
+          return false;
+        }
         finally{ const sb=document.getElementById('saveDraftBtn'); if(sb) sb.disabled=false; const pb=document.getElementById('publishLessonBtn'); if(pb) pb.disabled=false; }
       }
       const saveDraftBtnEl=document.getElementById('saveDraftBtn');

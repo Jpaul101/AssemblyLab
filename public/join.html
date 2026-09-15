@@ -5,8 +5,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Join class | AssemblyLab</title>
-  <link rel="stylesheet" href="css/dashboard.css">
-  <link rel="stylesheet" href="css/shared-sidebar.css">
+  <link rel="stylesheet" href="css/dashboard.css?v=20260915c">
+  <link rel="stylesheet" href="css/shared-sidebar.css?v=20260915c">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
@@ -103,7 +103,7 @@
     </section>
   </main>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.29.0/dist/umd/supabase.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.42.0/dist/umd/supabase.min.js"></script>
   <script src="supabase-config.min.js"></script>
   <script src="js/sections.js"></script>
   <script>
@@ -237,13 +237,19 @@
         const loginBtn=el('joinTopLogin');
         if(session && session.user){
           if(loginBtn) { loginBtn.textContent='My class'; loginBtn.href='my-class.html'; }
+          // Guests cannot join classes (GUESTS_CANNOT_JOIN in migration 028):
+          // swap the form for a sign-in prompt instead of a guaranteed error.
+          if (session.user.is_anonymous) {
+            renderGuestPrompt(urlCode);
+            return;
+          }
         } else {
           if(urlCode){
             // keep code in url for after login
             if(loginBtn) loginBtn.href='login.html?reason=signin-required&next=' + encodeURIComponent('join.html?code='+urlCode);
           }
         }
-      } catch(e){}
+      }catch(e){}
       // listeners
       el('joinCodeBtn').addEventListener('click', handleJoin);
       el('joinCodeInput').addEventListener('input', ()=>{
@@ -274,6 +280,36 @@
         const box=el('inviteLinkBox');
         if(box) box.hidden=false;
       }
+    }
+
+    // Guest mode: replace the join form with a sign-in prompt (guests are
+    // blocked from joining server-side, so the form would always fail).
+    function renderGuestPrompt(urlCode) {
+      ['joinCodeInput','inviteLinkBox','inviteLinkFeedback','joinActions','exampleLink'].forEach(function(id){
+        const node = el(id);
+        if (node) node.hidden = true;
+      });
+      const formRow = el('joinCodeInput') ? el('joinCodeInput').closest('div') : null;
+      if (formRow && formRow.parentElement) formRow.parentElement.hidden = true;
+      const label = document.querySelector('label[for="joinCodeInput"]');
+      if (label) label.hidden = true;
+      const sub = el('joinSub');
+      if (sub) sub.textContent = 'You\u2019re in guest mode — classes need a real account.';
+      const card = document.querySelector('.join-card');
+      if (!card || document.getElementById('joinGuestPrompt')) return;
+      const next = 'join.html' + (urlCode ? '?code=' + encodeURIComponent(urlCode) : '');
+      const panel = document.createElement('div');
+      panel.id = 'joinGuestPrompt';
+      panel.style.cssText = 'display:flex;flex-direction:column;gap:10px;align-items:flex-start;padding:14px;border:1px solid #fcd34d;border-radius:12px;background:#fffbeb;color:#92400e;font-size:13px;line-height:1.55;';
+      panel.innerHTML = '<strong>Guests can\u2019t join classes.</strong> Your teacher\u2019s lessons and quizzes are tied to your real account. ' +
+        'Sign in to enroll with the code you were given.';
+      const btn = document.createElement('a');
+      btn.className = 'solid-btn';
+      btn.href = 'login.html?reason=guest-mode&next=' + encodeURIComponent(next);
+      btn.textContent = 'Sign in to join';
+      btn.style.textDecoration = 'none';
+      panel.appendChild(btn);
+      card.appendChild(panel);
     }
     document.addEventListener('DOMContentLoaded', init);
   })();

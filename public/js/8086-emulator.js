@@ -3716,12 +3716,18 @@ let tutorController=null;
 const TUTOR_CACHE_KEY='8086_tutor_cache_v2';
 const TUTOR_CACHE_TTL=24*60*60*1000;
 const TUTOR_TIMEOUT_MS=30000;
-// Conversation persistence: the chat survives Refresh and Reset. One key
-// holds {t, turns:[{role,text}]} with a 7-day TTL and a 50-turn cap; the
-// eraser (Clear) button is the only true wipe.
+// Conversation persistence: the chat survives Refresh and Reset. The key is
+// namespaced by account id and holds {t, uid, turns:[{role,text}]} with a
+// 7-day TTL and a 50-turn cap; the eraser (Clear) button is the only true
+// wipe. The namespace is essential on shared browsers: a single global key
+// handed the previous account's transcript to whoever signed in next.
 const TUTOR_CHAT_KEY='8086_tutor_chat_v1';
 const TUTOR_CHAT_TTL=7*24*60*60*1000;
 const TUTOR_CHAT_MAX_TURNS=50;
+let tutorChatUid='';
+function tutorChatStorageKey(){
+  return tutorChatUid?TUTOR_CHAT_KEY+':'+tutorChatUid:'';
+}
 function tutorRememberTurn(role,text){
   tutorHistory.push({role:role,text:String(text==null?'':text)});
   if(tutorHistory.length>60)tutorHistory.splice(0,tutorHistory.length-50);
@@ -3732,17 +3738,60 @@ function tutorUndoTurn(){
   tutorHistoryPersist();
 }
 function tutorHistoryPersist(){
-  try{localStorage.setItem(TUTOR_CHAT_KEY,JSON.stringify({t:Date.now(),turns:tutorHistory.slice(-TUTOR_CHAT_MAX_TURNS)}));}catch(e){}
+  // No resolved account yet: keep the transcript in memory for this page view
+  // rather than writing into a bucket shared by every signed-out visitor.
+  const key=tutorChatStorageKey();
+  if(!key)return;
+  try{localStorage.setItem(key,JSON.stringify({t:Date.now(),uid:tutorChatUid,turns:tutorHistory.slice(-TUTOR_CHAT_MAX_TURNS)}));}catch(e){}
 }
 function tutorHistoryLoadPersisted(){
+  const key=tutorChatStorageKey();
+  if(!key)return null;
   try{
-    const data=JSON.parse(localStorage.getItem(TUTOR_CHAT_KEY)||'null');
+    const data=JSON.parse(localStorage.getItem(key)||'null');
     if(!data||!Array.isArray(data.turns))return null;
+    // Belt and braces: a key collision or hand-edited marker must never
+    // resurrect another account's conversation.
+    if(String(data.uid||'')!==tutorChatUid)return null;
     if(Date.now()-(data.t||0)>TUTOR_CHAT_TTL)return null;
     return data.turns.filter(function(t){return t&&(t.role==='user'||t.role==='ai')&&typeof t.text==='string';}).slice(-TUTOR_CHAT_MAX_TURNS);
   }catch(e){return null;}
 }
-function tutorHistoryClearPersisted(){try{localStorage.removeItem(TUTOR_CHAT_KEY);}catch(e){}}
+function tutorHistoryClearPersisted(){
+  const key=tutorChatStorageKey();
+  if(!key)return;
+  try{localStorage.removeItem(key);}catch(e){}
+}
+// The pre-scoping key held one transcript for the whole browser. It belonged
+// to whoever used this device last, so it is dropped rather than adopted.
+function tutorHistoryClearLegacyPersisted(){try{localStorage.removeItem(TUTOR_CHAT_KEY);}catch(e){}}
+async function tutorChatResolveUid(){
+  try{
+    if(window.supabase&&window.supabase.auth&&typeof window.supabase.auth.getSession==='function'){
+      const r=await window.supabase.auth.getSession();
+      const u=r&&r.data&&r.data.session&&r.data.session.user;
+      if(u&&u.id)return String(u.id);
+    }
+  }catch(e){}
+  return '';
+}
+// Resolve the account id, drop the legacy transcript, then rebuild the thread.
+async function tutorChatInit(){
+  tutorChatUid=await tutorChatResolveUid();
+  tutorHistoryClearLegacyPersisted();
+  tutorPanelRestoreChat();
+  refreshTutorKeyState();
+}
+// This script is parsed before supabase-config.js, which creates
+// window.supabase synchronously when it runs, so wait for the document to
+// finish parsing before asking for the session.
+function tutorChatBoot(){
+  if(document.readyState==='loading'){
+    document.addEventListener('DOMContentLoaded',function(){tutorChatInit().catch(function(){});},{once:true});
+  }else{
+    tutorChatInit().catch(function(){});
+  }
+}
 
 // Tutor persona: a general 8086 chat tutor. It answers anything about
 // assembly, and only leans on the live machine snapshot when the question is
@@ -4649,7 +4698,7 @@ function resetAll(){
 
 updateUI([]);
 logLine('ready .  JS 8086 engine loaded. execution is instant.','dim');
-try{tutorPanelRestoreChat();refreshTutorKeyState();}catch(e){}
+try{tutorChatBoot();}catch(e){}
 
 // ═══════════════════════════════════════════════
 // COLLAPSIBLE SIDE PANELS (editor-first layout)
