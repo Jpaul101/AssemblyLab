@@ -176,10 +176,18 @@
     showJoinFeedback(reason, "error");
     // Force modal call as a fail-safe even if feedback rendering changes.
     showJoinErrorModal(reason);
-    // The take page keeps its own spinner behind the error modal; stop it.
+    // The take page has nothing left to show for a quiz it cannot open: stop
+    // the spinner, cancel the load watchdog, and arm the exit path so the
+    // student is returned to the hub once they dismiss the reason rather than
+    // being parked on a dead quiz view waiting for a load that never comes.
     if (window.__QUIZ_TAKE_MODE) {
       const loadingScreen = document.getElementById("takeLoadingScreen");
       if (loadingScreen) loadingScreen.classList.add("hidden");
+      if (window.__QUIZ_TAKE_WATCHDOG) {
+        clearTimeout(window.__QUIZ_TAKE_WATCHDOG);
+        window.__QUIZ_TAKE_WATCHDOG = null;
+      }
+      window.__QUIZ_TAKE_EXIT_TO = "studentQuiz.html";
     }
   }
 
@@ -289,10 +297,22 @@
 
     document.body.appendChild(modal);
 
+    // Leave the take page after a failed join. The hub is the right destination
+    // because the reason (attempt limit, unavailable, not found) is not
+    // fixable here. Safe to call when no exit is armed.
+    const exitTakeModeIfJoinFailed = function () {
+      if (!window.__QUIZ_TAKE_MODE) return;
+      const target = window.__QUIZ_TAKE_EXIT_TO;
+      if (!target) return;
+      window.__QUIZ_TAKE_EXIT_TO = "";
+      window.location.href = target;
+    };
+
     const closeModal = function () {
       modal.style.display = "none";
       modal.setAttribute("aria-hidden", "true");
       modal.classList.add("hidden");
+      exitTakeModeIfJoinFailed();
     };
 
     const closeBtn = modal.querySelector("#joinErrorModalCloseBtn");
@@ -337,6 +357,7 @@
         const invisible = computed.display === "none" || computed.visibility === "hidden";
         if (invisible) {
           window.alert("Joining quiz failed\n\n" + String(reasonText || "Unable to join this quiz right now."));
+          exitTakeModeIfJoinFailed();
         }
       } catch (error) {
         // Ignore fallback failures.
@@ -506,7 +527,11 @@
           : "";
 
     const normalizedRule = {
-      mode: String(rawRule.mode || (type === "multiple-choice" ? "exact" : "manual")).toLowerCase(),
+      // A missing rule must still be auto-graded: "manual" made the question
+    // ungradable and pushed the whole attempt to pending_review. Keyword
+    // coverage is what the builder writes for short-answer, so it is the safe
+    // default and legacy rows grade without being re-saved.
+    mode: String(rawRule.mode || (type === "multiple-choice" ? "exact" : "keyword")).toLowerCase(),
       passThreshold: Math.max(0, Math.min(100, Number(rawRule.passThreshold || 70) || 70)),
       keywords: Array.isArray(rawRule.keywords)
         ? rawRule.keywords.map(function (item) { return String(item || "").trim().toLowerCase(); }).filter(Boolean)
@@ -644,8 +669,20 @@
         )
       ),
       questions: questions,
+      // 0 = unlimited, absent/!numeric = 1 (one attempt). Mirrors the
+      // quiz_attempts_allowed() helper that the insert trigger enforces, so the
+      // client gate and the database agree on the rule.
+      attemptsAllowed: normalizeAttemptsAllowed(data.settings),
+      settings: (data.settings && typeof data.settings === "object") ? data.settings : {},
       source: source || { kind: "global" }
     };
+  }
+
+  function normalizeAttemptsAllowed(settings) {
+    var raw = settings && typeof settings === "object" ? settings.attemptsAllowed : null;
+    var n = Number(raw);
+    if (raw === null || raw === undefined || raw === "" || !isFinite(n) || n < 0) return 1;
+    return Math.floor(n);
   }
 
   function getDraftKeyFor(uid, quizId) {
@@ -744,14 +781,27 @@
   var heartbeatTimeout = null;
   var heartbeatInterval = null;
 
-  var SESSION_FINAL = { submitted: 1, pending_review: 1 };
+  // Statuses that mean a run is over. pending_review is deliberately absent:
+  // grading is automatic, so an attempt never waits on a human.
+  var SESSION_FINAL = { submitted: 1 };
+
+  // pending_review is retired: an attempt is always graded automatically, so a
+  // row carrying it is a legacy finalized attempt.
+  function normalizeAttemptStatus(status) {
+    var s = String(status || "").trim().toLowerCase();
+    return s === "pending_review" ? "submitted" : s;
+  }
 
   function normalizeSessionRow(row) {
     if (!row) return null;
     var started = getTimeMs(row.started_at != null ? row.started_at : row.startedAt);
     return {
       id: String(row.id || ""),
-      status: String(row.status || "").trim().toLowerCase(),
+      // Legacy rows written before grading became fully automatic carried
+      // pending_review. Their auto score was computed at submit time, so they are
+      // finalized attempts now. Mapping them here keeps the start gate from
+      // treating such a row as unknown and handing out a free retake.
+      status: normalizeAttemptStatus(row.status),
       startedMs: started != null ? started : 0,
       finishedMs: getTimeMs(row.finished_at != null ? row.finished_at : row.submittedAt) || 0,
       quizId: String(row.quiz_id != null ? row.quiz_id : (row.quizId || "")),
@@ -899,47 +949,62 @@
     if (heartbeatInterval) { clearInterval(heartbeatInterval); heartbeatInterval = null; }
   }
 
-  // Gate for starting (or resuming) a run. Fail-open: any unexpected error
-  // allows the start so students are never locked out by client bugs.
+  // Gate for starting (or resuming) a run. The rule is the quiz's own
+  // settings.attemptsAllowed: 1 (the default) is a single attempt, 0 is
+  // unlimited, n is n attempts. A teacher retake grant newer than the last
+  // attempt always unlocks one more run.
+  //
+  // Fail-safe: unexpected exceptions still allow the start so a client bug can
+  // never lock a student out. The count itself is enforced authoritatively by
+  // the quiz_attempts insert trigger (migration 030), so this gate exists to
+  // explain the rule rather than to be the only thing holding it.
   // Returns { allowed, reason, resumeRow }.
   async function checkStartPermission(quiz) {
     try {
       if (!quiz) return { allowed: false, reason: "Quiz not found." };
+      var allowedCount = normalizeAttemptsAllowed(quiz.settings);
       var sessions = await fetchUserSessions(quiz.id);
       var latest = sessions.length ? sessions[0] : null;
       if (!latest) return { allowed: true };
-      if (SESSION_FINAL[latest.status]) return { allowed: true };
-      if (latest.status !== "in_progress" && latest.status !== "auto_submitted") {
-        return { allowed: true }; // legacy/unknown rows never block
-      }
+
+      // A run still in flight is always resumable, whatever the limit.
       if (latest.status === "in_progress" && !isSessionExpired(latest, quiz)) {
         return { allowed: true, resume: true, resumeRow: latest };
       }
-      // Blocking state: expired in_progress (lazy-finalize it) or auto_submitted.
+      // A run that ran out of time is closed now and counts as used below.
       if (latest.status === "in_progress") {
         await finalizeSessionRow(latest.id);
+      } else if (!SESSION_FINAL[latest.status] && latest.status !== "auto_submitted") {
+        return { allowed: true }; // legacy/unknown rows never block
       }
+
+      if (allowedCount === 0) return { allowed: true }; // unlimited
+
+      // Each session row is one started run. A resumed run reuses its row, so
+      // this is the number of attempts the student has begun.
+      var used = sessions.length;
+      if (used < allowedCount) return { allowed: true };
+
       var grantInfo = await fetchUserGrants(quiz.id);
-      if (grantInfo.unavailable) {
-        console.warn("Retake grants unavailable (apply migration 019 for teacher overrides). Allowing start.");
-        try {
-          if (window.StudentQuiz && typeof window.StudentQuiz.toast === "function") {
-            window.StudentQuiz.toast("Retake controls unavailable .  starting anyway.");
-          }
-        } catch (e) {}
+      var lastStart = latest.startedMs || 0;
+      if (!grantInfo.unavailable
+        && grantInfo.grants.some(function (g) { return g > lastStart; })) {
         return { allowed: true };
       }
-      var startedMs = latest.startedMs || 0;
-      var freshGrant = grantInfo.grants.some(function (g) { return g > startedMs; });
-      if (freshGrant) return { allowed: true };
-      return {
-        allowed: false,
-        reason: "This attempt timed out and was finalized. Ask your teacher to grant a retake."
-      };
+      return { allowed: false, reason: attemptLimitReason(allowedCount, latest) };
     } catch (e) {
       console.warn("Start-permission check failed open:", e);
       return { allowed: true };
     }
+  }
+
+  function attemptLimitReason(allowedCount, latest) {
+    var timedOut = !!latest && (latest.status === "in_progress" || latest.status === "auto_submitted");
+    var what = allowedCount === 1 ? "one attempt" : (allowedCount + " attempts");
+    if (timedOut) {
+      return "This attempt timed out and was finalized. Ask your teacher to grant a retake.";
+    }
+    return "You have used your " + what + " for this quiz. Ask your teacher to grant a retake.";
   }
 
   // All own in_progress sessions (any quiz) + local drafts, merged newest-first.
@@ -947,23 +1012,59 @@
   async function listActiveSessions() {
     var out = [];
     var seenQuiz = {};
+    // quizId -> finish time of the newest final attempt. A run that has been
+    // handed in or auto-finalized must never resurface as resumable, even if its
+    // in_progress row is still open (rows left behind by older builds, or by a
+    // client that failed to close them).
+    var finalByQuiz = {};
+    var uid = state.user && state.user.uid ? String(state.user.uid) : "";
     try {
+      try {
+        if (uid && window.supabase) {
+          var fq = window.supabase
+            .from("quiz_attempts")
+            .select("id,quiz_id,quizId,status,started_at,startedAt,finished_at,submittedAt")
+            .in("status", ["submitted", "auto_submitted"])
+            .limit(60);
+          fq = state.user.email
+            ? fq.or("user_id.eq." + uid + ",userEmail.eq." + state.user.email)
+            : fq.eq("user_id", uid);
+          var fres = await fq;
+          (fres.data || []).forEach(function (row) {
+            var s = normalizeSessionRow(row);
+            if (!s || !s.quizId) return;
+            var when = s.finishedMs || s.startedMs || 0;
+            if (!finalByQuiz[s.quizId] || when > finalByQuiz[s.quizId]) {
+              finalByQuiz[s.quizId] = when;
+            }
+          });
+        }
+      } catch (e) { /* final-attempt lookup is advisory only */ }
       try {
         for (var i = 0; i < localStorage.length; i++) {
           var key = null;
           try { key = localStorage.key(i); } catch (e) { key = null; }
           if (!key || key.indexOf("studentQuizDraft_") !== 0) continue;
+          // Drafts are keyed studentQuizDraft_<uid>_<quizId>; ignore another
+          // account's leftovers on a shared browser.
+          if (uid && key.indexOf("studentQuizDraft_" + uid + "_") !== 0) continue;
           var payload = null;
           try { payload = JSON.parse(localStorage.getItem(key)); } catch (e) { payload = null; }
           if (!payload || !payload.quizId || !payload.startedAtMs) continue;
           var qid = String(payload.quizId);
+          var localStart = Number(payload.startedAtMs) || 0;
+          if (finalByQuiz[qid] && finalByQuiz[qid] >= localStart) {
+            // Superseded: drop the orphaned draft instead of offering a resume.
+            try { localStorage.removeItem(key); } catch (e) { /* ignore */ }
+            continue;
+          }
           seenQuiz[qid] = true;
           out.push({
             source: "local",
             key: key,
             quizId: qid,
             title: String(payload.quizTitle || ""),
-            startedAtMs: Number(payload.startedAtMs) || 0,
+            startedAtMs: localStart,
             durationMs: Math.max(0, Math.floor((Number(payload.durationMinutes) || 0) * 60000)),
             sessionRowId: payload.sessionRowId || null,
             answers: payload.answers || null,
@@ -984,6 +1085,14 @@
         (res.data || []).forEach(function (row) {
           var s = normalizeSessionRow(row);
           if (!s || !s.id || !s.quizId) return;
+          if (finalByQuiz[s.quizId] && finalByQuiz[s.quizId] >= (s.startedMs || 0)) {
+            // Already handed in. Left in place rather than rewritten: closing it
+            // with a final status would present a second, scoreless "Completed"
+            // row to the teacher roster, which keeps the newest started_at for
+            // each student. Suppressing it here is enough to stop the bogus
+            // resume card.
+            return;
+          }
           if (seenQuiz[s.quizId]) {
             for (var k = 0; k < out.length; k++) {
               if (out[k].quizId === s.quizId && !out[k].sessionRowId) out[k].sessionRowId = s.id;
@@ -1435,7 +1544,10 @@
       if (question.gradingKind === "completion") return Boolean(String(question.expectedOutput || "").trim());
       return Array.isArray(question.testCases) && question.testCases.length > 0;
     }
-    const mode = String((question.gradingRule && question.gradingRule.mode) || "manual").toLowerCase();
+    // Must mirror scoreQuestion's default: a missing rule means keyword, not
+    // manual. If the denominator gate disagreed with the scorer, a question
+    // could be scored without being counted, or counted without being scored.
+    const mode = String((question.gradingRule && question.gradingRule.mode) || "keyword").toLowerCase();
     if (mode === "manual") {
       return false;
     }
@@ -1484,7 +1596,10 @@
       } catch (e) { return 0; }
     }
     const maxPoints = Math.max(1, Number(question.points || 1) || 1);
-    const mode = String((question.gradingRule && question.gradingRule.mode) || (question.type === "multiple-choice" ? "exact" : "manual")).toLowerCase();
+    // Missing rule defaults to keyword, never manual: manual would make the
+    // question ungradable and the attempt would need a human. See the same
+    // default in normalizeQuestionDocument.
+    const mode = String((question.gradingRule && question.gradingRule.mode) || (question.type === "multiple-choice" ? "exact" : "keyword")).toLowerCase();
 
     if (mode === "manual") {
       return null;
@@ -1583,6 +1698,22 @@
     return 0;
   }
 
+  // A code question the judge could not score because the grading service was
+  // unavailable. Its earnedPoints is null, so it is also dropped from the
+  // denominator: an outage must not be charged to the student. A blank answer is
+  // NOT this case — that scores 0 and stays counted. Neither is a refusal to
+  // grade (rate limit, expired session): those stay counted, because otherwise
+  // triggering one would be a way to drop a wrong answer from your own score.
+  function isUngradedByJudge(question) {
+    return !!(question
+      && question.type === "code-output"
+      && question.gradingKind
+      && state.judgeExcludable
+      && state.judgeExcludable[question.id] === true
+      && state.authoritativeScores
+      && state.authoritativeScores[question.id] == null);
+  }
+
   function calculateSubmissionResult() {
     const questions = state.currentQuiz.questions;
 
@@ -1591,7 +1722,7 @@
     }, 0);
 
     const autoGradablePoints = questions.reduce(function (sum, question) {
-      if (!hasScorableAnswer(question)) {
+      if (!hasScorableAnswer(question) || isUngradedByJudge(question)) {
         return sum;
       }
       return sum + question.points;
@@ -1609,6 +1740,9 @@
     const manualReviewCount = questions.reduce(function (sum, question) {
       return hasScorableAnswer(question) ? sum : sum + 1;
     }, 0);
+    const ungradedByJudgeCount = questions.reduce(function (sum, question) {
+      return isUngradedByJudge(question) ? sum + 1 : sum;
+    }, 0);
 
     return {
       totalPoints: totalPoints,
@@ -1617,6 +1751,7 @@
       totalQuestions: questions.length,
       answeredCount: answeredCount,
       manualReviewCount: manualReviewCount,
+      ungradedByJudgeCount: ungradedByJudgeCount,
       percent: autoGradablePoints > 0 ? Math.round((earnedPoints / autoGradablePoints) * 100) : null
     };
   }
@@ -1632,7 +1767,10 @@
         type: question.type,
         points: question.points,
         earnedPoints: questionScore,
-        gradingRule: question.gradingRule || { mode: "manual" }
+        // Recorded for the teacher view. Defaults to the same keyword rule the
+        // scorer falls back to, so a stored record never claims "manual" for a
+        // question that was in fact auto-graded.
+        gradingRule: question.gradingRule || { mode: "keyword" }
       };
     });
 
@@ -1748,31 +1886,61 @@
 
   // Authoritative server grading for gradingKind code questions. Returns
   // { scores: {qid: number|null}, failed: boolean }. A null score means the
-  // judge could not grade it (offline/401) — the attempt goes pending_review.
+  // judge could not grade it (offline/401); those items are then left out of the
+  // attempt's total instead of counting as 0, so a judge outage cannot cost a
+  // student marks. There is no pending_review fallback: grading is automatic.
   async function judgeRemoteCodeQuestions(questions) {
     var scores = {};
     var failed = false;
     var token = await authBearer();
+    state.judgeFailure = token ? "" : "unauthorized";
+    // qid -> true when the failure was a genuine availability problem (network,
+    // timeout, 5xx). Only those may be excluded from a total; a 429/401 means the
+    // answer was never allowed to be assessed, and treating that as "ungradable"
+    // would let a student inflate their own score by exhausting the rate limit
+    // and then letting the timer close the run.
+    state.judgeExcludable = {};
     for (var i = 0; i < questions.length; i++) {
       var q = questions[i];
       if (q.type !== "code-output" || !q.gradingKind) continue;
       var answer = state.answers[q.id];
       if (answer == null || String(answer).trim() === "") { scores[q.id] = 0; continue; }
-      if (!token) { scores[q.id] = null; failed = true; continue; }
-      try {
-        var resp = await fetch("/api/judge", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
-          body: JSON.stringify({ quizId: state.currentQuiz.id, questionId: q.id, sourceCode: String(answer) })
-        });
-        if (!resp.ok) throw new Error("judge " + resp.status);
-        var data = await resp.json();
-        scores[q.id] = Number(data.earnedPoints) || 0;
-        state.liveJudgeSummary = state.liveJudgeSummary || {};
-        state.liveJudgeSummary[q.id] = { passed: data.passed, total: data.total, kind: data.gradingKind };
-      } catch (e) {
+      if (!token) { scores[q.id] = null; state.judgeExcludable[q.id] = false; failed = true; continue; }
+      var graded = null;
+      var reason = "";
+      // The rule-based engine is deterministic, so a failure here is a transport
+      // problem (cold start, blip), never a missing verdict. Retry a few times
+      // with backoff before treating the service as unreachable.
+      var backoff = [400, 1200, 2500];
+      for (var attempt = 0; attempt <= backoff.length && graded == null; attempt++) {
+        try {
+          var resp = await fetch("/api/judge", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
+            body: JSON.stringify({ quizId: state.currentQuiz.id, questionId: q.id, sourceCode: String(answer) })
+          });
+          if (!resp.ok) throw new Error("judge " + resp.status);
+          var data = await resp.json();
+          graded = Number(data.earnedPoints) || 0;
+          state.liveJudgeSummary = state.liveJudgeSummary || {};
+          state.liveJudgeSummary[q.id] = { passed: data.passed, total: data.total, kind: data.gradingKind };
+        } catch (e) {
+          var msg = String((e && e.message) || "");
+          // Remember why, so the student gets an accurate instruction rather
+          // than a blanket "try again" (a 429 will not clear instantly).
+          if (msg.indexOf("judge 429") !== -1) reason = "rate_limited";
+          else if (msg.indexOf("judge 401") !== -1 || msg.indexOf("judge 403") !== -1) reason = "unauthorized";
+          else reason = "unavailable";
+          if (!state.judgeFailure || state.judgeFailure === "unavailable") state.judgeFailure = reason;
+          if (attempt < backoff.length) await new Promise(function (r) { setTimeout(r, backoff[attempt]); });
+        }
+      }
+      if (graded == null) {
         scores[q.id] = null;
+        state.judgeExcludable[q.id] = (reason === "unavailable");
         failed = true;
+      } else {
+        scores[q.id] = graded;
       }
     }
     return { scores: scores, failed: failed };
@@ -1793,7 +1961,21 @@
       // Authoritative judge for code questions BEFORE composing the payload.
       const remoteJudge = await judgeRemoteCodeQuestions(state.currentQuiz.questions);
       state.authoritativeScores = remoteJudge.scores;
-      if (remoteJudge.failed) state.judgeUnavailable = true;
+      state.judgeUnavailable = remoteJudge.failed;
+
+      // Grading is automatic and rule-based, so it has no "unfinished" state: a
+      // code item either grades or the grading service could not be reached, and
+      // the latter must never be recorded as a result. An attempt whose code was
+      // never assessed would either silently cost the student those marks or
+      // silently drop them from the total, and dropping them is exploitable
+      // (make the judge fail, raise your own score). So refuse to submit and let
+      // the student press Submit again: the answers stay in the local draft, so
+      // nothing is lost and the retry grades them properly.
+      // A timed-out run cannot be deferred (the timer already closed it), so that
+      // path records what it has and excludes the ungraded items.
+      if (remoteJudge.failed && !timeoutSubmit) {
+        throw new Error("JUDGE_UNAVAILABLE:" + String(state.judgeFailure || "unavailable"));
+      }
 
       const result = calculateSubmissionResult();
       const durationSeconds = Math.max(1, Math.floor((Date.now() - state.startedAtMs) / 1000));
@@ -1823,9 +2005,14 @@
         autoGradablePoints: result.autoGradablePoints,
         earnedPoints: result.earnedPoints,
         percent: result.percent,
+        // Every attempt is finalized: grading is automatic, so there is no
+        // pending_review state and no run is ever left for a human. A run closed
+        // by the timer with questions unanswered is flagged auto_submitted; an
+        // item the grader could not reach is excluded from the total (only on
+        // that forced-timeout path, and only for a genuine outage).
         status: (timeoutSubmit && (result.totalQuestions - result.answeredCount) > 0)
           ? "auto_submitted"
-          : ((state.judgeUnavailable || result.manualReviewCount > 0) ? "pending_review" : "submitted"),
+          : "submitted",
         quizType: state.currentQuiz.type,
         source: state.currentQuiz.source || { kind: "global" }
       };
@@ -1859,10 +2046,34 @@
         quizType: state.currentQuiz.type
       };
 
-      const { error: insertError } = await window.supabase
-        .from("quiz_attempts")
-        .insert(insertPayload);
-      if (insertError) throw insertError;
+      // One row per attempt. When the run has a session row, close it out in
+      // place instead of inserting a second row and orphaning the in_progress
+      // one — that orphan kept the hub offering "Resume Quiz" with a live
+      // countdown for a quiz already handed in, and it made the teacher roster
+      // pick between two rows for the same student (it keeps the newest
+      // started_at, and both rows carry the session start).
+      // Falls back to a plain insert when the row cannot be updated (RLS without
+      // migration 019's update_own policy, or a row that no longer exists), so a
+      // submission is never lost.
+      let wroteFinal = false;
+      if (state.sessionRowId) {
+        const upd = await window.supabase
+          .from("quiz_attempts")
+          .update(insertPayload)
+          .eq("id", state.sessionRowId)
+          .select("id");
+        if (upd.error) {
+          console.warn("Session row update unavailable, inserting final row:", upd.error);
+        } else if (upd.data && upd.data.length) {
+          wroteFinal = true;
+        }
+      }
+      if (!wroteFinal) {
+        const { error: insertError } = await window.supabase
+          .from("quiz_attempts")
+          .insert(insertPayload);
+        if (insertError) throw insertError;
+      }
       clearDraftFromStorage();
       state.sessionRowId = null;
       state.pendingResumeRowId = null;
@@ -1871,9 +2082,16 @@
       state.judgeUnavailable = false;
       state.liveJudgeSummary = {};
 
-      const message = submissionData.status === "pending_review"
-        ? "Quiz submitted. Auto-score: " + result.earnedPoints + "/" + result.autoGradablePoints + (result.percent == null ? "" : " (" + result.percent + "%)") + ". Waiting for teacher review on manual items."
-        : "Quiz submitted. Score: " + result.earnedPoints + "/" + result.autoGradablePoints + " (" + result.percent + "%).";
+      // Grading is automatic, so the student is told the score outright. The
+      // "left out" note can only appear on a forced timeout close, where the
+      // ungraded items had to be excluded for the run to finish.
+      const ungraded = result.ungradedByJudgeCount || 0;
+      const scoreLine = "Quiz submitted. Score: " + result.earnedPoints + "/" + result.autoGradablePoints
+        + (result.percent == null ? "" : " (" + result.percent + "%)") + ".";
+      const message = ungraded
+        ? scoreLine + " " + ungraded + " code " + (ungraded === 1 ? "item" : "items")
+          + " could not be graded automatically and " + (ungraded === 1 ? "was" : "were") + " left out of your score."
+        : scoreLine;
 
       // Per-question code-judge feedback appended to the result message.
       var judgeLines = [];
@@ -1899,12 +2117,25 @@
       });
     } catch (error) {
       console.error("Error submitting quiz:", error);
+      // A grading outage is retryable and nothing is lost: the answers are in the
+      // local draft, so say so precisely instead of a generic failure.
+      const errText = String((error && error.message) || "");
+      const judgeDown = errText.indexOf("JUDGE_UNAVAILABLE") === 0;
+      const reason = judgeDown ? errText.split(":")[1] : "";
+      const title = judgeDown ? "Grading is briefly unavailable" : "Could not submit";
+      const body = !judgeDown
+        ? "Unable to submit quiz right now. Your progress is still saved."
+        : reason === "rate_limited"
+          ? "Too many grading requests in a short time. Wait a few seconds, then press Submit again. Your answers are saved."
+          : reason === "unauthorized"
+            ? "Your sign-in has expired, so the grader could not run. Sign in again and press Submit. Your answers are saved."
+            : "Your answers are saved on this device. Press Submit again in a moment and they will be graded.";
       if (typeof showInfoModal === "function") {
-        try { showInfoModal("Could not submit", "Unable to submit quiz right now. Your progress is still saved."); } catch (e) {}
+        try { showInfoModal(title, body); } catch (e) {}
       } else if (typeof showProfileAlert === "function") {
-        try { showProfileAlert("Could not submit", "Unable to submit quiz right now. Your progress is still saved."); } catch (e) {}
+        try { showProfileAlert(title, body); } catch (e) {}
       } else {
-        try { alert("Unable to submit quiz right now. Your progress is still saved."); } catch (e) {}
+        try { alert(title + "\n\n" + body); } catch (e) {}
       }
       elements.submitBtn.textContent = "Submit Quiz";
       elements.submitBtn.disabled = false;
@@ -2004,8 +2235,10 @@
   }
 
   function buildGradeBadge(percent, status) {
-    if (percent == null || status === "pending_review") {
-      return { label: "Pending Review", className: "pending" };
+    // An attempt is always graded now. percent can still be null when every
+    // question was excluded from the total (e.g. the judge never scored them).
+    if (percent == null) {
+      return { label: "Not scored", className: "pending" };
     }
 
     if (Number(percent) >= 75) {
@@ -2038,12 +2271,14 @@
 
     const html = items.map(function (attempt, idx) {
       const badge = buildGradeBadge(attempt.percent, attempt.status);
+      // No "manual grading" wording: nothing waits on a human. A zero total means
+      // every question was excluded, so the attempt simply has no score.
       const scoreLabel = attempt.autoGradablePoints > 0
         ? (attempt.earnedPoints + "/" + attempt.autoGradablePoints)
-        : "Manual grading";
-      var isPending = attempt.status === "pending_review" || typeof attempt.percent !== "number" || attempt.percent == null;
-      var passed = !isPending && Number(attempt.percent) >= 75;
-      var rowIcon = isPending ? "fa-hourglass-half" : (passed ? "fa-circle-check" : "fa-rotate-right");
+        : "Not scored";
+      var isUngraded = typeof attempt.percent !== "number" || attempt.percent == null;
+      var passed = !isUngraded && Number(attempt.percent) >= 75;
+      var rowIcon = isUngraded ? "fa-circle-question" : (passed ? "fa-circle-check" : "fa-rotate-right");
       var subBits = [formatAttemptDate(attempt.submittedAt)];
       if (attempt.totalQuestions != null) {
         subBits.push(attempt.totalQuestions + (Number(attempt.totalQuestions) === 1 ? " Question" : " Questions"));
@@ -2169,6 +2404,8 @@
     const attempts = (rows || []).map(function (row) {
       const data = Object.assign({}, row);
       data._attemptId = row.id;
+      // Legacy pending_review rows are finished, graded attempts now.
+      data.status = normalizeAttemptStatus(data.status);
       // Teacher review columns keep the attempt current; fall back to the
       // base finished_at column for legacy rows.
       if (!data.submittedAt && data.finished_at) {

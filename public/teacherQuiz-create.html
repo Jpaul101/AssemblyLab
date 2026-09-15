@@ -231,6 +231,23 @@
       border-color: var(--wg-primary);
     }
 
+    .deadline-field select {
+      border: 1px solid var(--wg-border);
+      border-radius: 8px;
+      padding: 4px 8px;
+      font-size: 12px;
+      font-weight: 700;
+      font-family: inherit;
+      color: var(--wg-text-main);
+      background: #ffffff;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .deadline-field select:focus {
+      border-color: var(--wg-primary);
+    }
+
     /* Stat Badges */
     .badge-pill {
       background: #f1f5f9;
@@ -1045,6 +1062,7 @@
     html.dark-mode .deadline-field,
     html.dark-mode .badge-pill { background: #1a1c1f; color: #9aa1a8; }
     html.dark-mode .deadline-field input[type="datetime-local"] { background: #1a1c1f; border-color: #36393e; color: #e5e6e8; color-scheme: dark; }
+    html.dark-mode .deadline-field select { background: #1a1c1f; border-color: #36393e; color: #e5e6e8; }
     html.dark-mode .btn-wg-secondary { background: #26282d; border-color: #36393e; color: #e5e6e8; }
     html.dark-mode .btn-wg-secondary:hover { background: #2e3138; }
     html.dark-mode .type-card { background: #232629; border-color: #36393e; }
@@ -1097,6 +1115,16 @@
           <button id="saveDraftQuizBtn" class="btn-primary" type="button"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i>Save</button>
           <span class="badge-pill" id="questionsCountDisplay"><i class="fa-solid fa-list-check"></i> 0 Questions</span>
           <span class="badge-pill" id="totalPointsDisplay"><i class="fa-solid fa-star"></i> 0 Pts</span>
+          <label class="deadline-field" for="quizAttemptsInput"
+            title="How many times a student may take this quiz. &quot;One attempt&quot; is the default; a teacher can always grant a retake.">
+            <i class="fa-solid fa-rotate-right"></i> Attempts
+            <select id="quizAttemptsInput">
+              <option value="1">One attempt</option>
+              <option value="2">Two attempts</option>
+              <option value="3">Three attempts</option>
+              <option value="0">Unlimited</option>
+            </select>
+          </label>
           <label class="deadline-field" for="publishDueAtInput"
             title="Optional. Students can no longer submit after this time. Maximum 1 year ahead.">
             <i class="fa-regular fa-clock"></i> Deadline

@@ -153,6 +153,7 @@
     if (path.endsWith("studentquiz.html")) return "quiz";
     if (path.endsWith("teacherlesson.html")) return "lesson";
     if (path.endsWith("professor-sections.html")) return "class";
+    if (path.endsWith("teacher-reports.html")) return "reports";
     if (path.endsWith("class-detail.html")) return "class";
     if (path.endsWith("class-activity.html")) return "class";
     if (path.endsWith("my-class.html")) return "class";
@@ -183,7 +184,8 @@
           { href: "emulator.html", label: "8086 Emulator", icon: "fa-microchip", page: "emulator" },
           { href: "teacherLesson.html", label: "Lessons", icon: "fa-book-open", page: "lesson" },
           { href: "teacherQuiz.html", label: "Quiz", icon: "fa-list-check", page: "quiz" },
-          { href: "professor-sections.html", label: "Class", icon: "fa-user-group", page: "class" }
+          { href: "professor-sections.html", label: "Class", icon: "fa-user-group", page: "class" },
+          { href: "teacher-reports.html", label: "Reports", icon: "fa-chart-line", page: "reports" }
         ]
       : [
           { href: "student-home.html", label: "Home", icon: "fa-house", page: "dashboard" },
@@ -280,6 +282,11 @@
       // Invalidate caches rendered before the top-right theme toggle move
       // (sidebar no longer owns the button; the row + bottom stack are gone).
       if (cachedSidebar && cachedSidebar.indexOf('sidebar-bottom-stack') !== -1) {
+        localStorage.removeItem(cacheKey);
+        cachedSidebar = null;
+      }
+      // Invalidate caches rendered before the Reports nav item was added.
+      if (cachedSidebar && cachedSidebar.indexOf('teacher-reports.html') === -1) {
         localStorage.removeItem(cacheKey);
         cachedSidebar = null;
       }

@@ -595,8 +595,10 @@ const state = {
 
   function rosterStatusFor(row, durationMs, nowMs) {
     var st = String(row.status || "").toLowerCase();
-    if (st === "submitted") return { key: "completed", label: "Completed" };
-    if (st === "pending_review") return { key: "review", label: "Pending review" };
+    // Legacy rows written before grading became fully automatic. Their auto
+    // score was already computed at submit time, so they are simply complete;
+    // nothing is waiting on a human any more.
+    if (st === "submitted" || st === "pending_review") return { key: "completed", label: "Completed" };
     if (st === "auto_submitted") return { key: "timeout", label: "Timed out" };
     if (st === "in_progress") {
       if (row.startedMs && durationMs > 0 && nowMs - row.startedMs >= durationMs) {
@@ -913,7 +915,7 @@ const state = {
   function quizStatusPillClass(status) {
     var s = String(status || "draft").toLowerCase();
     if (s === "published") return "published";
-    if (s === "pending" || s === "pending_review" || s === "in_progress") return "pending";
+    if (s === "pending" || s === "in_progress") return "pending";
     if (s === "archived") return "archived";
     return "draft";
   }

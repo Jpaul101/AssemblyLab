@@ -177,11 +177,11 @@
       100% { transform: translateX(0); }
     }
   </style>
-  <!-- Take-page styles live in css/student-quiz.css -->
+  <!-- Take-page styles live in css/student-quiz.css?v=20260915g -->
 
-  <!-- (moved to css/student-quiz.css) -->
+  <!-- (moved to css/student-quiz.css?v=20260915g) -->
 
-  <link rel="stylesheet" href="css/student-quiz.css">
+  <link rel="stylesheet" href="css/student-quiz.css?v=20260915g">
 </head>
 <body class="dashboard student-theme quiz-take min-h-screen">
   <script>
@@ -319,12 +319,19 @@
       }
     })();
   </script>
-  <div class="cockpit-topbar">
+  <div class="cockpit-topbar max-w-4xl mx-auto">
     <nav class="topbar-card" aria-label="Quiz navigation">
       <a class="cockpit-back" href="studentQuiz.html" aria-label="Back to quizzes">← <span>Quizzes</span></a>
       <div class="topbar-center">
-        <span class="ready-pill" id="readyPill"><span class="rp-dot" aria-hidden="true"></span><span id="readyPillText">Ready</span></span>
-        <div class="mission-text"><span class="crumb">Quizzes&nbsp;&nbsp;/&nbsp;&nbsp;</span><b id="cockpitQuizTitle">Loading quiz…</b></div>
+        <div class="mission-text is-idle" id="cockpitMission"><b id="cockpitQuizTitle">Loading quiz…</b></div>
+      </div>
+      <div class="topbar-right">
+        <span id="autosaveIndicator" class="autosave-indicator" aria-live="polite"></span>
+        <span id="takeTimerBar" class="timer-chip hidden" title="Time remaining">
+          <i class="fa-regular fa-clock" aria-hidden="true"></i>
+          <span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);">Time remaining</span>
+          <span id="takeCountdown">--:--</span>
+        </span>
       </div>
       <button id="themeToggle" aria-label="Toggle dark mode" title="Toggle theme" class="p-1">
           <svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -361,12 +368,10 @@
 
   <section id="takeReadyScreen" class="max-w-2xl mx-auto p-4 md:p-8 hidden">
     <div class="bg-white border border-slate-200 rounded-2xl p-8 text-center briefing-card">
-      <span class="briefing-tag">Ready when you are</span>
       <h2 id="takeReadyTitle" class="text-2xl font-bold text-slate-900">Quiz is ready</h2>
       <p id="takeReadyMeta" class="text-slate-600 mt-2">Click Start Quiz when you are ready.</p>
       <div class="briefing-meta" id="briefingChips"></div>
       <div><button id="takeStartBtn" type="button" class="mt-6 px-8 py-3 rounded-xl bg-indigo-600 text-white font-semibold hover:bg-indigo-700">Start quiz</button></div>
-      <p class="kbd-hint">Shortcuts: <kbd>←</kbd> <kbd>→</kbd> Navigate &nbsp;•&nbsp; <kbd>A</kbd>–<kbd>D</kbd> Select</p>
     </div>
     <div class="attempt-strip" id="attemptStrip">
       <div class="attempt-ring" id="attemptRing" aria-hidden="true"></div>
@@ -375,13 +380,6 @@
         <p id="attemptStripText">No attempts on this quiz yet.</p>
       </div>
       <span class="grade-chip neutral" id="attemptPill">Not started</span>
-    </div>
-  </section>
-
-  <section id="takeTimerBar" class="max-w-4xl mx-auto px-4 md:px-8 pb-2 hidden">
-    <div class="bg-white border border-slate-200 rounded-xl p-3 flex items-center justify-between">
-      <span class="text-xs font-bold text-slate-500 uppercase tracking-widest">Time remaining</span>
-      <span id="takeCountdown" class="text-lg font-bold text-slate-900">--:--</span>
     </div>
   </section>
 
@@ -417,10 +415,11 @@
           <span class="text-xs font-bold text-slate-500 uppercase tracking-widest">Progress</span>
           <span id="progressText" class="text-xs font-semibold text-slate-600">0 of 0 answered</span>
         </div>
-        <div class="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
+        <!-- One bar: the per-question segment strip duplicated this and the
+             question navigator already offers per-question jumps. -->
+        <div class="w-full bg-slate-200 h-2 rounded-full overflow-hidden" id="progressTrack" role="progressbar" aria-label="Quiz progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
           <div id="progressBar" class="bg-indigo-600 h-full" style="width: 0%"></div>
         </div>
-        <div id="takeSegments" aria-hidden="true"></div>
       </div>
 
       <div id="questionNavigator" class="hidden"></div>
@@ -447,8 +446,7 @@
       <div id="qtActionBar" class="bg-white rounded-xl border border-slate-200 p-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
         <button id="prevBtn" class="px-5 py-2.5 bg-slate-100 text-slate-700 rounded-lg font-semibold" type="button">Previous</button>
         <div class="flex gap-2 justify-end items-center">
-          <div id="autosaveIndicator" class="text-sm text-slate-500 px-2 py-1 rounded">Saved</div>
-          <button id="nextBtn" class="px-6 py-2.5 bg-indigo-600 text-white rounded-lg font-semibold" type="button">Next</button>
+          <button id="nextBtn" class="px-8 py-3 bg-indigo-600 text-white rounded-lg font-bold" type="button">Next</button>
         </div>
       </div>
 
@@ -747,11 +745,10 @@
     })();
   </script>
   <script>
-    // ── Cockpit helpers: title sync, briefing chips, segments, urgency, shortcuts ──
+    // ── Cockpit helpers: title sync, briefing chips, urgency, shortcuts ──
     (function () {
       var cockpitTitle = document.getElementById('cockpitQuizTitle');
       var briefingChips = document.getElementById('briefingChips');
-      var segments = document.getElementById('takeSegments');
       var timerBar = document.getElementById('takeTimerBar');
       var countdownEl = document.getElementById('takeCountdown');
 
@@ -863,58 +860,6 @@
         } catch (e) {}
       }, 800);
 
-      // Progress segments: rebuild from StudentQuiz state when workspace visible.
-      function renderSegments() {
-        if (!segments) return;
-        try {
-          var st = (window.StudentQuiz && typeof window.StudentQuiz.getState === 'function') ? window.StudentQuiz.getState() : null;
-          var quiz = st && st.currentQuiz;
-          var workspace = document.getElementById('quizWorkspace');
-          var visible = workspace && !workspace.classList.contains('hidden');
-          if (!quiz || !visible) {
-            if (!segments.children.length) return;
-            // keep last render when hidden
-            return;
-          }
-          var total = quiz.questions.length;
-          if (segments.children.length !== total) {
-            segments.innerHTML = '';
-            for (var i = 0; i < total; i++) {
-              (function (idx) {
-                var b = document.createElement('button');
-                b.type = 'button';
-                b.title = 'Go to question ' + (idx + 1);
-                b.setAttribute('aria-label', 'Go to question ' + (idx + 1));
-                b.addEventListener('click', function () {
-                  try {
-                    // Preferred path: the exposed goToQuestion action jumps
-                    // and re-renders the card directly. Fall back to clicking
-                    // the card's navigator button if the API is unavailable.
-                    if (window.StudentQuiz && typeof window.StudentQuiz.goToQuestion === 'function') {
-                      window.StudentQuiz.goToQuestion(idx);
-                      return;
-                    }
-                    st.currentQuestionIndex = idx;
-                    var nav = document.getElementById('questionNavigator');
-                    var navBtn = nav && nav.querySelectorAll('button')[idx];
-                    if (navBtn) navBtn.click();
-                  } catch (e) {}
-                });
-                segments.appendChild(b);
-              })(i);
-            }
-          }
-          var kids = segments.children;
-          for (var k = 0; k < kids.length; k++) {
-            var q = quiz.questions[k];
-            var v = st.answers ? st.answers[q.id] : null;
-            var answered = v != null && (typeof v !== 'string' || v.trim() !== '');
-            kids[k].className = answered ? 'done' : (k === st.currentQuestionIndex ? 'current' : '');
-          }
-        } catch (e) {}
-      }
-      setInterval(renderSegments, 700);
-
       // Timer urgency: parse HH:MM:SS countdown, flag under 5 minutes.
       setInterval(function () {
         try {
@@ -954,20 +899,20 @@
           } catch (err) {}
         });
 
-        // Ready/Live status pill follows the workspace visibility.
+        // Topbar identity follows the workspace visibility. The quiz name is the
+        // only title in the live view, so it appears there; the ready screen's
+        // card already names the quiz, so repeating it in the topbar is noise.
         (function () {
-          var pill = document.getElementById('readyPill');
-          var pillText = document.getElementById('readyPillText');
+          var mission = document.getElementById('cockpitMission');
           var ws = document.getElementById('quizWorkspace');
-          function syncPill() {
+          function syncMission() {
             var live = ws && !ws.classList.contains('hidden');
-            if (pillText) pillText.textContent = live ? 'Live' : 'Ready';
-            if (pill) pill.classList.toggle('is-live', !!live);
+            if (mission) mission.classList.toggle('is-idle', !live);
           }
           if (ws && typeof MutationObserver !== 'undefined') {
-            new MutationObserver(syncPill).observe(ws, { attributes: true, attributeFilter: ['class'] });
+            new MutationObserver(syncMission).observe(ws, { attributes: true, attributeFilter: ['class'] });
           }
-          syncPill();
+          syncMission();
         })();
 
       })();

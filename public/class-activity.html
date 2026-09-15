@@ -162,6 +162,17 @@
     .value-positive { color: #14845b; }
     .value-warning { color: #925e00; }
     .value-danger { color: #b91c1c; }
+    /* A student the deadline closed out with no attempt. A tag, not a score, so
+       it reads as a state rather than a result. */
+    .roster-tag {
+      display: inline-flex; align-items: center;
+      font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
+      padding: 3px 9px; border-radius: 999px; white-space: nowrap;
+    }
+    .roster-tag.is-missed { background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca; }
+    html.dark-mode body.dashboard .roster-tag.is-missed { background: rgba(248, 113, 113, .16); color: #fca5a5; border-color: rgba(248, 113, 113, .32); }
+    .stat-missed strong { color: #b91c1c; }
+    html.dark-mode body.dashboard .stat-missed strong { color: #fca5a5; }
     .count-badge {
       font-size: 12px; font-weight: 800; color: var(--blue-deep);
       background: #eff6ff; border: 1px solid #dbeafe;

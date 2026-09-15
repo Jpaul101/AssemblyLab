@@ -53,6 +53,26 @@
     return 'value-danger';
   }
 
+  // The quiz's own deadline. Same precedence as the student Quiz Center: dueAt
+  // first, then the legacy publishDueAt. null means no deadline, never "ended".
+  async function fetchQuizDueMs(quizId) {
+    if (!quizId) return null;
+    try {
+      const r = await window.supabase.from('quizzes').select('id,dueAt,publishDueAt').eq('id', quizId).maybeSingle();
+      const row = r && r.data;
+      if (!row) return null;
+      const raw = row.dueAt || row.publishDueAt || null;
+      const t = raw ? Date.parse(raw) : NaN;
+      return Number.isFinite(t) ? t : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function isPast(ms) {
+    return ms != null && ms <= Date.now();
+  }
+
   function renderActivitySkeleton() {
     const r = el('activityRoster');
     if (r && !r.innerHTML.trim()) {
@@ -203,6 +223,10 @@
       let statsHtml = '';
       if (kind === 'quiz') {
         const qid = assign.row.quiz_id;
+        // A student with no attempt has either not started or missed the
+        // deadline; the deadline is what tells those apart.
+        const dueMs = await fetchQuizDueMs(qid);
+        const closed = isPast(dueMs);
         // Fetch both legacy columns
         const [au, aU] = await Promise.all([
           window.supabase.from('quiz_attempts').select('user_id,quiz_id,quizId,percent,score,earnedPoints,totalPoints').in('user_id', ids).limit(800),
@@ -219,18 +243,38 @@
           const p = attemptPercent(a);
           if (p !== null) best[a.userId] = Math.max(best[a.userId] || 0, p);
         });
+        // Students recorded as having attempted, even without a usable score, so
+        // a submitted-but-ungraded attempt is never labelled Missed.
+        const attempted = {};
+        ((au && au.data) || []).forEach(a => { if (a.user_id) attempted[a.user_id] = true; });
+        ((aU && aU.data) || []).forEach(a => { if (a.userId) attempted[a.userId] = true; });
         let passed = 0;
-        ids.forEach(id => { if ((best[id] || 0) >= 70) passed++; });
-        statsHtml = `<div><strong>${passed}</strong><span>passed</span></div><div><strong>${ids.length}</strong><span>assigned</span></div>`;
+        let missed = 0;
+        ids.forEach(id => {
+          if ((best[id] || 0) >= 70) passed++;
+          if (best[id] == null && !attempted[id] && closed) missed++;
+        });
+        statsHtml = `<div><strong>${passed}</strong><span>passed</span></div><div><strong>${ids.length}</strong><span>assigned</span></div>`
+          + (missed ? `<div class="stat-missed"><strong>${missed}</strong><span>missed</span></div>` : '');
         var countBadgeQuiz = el('activityCountBadge');
-        if (countBadgeQuiz) countBadgeQuiz.textContent = `${passed}/${ids.length} passed`;
+        if (countBadgeQuiz) countBadgeQuiz.textContent = missed
+          ? `${passed}/${ids.length} passed · ${missed} missed`
+          : `${passed}/${ids.length} passed`;
         rowsHtml = ids.map(id => {
           const p = profiles.find(x => x.id === id) || { id };
           const name = names[id] || 'Student';
           const v = best[id];
-          const status = v == null
-            ? `<span class="roster-stat">Not started</span>`
-            : `<span class="roster-stat ${scoreClass(v)}" aria-hidden="true">${v}%</span><span class="sr-only">${v} percent, ${scoreStatus(v)}</span>`;
+          let status;
+          if (v != null) {
+            status = `<span class="roster-stat ${scoreClass(v)}" aria-hidden="true">${v}%</span><span class="sr-only">${v} percent, ${scoreStatus(v)}</span>`;
+          } else if (attempted[id]) {
+            // Handed in but not scored yet: that is not a miss.
+            status = `<span class="roster-stat value-warning">Awaiting grade</span>`;
+          } else if (closed) {
+            status = `<span class="roster-tag is-missed">Missed</span>`;
+          } else {
+            status = `<span class="roster-stat">Not started</span>`;
+          }
           return `<li>${avatarHtml(p, name, photos)}<span>${esc(name)}<span class="sr-only">${esc(profiles.find(x=>x.id===id)?.email || '')}</span></span><span class="roster-stats">${status}</span></li>`;
         }).join('');
       } else {

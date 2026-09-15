@@ -586,9 +586,12 @@
                     <button class="lib-tab" type="button" role="tab" data-quiz-tab="inprogress" aria-selected="false" aria-controls="panelInProgress" id="tabInProgress">
                         <i class="fa-solid fa-hourglass-half" aria-hidden="true"></i> In progress <span id="countInProgress" class="tab-count">0</span>
                     </button>
-                    <button class="lib-tab" type="button" role="tab" data-quiz-tab="completed" aria-selected="false" aria-controls="panelCompleted" id="tabCompleted">
+                      <button class="lib-tab" type="button" role="tab" data-quiz-tab="completed" aria-selected="false" aria-controls="panelCompleted" id="tabCompleted">
                         <i class="fa-solid fa-circle-check" aria-hidden="true"></i> Completed <span id="countCompleted" class="tab-count">0</span>
-                    </button>
+                      </button>
+                      <button class="lib-tab" type="button" role="tab" data-quiz-tab="ended" aria-selected="false" aria-controls="panelGrid" id="tabEnded">
+                        <i class="fa-solid fa-circle-xmark" aria-hidden="true"></i> Ended <span id="countEnded" class="tab-count">0</span>
+                      </button>
                 </div>
 
                 <div class="library-panels">
@@ -603,8 +606,9 @@
                                 <div class="skeleton-card" aria-hidden="true"><div class="skeleton-cover"></div><div class="skeleton-body"><div class="skeleton-line w-80"></div><div class="skeleton-line"></div><div class="skeleton-line w-55"></div></div></div>
                             </div>
                         </div>
-                        <p id="availableEmpty" class="tab-empty" hidden>No quizzes waiting — everything published has been attempted.</p>
+                        <p id="availableEmpty" class="tab-empty" hidden>No quizzes waiting — everything published has been attempted or has ended.</p>
                         <p id="completedEmpty" class="tab-empty" hidden>Nothing completed yet. Finish a quiz and it will appear here.</p>
+                        <p id="endedEmpty" class="tab-empty" hidden>Nothing has closed yet. A quiz moves here once its deadline passes without an attempt.</p>
                     </div>
 
                     <!-- In progress: the resume card lives here rather than in its
@@ -763,9 +767,53 @@
                 return (e && typeof e.p === 'number') ? e.p : null;
             }
 
+            // Whether the student has ANY attempt for this quiz, scored or not.
+            // This is deliberately separate from the accuracy: an attempt can
+            // exist with no recorded score (a run the timer closed before scoring,
+            // or rows written before grading became fully automatic). Deriving
+            // "attempted" from the score instead made those quizzes render "Not
+            // attempted yet" while sitting in Completed, which reads as a
+            // contradiction and hides a real attempt.
+            function effAttempted(quizId) {
+                try {
+                    var st = liveState();
+                    var attempts = (st && (st.pastAttemptsAll || st.pastResultsFiltered)) || [];
+                    for (var i = 0; i < attempts.length; i++) {
+                        if (String(attempts[i].quizId || '') === String(quizId)) return true;
+                    }
+                } catch (e) { /* fall through to the cache */ }
+                return !!cachedEntry(quizId);
+            }
+
             function attemptsReady() {
                 var st = liveState();
                 return !!(st && st.pastAttemptsAll !== undefined);
+            }
+
+            // A quiz is ended once its deadline has passed. Evaluated at render
+            // time so the boundary is honoured without a reload.
+            function isQuizEnded(q) {
+                return !!(q && q.dueAtMs != null && q.dueAtMs <= Date.now());
+            }
+
+            // Which tab a quiz belongs to. An attempt wins over the deadline: a
+            // finished quiz stays with the results you can review. A never-attempted
+            // quiz whose deadline passed is Ended. The three states are mutually
+            // exclusive, so no card can appear under two tabs.
+            function quizStateFor(q) {
+                if (effAttempted(q.id)) return 'completed';
+                if (isQuizEnded(q)) return 'ended';
+                return 'available';
+            }
+
+            // Short deadline caption for an ended card, e.g. "Sep 14".
+            function endedLabelFor(q) {
+                if (!q || q.dueAtMs == null) return '';
+                try {
+                    return new Date(q.dueAtMs).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+                } catch (e) {
+                    return '';
+                }
             }
 
             function markRendered() {
@@ -819,12 +867,14 @@
                         console.warn('Unable to load published quizzes:', error);
                         return;
                     }
-                    const now = Date.now();
-                    quizData = (data || []).filter(function (row) {
+                    // Past-due quizzes are kept, not filtered out: they belong in
+                    // the Ended tab. Whether they count as ended is decided at
+                    // render time (isQuizEnded) so a card cannot stay Available
+                    // past its deadline while the page sits open.
+                    quizData = (data || []).map(function (row) {
                         const dueRaw = row.dueAt || row.publishDueAt || null;
-                        const dueMs = dueRaw ? new Date(dueRaw).getTime() : null;
-                        return dueMs == null || Number.isNaN(dueMs) || dueMs > now;
-                    }).map(function (row) {
+                        const dueParsed = dueRaw ? new Date(dueRaw).getTime() : NaN;
+                        const dueAtMs = Number.isNaN(dueParsed) ? null : dueParsed;
                         const diff = String(row.difficulty || 'medium').toLowerCase();
                         const questions = Array.isArray(row.questions) ? row.questions.length : 0;
                         return {
@@ -834,12 +884,13 @@
                             questions: questions,
                             difficulty: diff,
                             timeMinutes: Number(row.durationMinutes) || 60,
+                            dueAtMs: dueAtMs,
                             color: difficultyColors[diff] || '#2563eb',
                             author: cleanName(row.createdByName) || nameFromEmail(row.createdByEmail) || ''
                         };
                     });
                     var dupTop = document.getElementById('availableQuizStatDup');
-                    if (dupTop) dupTop.textContent = String(quizData.length);
+                    if (dupTop) dupTop.textContent = String(quizData.filter(function (q) { return quizStateFor(q) === 'available'; }).length);
                     window.__quizData = quizData;
                     requestRender();
                     syncHubStats();
@@ -880,7 +931,12 @@
                     return effLastMs(b.id) - effLastMs(a.id);
                 });
                 container.innerHTML = ordered.map(function(q, i) {
-                    return window.QuizCards.card(q, i, effAccuracy(q.id));
+                    var state = quizStateFor(q);
+                    return window.QuizCards.card(q, i, effAccuracy(q.id), {
+                        ended: state === 'ended',
+                        endedLabel: endedLabelFor(q),
+                        attempted: effAttempted(q.id)
+                    });
                 }).join('');
                 container.scrollLeft = keepScroll;
 
@@ -890,24 +946,26 @@
                 var cardEls = container.querySelectorAll('.quiz-card');
                 ordered.forEach(function (q, i) {
                     if (!cardEls[i]) return;
-                    cardEls[i].setAttribute('data-quiz-state', effLastMs(q.id) > 0 ? 'completed' : 'available');
+                    cardEls[i].setAttribute('data-quiz-state', quizStateFor(q));
                 });
                 applyQuizTab();
 
                 try { if (typeof window.__updateQuizCarousel === 'function') window.__updateQuizCarousel(); } catch (e) { /* ignore */ }
             }
 
-            /* Tabs: Available / In progress / Completed.
-               Available and Completed share ONE grid — the active tab decides
-               which cards are visible, so no quiz is rendered twice. */
+            /* Tabs: Available / In progress / Completed / Ended.
+               Available, Completed and Ended share ONE grid — the active tab
+               decides which cards are visible, so no quiz is rendered twice. */
             var quizTab = 'available';
             function applyQuizTab() {
                 var container = document.getElementById('quizGridContainer');
-                var counts = { available: 0, completed: 0, shown: 0 };
+                var counts = { available: 0, completed: 0, ended: 0, shown: 0 };
                 if (container) {
                     container.querySelectorAll('.quiz-card').forEach(function (card) {
+                        // Preserve the three-way split. Only a genuinely unknown state
+                        // falls back, so Ended is not folded back into Completed.
                         var state = card.getAttribute('data-quiz-state') || 'available';
-                        if (state !== 'available') state = 'completed';
+                        if (state !== 'available' && state !== 'ended') state = 'completed';
                         counts[state] += 1;
                         var hide = (quizTab === 'inprogress') || state !== quizTab;
                         card.setAttribute('data-quiz-hidden', hide ? '1' : '0');
@@ -919,6 +977,7 @@
                 function setText(id, v) { var el = document.getElementById(id); if (el) el.textContent = v; }
                 setText('countAvailable', String(counts.available));
                 setText('countCompleted', String(counts.completed));
+                setText('countEnded', String(counts.ended));
 
                 var banner = document.getElementById('activeSessionBanner');
                 var hasSession = !!(banner && !banner.classList.contains('hidden'));
@@ -935,6 +994,8 @@
                 if (availEmpty) availEmpty.hidden = !(quizTab === 'available' && counts.shown === 0);
                 var doneEmpty = document.getElementById('completedEmpty');
                 if (doneEmpty) doneEmpty.hidden = !(quizTab === 'completed' && counts.shown === 0);
+                var endEmpty = document.getElementById('endedEmpty');
+                if (endEmpty) endEmpty.hidden = !(quizTab === 'ended' && counts.shown === 0);
 
                 document.querySelectorAll('.lib-tab[data-quiz-tab]').forEach(function (tab) {
                     var on = tab.getAttribute('data-quiz-tab') === quizTab;

@@ -8,7 +8,9 @@
   const state = {
     user: null,
     userDisplayName: "",
-    editQuizId: null
+    editQuizId: null,
+    // Settings of the quiz being edited, so a save keeps unrelated keys.
+    editSettings: null
   };
 
   const confirmModalState = {
@@ -181,6 +183,14 @@
         if (tfAnswer !== "true" && tfAnswer !== "false") {
           errors.push(label + ": select True or False as the correct answer.");
         }
+      } else if (question.type !== "code-output") {
+        // short-answer and code-snippet are graded against a reference answer
+        // (keyword coverage, exact match or regex). Without one the question is
+        // not gradable at all, so publishing it would hand students a question
+        // that can never be scored.
+        if (!String(question.answer || question.correctAnswer || "").trim()) {
+          errors.push(label + ": provide a reference answer so this question can be auto-graded.");
+        }
       } else if (question.type === "code-output") {
         if (question.gradingKind === "io") {
           var ioCases = Array.isArray(question.cases) ? question.cases : [];
@@ -325,6 +335,15 @@
     } catch (e) { /* ignore */ }
   }
 
+  // 0 = unlimited. Anything unrecognised falls back to 1 attempt, matching
+  // the student gate and the database helper.
+  function normalizeAttemptsAllowedInput(value) {
+    var n = Number(value);
+    if (!isFinite(n) || n < 0) return 1;
+    n = Math.floor(n);
+    return [0, 1, 2, 3].indexOf(n) !== -1 ? n : 1;
+  }
+
   function buildPayload(status) {
     var titleEl = document.getElementById("quizTitleInput");
     var descEl = document.getElementById("quizDescriptionInput");
@@ -332,6 +351,7 @@
     var diffEl = document.getElementById("quizDifficultyInput");
     var durEl = document.getElementById("quizDurationInput");
     var dueEl = document.getElementById("publishDueAtInput");
+    var attemptsEl = document.getElementById("quizAttemptsInput");
 
     var title = String(titleEl ? titleEl.value : "").trim() || "Untitled Quiz";
     var description = String(descEl ? descEl.value : "").trim();
@@ -358,6 +378,12 @@
       generated_via: "manual",
       dueAt: dueAt,
       publishDueAt: String(dueEl ? dueEl.value : "").trim(),
+      // 0 = unlimited, otherwise the number of attempts a student gets.
+      // Mirrored by migration 030's quiz_attempts_allowed() helper, which the
+      // quiz_attempts insert trigger enforces server-side.
+      settings: Object.assign({}, state.editSettings || {}, {
+        attemptsAllowed: normalizeAttemptsAllowedInput(attemptsEl ? attemptsEl.value : "")
+      }),
       updatedAt: new Date().toISOString()
     };
 
@@ -541,6 +567,8 @@
     if (String(data.createdBy || "") !== String(state.user.uid)) throw new Error("You can only edit quizzes created by your account.");
 
     state.editQuizId = data.id;
+    // Kept so unrelated settings keys survive a save (see buildPayload).
+    state.editSettings = (data.settings && typeof data.settings === "object") ? data.settings : {};
 
     // Populate title
     var titleEl = document.getElementById("quizTitleInput");
@@ -561,11 +589,17 @@
     var diffEl = document.getElementById("quizDifficultyInput");
     var durEl = document.getElementById("quizDurationInput");
     var dueEl = document.getElementById("publishDueAtInput");
+    var attemptsEl = document.getElementById("quizAttemptsInput");
 
     if (descEl) descEl.value = String(data.description || "");
     if (typeEl) typeEl.value = String(data.type || "General");
     if (diffEl) diffEl.value = String(data.difficulty || "medium");
     if (durEl) durEl.value = String(Math.max(1, Math.min(300, Number(data.durationMinutes || 60) || 60)));
+    if (attemptsEl) {
+      attemptsEl.value = String(normalizeAttemptsAllowedInput(
+        data.settings && typeof data.settings === "object" ? data.settings.attemptsAllowed : null
+      ));
+    }
     if (dueEl) dueEl.value = toDateTimeLocalValue(data.dueAt || data.publishDueAt || "");
 
     // Convert stored questions to builder format and push into the inline script's array

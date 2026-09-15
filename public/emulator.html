@@ -2689,6 +2689,11 @@
           <button class="btn" id="btn-play" onclick="togglePlay()" title="Auto-play steps" aria-pressed="false"><i class="fa-solid fa-play"></i> Play</button>
           <button class="btn" id="btn-speed" onclick="cyclePlaySpeed()" title="Playback speed" aria-label="Playback speed">2x</button>
         </span>
+        <span class="btn-group" aria-label="File controls">
+          <button class="btn" id="btn-import" onclick="importAsmFile()" title="Open a .asm file from your device"><i class="fa-solid fa-file-import"></i> Import</button>
+          <button class="btn" id="btn-export" onclick="exportAsmFile()" title="Save the editor contents as a .asm file"><i class="fa-solid fa-file-export"></i> Export</button>
+          <input type="file" id="asm-file-input" accept=".asm,.txt,text/plain" hidden aria-hidden="true" tabindex="-1">
+        </span>
         <span class="btn-group btn-group-end">
           <button class="btn" id="btn-undo" onclick="undoEditor()" title="Undo last edit (Ctrl+Z)" aria-label="Undo last edit"><i class="fa-solid fa-rotate-left"></i> Undo</button>
           <button class="btn" id="btn-redo" onclick="redoEditor()" title="Redo last edit (Ctrl+Y)" aria-label="Redo last edit"><i class="fa-solid fa-rotate-right"></i> Redo</button>
@@ -3326,6 +3331,14 @@
     
     // Populate examples tab with sample programs
     populateExamplesTab();
+
+    // Wire the hidden .asm file picker (Import button opens it).
+    try {
+      var asmInput = document.getElementById('asm-file-input');
+      if (asmInput && typeof handleAsmFilePicked === 'function') {
+        asmInput.addEventListener('change', handleAsmFilePicked);
+      }
+    } catch (e) {}
   });
 
   // Helper function to get editor value
@@ -3420,6 +3433,77 @@
       // Re-validate
       const errors = validateAssemblySyntax(code);
       updateErrorConsole(errors);
+    }
+  }
+
+  // ---- Import / Export .asm files (device only, no server round-trip) ----
+  // Export: downloads the current editor contents as "<name>.asm".
+  function exportAsmFile() {
+    try {
+      var code = (typeof getEditorValue === 'function') ? getEditorValue() : '';
+      if (!code || !code.trim()) {
+        try { logLine('nothing to export — the editor is empty.', 'info'); } catch (e) {}
+        return;
+      }
+      var blob = new Blob([code.replace(/\r\n/g, '\n')], { type: 'text/plain;charset=utf-8' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'program.asm';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function () { try { URL.revokeObjectURL(a.href); a.remove(); } catch (e) {} }, 800);
+      try { logLine('exported program.asm (' + code.length + ' chars).', 'ok'); } catch (e) {}
+    } catch (e) {
+      try { logLine('export failed: ' + (e && e.message ? e.message : e), 'err'); } catch (_e) {}
+    }
+  }
+
+  // Import: opens the hidden file picker; the change handler below reads it.
+  function importAsmFile() {
+    try {
+      var input = document.getElementById('asm-file-input');
+      if (!input) return;
+      input.value = '';
+      input.click();
+    } catch (e) {}
+  }
+
+  function handleAsmFilePicked(ev) {
+    try {
+      var input = ev && ev.target ? ev.target : document.getElementById('asm-file-input');
+      if (!input || !input.files || !input.files.length) return;
+      var file = input.files[0];
+      var name = String(file.name || '');
+      if (name && !/\.asm$/i.test(name) && !/\.txt$/i.test(name)) {
+        try { logLine('import blocked: "' + name + '" is not a .asm file.', 'err'); } catch (e) {}
+        input.value = '';
+        return;
+      }
+      if (file.size > 200 * 1024) {
+        try { logLine('import blocked: file is larger than 200 KB.', 'err'); } catch (e) {}
+        input.value = '';
+        return;
+      }
+      var reader = new FileReader();
+      reader.onload = function () {
+        try {
+          var text = String(reader.result || '');
+          if (typeof setEditorValue === 'function') setEditorValue(text);
+          else if (typeof cmEditor !== 'undefined' && cmEditor) cmEditor.setValue(text);
+          try { logLine('imported ' + (name || 'file') + ' (' + text.length + ' chars).', 'ok'); } catch (e) {}
+          try { if (typeof switchOutTab === 'function') switchOutTab('output'); } catch (e) {}
+        } catch (e) {
+          try { logLine('import failed: ' + (e && e.message ? e.message : e), 'err'); } catch (_e) {}
+        }
+        try { input.value = ''; } catch (e) {}
+      };
+      reader.onerror = function () {
+        try { logLine('import failed: could not read the file.', 'err'); } catch (e) {}
+        try { input.value = ''; } catch (e) {}
+      };
+      reader.readAsText(file);
+    } catch (e) {
+      try { logLine('import failed: ' + (e && e.message ? e.message : e), 'err'); } catch (_e) {}
     }
   }
 

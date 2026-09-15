@@ -25,19 +25,42 @@
     }).join(' ');
   }
 
-  // Accuracy bar: null = never attempted; 75+/50+ set the tier color.
-  function accuracyBar(acc) {
-    if (acc == null) {
-      return '<div class="acc-bar acc-none"><span>Not attempted yet</span></div>';
+  // Accuracy bar. `attempted` matters: an attempt can exist with no recorded
+  // score (a run the timer closed before scoring, or a row written before
+  // grading became fully automatic). Those must not read "Not attempted yet",
+  // which would contradict the Completed tab they appear in.
+  function accuracyBar(acc, attempted) {
+    if (acc != null) {
+      var cls = acc >= 75 ? 'acc-high' : (acc >= 50 ? 'acc-mid' : 'acc-low');
+      return '<div class="acc-bar ' + cls + '"><span style="width:' + acc + '%"></span><b>' + acc + '% accuracy</b></div>';
     }
-    var cls = acc >= 75 ? 'acc-high' : (acc >= 50 ? 'acc-mid' : 'acc-low');
-    return '<div class="acc-bar ' + cls + '"><span style="width:' + acc + '%"></span><b>' + acc + '% accuracy</b></div>';
+    if (attempted) {
+      return '<div class="acc-bar acc-none"><span>Awaiting score</span></div>';
+    }
+    return '<div class="acc-bar acc-none"><span>Not attempted yet</span></div>';
+  }
+
+  // A quiz whose deadline has passed. It can no longer be taken, so state that
+  // plainly instead of showing accuracy for an attempt that cannot happen.
+  function endedBar(label) {
+    var when = String(label == null ? '' : label).trim();
+    return '<div class="acc-bar acc-closed"><span>' + escapeHtml(when ? 'Ended ' + when : 'Ended') + '</span></div>';
+  }
+
+  // The cover tag for a quiz the deadline closed without an attempt. Separate
+  // from the bar caption so the state is legible at a glance from the artwork,
+  // the same way the resume card marks "In progress".
+  function missedPill() {
+    return '<span class="status-pill is-missed">Missing</span>';
   }
 
   // One quiz card. q: {id,title,questions,author}; acc: number|null.
+  // opts.ended marks a closed quiz: it is not openable, so it carries no
+  // data-start-href and bindCards leaves it inert.
   // Cover is hashed from the quiz id (not the row index) so re-sorting the
   // row never reshuffles artwork; i is only the entrance-stagger order.
-  function card(q, i, acc) {
+  function card(q, i, acc, opts) {
+    var ended = !!(opts && opts.ended);
     var hid = 0;
     var hs = String(q && q.id == null ? '' : q.id);
     for (var hi = 0; hi < hs.length; hi++) { hid = ((hid << 5) - hid + hs.charCodeAt(hi)) | 0; }
@@ -46,17 +69,25 @@
     // Open by quiz id. Codes are no longer part of the flow: a quiz reaches a
     // student through their section, and student-quiz.js already accepts
     // ?quiz=<id>, so the card must not depend on a share code to be openable.
-    var startHref = q.id ? 'quiz-take.html?quiz=' + encodeURIComponent(q.id) : '';
+    var startHref = (!ended && q.id) ? 'quiz-take.html?quiz=' + encodeURIComponent(q.id) : '';
+    var endedLabel = String((opts && opts.endedLabel) || '').trim();
+    // The cover is aria-hidden, so the tag is stated here for screen readers.
+    // Wording matches the visible capsule so both read the same.
+    var endedAria = ended
+      ? ' aria-label="' + escapeHtml(q.title) + ' — missing, quiz ended' + (endedLabel ? ' ' + escapeHtml(endedLabel) : '') + '"'
+      : '';
     return ''
-      + '<article class="quiz-card" data-id="' + escapeHtml(q.id) + '"'
-      + (startHref ? ' data-start-href="' + escapeHtml(startHref) + '" tabindex="0" role="button" aria-label="Start ' + escapeHtml(q.title) + '"' : ' aria-disabled="true"')
+      + '<article class="quiz-card' + (ended ? ' is-ended' : '') + '" data-id="' + escapeHtml(q.id) + '"'
+      + (startHref ? ' data-start-href="' + escapeHtml(startHref) + '" tabindex="0" role="button" aria-label="Start ' + escapeHtml(q.title) + '"' : ' aria-disabled="true"' + endedAria)
       + ' style="--d:' + Math.min(i * 50, 320) + 'ms">'
-      + '<div class="quiz-cover ' + cover + '" aria-hidden="true"><i class="fa-solid fa-clipboard-list"></i><span class="cover-qs">' + qsLabel + '</span></div>'
+      + '<div class="quiz-cover ' + cover + '" aria-hidden="true"><i class="fa-solid fa-clipboard-list"></i><span class="cover-qs">' + qsLabel + '</span>'
+      + (ended ? missedPill() : '')
+      + '</div>'
       + '<div class="quiz-body">'
       + '<h3>' + escapeHtml(q.title) + '</h3>'
       + (q.author ? '<p class="quiz-author">By ' + escapeHtml(q.author) + '</p>' : '')
-      + accuracyBar(acc)
-      + (startHref ? '' : '<p class="quiz-nocode">This quiz is not available right now</p>')
+      + (ended ? endedBar(endedLabel) : accuracyBar(acc, !!(opts && opts.attempted)))
+      + (startHref ? '' : (ended ? '' : '<p class="quiz-nocode">This quiz is not available right now</p>'))
       + '</div>'
       + '</article>';
   }

@@ -380,6 +380,58 @@ html.dark-mode body.dashboard .quiz-page .quiz-cover .cover-qs {
   font-weight: 500;
   color: var(--muted);
 }
+/* A closed quiz: stated plainly, and visibly less alive than the others. */
+.quiz-page .acc-bar.acc-closed {
+  background: color-mix(in srgb, var(--muted) 10%, transparent);
+  border: 1px dashed var(--border);
+}
+.quiz-page .acc-bar.acc-closed > span {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+.quiz-page .quiz-card.is-ended {
+  /* Ended is not a permission failure, so do not use the not-allowed cursor. */
+  cursor: default;
+  opacity: .82;
+}
+.quiz-page .quiz-card.is-ended:hover {
+  transform: none;
+  box-shadow: none;
+}
+/* Cover tag for a quiz the deadline closed without an attempt. Mirrors the
+   resume card's "In progress" pill so the two states read the same way. */
+.quiz-page .quiz-cover .status-pill {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  padding: 5px 10px;
+  border-radius: 999px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, .22);
+}
+.quiz-page .quiz-cover .status-pill.is-missed {
+  background: #b91c1c;
+  color: #ffffff;
+}
+/* No `.quiz-page` here on purpose: that class sits only on <body>, so the
+   `body.dashboard .quiz-page` form used elsewhere in this file asks for a
+   *nested* .quiz-page element and never matches. */
+html.dark-mode body.dashboard .quiz-cover .status-pill.is-missed {
+  background: #f87171;
+  color: #450a0a;
+}
 .quiz-page .difficulty-badge { border: 1px solid transparent; }
 .quiz-page .difficulty-badge.easy { background: rgba(34, 197, 94, .12); color: #15803d; }
 .quiz-page .difficulty-badge.medium { background: rgba(234, 179, 8, .16); color: #a16207; }
@@ -548,11 +600,17 @@ html.dark-mode body.dashboard.quiz-take::before {
     radial-gradient(720px 460px at 90% 10%, rgba(37, 99, 235, .10), transparent 62%);
 }
 .quiz-take .cockpit-topbar {
-  max-width: 680px;
+  /* Width comes from the same max-w-4xl/mx-auto utilities main uses, so the bar
+     and the quiz cards below it always resolve identically. width:100% is
+     required: body.dashboard is a column flex container, and an auto cross-axis
+     margin (mx-auto) suppresses flex stretch, so without it the bar shrink-wraps
+     to its contents and sits narrower than the cards. Gutters mirror main's
+     p-4 md:p-8 (1rem / 2rem) and stay safe-area aware. */
+  width: 100%;
   margin: 14px auto 0;
-  padding: 0 16px;
-  padding-left: max(16px, env(safe-area-inset-left));
-  padding-right: max(16px, env(safe-area-inset-right));
+  padding: 0 1rem;
+  padding-left: max(1rem, env(safe-area-inset-left));
+  padding-right: max(1rem, env(safe-area-inset-right));
   display: flex;
   align-items: center;
   gap: 12px;
@@ -613,38 +671,11 @@ html.dark-mode body.dashboard.quiz-take::before {
   gap: 2px;
   overflow: hidden;
 }
-.quiz-take .ready-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: .04em;
-  color: #15803d;
-  background: rgba(34, 197, 94, .12);
-  border: 1px solid rgba(34, 197, 94, .32);
-  padding: 5px 11px;
-  border-radius: 999px;
-  white-space: nowrap;
-  flex: 0 0 auto;
-}
-.quiz-take .ready-pill .rp-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: currentColor;
-  animation: rp-blink 1.8s ease infinite;
-}
-.quiz-take .ready-pill.is-live {
-  color: #b91c1c;
-  background: rgba(239, 68, 68, .12);
-  border-color: rgba(239, 68, 68, .35);
-}
-html.dark-mode body.dashboard .quiz-take .ready-pill { color: #4ade80; }
-html.dark-mode body.dashboard .quiz-take .ready-pill.is-live { color: #f87171; }
-@keyframes rp-blink {
-  0%, 100% { opacity: 1; }
-  50% { opacity: .35; }
+/* Ready screen: the card below already names the quiz, so the topbar copy is
+   hidden (visibility, not display, so the bar keeps its height and nothing
+   shifts when the quiz starts). */
+.quiz-take .topbar-card .mission-text.is-idle {
+  visibility: hidden;
 }
 .quiz-take .topbar-card .mission-text b {
   font-size: 14px;
@@ -654,14 +685,55 @@ html.dark-mode body.dashboard .quiz-take .ready-pill.is-live { color: #f87171; }
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.quiz-take .topbar-card .mission-text .crumb {
-  font-size: 12px;
-  color: var(--muted);
-  white-space: nowrap;
+/* Timer + autosave live in the topbar's right cluster. */
+.quiz-take .topbar-right {
   flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
+.quiz-take .timer-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  color: var(--ink);
+  white-space: nowrap;
+}
+.quiz-take .timer-chip i { font-size: 12px; opacity: .7; }
+.quiz-take #takeCountdown {
+  font-size: 14px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.01em;
+  color: inherit;
+}
+.quiz-take .timer-chip.timer-urgent {
+  background: rgba(239, 68, 68, .12);
+  color: #dc2626;
+}
+/* No colour here: the JS applies Tailwind tone classes (text-emerald-600 /
+   text-rose-600 / text-slate-500) for success/error/neutral feedback, and a
+   colour rule in this later stylesheet would override all of them. */
+.quiz-take .autosave-indicator {
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+/* Transient feedback: reserve no space when there is nothing to say. */
+.quiz-take .autosave-indicator:empty { display: none; }
 .quiz-take #takeReadyScreen {
   max-width: 680px;
+}
+/* main.max-w-4xl uses p-4 md:p-8, so the topbar gutters follow suit to keep the
+   bar's edges aligned with the cards it sits above. */
+@media (min-width: 768px) {
+  .quiz-take .cockpit-topbar {
+    padding-left: max(2rem, env(safe-area-inset-left));
+    padding-right: max(2rem, env(safe-area-inset-right));
+  }
 }
 
 /* Loading / ready cards */
@@ -688,18 +760,6 @@ html.dark-mode body.dashboard .quiz-take .ready-pill.is-live { color: #f87171; }
   height: 4px;
   border-radius: 999px;
   background: linear-gradient(90deg, #60a5fa, #2563eb, #1e3a8a);
-}
-.quiz-take .briefing-tag {
-  display: inline-block;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: .08em;
-  text-transform: uppercase;
-  color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
-  padding: 6px 12px;
-  border-radius: 999px;
-  margin-bottom: 12px;
 }
 .quiz-take #takeReadyTitle {
   font-size: clamp(24px, 4vw, 32px);
@@ -764,28 +824,6 @@ html.dark-mode body.dashboard .quiz-take .briefing-chip.chip-green {
   box-shadow: 0 14px 32px rgba(59, 130, 246, .5);
 }
 .quiz-take #takeStartBtn:active { transform: translateY(0); }
-.quiz-take .kbd-hint { margin-top: 14px; font-size: 12.5px; color: var(--muted); }
-.quiz-take .kbd-hint kbd {
-  display: inline-block;
-  min-width: 22px;
-  text-align: center;
-  background: #f1f5f9;
-  border: 1px solid #cbd5e1;
-  border-bottom-width: 2px;
-  box-shadow: 0 2px 0 #cbd5e1;
-  padding: 2px 6px;
-  border-radius: 6px;
-  font-family: inherit;
-  font-size: .75rem;
-  font-weight: 700;
-  color: #0f172a;
-}
-html.dark-mode body.dashboard .quiz-take .kbd-hint kbd {
-  background: rgba(255, 255, 255, .06);
-  border-color: rgba(255, 255, 255, .14);
-  box-shadow: 0 2px 0 rgba(255, 255, 255, .14);
-  color: var(--ink);
-}
 /* Explicit per-request affordance: smooth press/hover on take-page controls. */
 .quiz-take .cockpit-back,
 .quiz-take #themeToggle,
@@ -793,41 +831,6 @@ html.dark-mode body.dashboard .quiz-take .kbd-hint kbd {
 .quiz-take #nextBtn,
 .quiz-take #submitBtn {
   transition: all .25s ease;
-}
-
-/* Timer */
-.quiz-take #takeTimerBar .bg-white {
-  border-radius: 14px !important;
-  background: var(--surface);
-  box-shadow: var(--q-shadow-sm);
-}
-.quiz-take #takeTimerBar.timer-urgent .bg-white {
-  border-color: rgba(239, 68, 68, .5);
-}
-.quiz-take #takeTimerBar.timer-urgent #takeCountdown { color: #dc2626; }
-.quiz-take #takeCountdown {
-  font-size: 17px;
-  font-weight: 700;
-  color: var(--ink);
-}
-
-/* Progress segments */
-.quiz-take #takeSegments { display: flex; gap: 6px; margin-top: 10px; }
-.quiz-take #takeSegments button {
-  flex: 1 1 0;
-  min-width: 6px;
-  height: 6px;
-  border-radius: 999px;
-  border: none;
-  padding: 0;
-  cursor: pointer;
-  background: color-mix(in srgb, var(--border) 85%, transparent);
-  transition: background-color .2s ease, transform .2s ease;
-}
-.quiz-take #takeSegments button.done { background: #22c55e; }
-.quiz-take #takeSegments button.current {
-  background: var(--accent);
-  transform: scaleY(1.6);
 }
 
 /* Question card */
@@ -892,8 +895,9 @@ html.dark-mode body.dashboard .quiz-take .kbd-hint kbd {
 .quiz-take #nextBtn {
   background: var(--accent, #4f46e5);
   transition: filter .15s ease;
+  min-width: 132px;
+  font-size: 15px;
 }
-.quiz-take #autosaveIndicator { font-size: 12px; }
 .quiz-take #submitCard {
   border-radius: var(--q-radius-lg);
   background: var(--surface);
@@ -1203,9 +1207,6 @@ html.dark-mode body.dashboard .quiz-take .attempt-info .meta-pill {
 html.dark-mode body.dashboard .quiz-take .attempt-strip .grade-chip.pass { color: #4ade80; }
 html.dark-mode body.dashboard .quiz-take .attempt-strip .grade-chip.fail { color: #f87171; }
 html.dark-mode body.dashboard .quiz-take .attempt-strip .grade-chip.pending { color: #facc15; }
-@media (prefers-reduced-motion: reduce) {
-  .quiz-take .ready-pill .rp-dot { animation: none; }
-}
 
 /* ==========================================================================
    Responsive + reduced motion
@@ -1240,7 +1241,6 @@ html.dark-mode body.dashboard .quiz-take .attempt-strip .grade-chip.pending { co
   .quiz-take .topbar-card { padding: 10px 12px; gap: 8px; }
   .quiz-take .cockpit-back span { display: none; }
   .quiz-take .cockpit-back { padding: 8px; }
-  .quiz-take .ready-pill { padding: 4px 9px; }
   .quiz-take .attempt-strip { flex-wrap: wrap; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1248,7 +1248,6 @@ html.dark-mode body.dashboard .quiz-take .attempt-strip .grade-chip.pending { co
   .quiz-page .quiz-carousel .quiz-grid .skeleton-cover { animation: none; }
   .quiz-take #confirmSubmitModal > div:last-child,
   .quiz-take #resultModal > div:last-child { animation: none; }
-  .quiz-take #takeSegments button.current { transform: none; }
 }
 
 /* Reserve the scrollbar gutter so showing/hiding the page scrollbar never shifts layout (e.g. entering fixed-height pages). */

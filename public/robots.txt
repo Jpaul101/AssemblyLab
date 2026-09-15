@@ -13,6 +13,7 @@ Disallow: /teacherLesson.html
 Disallow: /teacherLesson-create.html
 Disallow: /teacherLesson-progress.html
 Disallow: /teacherQuiz-create.html
+Disallow: /teacher-reports.html
 Disallow: /teacherSeries-build.html
 Disallow: /admin-dashboard.html
 Disallow: /home.html

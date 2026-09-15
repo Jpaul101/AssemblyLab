@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script>try{if(localStorage.getItem('dashboardTheme')==='dark')document.documentElement.classList.add('dark-mode')}catch(e){}</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Reports | AssemblyLab</title>
+<link rel="stylesheet" href="css/dashboard.css?v=20260915c">
+<link rel="stylesheet" href="css/shared-sidebar.css?v=20260915c">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+<script>
+(function(){try{var r=(localStorage.getItem('userRole')||'student').toLowerCase();var ws=localStorage.getItem('assemblyLabActiveWorkspace');if(r==='professor'||r==='teacher')r=ws==='student'?'student':'professor';var key='cachedSharedSidebar_'+r;var html=localStorage.getItem(key);if(!html)return;var inject=function(){var m=document.getElementById('sharedSidebarMount');if(m&&!m.innerHTML.trim()){m.innerHTML=html;}};if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',inject);var obs=new MutationObserver(function(){var m=document.getElementById('sharedSidebarMount');if(m&&!m.innerHTML.trim())inject();});obs.observe(document.documentElement,{childList:true,subtree:true});setTimeout(function(){try{obs.disconnect();}catch(e){}},3000);}else{inject();}}catch(e){}})();
+</script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<style>
+:root{--paper:#f8fafc;--card:#fff;--card-border:#e2e8f0;--card-radius:20px;--card-shadow:0 4px 20px -2px rgba(15,23,42,.04);--ink:#0f172a;--ink-2:#334155;--muted:#64748b;--blue:#3b82f6;--blue-deep:#2563eb;}
+body.dashboard{font-family:'Plus Jakarta Sans',system-ui,-apple-system,'Segoe UI',sans-serif;background:var(--paper);}
+body.dashboard main.student-main{width:100%;max-width:none;margin:0;padding:24px 36px 48px !important;gap:16px;display:flex;flex-direction:column;min-height:100vh;min-height:100dvh;box-sizing:border-box;overflow-x:clip;}
+.page-header{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:6px 2px 0;}
+.page-head-left h1{margin:0;font-size:clamp(22px,2.4vw,28px);font-weight:800;letter-spacing:-.02em;color:var(--ink);}
+.page-title-icon{width:38px;height:38px;border-radius:11px;flex:none;display:inline-flex;align-items:center;justify-content:center;background:#eff6ff;color:#2563eb;border:1px solid #dbeafe;font-size:16px;}
+.page-sub{margin:6px 0 0;color:var(--muted);font-size:13.5px;line-height:1.5;}
+.kpi-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;}
+.kpi{padding:14px 16px;background:var(--card);border:1px solid var(--card-border);border-radius:var(--card-radius);box-shadow:var(--card-shadow);}
+.kpi strong{display:block;font-size:20px;font-weight:800;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.kpi span{font-size:12px;color:var(--muted);font-weight:600;}
+.lesson-toolbar{padding:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;width:100%;background:var(--card);border:1px solid var(--card-border);border-radius:20px;box-shadow:var(--card-shadow);box-sizing:border-box;}
+.toolbar-search{flex:1;display:flex;align-items:center;gap:10px;border:1px solid var(--card-border);border-radius:12px;padding:0 12px;background:#fff;min-height:46px;min-width:180px;}
+.toolbar-search input{width:100%;border:0;outline:none;background:transparent;color:var(--ink);font-size:14px;font-weight:600;min-height:44px;}
+.toolbar-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.rep-select{border:1px solid var(--card-border);border-radius:12px;background:#fff;color:var(--ink);font-size:13px;font-weight:700;padding:0 12px;min-height:46px;max-width:240px;}
+.ghost-btn{border:1px solid #e2e8f0;background:#fff;border-radius:10px;padding:10px 12px;min-height:44px;display:inline-flex;align-items:center;color:var(--ink);cursor:pointer;font-weight:700;font-size:13px;gap:7px;}
+.ghost-btn.is-active{background:#eff6ff;border-color:#bfdbfe;color:#1d4ed8;}
+.tabbed-manager-card{background:var(--card);border:1px solid var(--card-border);border-radius:var(--card-radius);box-shadow:var(--card-shadow);overflow:hidden;}
+.tab-bar{display:flex;gap:8px;padding:12px 12px 0;flex-wrap:wrap;}
+.tab-btn{border:1px solid var(--card-border);background:#f8fafc;border-radius:999px;padding:9px 14px;min-height:40px;font-weight:800;font-size:12.5px;color:var(--ink-2);cursor:pointer;}
+.tab-btn.is-active{background:var(--blue-deep);border-color:var(--blue-deep);color:#fff;}
+.tab-count{font-family:'JetBrains Mono',monospace;font-size:11px;background:rgba(15,23,42,.08);border-radius:999px;padding:2px 8px;margin-left:6px;}
+.tab-btn.is-active .tab-count{background:rgba(255,255,255,.22);}
+.tab-panels{padding:12px;}
+</style>
+<style>
+.matrix-wrap{overflow:auto;border:1px solid var(--card-border);border-radius:14px;max-height:520px;background:#fff;}
+table.matrix{border-collapse:collapse;width:100%;min-width:640px;font-size:13px;}
+table.matrix thead th{position:sticky;top:0;background:#f8fafc;z-index:2;text-align:left;padding:10px 12px;border-bottom:1px solid var(--card-border);font-size:12px;color:var(--muted);white-space:nowrap;max-width:200px;overflow:hidden;text-overflow:ellipsis;}
+table.matrix thead th.sticky-col,table.matrix tbody th{position:sticky;left:0;background:#fff;z-index:1;text-align:left;padding:10px 12px;border-right:1px solid var(--card-border);min-width:190px;}
+table.matrix thead th.sticky-col{z-index:3;background:#f8fafc;}
+table.matrix td{padding:8px 12px;border-bottom:1px solid #f1f5f9;border-right:1px solid #f1f5f9;white-space:nowrap;}
+table.matrix tbody tr:hover td,table.matrix tbody tr:hover th{background:#f8fafc;}
+table.matrix tbody tr.is-missing-row td,table.matrix tbody tr.is-missing-row th{background:#fffbeb;}
+.cell-best{font-family:'JetBrains Mono',monospace;font-weight:700;font-variant-numeric:tabular-nums;}
+.cell-first{display:block;font-size:11px;color:var(--muted);font-weight:600;}
+.value-positive{color:#14845b;}.value-warning{color:#925e00;}.value-danger{color:#b91c1c;}.value-missing{color:#94a3b8;}
+.prog-bar{height:8px;border-radius:999px;background:#eef2f7;overflow:hidden;min-width:90px;max-width:150px;}
+.prog-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,#3b82f6,#2563eb);}
+.prog-fill.is-done{background:linear-gradient(90deg,#10b981,#059669);}
+.prog-meta{font-size:11px;color:var(--muted);font-weight:700;font-variant-numeric:tabular-nums;}
+.cell-done{color:#047857;font-weight:800;font-size:12.5px;}
+.cell-miss{color:#94a3b8;font-weight:700;}
+.miss-list{display:grid;gap:8px;margin:10px 0 0;padding:0;list-style:none;}
+.miss-list li{display:flex;align-items:center;gap:10px;border:1px solid var(--card-border);border-radius:12px;padding:10px 12px;background:#fff;}
+.miss-list .who{font-weight:800;color:var(--ink);font-size:13.5px;}
+.miss-list .what{font-size:12.5px;color:var(--muted);font-weight:600;}
+.miss-list a{margin-left:auto;font-size:12.5px;font-weight:800;color:var(--blue-deep);text-decoration:none;white-space:nowrap;}
+.status-note{color:var(--muted);font-size:13px;}
+.count-badge{font-size:12px;font-weight:800;color:var(--blue-deep);background:#eff6ff;border:1px solid #dbeafe;border-radius:999px;padding:4px 12px;white-space:nowrap;font-variant-numeric:tabular-nums;}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0;}
+#studentDrawer{position:fixed;inset:0;display:none;z-index:60;}
+#studentDrawer.open{display:block;}
+#studentDrawer .scrim{position:absolute;inset:0;background:rgba(15,23,42,.45);}
+#studentDrawer .sheet{position:absolute;top:0;right:0;bottom:0;width:min(430px,94vw);background:#fff;border-left:1px solid var(--card-border);box-shadow:-18px 0 44px rgba(15,23,42,.18);padding:18px;overflow-y:auto;}
+#studentDrawer h2{margin:0 0 4px;font-size:18px;color:var(--ink);}
+.drawer-sec{margin-top:14px;}
+.drawer-sec h3{margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);}
+.drawer-row{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #f1f5f9;font-size:13px;}
+.drawer-row a{color:var(--blue-deep);font-weight:700;text-decoration:none;}
+@media print{.lesson-toolbar,.tab-bar,.page-head-actions,#sharedSidebarMount,.no-print{display:none !important;}body.dashboard main.student-main{padding:0 !important;}.matrix-wrap{max-height:none;overflow:visible;}}
+html.dark-mode body.dashboard .lesson-toolbar,html.dark-mode body.dashboard .tabbed-manager-card,html.dark-mode body.dashboard .kpi{background:#232629;border-color:#36393e;}
+html.dark-mode body.dashboard .toolbar-search,html.dark-mode body.dashboard .rep-select{background:#1a1c1f;border-color:#36393e;color:#e5e6e8;}
+html.dark-mode body.dashboard .toolbar-search input{color:#e5e6e8;}
+html.dark-mode body.dashboard table.matrix thead th{background:#1a1c1f;color:#9aa1a8;}
+html.dark-mode body.dashboard table.matrix thead th.sticky-col,html.dark-mode body.dashboard table.matrix tbody th{background:#232629;color:#e5e6e8;}
+html.dark-mode body.dashboard table.matrix td{background:#232629;border-color:#2e3138;color:#e5e6e8;}
+html.dark-mode{--ink-2:#cbd3da;}
+@media (min-width:769px){body.dashboard main.student-main{height:100vh;height:100dvh;overflow:hidden !important;}main.student-main>article.tabbed-manager-card{flex:1 1 auto !important;min-height:0 !important;display:flex !important;flex-direction:column !important;overflow:hidden !important;}.tab-panels{flex:1;min-height:0;overflow:auto;}.page-header,#reportKpis,.lesson-toolbar{flex:none !important;}}
+@media (max-width:1100px){.kpi-row{grid-template-columns:repeat(2,minmax(0,1fr));}}
+@media (max-width:900px){body.dashboard main.student-main{padding:20px 16px 40px !important;}}
+</style>
+</head>
+<body class="dashboard student-theme professor-theme" data-role="professor">
+<div class="student-app emulator-app sidebar-collapsed professor-app">
+<div id="sharedSidebarMount" data-active-page="reports" style="display: contents;"></div>
+<main class="student-main">
+<section class="page-header" aria-label="Reports">
+<div class="page-head-left">
+<h1>Reports</h1>
+<p class="page-sub">Per-class lesson progress and quiz grades. Lessons are grouped by topic; only quizzes can be missing.</p>
+</div>
+<div class="page-head-actions no-print">
+<button id="exportCsvBtn" class="ghost-btn" type="button"><i class="fa-solid fa-file-excel" aria-hidden="true"></i>Export Excel</button>
+<button id="printBtn" class="ghost-btn" type="button"><i class="fa-solid fa-print" aria-hidden="true"></i>Print</button>
+</div>
+</section>
+<section id="reportKpis" class="kpi-row" aria-label="Class summary">
+<div class="kpi"><strong id="kpiClass">—</strong><span>Class</span></div>
+<div class="kpi"><strong id="kpiCompletion">—</strong><span>Total lessons assigned</span></div>
+<div class="kpi"><strong id="kpiQuiz">—</strong><span>Total quizzes assigned</span></div>
+<div class="kpi"><strong id="kpiStudents">—</strong><span>Students</span></div>
+</section>
+<section class="lesson-toolbar" aria-label="Report filters">
+<label class="toolbar-search" for="reportSearch"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input id="reportSearch" type="search" maxlength="120" placeholder="Search students" autocomplete="off"></label>
+<div class="toolbar-right">
+<label class="sr-only" for="classSelect">Class</label><select id="classSelect" class="rep-select" aria-label="Class"></select>
+<span class="count-badge"><span id="rosterCount">0</span> students</span>
+</div>
+</section>
+<article class="tabbed-manager-card" aria-label="Reports manager">
+<div class="tab-bar" role="tablist" aria-label="Report views">
+<button class="tab-btn is-active" type="button" role="tab" aria-selected="true" data-tab="lessons" id="tabBtnLessons">Lessons<span class="tab-count" id="tabCountLessons">0</span></button>
+<button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="quizzes" id="tabBtnQuizzes">Quizzes<span class="tab-count" id="tabCountQuizzes">0</span></button>
+</div>
+<div class="tab-panels">
+<div class="tab-panel" role="tabpanel" aria-label="Lessons" id="panelLessons" style="display:block;">
+<div id="lessonListWrap"><ul id="reportItemList" class="miss-list" aria-live="polite"></ul></div>
+<div id="lessonDetailWrap" hidden>
+<button id="lessonBackBtn" class="ghost-btn no-print" type="button" style="margin-bottom:10px;"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span id="lessonBackLabel">Back to lessons</span></button>
+<p class="page-sub" id="lessonDetailMeta" aria-live="polite"></p>
+<div class="matrix-wrap"><table class="matrix" id="lessonMatrix" aria-label="Lesson progress matrix"></table></div>
+</div>
+</div>
+<div class="tab-panel" role="tabpanel" aria-label="Quizzes" id="panelQuizzes" style="display:none;">
+<div id="quizListWrap"><ul id="reportQuizList" class="miss-list" aria-live="polite"></ul></div>
+<div id="quizDetailWrap" hidden>
+<button id="quizBackBtn" class="ghost-btn no-print" type="button" style="margin-bottom:10px;"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span id="quizBackLabel">Back to quizzes</span></button>
+<p class="page-sub" id="quizDetailMeta" aria-live="polite"></p>
+<div class="matrix-wrap"><table class="matrix" id="quizMatrix" aria-label="Quiz grades matrix"></table></div>
+</div>
+</div>
+<p id="reportFeedback" class="status-note" role="status" aria-live="polite" style="font-weight:700;margin-top:12px;"></p>
+</div>
+</article>
+<div id="studentDrawer" role="dialog" aria-modal="true" aria-labelledby="drawerName" hidden>
+<div class="scrim" id="drawerScrim"></div>
+<section class="sheet" aria-label="Student detail">
+<button id="drawerClose" class="ghost-btn no-print" type="button" style="float:right;">Close</button>
+<h2 id="drawerName">Student</h2>
+<p class="page-sub" id="drawerMeta"></p>
+<div class="drawer-sec"><h3>Topics in this class</h3><div id="drawerLessons"></div></div>
+<div class="drawer-sec"><h3>Quizzes</h3><div id="drawerQuizzes"></div></div>
+</section>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.42.0/dist/umd/supabase.min.js"></script>
+<script src="supabase-config.min.js"></script>
+<script src="js/sections.js"></script>
+<script src="js/series.js"></script>
+<script src="js/shared-sidebar.js"></script>
+<script src="js/dashboard.js?v=20260915c"></script>
+<script src="js/teacher-reports.js?v=20260915a"></script>
+</main>
+</div>
+</body>
+</html>
