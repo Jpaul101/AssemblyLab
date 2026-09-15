@@ -1,6 +1,8 @@
 // Serverless function: POST /api/ai-lesson
 // Teacher-only AI drafting: simplifies raw course material into short "bite"
 // lessons and writes clean quiz/code questions. Provider-agnostic via _ai.js.
+// Guest accounts (role='guest', migration 028) are admitted with a DB-backed
+// daily quota charged per provider call (mode 'quiz' vs everything else).
 // Modes (JSON body):
 //   { mode: "lesson",    material, topicTitle?, maxBites?, questionsPerBite? }
 //       -> { bites: [{ title, points[], code, explain, questions[] }] }
@@ -136,6 +138,25 @@ function clampInt(v, min, max, dflt) {
   return Math.max(min, Math.min(max, Math.round(n)));
 }
 
+// Guest daily quota (migration 028). Returns null when the call may proceed,
+// or a { status, body } to send. Called after each mode's input validation so
+// a rejected request never burns a guest's daily generation.
+async function chargeGuestQuota(uid, kind) {
+  const { error } = await supabase.rpc("consume_guest_ai_quota", { p_uid: uid, p_kind: kind });
+  if (!error) return null;
+  const msg = String(error.message || "");
+  if (msg.indexOf("GUEST_QUOTA_EXCEEDED") !== -1) {
+    return {
+      status: 429,
+      body: {
+        error: "You've used your daily guest AI generation. Sign in with a real account to keep drafting.",
+        code: "guest_daily_quota",
+      },
+    };
+  }
+  return { status: 500, body: { error: "Guest quota check failed: " + msg } };
+}
+
 module.exports = async (req, res) => {
   if (handleOptions(req, res)) return;
   if (req.method !== "POST") return sendJson(res, 405, { error: "Method not allowed" });
@@ -167,7 +188,8 @@ module.exports = async (req, res) => {
     if (profileError || !profile) return sendJson(res, 403, { error: "No profile found for this account" });
     if (String(profile.account_status || "") === "suspended") return sendJson(res, 403, { error: "This account is suspended" });
     const role = String(profile.role || "");
-    if (role !== "teacher" && role !== "professor" && role !== "admin") {
+    const isGuest = role === "guest";
+    if (role !== "teacher" && role !== "professor" && role !== "admin" && !isGuest) {
       return sendJson(res, 403, { error: "Teacher access required" });
     }
 
@@ -188,6 +210,11 @@ module.exports = async (req, res) => {
         "Create up to " + maxBites + " bites" + (withQuestions ? " with " + questionsPerBite + " questions each." : ".") +
         "\n\nMATERIAL (may be messy — extract the teachable ideas):\n\"\"\"\n" + material + "\n\"\"\"";
 
+      if (isGuest) {
+        const quota = await chargeGuestQuota(user.id, "lesson");
+        if (quota) return sendJson(res, quota.status, quota.body);
+      }
+
       const raw = await askAI({ ns: "lesson", system: system, user: userPayload, temperature: 0.4, maxOutputTokens: 8192, timeoutMs: TIMEOUT_MS });
       const parsed = extractJson(raw);
       const bites = sanitizeBites(parsed, { maxBites: maxBites, withQuestions: withQuestions, questionsPerBite: questionsPerBite });
@@ -205,6 +232,11 @@ module.exports = async (req, res) => {
         "Write exactly " + count + " question items.\n\nMATERIAL:\n\"\"\"\n" + content +
         (code ? "\n\nCODE EXAMPLE:\n" + code : "") + "\n\"\"\"";
 
+      if (isGuest) {
+        const quota = await chargeGuestQuota(user.id, "lesson");
+        if (quota) return sendJson(res, quota.status, quota.body);
+      }
+
       const raw = await askAI({ ns: "lesson", system: SYSTEM_QUESTIONS, user: userPayload, temperature: 0.4, maxOutputTokens: 4096, timeoutMs: TIMEOUT_MS });
       const parsed = extractJson(raw);
       const questions = sanitizeQuestions(Array.isArray(parsed) ? parsed : (parsed && parsed.questions), count);
@@ -217,6 +249,11 @@ module.exports = async (req, res) => {
       if (!plan) return sendJson(res, 400, { error: "Set at least one question type before generating." });
       const material = String(body.material || "").trim().slice(0, MAX_MATERIAL_CHARS);
       if (material.length < 200) return sendJson(res, 400, { error: "Material too short — need at least a few paragraphs." });
+
+      if (isGuest) {
+        const quota = await chargeGuestQuota(user.id, "quiz");
+        if (quota) return sendJson(res, quota.status, quota.body);
+      }
 
       const raw = await askAI({ ns: "lesson", system: SYSTEM_QUIZ, user: buildQuizUserPayload(material, plan), temperature: 0.4, maxOutputTokens: 8192, timeoutMs: TIMEOUT_MS });
       const parsed = extractJson(raw);
@@ -254,6 +291,11 @@ module.exports = async (req, res) => {
       if (!code) return sendJson(res, 400, { error: "Write the correct program first, then generate test cases." });
       const context = asText(body.context, 1200);
       const count = clampInt(body.count, 1, 6, 3);
+
+      if (isGuest) {
+        const quota = await chargeGuestQuota(user.id, "lesson");
+        if (quota) return sendJson(res, quota.status, quota.body);
+      }
 
       const raw = await askAI({ ns: "lesson", system: SYSTEM_TESTCASES, user: buildTestCasesUserPayload(code, context, count), temperature: 0.3, maxOutputTokens: 2048, timeoutMs: TIMEOUT_MS });
       const parsed = extractJson(raw);

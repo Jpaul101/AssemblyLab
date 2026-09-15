@@ -44,6 +44,10 @@ module.exports = async (req, res) => {
     // 3. Enforce validation check on user role
     const role = profile.role || "student";
 
+    if (role === "guest") {
+      return sendJson(res, 403, { error: "Guest accounts cannot request teacher access. Sign in with a real account first." });
+    }
+
     if (role === "admin") {
       return sendJson(res, 400, { error: "Admins cannot request to be teachers" });
     }

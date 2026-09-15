@@ -12,9 +12,17 @@
 // - redirectTo must resolve to reset-password.html on the request's own
 //   origin (no open redirects for phishing).
 // - Per-email + per-IP rate limits (in-memory; best-effort on serverless).
+// - Cloudflare Turnstile gate before any other work (fail closed; the verified
+//   action must match TURNSTILE_ACTION below).
+
+const { tokenFromBody, verifyTurnstileResponse } = require("./_turnstile");
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MAX_EMAIL_LENGTH = 254;
+
+// Must match data-action on the forgot-password widget; siteverify echoes the
+// action back and any mismatch fails verification.
+const TURNSTILE_ACTION = "password_reset";
 
 // Minimum 60s between sends to one address (mirrors Supabase's own limit),
 // max 5 sends per address per hour, max 20 sends per IP per hour.
@@ -127,6 +135,25 @@ function isUnknownUserError(error) {
 async function handlePasswordResetRequest({ body, headers, ip, supabase, sendMail, now }) {
   const timestamp = typeof now === "number" ? now : Date.now();
   const payload = normalizeBody(body);
+
+  // Bot gate first: no other work happens until siteverify confirms the
+  // widget's single-use token carries the expected action and hostname. Fail
+  // closed — a missing token, or a missing TURNSTILE_SECRET /
+  // TURNSTILE_HOSTNAMES, rejects the request. The reason stays in the server
+  // log; every client gets the same generic 403.
+  const turnstile = await verifyTurnstileResponse({
+    token: tokenFromBody(payload),
+    ip: clientIp(headers || {}, ip),
+    action: TURNSTILE_ACTION
+  });
+  if (!turnstile.ok) {
+    console.warn("Password reset blocked by Turnstile:", turnstile.reason);
+    return {
+      status: 403,
+      json: { error: "Verification failed. Please complete the verification challenge and try again." }
+    };
+  }
+
   const email = String(payload.email || "").trim().toLowerCase();
 
   if (!email || email.length > MAX_EMAIL_LENGTH || !EMAIL_PATTERN.test(email)) {
@@ -181,6 +208,7 @@ async function handlePasswordResetRequest({ body, headers, ip, supabase, sendMai
 
 module.exports = {
   GENERIC_SUCCESS_MESSAGE,
+  TURNSTILE_ACTION,
   attemptStore,
   checkResetRateLimit,
   recordResetAttempt,

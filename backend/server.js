@@ -48,7 +48,22 @@ app.use((req, res, next) => {
 });
 
 // Serve static frontend files from /public
-app.use(express.static(path.join(__dirname, "..", "public")));
+// Cache policy: nothing may be held without revalidation. The document must
+// always be re-fetched so it carries current `?v=` asset tags; otherwise a
+// deploy can leave a browser pinning an old stylesheet/script (stale layout).
+app.use(
+  express.static(path.join(__dirname, "..", "public"), {
+    etag: true,
+    lastModified: true,
+    setHeaders(res, filePath) {
+      if (/\.html?$/i.test(filePath)) {
+        res.setHeader("Cache-Control", "no-cache, must-revalidate");
+      } else {
+        res.setHeader("Cache-Control", "public, max-age=0, must-revalidate");
+      }
+    },
+  })
+);
 
 // Optional: log requests for debugging
 app.use((req, res, next) => {
@@ -361,6 +376,10 @@ app.post("/api/request-teacher-role", async (req, res) => {
 
     // 3. Enforce validation check on user role
     const role = profile.role || "student";
+
+    if (role === "guest") {
+      return res.status(403).json({ error: "Guest accounts cannot request teacher access. Sign in with a real account first." });
+    }
 
     if (role === "admin") {
       return res.status(400).json({ error: "Admins cannot request to be teachers" });
