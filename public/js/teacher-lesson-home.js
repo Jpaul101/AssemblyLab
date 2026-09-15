@@ -162,7 +162,7 @@
     }
   }
 
-  function renderCards(container, items, emptyText, iconClass) {
+  function renderCards(container, items, emptyText, iconClass, showCreateCta) {
     if (!container) return;
 
     if (!items.length) {
@@ -171,10 +171,12 @@
         + "<div class='empty-icon-badge'><i class='" + sanitizeIconClass(iconClass) + "' aria-hidden='true'></i></div>"
         + "<h4>No Lessons Found</h4>"
         + "<p>" + escapeHtml(emptyText) + " Lessons you author will appear here with codes, series tags, and review actions.</p>"
-        + "<button type='button' class='empty-cta' data-create-lesson><i class='fa-solid fa-plus' aria-hidden='true'></i>Create Your First Lesson</button>"
+        + (showCreateCta ? "<button type='button' class='empty-cta' data-create-lesson><i class='fa-solid fa-plus' aria-hidden='true'></i>Create Your First Lesson</button>" : "")
         + "</div>";
-      var cta = container.querySelector("[data-create-lesson]");
-      if (cta) cta.addEventListener("click", function () { createTopicAndGo(); });
+      if (showCreateCta) {
+        var cta = container.querySelector("[data-create-lesson]");
+        if (cta) cta.addEventListener("click", function () { createTopicAndGo(); });
+      }
       return;
     }
 
@@ -387,7 +389,7 @@ title: "Archive lesson?",
       + "</div>";
   }
 
-  function renderTableTab(container, groups, ungrouped, emptyText, iconClass) {
+  function renderTableTab(container, groups, ungrouped, emptyText, iconClass, showCreateCta) {
     if (!container) return;
     if (!groups.length && !ungrouped.length) {
       container.innerHTML = ""
@@ -395,10 +397,12 @@ title: "Archive lesson?",
         + "<div class='empty-icon-badge'><i class='" + sanitizeIconClass(iconClass) + "' aria-hidden='true'></i></div>"
         + "<h4>No Lesson Topics Yet</h4>"
         + "<p>" + escapeHtml(emptyText) + "</p>"
-        + "<button type='button' class='empty-cta' data-create-lesson><i class='fa-solid fa-plus' aria-hidden='true'></i>Create Your First Lesson</button>"
+        + (showCreateCta ? "<button type='button' class='empty-cta' data-create-lesson><i class='fa-solid fa-plus' aria-hidden='true'></i>Create Your First Lesson</button>" : "")
         + "</div>";
-      var cta = container.querySelector("[data-create-lesson]");
-      if (cta) cta.addEventListener("click", function () { createTopicAndGo(); });
+      if (showCreateCta) {
+        var cta = container.querySelector("[data-create-lesson]");
+        if (cta) cta.addEventListener("click", function () { createTopicAndGo(); });
+      }
       return;
     }
     var mainGroups = groups.filter(function (g) { return !isEmptyDraftSeries(g.series, g.bites); });
@@ -417,9 +421,9 @@ title: "Archive lesson?",
     }
   }
 
-  function renderTopicTab(container, groups, ungrouped, emptyText, iconClass) {
+  function renderTopicTab(container, groups, ungrouped, emptyText, iconClass, showCreateCta) {
     if (currentView() === "table") {
-      renderTableTab(container, groups, ungrouped, emptyText, iconClass);
+      renderTableTab(container, groups, ungrouped, emptyText, iconClass, showCreateCta);
       return;
     }
     if (!container) return;
@@ -429,16 +433,18 @@ title: "Archive lesson?",
         + "<div class='empty-icon-badge'><i class='" + sanitizeIconClass(iconClass) + "' aria-hidden='true'></i></div>"
         + "<h4>No Lesson Topics Yet</h4>"
         + "<p>" + escapeHtml(emptyText) + "</p>"
-        + "<button type='button' class='empty-cta' data-create-lesson><i class='fa-solid fa-plus' aria-hidden='true'></i>Create Your First Lesson</button>"
+        + (showCreateCta ? "<button type='button' class='empty-cta' data-create-lesson><i class='fa-solid fa-plus' aria-hidden='true'></i>Create Your First Lesson</button>" : "")
         + "</div>";
-      var cta = container.querySelector("[data-create-lesson]");
-      if (cta) cta.addEventListener("click", function () { createTopicAndGo(); });
+      if (showCreateCta) {
+        var cta = container.querySelector("[data-create-lesson]");
+        if (cta) cta.addEventListener("click", function () { createTopicAndGo(); });
+      }
       return;
     }
     container.innerHTML = groups.map(seriesCardHTML).join("");
     if (ungrouped.length) {
       var temp = document.createElement("div");
-      renderCards(temp, ungrouped, "", iconClass);
+      renderCards(temp, ungrouped, "", iconClass, showCreateCta);
       while (temp.firstChild) container.appendChild(temp.firstChild);
     }
     var ghost = document.createElement("button");
@@ -1540,9 +1546,9 @@ title: "Archive lesson?",
     setTabCount("tabCountDraft", draftCount);
     setTabCount("tabCountArchived", archCount);
 
-    renderTopicTab(elements.draftLessonList, draftGroups, ungroupedDrafts, "No draft topics yet. Lessons live inside their topic.", "fa-regular fa-file-edit");
-    renderTopicTab(elements.publishedLessonList, pubGroups, ungroupedPub, "No lessons yet. Publish a topic to see it here.", "fa-solid fa-rocket");
-    renderTopicTab(elements.archivedLessonList, archGroups, ungroupedArch, "Nothing archived. Archived topics rest here.", "fa-solid fa-box-archive");
+    renderTopicTab(elements.draftLessonList, draftGroups, ungroupedDrafts, "No draft topics yet. Lessons live inside their topic.", "fa-regular fa-file-edit", true);
+    renderTopicTab(elements.publishedLessonList, pubGroups, ungroupedPub, "No lessons yet. Publish a topic to see it here.", "fa-solid fa-rocket", true);
+    renderTopicTab(elements.archivedLessonList, archGroups, ungroupedArch, "Nothing archived. Archived topics rest here.", "fa-solid fa-box-archive", false);
 
     var badge = document.getElementById("topicCountBadge");
     if (badge) badge.textContent = topicCount + " Topic" + (topicCount === 1 ? "" : "s");
