@@ -54,6 +54,22 @@
     return checks;
   }
 
+  // The Save button ships disabled (set-password.html) and updateRequirements()
+  // is the only thing that can enable it, so both fields need to drive it while
+  // the student types. Without these listeners the requirements list and the
+  // button state froze at their initial empty-password values: the checklist
+  // never turned green, the button stayed disabled, and a disabled submit
+  // button swallows the click — so nothing happened and no message appeared.
+  // Same wiring as password-recovery.js.
+  function wireRequirementInputs() {
+    ["newPassword", "confirmNewPassword"].forEach(function (id) {
+      var field = el(id);
+      if (!field || field.dataset.setupWired) return;
+      field.dataset.setupWired = "true";
+      field.addEventListener("input", updateRequirements);
+    });
+  }
+
   function setupPasswordToggles() {
     document.querySelectorAll("[data-toggle-password]").forEach(function (button) {
       button.addEventListener("click", function () {
@@ -148,6 +164,7 @@
       if (tempNote) tempNote.style.display = temporary ? "" : "none";
 
       setupPasswordToggles();
+      wireRequirementInputs();
       var form = el("passwordSetupForm");
       if (form) form.addEventListener("submit", submitPassword);
 
