@@ -1538,164 +1538,33 @@
     }, 2500);
   }
 
-  function hasScorableAnswer(question) {
-    if (question.type === "code-output") {
-      if (question.gradingKind === "io") return Number(question.caseCount) > 0;
-      if (question.gradingKind === "completion") return Boolean(String(question.expectedOutput || "").trim());
-      return Array.isArray(question.testCases) && question.testCases.length > 0;
-    }
-    // Must mirror scoreQuestion's default: a missing rule means keyword, not
-    // manual. If the denominator gate disagreed with the scorer, a question
-    // could be scored without being counted, or counted without being scored.
-    const mode = String((question.gradingRule && question.gradingRule.mode) || "keyword").toLowerCase();
-    if (mode === "manual") {
-      return false;
-    }
-
-    if (question.type === "multiple-choice") {
-      return question.correctIndex != null || Boolean(String(question.correctValue || "").trim());
-    }
-
-    return Boolean(String(question.correctValue || "").trim());
+  // ── Scoring ──────────────────────────────────────────────────────────
+  // The rule-based algorithm lives in js/grading-rules.js so the browser and the
+  // Node judge share one implementation. This file supplies only what is
+  // runtime-specific: the server-judged score and the attempt totals.
+  var GradingRules = window.AssemblyLabGrading;
+  if (!GradingRules) {
+    // Without it nothing can be scored. Load js/grading-rules.js before this file.
+    console.error("grading-rules.js is not loaded: quiz grading is unavailable.");
   }
+  var scoreObjective = GradingRules ? GradingRules.scoreObjective : function () { return null; };
+  var hasScorableAnswer = GradingRules ? GradingRules.hasScorableAnswer : function () { return false; };
+  var isPass = GradingRules ? GradingRules.isPass : function () { return false; };
 
-  function getKeywordCoverage(answerText, keywords) {
-    if (!keywords.length) {
-      return 0;
-    }
-
-    const matched = keywords.reduce(function (count, keyword) {
-      return answerText.includes(keyword) ? count + 1 : count;
-    }, 0);
-
-    return matched / keywords.length;
-  }
-
+  // Points for one question: server-judged code, or an objective rule.
   function scoreQuestion(question, answerValue) {
-    if (answerValue == null || String(answerValue).trim() === "") {
-      return null;
-    }
-    if (question.type === "code-output" && question.gradingKind) {
-      // New modes (io/completion): the authoritative score arrives from the
-      // server judge at submit. Before submit this stays null so non-take
-      // previews show nothing for these questions.
-      if (state.authoritativeScores && state.authoritativeScores[question.id] != null) {
-        return state.authoritativeScores[question.id];
-      }
-      return null;
-    }
-    // CodeChum-style: run 3 test cases via constrained runner, partial credit
+    if (answerValue == null || String(answerValue).trim() === "") return null;
     if (question.type === "code-output") {
-      try {
-        if (!window.AssemblyLabCodeRunner || !Array.isArray(question.testCases) || !question.testCases.length) return null;
-        const maxPoints = Math.max(1, Number(question.points || 1) || 1);
-        const res = window.AssemblyLabCodeRunner.gradeQuestion({ starterCode: question.starterCode || '', testCases: question.testCases }, String(answerValue));
-        if (!res || !res.total) return null;
-        const pts = Math.round((maxPoints * res.passed / res.total) * 100) / 100;
-        return Math.max(0, Math.min(maxPoints, pts));
-      } catch (e) { return 0; }
+      // Only io/completion are gradable, and only the server judge can score
+      // them (it holds the hidden cases). Anything else is ungradable — see
+      // hasScorableAnswer — and contributes nothing either way.
+      if (!question.gradingKind) return null;
+      // Authoritative server score, set at submit; null before then.
+      return (state.authoritativeScores && state.authoritativeScores[question.id] != null)
+        ? state.authoritativeScores[question.id]
+        : null;
     }
-    const maxPoints = Math.max(1, Number(question.points || 1) || 1);
-    // Missing rule defaults to keyword, never manual: manual would make the
-    // question ungradable and the attempt would need a human. See the same
-    // default in normalizeQuestionDocument.
-    const mode = String((question.gradingRule && question.gradingRule.mode) || (question.type === "multiple-choice" ? "exact" : "keyword")).toLowerCase();
-
-    if (mode === "manual") {
-      return null;
-    }
-
-    const expected = String(question.correctValue || "").trim().toLowerCase();
-    const normalizedAnswer = String(answerValue).trim().toLowerCase();
-
-    if (question.type === "multiple-choice") {
-      if (question.correctIndex != null) {
-        return Number(answerValue) === Number(question.correctIndex) ? maxPoints : 0;
-      }
-
-      if (!expected) {
-        return 0;
-      }
-
-      if (question.options.length > 0 && /^\d+$/.test(normalizedAnswer)) {
-        const selectedOption = question.options[Number(normalizedAnswer)];
-        if (selectedOption) {
-          const selectedText = String(selectedOption.text || "").trim().toLowerCase();
-          const selectedValue = String(selectedOption.value || "").trim().toLowerCase();
-          return (selectedText === expected || selectedValue === expected) ? maxPoints : 0;
-        }
-      }
-
-      return normalizedAnswer === expected ? maxPoints : 0;
-    }
-
-    if (!expected) {
-      return 0;
-    }
-
-    if (mode === "exact") {
-      return normalizedAnswer === expected ? maxPoints : 0;
-    }
-
-    // Build keywords array (normalized)
-    const keywords = question.gradingRule && Array.isArray(question.gradingRule.keywords)
-      ? question.gradingRule.keywords.map(function (k) { return String(k || "").trim().toLowerCase(); }).filter(Boolean)
-      : expected.split(",").map(function (item) { return item.trim().toLowerCase(); }).filter(Boolean);
-
-    const passThreshold = Number(question.gradingRule && question.gradingRule.passThreshold) || 70;
-
-    // regex mode: teacher provides a regex in gradingRule.regex
-    if (mode === "regex") {
-      try {
-        const pattern = String((question.gradingRule && question.gradingRule.regex) || expected);
-        const re = new RegExp(pattern, 'i');
-        return re.test(String(answerValue)) ? maxPoints : 0;
-      } catch (e) {
-        return 0;
-      }
-    }
-
-    // containsAll mode: all keywords must be present
-    if (mode === "containsall") {
-      if (!keywords.length) return 0;
-      const all = keywords.every(function (kw) { return normalizedAnswer.indexOf(kw) !== -1; });
-      return all ? maxPoints : 0;
-    }
-
-    // order mode: keywords must appear in the same order (partial credit allowed)
-    if (mode === "order") {
-      if (!keywords.length) return 0;
-      let lastIdx = -1;
-      let matched = 0;
-      for (let i = 0; i < keywords.length; i++) {
-        const kw = keywords[i];
-        const idx = normalizedAnswer.indexOf(kw, lastIdx + 1);
-        if (idx !== -1) {
-          matched++;
-          lastIdx = idx;
-        } else {
-          // continue to allow partial order matching
-        }
-      }
-      const coverage = matched / keywords.length;
-      if (coverage * 100 >= passThreshold) return maxPoints;
-      const partialPoints = Math.round((maxPoints * coverage) * 100) / 100;
-      return Math.max(0, Math.min(maxPoints, partialPoints));
-    }
-
-    // default keyword/partial handling
-    const coverage = getKeywordCoverage(normalizedAnswer, keywords);
-
-    if (mode === "keyword") {
-      return coverage * 100 >= passThreshold ? maxPoints : 0;
-    }
-
-    if (mode === "partial") {
-      const partialPoints = Math.round((maxPoints * coverage) * 100) / 100;
-      return Math.max(0, Math.min(maxPoints, partialPoints));
-    }
-
-    return 0;
+    return scoreObjective(question, answerValue);
   }
 
   // A code question the judge could not score because the grading service was
@@ -1818,13 +1687,13 @@
       }
       if (msgEl) msgEl.textContent = message || '';
       modal.classList.remove('hidden');
-      // Launch confetti for passing scores (>=75%)
+      // Launch confetti for a passing score, using the shared pass mark.
       try {
         var passed = false;
         if (result && typeof result.percent === 'number') {
-          passed = result.percent >= 75;
+          passed = isPass(result.percent);
         } else if (result && typeof result.earnedPoints === 'number' && typeof result.autoGradablePoints === 'number') {
-          passed = (result.autoGradablePoints > 0) && ((result.earnedPoints / result.autoGradablePoints) * 100 >= 75);
+          passed = (result.autoGradablePoints > 0) && isPass((result.earnedPoints / result.autoGradablePoints) * 100);
         }
         if (passed) {
           try { launchConfetti(40); } catch (e) { /* ignore confetti errors */ }
@@ -1889,6 +1758,37 @@
   // judge could not grade it (offline/401); those items are then left out of the
   // attempt's total instead of counting as 0, so a judge outage cannot cost a
   // student marks. There is no pending_review fallback: grading is automatic.
+  // Why a judge call failed, from the response alone. This distinguishes OUR
+  // handler refusing a request from there being no handler at all: the judge always
+  // answers with JSON, so a non-JSON 4xx came from something else (a static dev
+  // server, a proxy) and retrying it can never succeed.
+  async function classifyJudgeFailure(resp) {
+    var status = Number(resp && resp.status) || 0;
+    if (status === 401 || status === 403) return "unauthorized";
+    if (status === 429) return "rate_limited";
+    var payload = null;
+    try { payload = await resp.clone().json(); } catch (e) { payload = null; }
+    var detail = String((payload && payload.error) || "");
+    if (status >= 500) return "unavailable";           // cold start, or a crash
+    if (status === 400) return "payload_rejected";     // over the 5000-char cap
+    if (status === 404) {
+      if (!payload) return "no_endpoint";              // not our API
+      if (/not auto-gradable/i.test(detail)) return "question_ungradable";
+      return "quiz_missing";
+    }
+    // 405 is a static file server rejecting a POST (Live Server, for instance):
+    // there is nothing at /api/judge to retry.
+    if (status === 405 || !payload) return "no_endpoint";
+    return "unavailable";
+  }
+
+  // Only a transport or availability failure is worth retrying, and only such a
+  // failure may be excluded from an attempt total (see judgeExcludable). A refusal
+  // — rate limit, expired session, rejected payload, a missing endpoint — is
+  // permanent for this request: retrying only delays the message, and excluding the
+  // item would let a wrong answer be dropped from the student's own score.
+  var JUDGE_TRANSIENT = { unavailable: 1 };
+
   async function judgeRemoteCodeQuestions(questions) {
     var scores = {};
     var failed = false;
@@ -1908,9 +1808,8 @@
       if (!token) { scores[q.id] = null; state.judgeExcludable[q.id] = false; failed = true; continue; }
       var graded = null;
       var reason = "";
-      // The rule-based engine is deterministic, so a failure here is a transport
-      // problem (cold start, blip), never a missing verdict. Retry a few times
-      // with backoff before treating the service as unreachable.
+      // Retry with backoff, but only a genuine availability failure. The judge
+      // is deterministic, so a transport blip is worth retrying; a refusal is not.
       var backoff = [400, 1200, 2500];
       for (var attempt = 0; attempt <= backoff.length && graded == null; attempt++) {
         try {
@@ -1919,19 +1818,21 @@
             headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
             body: JSON.stringify({ quizId: state.currentQuiz.id, questionId: q.id, sourceCode: String(answer) })
           });
-          if (!resp.ok) throw new Error("judge " + resp.status);
-          var data = await resp.json();
-          graded = Number(data.earnedPoints) || 0;
-          state.liveJudgeSummary = state.liveJudgeSummary || {};
-          state.liveJudgeSummary[q.id] = { passed: data.passed, total: data.total, kind: data.gradingKind };
+          if (resp.ok) {
+            var data = await resp.json();
+            graded = Number(data.earnedPoints) || 0;
+            state.liveJudgeSummary = state.liveJudgeSummary || {};
+            state.liveJudgeSummary[q.id] = { passed: data.passed, total: data.total, kind: data.gradingKind };
+          } else {
+            reason = await classifyJudgeFailure(resp);
+          }
         } catch (e) {
-          var msg = String((e && e.message) || "");
-          // Remember why, so the student gets an accurate instruction rather
-          // than a blanket "try again" (a 429 will not clear instantly).
-          if (msg.indexOf("judge 429") !== -1) reason = "rate_limited";
-          else if (msg.indexOf("judge 401") !== -1 || msg.indexOf("judge 403") !== -1) reason = "unauthorized";
-          else reason = "unavailable";
+          reason = "unavailable";   // no response at all: network, DNS, timeout
+        }
+        if (graded == null) {
+          // Keep the most specific reason for the student-facing message.
           if (!state.judgeFailure || state.judgeFailure === "unavailable") state.judgeFailure = reason;
+          if (!JUDGE_TRANSIENT[reason]) break;   // permanent: stop retrying
           if (attempt < backoff.length) await new Promise(function (r) { setTimeout(r, backoff[attempt]); });
         }
       }
@@ -2122,14 +2023,29 @@
       const errText = String((error && error.message) || "");
       const judgeDown = errText.indexOf("JUDGE_UNAVAILABLE") === 0;
       const reason = judgeDown ? errText.split(":")[1] : "";
-      const title = judgeDown ? "Grading is briefly unavailable" : "Could not submit";
-      const body = !judgeDown
-        ? "Unable to submit quiz right now. Your progress is still saved."
-        : reason === "rate_limited"
-          ? "Too many grading requests in a short time. Wait a few seconds, then press Submit again. Your answers are saved."
-          : reason === "unauthorized"
-            ? "Your sign-in has expired, so the grader could not run. Sign in again and press Submit. Your answers are saved."
-            : "Your answers are saved on this device. Press Submit again in a moment and they will be graded.";
+      // Each reason gets the instruction that can actually resolve it. Only
+      // "unavailable" is retryable, so only it says to press Submit again — telling
+      // a student to retry a missing endpoint or a rejected payload just makes them
+      // loop forever.
+      const JUDGE_MESSAGES = {
+        no_endpoint: ["Grading is unavailable here",
+          "The grading service could not be reached at this address, so code questions cannot be scored. If you are testing locally, start the backend with npm run dev and open the app on port 3000. Your answers are saved."],
+        question_ungradable: ["A question cannot be graded",
+          "One question in this quiz is not set up for automatic grading, so the quiz cannot be submitted. Please tell your teacher. Your other answers are saved."],
+        quiz_missing: ["Could not submit",
+          "This quiz could not be found for grading. Reload the page and try again. Your answers are saved."],
+        payload_rejected: ["A code answer is too long",
+          "A code answer exceeded the 5000 character limit. Shorten it, then press Submit again. Your answers are saved."],
+        rate_limited: ["Too many grading requests",
+          "Too many grading requests in a short time. Wait a few seconds, then press Submit again. Your answers are saved."],
+        unauthorized: ["Your session expired",
+          "Your sign-in has expired, so the grader could not run. Sign in again and press Submit. Your answers are saved."],
+        unavailable: ["Grading is briefly unavailable",
+          "Your answers are saved on this device. Press Submit again in a moment and they will be graded."]
+      };
+      const picked = judgeDown ? JUDGE_MESSAGES[reason] : null;
+      const title = picked ? picked[0] : "Could not submit";
+      const body = picked ? picked[1] : "Unable to submit quiz right now. Your progress is still saved.";
       if (typeof showInfoModal === "function") {
         try { showInfoModal(title, body); } catch (e) {}
       } else if (typeof showProfileAlert === "function") {
@@ -2241,7 +2157,7 @@
       return { label: "Not scored", className: "pending" };
     }
 
-    if (Number(percent) >= 75) {
+    if (isPass(Number(percent))) {
       return { label: percent + "% • Passed", className: "pass" };
     }
 
@@ -2277,7 +2193,7 @@
         ? (attempt.earnedPoints + "/" + attempt.autoGradablePoints)
         : "Not scored";
       var isUngraded = typeof attempt.percent !== "number" || attempt.percent == null;
-      var passed = !isUngraded && Number(attempt.percent) >= 75;
+      var passed = !isUngraded && isPass(Number(attempt.percent));
       var rowIcon = isUngraded ? "fa-circle-question" : (passed ? "fa-circle-check" : "fa-rotate-right");
       var subBits = [formatAttemptDate(attempt.submittedAt)];
       if (attempt.totalQuestions != null) {

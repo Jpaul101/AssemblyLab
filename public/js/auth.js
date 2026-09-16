@@ -113,6 +113,20 @@ async function getUserProfile(userId) {
     }
 }
 
+/* ========================= */
+/* HELPER: FIRST SIGN-IN PASSWORD SETUP */
+/* ========================= */
+/* Accounts an administrator provisions carry a temporary password and are
+   flagged must_change_password. They must choose their own password before
+   reaching any dashboard. */
+function profileNeedsPasswordSetup(profile) {
+    return Boolean(profile && profile.must_change_password === true);
+}
+
+function goToPasswordSetup() {
+    window.location.href = "set-password.html";
+}
+
 /* Styled info dialog replacing native alert() on auth pages. Falls back
    to native alert only when its markup is absent from the page. */
 function showAuthAlert(title, body) {
@@ -294,6 +308,9 @@ async function loginUser() {
             if (error) throw error;
             if (!data.user) throw new Error("Login failed");
 
+            // A fresh sign-in always re-checks the temporary-password flag.
+            try { sessionStorage.removeItem("assemblyLabPasswordSetupDone"); } catch (e) {}
+
             // Fetch user profile from the user_profiles table
             let profile = await getUserProfile(data.user.id);
 
@@ -323,6 +340,14 @@ async function loginUser() {
             const approved = profile.approved !== false;
             
             console.log("Login: profile role:", role);
+
+            // Temporary password from an administrator: the student must choose
+            // their own password before entering the app.
+            if (profileNeedsPasswordSetup(profile)) {
+                console.log("Login: password setup required");
+                goToPasswordSetup();
+                return;
+            }
 
             // Route directly according to the database role. Approved teachers
             // can switch workspaces later from the shared profile menu.
@@ -492,6 +517,12 @@ document.addEventListener("DOMContentLoaded", async () => {
             const profile = await getUserProfile(session.user.id);
 
             if (profile) {
+                // Temporary password from an administrator: finish setup first.
+                if (profileNeedsPasswordSetup(profile)) {
+                    goToPasswordSetup();
+                    return;
+                }
+
                 // Get role and approved status from profile
                 const role = profile.role || "student";
                 const approved = profile.approved !== false;

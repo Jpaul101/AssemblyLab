@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <script>try{if(localStorage.getItem('dashboardTheme')==='dark')document.documentElement.classList.add('dark-mode')}catch(e){}</script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Submission Review | AssemblyLab</title>
+  <link rel="stylesheet" href="css/dashboard.css?v=20260915c">
+  <link rel="stylesheet" href="css/shared-sidebar.css?v=20260915c">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <script>
+  (function(){
+    try{
+      var role=(localStorage.getItem('userRole')||'professor').toLowerCase();
+      var ws=localStorage.getItem('assemblyLabActiveWorkspace');
+      if(role==='professor'||role==='teacher') role=ws==='student'?'student':'professor';
+      var key='cachedSharedSidebar_'+role;
+      var html=localStorage.getItem(key);
+      if(!html) return;
+      var inject=function(){
+        var m=document.getElementById('sharedSidebarMount');
+        if(m && !m.innerHTML.trim()){ m.innerHTML=html; }
+      };
+      if(document.readyState==='loading'){
+        document.addEventListener('DOMContentLoaded', inject);
+        var obs=new MutationObserver(function(){ var m=document.getElementById('sharedSidebarMount'); if(m && !m.innerHTML.trim()) inject(); });
+        obs.observe(document.documentElement,{childList:true,subtree:true});
+        setTimeout(function(){ try{obs.disconnect();}catch(e){} },3000);
+      } else { inject(); }
+    }catch(e){}
+  })();
+  </script>
+  <style>
+    body.dashboard main.student-main { width: 100%; max-width: none; margin: 0; padding: 24px 36px 48px !important; gap: 16px; display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; box-sizing: border-box; overflow-x: clip; }
+    .back-link {
+      display: inline-flex; align-items: center; gap: 7px;
+      color: var(--muted); font-size: 13px; font-weight: 700; text-decoration: none;
+      padding: 6px 2px; width: fit-content;
+    }
+    .back-link:hover { color: var(--accent, var(--blue-deep, #2563eb)); }
+    .page-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 6px 2px 0; }
+    .page-head-left h1 { margin: 0; font-size: clamp(22px, 2.4vw, 28px); font-weight: 800; letter-spacing: -0.02em; color: var(--ink); }
+    .page-sub { margin: 6px 0 0; color: var(--muted); font-size: 13.5px; line-height: 1.5; }
+    .panel-card { border: 1px solid var(--border); border-radius: 16px; background: var(--surface); box-shadow: var(--lift); padding: 16px; }
+    .review-grid { display: grid; gap: 12px; }
+    .review-item { border: 1px solid var(--border); border-radius: 12px; padding: 12px; background: var(--surface); }
+    .review-item.is-correct { border-left: 4px solid #14845b; }
+    .review-item.is-partial { border-left: 4px solid #d97706; }
+    .review-item.is-incorrect, .review-item.is-skipped { border-left: 4px solid #dc2626; }
+    .review-item-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+    .review-item-head h3 { margin: 0; font-size: 15px; line-height: 1.4; flex: 1 1 auto; }
+    .review-badge { flex: none; font-size: 10.5px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; border-radius: 999px; padding: 4px 10px; background: #f1f5f9; color: #475569; white-space: nowrap; }
+    .review-badge.is-correct { background: #ecfdf5; color: #047857; }
+    .review-badge.is-partial { background: #fffbeb; color: #b45309; }
+    .review-badge.is-incorrect, .review-badge.is-skipped { background: #fef2f2; color: #b91c1c; }
+    .review-compare { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+    .review-col { min-width: 0; }
+    .review-label { display: block; font-size: 10.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-bottom: 5px; }
+    .review-answer { padding: 10px; border-radius: 10px; background: #f8fafc; font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace; font-size: 12.5px; line-height: 1.6; white-space: pre-wrap; word-break: break-word; border: 1px solid #e2e8f0; color: #0f172a; min-height: 42px; }
+    .review-answer.is-correct-answer { background: #f0fdf4; border-color: #bbf7d0; }
+    .review-answer.is-empty { color: #94a3b8; font-style: italic; font-family: inherit; }
+    .review-options { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+    .review-options li { padding: 6px 9px; border-radius: 8px; border: 1px solid #e2e8f0; font-size: 12.5px; line-height: 1.45; background: #fff; }
+    .review-options li.is-correct { border-color: #86efac; background: #f0fdf4; font-weight: 700; }
+    .review-options li.is-picked { border-color: #93c5fd; background: #eff6ff; }
+    .review-options li.is-picked.is-correct { border-color: #86efac; background: #f0fdf4; }
+    .review-points { margin: 10px 0 0; font-size: 12px; color: var(--muted); font-weight: 700; font-variant-numeric: tabular-nums; }
+    .status-note { margin: 0; font-size: 12px; line-height: 1.6; color: #475569; }
+    .status-note.error { color: #b91c1c; }
+    .status-note.success { color: #0f766e; }
+    .empty-illustration { min-height: 200px; border: 1px dashed color-mix(in srgb, var(--accent) 28%, var(--border)); border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; color: var(--muted); font-size: 13px; padding: 16px; margin-top: 8px; background: color-mix(in srgb, var(--surface) 95%, var(--accent)); }
+    .empty-illustration i { width: 40px; height: 40px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-size: 16px; color: color-mix(in srgb, var(--accent) 55%, var(--muted)); background: color-mix(in srgb, var(--surface) 88%, var(--accent)); border: 1px solid color-mix(in srgb, var(--border) 60%, var(--accent)); }
+    .score-strip { display: flex; gap: 22px; flex-wrap: wrap; margin-bottom: 12px; }
+    .score-strip strong { display: block; font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--ink); line-height: 1.2; }
+    .score-strip span { font-size: 11.5px; color: var(--muted); font-weight: 700; }
+    html.dark-mode .review-answer { background: #232629; border-color: #3f444a; color: #e5e6e8; }
+    html.dark-mode .review-answer.is-correct-answer { background: rgba(20, 132, 91, .14); border-color: rgba(134, 239, 172, .32); }
+    html.dark-mode .review-options li { background: #1f2225; border-color: #3f444a; color: #e5e6e8; }
+    html.dark-mode .review-options li.is-correct { background: rgba(20, 132, 91, .16); border-color: rgba(134, 239, 172, .3); }
+    html.dark-mode .review-options li.is-picked { background: rgba(59, 130, 246, .16); border-color: rgba(147, 197, 253, .35); }
+  </style>
+</head>
+<body class="dashboard student-theme professor-theme" data-role="professor">
+  <div class="student-app emulator-app sidebar-collapsed professor-app">
+    <div id="sharedSidebarMount" data-active-page="quiz" style="display: contents;"></div>
+
+    <main class="student-main">
+      <a id="reviewBackLink" href="teacherQuiz.html" class="back-link"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>Back</a>
+      <section class="page-header" aria-label="Submission review">
+        <div class="page-head-left">
+          <h1 id="reviewTitle">Submission Review</h1>
+          <p class="page-sub" id="reviewMeta">Compare a student's answers with the correct answers.</p>
+        </div>
+      </section>
+
+      <section class="review-grid">
+        <article class="panel-card">
+          <div id="reviewSummary"></div>
+          <div id="reviewBody" aria-live="polite"></div>
+          <p id="reviewFeedback" class="status-note" style="margin-top:8px;"></p>
+        </article>
+      </section>
+    </main>
+  </div>
+
+  <!-- Supabase Client -->
+  <script src="vendor/supabase-2.110.3.min.js"></script>
+  <script src="supabase-config.min.js"></script>
+  <script src="js/shared-sidebar.js"></script>
+  <script src="js/grading-rules.js?v=20260915a"></script>
+  <script src="js/dashboard.js?v=20260915c"></script>
+  <script>
+    (function () {
+      const state = { user: null, attemptId: null, attempt: null, quiz: null };
+
+      function escapeHtml(value) {
+        return String(value == null ? "" : value)
+          .replace(/&/g, "&" + "amp;")
+          .replace(/</g, "&" + "lt;")
+          .replace(/>/g, "&" + "gt;")
+          .replace(/"/g, "&" + "quot;")
+          .replace(/'/g, "&#" + "39;");
+      }
+
+      function formatDate(value) {
+        if (!value) return "No date";
+        try {
+          const date = new Date(value);
+          if (Number.isNaN(date.getTime())) return "No date";
+          return date.toLocaleString([], { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+        } catch (e) { return "No date"; }
+      }
+
+      function setFeedback(message, tone) {
+        const el = document.getElementById("reviewFeedback");
+        if (!el) return;
+        el.textContent = message || "";
+        el.className = "status-note " + (tone || "");
+      }
+
+      function parseAttemptId() {
+        const params = new URLSearchParams(window.location.search);
+        return String(params.get("attemptId") || "").trim() || null;
+      }
+
+      function paramValue(name) {
+        try { return String(new URLSearchParams(window.location.search).get(name) || "").trim(); }
+        catch (e) { return ""; }
+      }
+
+      function optionLabel(index) {
+        return String.fromCharCode(65 + index);
+      }
+
+      // Minimal mirror of the student-side normalizer: we only need the answer
+      // key (option list, correct index, reference answer, keywords).
+      function normalizeQuestion(raw, index) {
+        raw = raw || {};
+        const rawOptions = Array.isArray(raw.options) ? raw.options
+          : Array.isArray(raw.choices) ? raw.choices
+          : Array.isArray(raw.answers) ? raw.answers : [];
+        const options = rawOptions.map(function (option) {
+          if (typeof option === "string") return { text: option, correct: false };
+          return {
+            text: String(option && (option.text || option.label || option.value) || ""),
+            correct: !!(option && option.correct)
+          };
+        }).filter(function (option) { return option.text.trim().length > 0; });
+
+        const declared = String(raw.type || raw.questionType || "").toLowerCase();
+        let correctIndex = Number.isInteger(raw.correctIndex) ? raw.correctIndex : null;
+        if (correctIndex == null) {
+          const flagged = options.findIndex(function (option) { return option.correct; });
+          if (flagged >= 0) correctIndex = flagged;
+        }
+
+        const correctValue = raw.correctAnswer != null ? String(raw.correctAnswer)
+          : raw.correct != null ? String(raw.correct)
+          : raw.answer != null ? String(raw.answer) : "";
+        const rule = raw.gradingRule || raw.rule || {};
+        const keywords = Array.isArray(rule.keywords) ? rule.keywords.map(function (k) { return String(k); }) : [];
+
+        return {
+          id: String(raw.id || raw.questionId || ("q" + (index + 1))),
+          type: declared || (options.length ? "multiple-choice" : "short-answer"),
+          prompt: String(raw.prompt || raw.question || raw.text || ("Question " + (index + 1))),
+          points: Math.max(1, Number(raw.points || raw.weight || 1) || 1),
+          options: options,
+          correctIndex: correctIndex,
+          correctValue: correctValue,
+          keywords: keywords
+        };
+      }
+
+      function isChoiceQuestion(question) {
+        const type = String(question.type || "").toLowerCase();
+        return type.indexOf("multiple") >= 0 || type.indexOf("choice") >= 0 || (question.options.length > 0 && question.correctIndex != null);
+      }
+
+      function studentAnswerText(question, entry) {
+        const value = entry ? entry.answer : null;
+        if (value == null || String(value).trim() === "") return "";
+        if (isChoiceQuestion(question)) {
+          const index = Number(value);
+          if (!Number.isNaN(index) && question.options[index]) {
+            return optionLabel(index) + ") " + question.options[index].text;
+          }
+          const match = question.options.filter(function (option, i) { return String(i) === String(value); })[0];
+          if (match) return match.text;
+        }
+        return String(value);
+      }
+
+      function correctAnswerText(question) {
+        if (question.correctIndex != null && question.options[question.correctIndex]) {
+          return optionLabel(question.correctIndex) + ") " + question.options[question.correctIndex].text;
+        }
+        if (question.correctValue) return question.correctValue;
+        if (question.keywords.length) return question.keywords.join(", ");
+        return "";
+      }
+
+      function classify(entry, question, hasAnswer) {
+        if (!hasAnswer) return { key: "skipped", label: "No answer" };
+        const earned = entry && entry.earnedPoints != null ? Number(entry.earnedPoints) : null;
+        let max = Number(question.points) || 1;
+        if (entry && entry.points != null) max = Number(entry.points) || max;
+        if (earned == null || Number.isNaN(earned)) return { key: "ungraded", label: "Not graded" };
+        if (earned >= max) return { key: "correct", label: "Correct" };
+        if (earned > 0) return { key: "partial", label: "Partial credit" };
+        return { key: "incorrect", label: "Incorrect" };
+      }
+
+      function optionsHtml(question, studentValue) {
+        if (!isChoiceQuestion(question) || !question.options.length) return "";
+        const picked = Number(studentValue);
+        return "<ul class='review-options'>" + question.options.map(function (option, index) {
+          const classes = [];
+          if (question.correctIndex === index) classes.push("is-correct");
+          if (!Number.isNaN(picked) && picked === index) classes.push("is-picked");
+          return "<li class='" + classes.join(" ") + "'>" + escapeHtml(optionLabel(index) + ") " + option.text) + "</li>";
+        }).join("") + "</ul>";
+      }
+
+      function renderReview() {
+        const body = document.getElementById("reviewBody");
+        const summary = document.getElementById("reviewSummary");
+        if (!body) return;
+
+        const attempt = state.attempt || {};
+        const rawQuestions = (state.quiz && Array.isArray(state.quiz.questions)) ? state.quiz.questions : [];
+        const answers = (attempt.answers && typeof attempt.answers === "object") ? attempt.answers : {};
+        const questions = rawQuestions.map(normalizeQuestion);
+
+        // Any stored answer without a matching quiz question still gets shown.
+        const known = {};
+        questions.forEach(function (question) { known[question.id] = true; });
+        Object.keys(answers).forEach(function (questionId, index) {
+          if (known[questionId]) return;
+          const entry = answers[questionId] || {};
+          questions.push(normalizeQuestion({
+            id: questionId,
+            prompt: entry.prompt,
+            type: entry.type,
+            points: entry.points
+          }, rawQuestions.length + index));
+        });
+
+        if (summary) {
+          const earned = attempt.earnedPoints != null ? Number(attempt.earnedPoints) : null;
+          const total = attempt.totalPoints != null ? Number(attempt.totalPoints)
+            : attempt.autoGradablePoints != null ? Number(attempt.autoGradablePoints) : null;
+          const percent = attempt.percent != null ? Number(attempt.percent) : null;
+          summary.innerHTML = "<div class='score-strip'>"
+            + "<div><strong>" + (percent != null ? escapeHtml(String(percent) + "%") : "—") + "</strong><span>Score</span></div>"
+            + "<div><strong>" + escapeHtml((earned != null ? earned : "—") + (total != null ? " / " + total : "")) + "</strong><span>Points</span></div>"
+            + "<div><strong>" + escapeHtml(String(attempt.answeredCount != null ? attempt.answeredCount : questions.length)) + "</strong><span>Answered</span></div>"
+            + "</div>";
+        }
+
+        if (!questions.length) {
+          body.innerHTML = "<div class='empty-illustration'><i class='fa-regular fa-circle-question'></i><p>No questions found for this submission.</p></div>";
+          return;
+        }
+
+        body.innerHTML = questions.map(function (question, index) {
+          const entry = answers[question.id] || null;
+          const hasAnswer = !!(entry && entry.answer != null && String(entry.answer).trim() !== "");
+          const info = classify(entry, question, hasAnswer);
+          const studentText = studentAnswerText(question, entry);
+          const correctText = correctAnswerText(question);
+          const max = entry && entry.points != null ? Number(entry.points) || question.points : question.points;
+          const earned = entry && entry.earnedPoints != null ? entry.earnedPoints : "—";
+          const pickValue = entry ? entry.answer : null;
+          return "<div class='review-item is-" + info.key + "'>"
+            + "<div class='review-item-head'><h3>Q" + (index + 1) + ": " + escapeHtml(question.prompt) + "</h3>"
+            + "<span class='review-badge is-" + info.key + "'>" + escapeHtml(info.label) + "</span></div>"
+            + "<div class='review-compare'>"
+            + "<div class='review-col'><span class='review-label'>Student answer</span>"
+            + (studentText
+              ? "<div class='review-answer'>" + escapeHtml(studentText) + "</div>"
+              : "<div class='review-answer is-empty'>No answer submitted</div>")
+            + "</div>"
+            + "<div class='review-col'><span class='review-label'>Correct answer</span>"
+            + (correctText
+              ? "<div class='review-answer is-correct-answer'>" + escapeHtml(correctText) + "</div>"
+              : "<div class='review-answer is-empty'>No answer key stored</div>")
+            + "</div>"
+            + "</div>"
+            + optionsHtml(question, pickValue)
+            + "<p class='review-points'>Awarded " + escapeHtml(String(earned)) + " / " + escapeHtml(String(max)) + " point" + (Number(max) === 1 ? "" : "s") + "</p>"
+            + "</div>";
+        }).join("");
+      }
+
+      async function loadAttempt() {
+        const { data: attempt, error } = await window.supabase
+          .from("quiz_attempts")
+          .select("*")
+          .eq("id", state.attemptId)
+          .single();
+        if (error || !attempt) throw new Error("Attempt not found.");
+        state.attempt = attempt;
+
+        const quizId = String(attempt.quiz_id || attempt.quizId || "");
+        let quizTitle = String(attempt.quizTitle || "").trim();
+        if (quizId) {
+          const { data: quiz } = await window.supabase
+            .from("quizzes")
+            .select("id,title,questions")
+            .eq("id", quizId)
+            .maybeSingle();
+          if (quiz) {
+            state.quiz = quiz;
+            quizTitle = quiz.title || quizTitle;
+          }
+        }
+
+        const studentName = String(attempt.studentName || attempt.userEmail || "").trim()
+          || paramValue("student") || "Student";
+        const titleEl = document.getElementById("reviewTitle");
+        if (titleEl) titleEl.textContent = "Submission Review: " + (quizTitle || "Quiz");
+        const metaEl = document.getElementById("reviewMeta");
+        if (metaEl) {
+          metaEl.textContent = studentName + " • Submitted " + formatDate(attempt.submittedAt || attempt.finished_at || attempt.startedAt || attempt.started_at);
+        }
+
+        renderReview();
+      }
+
+      async function init() {
+        try {
+          const supabaseClient = window.supabase;
+          if (!supabaseClient) return;
+
+          const { data: { session } } = await supabaseClient.auth.getSession();
+          if (!session || !session.user) { window.location.href = "login.html"; return; }
+          state.user = { uid: session.user.id, email: session.user.email || "" };
+
+          const { data: profile } = await supabaseClient
+            .from("user_profiles")
+            .select("role")
+            .eq("id", session.user.id)
+            .maybeSingle();
+          const role = String((profile && profile.role) || "").toLowerCase();
+          if (role !== "teacher" && role !== "professor" && role !== "admin" && role !== "guest") {
+            window.location.href = "student-home.html";
+            return;
+          }
+
+          state.attemptId = parseAttemptId();
+          if (!state.attemptId) { setFeedback("No attempt ID provided.", "error"); return; }
+
+          await loadAttempt();
+
+          const backLink = document.getElementById("reviewBackLink");
+          if (backLink) {
+            backLink.addEventListener("click", function (event) {
+              if (window.history.length > 1) {
+                event.preventDefault();
+                window.history.back();
+              }
+            });
+          }
+        } catch (e) {
+          console.error("Submission review init error:", e);
+          setFeedback("Unable to load this submission.", "error");
+          const body = document.getElementById("reviewBody");
+          if (body) body.innerHTML = "<div class='empty-illustration'><i class='fa-regular fa-circle-xmark'></i><p>Attempt not found.</p></div>";
+        }
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>

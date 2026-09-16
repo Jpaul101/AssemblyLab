@@ -99,6 +99,45 @@
     return result.data.session || null;
   }
 
+  // Guest mode: anonymous sign-in plus the matching guest profile row.
+  // Called from js/guest.js as AssemblyLabAuth.continueAsGuest({...}).
+  async function continueAsGuest(options) {
+    var settings = options || {};
+    var client = createSupabaseClient();
+    if (!client) throw new Error('Supabase authentication is unavailable.');
+
+    var signInOptions = settings.captchaToken
+      ? { options: { captchaToken: String(settings.captchaToken) } }
+      : undefined;
+
+    var result = await client.auth.signInAnonymously(signInOptions);
+    if (result.error) throw result.error;
+    if (!result.data || !result.data.user) throw new Error('Anonymous sign-in failed.');
+
+    // Without the profile row the session exists but no page can resolve the
+    // account, so a failure here is fatal for guest mode.
+    try {
+      var profileResult = await client.rpc('create_guest_profile');
+      if (profileResult.error) throw profileResult.error;
+    } catch (error) {
+      try { await client.auth.signOut({ scope: 'local' }); } catch (e) { /* ignore */ }
+      forceClearSupabaseStorage();
+      var detail = (error && error.message) || 'guest profile could not be created.';
+      throw new Error('Guest mode is unavailable right now (' + detail + ')');
+    }
+
+    try {
+      localStorage.setItem('userRole', 'guest');
+      localStorage.setItem('assemblyLabActiveWorkspace', 'student');
+      try { sessionStorage.setItem('al_guest_welcome_pending', '1'); } catch (e) { /* ignore */ }
+    } catch (error) {
+      console.warn('Unable to cache the guest role locally:', error);
+    }
+
+    if (settings.redirectTo) window.location.replace(settings.redirectTo);
+    return result.data.user;
+  }
+
   function delay(milliseconds) {
     return new Promise(function (resolve) {
       window.setTimeout(resolve, milliseconds);
@@ -205,6 +244,7 @@
 
   window.AssemblyLabAuth = {
     clearAuthCaches: clearAuthCaches,
+    continueAsGuest: continueAsGuest,
     getSession: getSession,
     signOut: signOut,
     watchForSignOut: watchForSignOut
@@ -217,7 +257,25 @@
   // payload is intentionally minimal (user_id + online_at only) because
   // anyone with the public anon key can join this channel and read the
   // presence state. Names/roles are resolved by the admin page instead.
-  var presence = { channel: null, listeners: [], started: false };
+  var presence = { channel: null, listeners: [], starting: false, attempts: 0, status: 'connecting', detail: null };
+  var PRESENCE_MAX_ATTEMPTS = 10;
+  // A channel that reports CHANNEL_ERROR/TIMED_OUT is re-joined by realtime-js
+  // on its own, so it is only treated as stuck once it is still not back after
+  // this long. A CLOSED channel is never re-joined and is rebuilt immediately.
+  var PRESENCE_STUCK_MS = 15000;
+  // auth.getSession() can block for good while another tab holds the Supabase
+  // auth lock. Without a watchdog the tracker would sit on 'connecting' for the
+  // life of the page — no channel, no error, nothing to react to.
+  var PRESENCE_SESSION_TIMEOUT_MS = 8000;
+  // A socket that is down is waited on rather than churned, but realtime-js
+  // gives up reconnecting once its own budget runs out, so the wait is bounded:
+  // past this the channel is rebuilt anyway (subscribe() reconnects the socket).
+  var PRESENCE_SOCKET_WAIT_MS = 30000;
+  // After the retry budget is spent the feed is reported unavailable. A slow
+  // probe keeps looking for a way back (network returns, auth lock frees up) so
+  // recovery never requires a page reload.
+  var PRESENCE_REVIVAL_MS = 60000;
+  var presenceRevivalTimer = null;
 
   function notifyPresenceListeners(state) {
     presence.listeners.forEach(function (cb) {
@@ -225,58 +283,266 @@
     });
   }
 
-  function startPresence(attempt) {
-    if (presence.started) return;
+  function cancelPresenceRevival() {
+    if (presenceRevivalTimer !== null) {
+      window.clearTimeout(presenceRevivalTimer);
+      presenceRevivalTimer = null;
+    }
+  }
+
+  // The feed is unavailable, but that is not necessarily forever: a freed auth
+  // lock, a returning network or a restarted socket should all bring presence
+  // back without the user reloading the page.
+  function schedulePresenceRevival() {
+    if (presenceRevivalTimer !== null || presence.channel) return;
+    presenceRevivalTimer = window.setTimeout(function () {
+      presenceRevivalTimer = null;
+      if (presence.channel) return;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        schedulePresenceRevival(); // still offline — keep waiting, quietly
+        return;
+      }
+      presence.attempts = PRESENCE_MAX_ATTEMPTS - 1; // one slow probe, not a retry storm
+      startPresence();
+    }, PRESENCE_REVIVAL_MS);
+  }
+
+  function schedulePresenceRetry() {
+    if (presence.channel) return;
+    if (presence.attempts >= PRESENCE_MAX_ATTEMPTS) {
+      // Out of retries: report it once so pages stop waiting on a join that is
+      // not going to happen (offline, blocked websockets, no session at all).
+      if (presence.status !== 'unavailable') {
+        presence.status = 'unavailable';
+        notifyPresenceListeners(null);
+      }
+      schedulePresenceRevival();
+      return;
+    }
+    presence.attempts += 1;
+    window.setTimeout(startPresence, 1000);
+  }
+
+  // A CLOSED channel is gone for good: realtime-js clears its re-join timer and
+  // drops it from the socket's channel list, and nothing brings it back (the
+  // socket's open handler only flushes its send buffer). CHANNEL_ERROR and
+  // TIMED_OUT are different — the library re-joins those itself. Dropping the
+  // dead handle here is what lets a page rebuild its channel and recover
+  // instead of staying invisible for the rest of its life.
+  function releasePresenceChannel(channel, status) {
+    if (presence.channel !== channel) return; // a newer channel owns presence now
+    presence.channel = null;
+    presence.starting = false;
+    presence.status = status || 'unavailable';
+    presence.detail = 'channel ' + (status || 'unavailable');
+    notifyPresenceListeners(null);
+    var client = createSupabaseClient();
+    if (client && typeof client.removeChannel === 'function') {
+      try { client.removeChannel(channel); } catch (error) { /* best effort */ }
+    }
+    schedulePresenceRetry();
+  }
+
+  function joinPresenceChannel(client, userId) {
+    var channel = client.channel('online-users', {
+      config: { presence: { key: userId } }
+    });
+    presence.channel = channel;
+    presence.status = 'connecting';
+    presence.detail = null;
+
+    var stuckTimer = null;
+    function clearStuckTimer() {
+      if (stuckTimer !== null) {
+        window.clearTimeout(stuckTimer);
+        stuckTimer = null;
+      }
+    }
+    // Supervise a failed channel: if it has not re-joined on its own by now,
+    // rebuild it. While the socket itself is down the failure is a transport
+    // problem and realtime-js re-joins every channel on reconnect, so wait for
+    // the socket instead of churning through channels — but only for a bounded
+    // while, because realtime-js stops reconnecting once its own budget runs
+    // out. Past that, a fresh channel is the only way back: subscribe() calls
+    // socket.connect() itself, which restarts the transport.
+    function watchForStuckChannel(status, waitedMs) {
+      clearStuckTimer();
+      stuckTimer = window.setTimeout(function () {
+        stuckTimer = null;
+        var realtime = client.realtime;
+        var connected = !realtime || typeof realtime.isConnected !== 'function' || realtime.isConnected();
+        var waited = waitedMs || 0;
+        if (!connected && waited < PRESENCE_SOCKET_WAIT_MS) {
+          watchForStuckChannel(status, waited + PRESENCE_STUCK_MS);
+          return;
+        }
+        releasePresenceChannel(channel, status);
+      }, PRESENCE_STUCK_MS);
+    }
+
+    channel.on('presence', { event: 'sync' }, function () {
+      if (presence.channel !== channel) return; // stale channel
+      presence.status = 'SUBSCRIBED';
+      notifyPresenceListeners(channel.presenceState());
+    });
+
+    channel.subscribe(function (status) {
+      if (presence.channel !== channel) return; // stale channel
+      if (status === 'SUBSCRIBED') {
+        clearStuckTimer();
+        presence.status = 'SUBSCRIBED';
+        presence.detail = null;
+        presence.attempts = 0; // healthy join — restore the full retry budget
+        // Track every time we (re)join so a reconnect re-announces this tab.
+        channel.track({ user_id: userId, online_at: new Date().toISOString() })
+          .catch(function (error) {
+            console.warn('Presence track failed:', (error && error.message) || error);
+          });
+      } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+        presence.status = status;
+        presence.detail = 'channel ' + status;
+        notifyPresenceListeners(null);
+        watchForStuckChannel(status);
+      } else if (status === 'CLOSED') {
+        releasePresenceChannel(channel, status);
+      }
+    });
+  }
+
+  function startPresence() {
+    if (presence.channel || presence.starting) return;
 
     var client = createSupabaseClient();
     if (!client) {
       // The CDN client may still be initializing; retry briefly before
       // giving up so presence tracking survives a slow script load.
-      if ((attempt || 0) < 5) {
-        window.setTimeout(function () { startPresence((attempt || 0) + 1); }, 500);
-      }
+      schedulePresenceRetry();
       return;
     }
-    presence.started = true;
+
+    presence.starting = true;
+    var settled = false;
+    var watchdog = window.setTimeout(function () {
+      watchdog = null;
+      if (settled) return;
+      // A hung session lookup is invisible otherwise: no channel is created, so
+      // no subscribe callback ever fires and the status would stay 'connecting'
+      // forever. Treat it as a failed attempt and try again.
+      settled = true;
+      presence.starting = false;
+      presence.detail = 'session lookup stalled';
+      console.warn('Presence session lookup stalled; retrying.');
+      schedulePresenceRetry();
+    }, PRESENCE_SESSION_TIMEOUT_MS);
+
+    function clearWatchdog() {
+      if (watchdog !== null) {
+        window.clearTimeout(watchdog);
+        watchdog = null;
+      }
+    }
 
     getSession().then(function (session) {
-      if (!session) return; // signed-out pages simply don't track
-
-      var channel = client.channel('online-users', {
-        config: { presence: { key: session.user.id } }
-      });
-      presence.channel = channel;
-
-      channel.on('presence', { event: 'sync' }, function () {
-        notifyPresenceListeners(channel.presenceState());
-      });
-
-      channel.subscribe(function (status) {
-        if (status === 'SUBSCRIBED') {
-          channel.track({ user_id: session.user.id, online_at: new Date().toISOString() });
-        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-          notifyPresenceListeners(null);
-        }
-      });
-    }).catch(function () {
-      // Auth unavailable — presence tracking is skipped silently.
+      clearWatchdog();
+      if (settled) return; // the watchdog already retried this attempt
+      settled = true;
+      presence.starting = false;
+      if (presence.channel) return;
+      if (!session || !session.user) {
+        // The session may not be restored yet on the very first paint. Retry
+        // instead of giving up, otherwise this tab never appears online.
+        schedulePresenceRetry();
+        return;
+      }
+      cancelPresenceRevival();
+      joinPresenceChannel(client, session.user.id);
+    }).catch(function (error) {
+      clearWatchdog();
+      if (settled) return;
+      settled = true;
+      presence.starting = false;
+      presence.detail = (error && error.message) || 'join failed';
+      console.warn('Presence join failed:', presence.detail);
+      schedulePresenceRetry();
     });
   }
 
   window.AssemblyLabPresence = {
-    start: function () { startPresence(0); },
+    start: function () {
+      presence.attempts = 0;
+      cancelPresenceRevival();
+      startPresence();
+    },
+    // Tear the channel down and join again. Used when a channel is technically
+    // subscribed but reports no participants (a stale socket that never got a
+    // sync) so the tab re-announces itself instead of staying invisible.
+    rejoin: function () {
+      var client = createSupabaseClient();
+      var previous = presence.channel;
+      presence.channel = null;
+      presence.starting = false;
+      presence.attempts = 0;
+      presence.status = 'connecting';
+      presence.detail = null;
+      cancelPresenceRevival();
+      if (previous) {
+        try {
+          if (client && typeof client.removeChannel === 'function') client.removeChannel(previous);
+          else if (typeof previous.unsubscribe === 'function') previous.unsubscribe();
+        } catch (error) { /* best effort */ }
+      }
+      startPresence();
+    },
     onChange: function (callback) {
       if (typeof callback === 'function') presence.listeners.push(callback);
     },
     state: function () {
       return presence.channel ? presence.channel.presenceState() : null;
+    },
+    // Last status of the shared channel: 'connecting' until the first subscribe
+    // callback, then SUBSCRIBED / CLOSED / CHANNEL_ERROR / TIMED_OUT, and
+    // 'unavailable' once the retries are exhausted. Pages use it to explain an
+    // unavailable feed instead of guessing.
+    status: function () {
+      return presence.status;
+    },
+    // One-line diagnosis for a feed that will not sync: run
+    // `AssemblyLabPresence.debug()` in the console. Reads the existing client
+    // only, so it never creates one as a side effect.
+    debug: function () {
+      var client = window.supabase;
+      var socketConnected = null;
+      try {
+        var realtime = client && client.realtime;
+        if (realtime && typeof realtime.isConnected === 'function') socketConnected = realtime.isConnected();
+      } catch (error) { /* best effort */ }
+      var state = (presence.channel && presence.channel.presenceState()) || {};
+      return {
+        status: presence.status,
+        detail: presence.detail,
+        hasChannel: !!presence.channel,
+        attempts: presence.attempts,
+        socketConnected: socketConnected,
+        participants: Object.keys(state).length
+      };
     }
   };
 
+  // A returning connection is a strong hint that the join can succeed again, so
+  // probe immediately instead of waiting out the slow revival timer. A live
+  // channel is left alone: realtime-js re-joins it on its own.
+  function revivePresence() {
+    if (presence.channel) return;
+    cancelPresenceRevival();
+    presence.attempts = 0;
+    startPresence();
+  }
+  if (window.addEventListener) window.addEventListener('online', revivePresence);
+
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', function () { startPresence(0); });
+    document.addEventListener('DOMContentLoaded', startPresence);
   } else {
-    startPresence(0);
+    startPresence();
   }
 
   if (!createSupabaseClient()) {

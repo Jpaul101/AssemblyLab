@@ -571,6 +571,22 @@ function reportRuleIssues(issues){
   return errors.length===0;
 }
 
+// Rule-based tutor diagnosis (js/tutor-rules.js): a second, ADVISORY pass
+// over the source. analyzeRuleIssues is the referee (errors block); this is
+// the coach — it chains facts into deeper diagnoses (missing '$', SI never
+// pointed at data, LOOP with CX=0, ...) and explains its clues in a tutor
+// bubble, but never stops the run. No-ops silently when tutor-rules.js is
+// not loaded (sandboxed conformance specs, embedded judges).
+function runTutorDiagnosis(src, extraFacts){
+  try{
+    const T=(typeof window!=='undefined')?window.AssemblyLabTutor:null;
+    if(!T||!src||typeof T.collectSourceFacts!=='function')return;
+    const facts=T.collectSourceFacts(src).concat(extraFacts||[]);
+    const html=T.renderFindingsHtml(T.diagnose(facts));
+    if(html)addTutorBubble(html,'tutor-note');
+  }catch(e){/* The coach must never stop the game. */}
+}
+
 // ═══════════════════════════════════════════════
 // ASSEMBLER
 // ═══════════════════════════════════════════════
@@ -2297,7 +2313,7 @@ function renderVgaScreen(){
     el.setAttribute('aria-label',summary);
   }catch(e){}
 }
-function logLine(msg,cls=''){const b=document.getElementById('log');const d=document.createElement('div');d.className='log-line '+cls;d.textContent=msg;b.appendChild(d);b.scrollTop=b.scrollHeight;}
+function logLine(msg,cls=''){const b=document.getElementById('log');if(!b)return;const d=document.createElement('div');d.className='log-line '+cls;d.textContent=msg;b.appendChild(d);b.scrollTop=b.scrollHeight;}
 function logClear(){document.getElementById('log').innerHTML='';}
 // Terminal uses a live-span line model: the current line stays editable so
 // backspace (from line-editing input like get_string) deletes visibly,
@@ -4428,6 +4444,7 @@ async function runFull(){
       setMachState('error');
       return;
     }
+    runTutorDiagnosis(src);
     assemble(src);updateUI([]);
     logLine('running...','info');
     let safety=0;
@@ -4506,6 +4523,9 @@ async function runFull(){
     revealEmuOutput();
     logLine('','');
     if(!runCapped) logLine('✓ done .  '+stepCount+' instructions executed','ok');
+    // Runtime facts for the rule-based tutor: an infinite-loop diagnosis
+    // chains the run-capped clue with what the source contains (LOOP vs JMP).
+    if(runCapped)runTutorDiagnosis(src,['run-capped']);
     // Only now is the run actually complete (blocked runs and mid-run resets
     // return above), so the walkthrough invitation belongs here.
     addTutorBubble('<small>AI Tutor</small><p>Run complete. Tap <strong>Explain my whole program</strong> below for a full walkthrough, or ask anything about the run.</p>','tutor-note');
@@ -4574,6 +4594,7 @@ async function stepOnce(opts){
       halted=true;
       return;
     }
+    runTutorDiagnosis(src);
     assemble(src);updateUI([]);
     logLine('step mode .  click step to advance','info');
   }

@@ -86,7 +86,7 @@
   </div>
 
   <!-- Supabase Client -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.42.0/dist/umd/supabase.min.js"></script>
+  <script src="vendor/supabase-2.110.3.min.js"></script>
   <script src="supabase-config.min.js"></script>
 <script>
     // Prevent unapproved professors from accessing the dashboard using Supabase
@@ -109,6 +109,7 @@ if (profile && (profile.role === 'teacher' || profile.role === 'professor') && p
     })();
   </script>
   <script src="js/shared-sidebar.js"></script>
+  <script src="js/grading-rules.js?v=20260915a"></script>
   <script src="js/dashboard.js?v=20260915c"></script>
   <script>
   // Legacy disclosures removed ;  dashboard now shows a single Recent submissions panel.

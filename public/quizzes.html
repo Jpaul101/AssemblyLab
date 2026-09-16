@@ -80,9 +80,10 @@
         </main>
     </div>
 
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.42.0/dist/umd/supabase.min.js"></script>
+    <script src="vendor/supabase-2.110.3.min.js"></script>
     <script src="supabase-config.min.js"></script>
     <script src="js/shared-sidebar.js"></script>
+    <script src="js/grading-rules.js?v=20260915a"></script>
     <script src="js/dashboard.js?v=20260915c"></script>
     <script src="js/scroll-anim.js"></script>
     <script src="js/quiz-cards.js"></script>
@@ -149,6 +150,25 @@
                         author: cleanName(row.createdByName) || nameFromEmail(row.createdByEmail) || ''
                     };
                 });
+                // Section origin chips (same lookup as studentQuiz.html).
+                try {
+                    var qIds = allQuizzes.map(function (q) { return q.id; });
+                    var qaRes = qIds.length ? await window.supabase.from('quiz_assignments').select('quiz_id,class_id').in('quiz_id', qIds) : { data: [] };
+                    var links = qaRes.data || [];
+                    var classIds = [...new Set(links.map(function (l) { return l.class_id; }).filter(Boolean))];
+                    var titles = {};
+                    if (classIds.length) {
+                        var cRes = await window.supabase.from('classes').select('id,title').in('id', classIds);
+                        (cRes.data || []).forEach(function (c) { titles[c.id] = c.title || ''; });
+                    }
+                    var byQuiz = {};
+                    links.forEach(function (l) {
+                        var t = titles[l.class_id];
+                        if (!t) return;
+                        (byQuiz[l.quiz_id] = byQuiz[l.quiz_id] || []).push(t);
+                    });
+                    allQuizzes.forEach(function (q) { q.sections = [...new Set(byQuiz[q.id] || [])]; });
+                } catch (secErr) { console.warn('Section origin unavailable:', secErr); }
             }
 
             async function loadAccuracies(user) {
@@ -162,20 +182,22 @@
                         : q.eq('user_id', user.id);
                     var res = await q;
                     if (res.error || !res.data) return;
-                    var latest = {};
+                    var byQuiz = {};
                     res.data.forEach(function (a) {
                         var key = String(a.quizId || '');
                         if (!key) return;
-                        var raw = a.submittedAt || a.finished_at || null;
-                        var t = raw ? new Date(raw).getTime() : 0;
-                        if (isNaN(t)) t = 0;
-                        if (!latest[key] || t > latest[key].t) latest[key] = { t: t, p: a.percent };
+                        (byQuiz[key] || (byQuiz[key] = [])).push(a);
                     });
-                    Object.keys(latest).forEach(function (key) {
-                        var p = latest[key].p;
-                        if (typeof p === 'number' && p != null) {
-                            accByQuiz[key] = Math.max(0, Math.min(100, Math.round(p)));
-                        }
+                    Object.keys(byQuiz).forEach(function (key) {
+                        // Shared rule: the newest attempt that actually carries a
+                        // score. A scoreless row left beside its scored sibling
+                        // would otherwise read as "Not attempted yet".
+                        var p = window.QuizCards.accuracyFrom(byQuiz[key], key, function (a) {
+                            var raw = a.submittedAt || a.finished_at || null;
+                            var t = raw ? new Date(raw).getTime() : 0;
+                            return isNaN(t) ? 0 : t;
+                        });
+                        if (p != null) accByQuiz[key] = p;
                     });
                 } catch (e) { /* accuracy stays empty */ }
             }

@@ -8,38 +8,21 @@
   'use strict';
 
   var DEFAULT_MAX_STEPS = 5000;
-  var DEFAULT_MAX_OUTPUT = 4096;
 
-  function toInputs(input) {
-    var t = String(input == null ? '' : input);
-    return t === '' ? [] : t.split('\n');
-  }
+  // Comparison helpers and the run loop come from the shared rule module
+  // (js/grading-rules.js) so this browser judge and the server judge agree.
+  var SHARED = global.AssemblyLabGrading || {};
+  var toInputs = SHARED.toInputs;
+  var normalizeInputs = SHARED.normalizeInputs;
+  var compareOutput = SHARED.compareOutput;
 
-  function compareOutput(actual, expected) {
-    return String(actual || '').trim() === String(expected || '').trim();
-  }
-
+  // Delegates to the shared loop, which is called directly here: its bare
+  // references to the emulator globals resolve in this page's global scope.
   function runProgram(source, opts) {
     opts = opts || {};
-    var inputs = toInputs(opts.inputs);
+    var inputs = normalizeInputs(opts.inputs);
     var maxSteps = Math.max(1, Number(opts.maxSteps) || DEFAULT_MAX_STEPS);
-    return (async function () {
-      var asmErr = null;
-      try { assemble(String(source)); } catch (e) { asmErr = (e && e.message) || 'assemble failed'; }
-      if (asmErr) return { asmErr: asmErr, out: '', steps: 0, capped: false };
-      getInput = function () { return Promise.resolve(inputs.length ? inputs.shift() : ''); };
-      var out = '', guard = 0, inst, r;
-      while (guard++ < maxSteps) {
-        if (halted) break;
-        inst = instructions.find(function (x) { return x.addr === regs.IP; });
-        if (!inst) { halted = true; break; }
-        regs.IP = (regs.IP + 1) & 0xFFFF;
-        r = await execOne(inst);
-        out += (r && r.output) || '';
-        if (out.length > DEFAULT_MAX_OUTPUT) break;
-      }
-      return { asmErr: null, out: out, steps: guard, capped: guard >= maxSteps && !halted };
-    })();
+    return SHARED.runLoop(source, inputs, maxSteps);
   }
 
   function gradeSample(question, source) {
@@ -71,19 +54,7 @@
   // lets expected output be pure program output ("8"), not "4\r\n8". The
   // CR/LF terminator is REQUIRED so an output that merely STARTS with an
   // input line (input "0" printing "0", captured "0\r0") survives.
-  function escapeRe(s) {
-    return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  }
-  function stripInputEcho(out, inputs) {
-    var s = String(out == null ? '' : out);
-    var list = Array.isArray(inputs) ? inputs : [];
-    for (var i = 0; i < list.length; i++) {
-      var line = String(list[i] == null ? '' : list[i]).replace(/[\r\n]/g, '');
-      if (!line) continue;
-      s = s.replace(new RegExp(escapeRe(line) + '(?:\\r\\n|\\r|\\n)', 'g'), '');
-    }
-    return s;
-  }
+  var stripInputEcho = SHARED.stripInputEcho;
 
   global.AssemblyLabCodeJudge = { runProgram: runProgram, gradeSample: gradeSample, stripInputEcho: stripInputEcho };
 })(typeof window !== 'undefined' ? window : globalThis);

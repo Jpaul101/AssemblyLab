@@ -58,9 +58,7 @@
 
     body.dashboard { background: var(--bg, #f8fafc); }
 
-    /* Full-bleed workspace shell, matching teacherLesson.html. Page scroll is
-       kept (the teacher page pins its own height to hold tab panels in view,
-       which does not apply to a single scrolling library). */
+    /* Full-bleed workspace shell, matching teacherLesson.html. */
     body.dashboard main.student-main.lesson-main {
       width: 100%;
       max-width: none;
@@ -75,6 +73,31 @@
       overflow-x: clip;
     }
     body.dashboard main.student-main.lesson-main > section:last-of-type { flex: 1 0 auto; min-height: 0; }
+
+    /* Viewport-fit + inner scroll (desktop): the header, search and tabs stay
+       pinned while the library panel owns the scroll, the same quartet
+       teacherLesson.html, my-class.html and professor-sections.html use.
+       Mobile keeps page scroll, which is why this is gated at 769px. */
+    @media (min-width: 769px) {
+      body.dashboard main.student-main.lesson-main {
+        height: 100dvh !important;
+        min-height: 0 !important;
+        overflow: hidden !important;
+        padding-bottom: 24px !important;
+      }
+      body.dashboard main.student-main.lesson-main > .page-header,
+      body.dashboard main.student-main.lesson-main > .library-search-row { flex: none; }
+      body.dashboard main.student-main.lesson-main > #lessonLibrarySection {
+        flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden;
+      }
+      #lessonLibrarySection > .library-header,
+      #lessonLibrarySection > .library-tabs { flex: none; }
+      #lessonLibrarySection > .library-panels {
+        flex: 1 1 auto; min-height: 0;
+        overflow-y: auto; overscroll-behavior-y: contain;
+        padding-right: 4px;
+      }
+    }
 
     /* ── 1. Page header (flat, same as teacherLesson.html) ─────────────── */
     .page-header {
@@ -152,8 +175,8 @@
 
     /* Panels stay visible even when empty. An empty rail holds a centered empty
        state (the same .dashboard-empty-state--panel the dashboard uses) rather
-       than a strip of nothing; :has() drops the carousel flow so the message can
-       use the full width, exactly as the home rail does. */
+       than a strip of nothing; :has() drops the grid so the message can use the
+       full width instead of one track. */
     .lesson-rail:has(> .dashboard-empty-state--panel) {
       display: block; padding: 0; margin: 0; overflow: visible;
     }
@@ -176,24 +199,22 @@
     .search-wrap input:focus-visible { border-color: var(--blue, #3b82f6); outline: 2px solid var(--blue, #3b82f6); outline-offset: 2px; }
     .search-wrap input::placeholder { color: var(--muted); }
 
-    /* Horizontal snap rail: one row of cards per group, so a group's height is
-       a single card however many lessons it holds. Native scrolling gives
-       trackpad/touch flick for free; the arrow buttons cover mouse users.
-       Mirrors the home page rail's behaviour (see css/dashboard.css). */
+    /* Wrapping grid: the same recipe the teacher libraries use
+       (teacherLesson.html, teacherQuiz.html) — 5 across on a wide desktop, then
+       4 / 3 / 2 / 1. A group's height now grows with how many lessons it holds
+       instead of hiding the rest past the right edge of a rail. */
     .lesson-rail {
-      display: grid; grid-auto-flow: column; grid-auto-columns: minmax(190px, 220px);
-      gap: 16px; overflow-x: auto; overscroll-behavior-x: contain;
-      scroll-snap-type: x mandatory; padding: 4px 4px 10px; margin: 0 -4px;
-      scrollbar-width: none; -ms-overflow-style: none; min-width: 0; max-width: 100%;
+      display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 16px; min-width: 0;
     }
-    .lesson-rail::-webkit-scrollbar { display: none; }
-    .lesson-rail > .library-card { scroll-snap-align: start; min-width: 0; }
     /* `display: grid` beats the UA's [hidden] rule, so the tabs' hidden panels
        would all render. This restores hiding for the inactive tabs. */
     .lesson-rail[hidden] { display: none; }
     .rail-controls { display: flex; gap: 8px; flex: none; }
-    @media (max-width: 620px) { .lesson-rail { grid-auto-columns: minmax(168px, 200px); } }
-    @media (prefers-reduced-motion: reduce) { .lesson-rail { scroll-snap-type: none; } }
+    @media (max-width: 1500px) { .lesson-rail { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+    @media (max-width: 1200px) { .lesson-rail { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (max-width: 900px) { .lesson-rail { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 640px) { .lesson-rail { grid-template-columns: 1fr; } }
 
     /* The whole card is the link (the action button was removed), so it needs
        the link affordances reset and a keyboard focus ring. */
@@ -384,26 +405,30 @@
           <div id="listNew" class="lesson-rail" role="tabpanel" aria-labelledby="tabNew" aria-live="polite"></div>
           <div id="listRecent" class="lesson-rail" role="tabpanel" aria-labelledby="tabRecent" aria-live="polite" hidden></div>
           <div id="listCompleted" class="lesson-rail" role="tabpanel" aria-labelledby="tabCompleted" aria-live="polite" hidden></div>
-        </div>
 
-        <div id="assessmentLibraryEmpty" class="empty-state hidden">
-          <div class="empty-head">
-            <i class="fa-solid fa-book-open empty-glyph" aria-hidden="true"></i>
-            <h3 id="libraryEmptyTitle">No Lessons Found</h3>
+          <!-- Lives inside the scrolling panel region (not beside it), so the
+               "no lessons yet" message can never be clipped by the panel's own
+               overflow on a short viewport. -->
+          <div id="assessmentLibraryEmpty" class="empty-state hidden">
+            <div class="empty-head">
+              <i class="fa-solid fa-book-open empty-glyph" aria-hidden="true"></i>
+              <h3 id="libraryEmptyTitle">No Lessons Found</h3>
+            </div>
+            <p id="libraryEmptyDesc">Lessons your teacher posts to your section will appear here.</p>
+            <a id="emptyBrowseBtn" class="empty-cta" href="student-home.html"><i class="fa-solid fa-user-group" aria-hidden="true"></i> Join a class</a>
           </div>
-          <p id="libraryEmptyDesc">Lessons your teacher posts to your section will appear here.</p>
-          <a id="emptyBrowseBtn" class="empty-cta" href="student-home.html"><i class="fa-solid fa-user-group" aria-hidden="true"></i> Join a class</a>
         </div>
       </section>
     </main>
   </div>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.42.0/dist/umd/supabase.min.js"></script>
+  <script src="vendor/supabase-2.110.3.min.js"></script>
   <script src="supabase-config.min.js"></script>
   <script src="js/sections.js"></script>
   <script src="js/shared-sidebar.js"></script>
+  <script src="js/grading-rules.js?v=20260915a"></script>
   <script src="js/dashboard.js?v=20260915c"></script>
   <script src="js/scroll-anim.js"></script>
-  <script src="js/student-lesson-hub-supabase.js?v=20260914i"></script>
+  <script src="js/student-lesson-hub-supabase.js?v=20260915a"></script>
 </body>
 </html>

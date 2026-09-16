@@ -82,12 +82,20 @@ module.exports = async (req, res) => {
       role: "student",
       approved: true,
       account_status: "active",
+      must_change_password: true,
       created_at: new Date().toISOString()
     };
 
-    const { error: profileError } = await supabase
+    let { error: profileError } = await supabase
       .from("user_profiles")
       .insert(profile);
+
+    // The onboarding flag needs migration 032. If it has not been applied yet,
+    // still create the account rather than failing the whole import.
+    if (profileError && /must_change_password/i.test(profileError.message || "")) {
+      const { must_change_password, ...legacyProfile } = profile;
+      ({ error: profileError } = await supabase.from("user_profiles").insert(legacyProfile));
+    }
 
     if (profileError) {
       // Clean up the auth user if profile insert fails

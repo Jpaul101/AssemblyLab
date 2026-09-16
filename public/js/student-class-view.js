@@ -17,6 +17,13 @@
     try { return new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); }
     catch (e) { return ''; }
   }
+  // Due dates always show the time — a date-only deadline hides the cutoff hour.
+  function shortDateTime(iso) {
+    const t = Date.parse(iso || '');
+    if (!t) return '';
+    try { return new Date(t).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); }
+    catch (e) { return ''; }
+  }
   function workRow(kind, title, desc, href, meta) {
     const k = kind === 'quiz' ? 'quiz' : 'lesson';
     const icon = `<span class="work-kind" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${KIND_ICONS[k]}</svg></span><span class="sr-only">${k}</span>`;
@@ -31,7 +38,7 @@
     if (!t) return '';
     const late = t < Date.now();
     const cls = late ? 'value-danger' : 'value-warning';
-    return ` <span class="${cls}" aria-hidden="true">due ${esc(shortDate(iso))}</span><span class="sr-only">${late ? 'overdue, due ' : 'due '}${esc(shortDate(iso))}</span>`;
+    return ` <span class="${cls}" aria-hidden="true">due ${esc(shortDateTime(iso))}</span><span class="sr-only">${late ? 'overdue, due ' : 'due '}${esc(shortDateTime(iso))}</span>`;
   }
   function fb(msg, isErr) {
     const n = el('classViewFeedback');

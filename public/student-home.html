@@ -71,14 +71,16 @@
         </section>
 
         <section class="dashboard-content-grid student-dashboard-content reveal delay-2">
-          <article class="dashboard-panel">
-            <div class="dashboard-panel-head"><div><p class="panel-kicker">Deadlines</p><h2>Ongoing</h2></div><a href="studentQuiz.html" class="panel-link">All quizzes</a></div>
+          <article class="dashboard-panel wg-rail-panel">
+            <div class="dashboard-panel-head"><div><p class="panel-kicker">Ongoing</p><h2>Assigned quizzes</h2></div><a href="studentQuiz.html" class="panel-link">All quizzes</a></div>
             <div id="studentDueList" class="dashboard-list" aria-live="polite" aria-busy="true">
-              <div class="skel-row"><span class="skel skel-ic" aria-hidden="true"></span><span class="skel skel-ln" aria-hidden="true"></span></div>
-              <div class="skel-row"><span class="skel skel-ic" aria-hidden="true"></span><span class="skel skel-ln" aria-hidden="true"></span></div>
-              <div class="skel-row"><span class="skel skel-ic" aria-hidden="true"></span><span class="skel skel-ln" aria-hidden="true"></span></div>
+              <div class="home-lib-rail">
+                <div class="home-lib-card skel" aria-hidden="true"><span class="home-cover"></span><div class="home-card-body"><span class="skel skel-ln"></span><span class="skel skel-ln skel-short"></span></div></div>
+                <div class="home-lib-card skel" aria-hidden="true"><span class="home-cover"></span><div class="home-card-body"><span class="skel skel-ln"></span><span class="skel skel-ln skel-short"></span></div></div>
+                <div class="home-lib-card skel" aria-hidden="true"><span class="home-cover"></span><div class="home-card-body"><span class="skel skel-ln"></span><span class="skel skel-ln skel-short"></span></div></div>
+              </div>
             </div>
-            <p id="studentDueHint" class="dashboard-hint">Dated work first, overdue at the top.</p>
+            <p id="studentDueHint" class="dashboard-hint">Nearest deadline first.</p>
           </article>
 
           <article class="dashboard-panel">
@@ -87,7 +89,7 @@
           </article>
 
           <article class="dashboard-panel dashboard-panel-wide wg-rail-panel">
-            <div class="dashboard-panel-head"><div><p class="panel-kicker">Browse</p><h2>Recent activity</h2></div><a href="pastResults.html" class="panel-link">See all</a></div>
+            <div class="dashboard-panel-head"><div><p class="panel-kicker">Browse</p><h2>Recent activity</h2></div><a href="studentQuiz.html" class="panel-link">See all</a></div>
             <div id="studentActivityRail" class="home-lib-rail" aria-live="polite" aria-busy="true">
               <div class="home-lib-card skel" aria-hidden="true"><span class="home-cover"></span><div class="home-card-body"><span class="skel skel-ln"></span><span class="skel skel-ln skel-short"></span></div></div>
               <div class="home-lib-card skel" aria-hidden="true"><span class="home-cover"></span><div class="home-card-body"><span class="skel skel-ln"></span><span class="skel skel-ln skel-short"></span></div></div>
@@ -104,11 +106,12 @@
   <div id="joinToast" class="join-toast hidden" role="status" aria-live="polite"></div>
 
   <!-- Supabase Client -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.42.0/dist/umd/supabase.min.js"></script>
+  <script src="vendor/supabase-2.110.3.min.js"></script>
   <script src="supabase-config.min.js"></script>
   <script src="js/sections.js"></script>
 <script src="js/shared-sidebar.js"></script>
-  <script src="js/dashboard.js?v=20260915c"></script>
+  <script src="js/grading-rules.js?v=20260915a"></script>
+  <script src="js/dashboard.js?v=20260916a"></script>
   <script src="js/section-feed.js?v=20260913q"></script>
 </body>
 

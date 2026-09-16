@@ -229,8 +229,14 @@ html.dark-mode body.dashboard .quiz-page .dashboard-heading.hero-panel { box-sha
 /* Quiz cards */
 .quiz-page .quiz-grid {
   gap: 16px !important;
-  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
 }
+/* Library grid breakpoints, the same counts the teacher libraries use
+   (teacherQuiz.html, teacherLesson.html): 5 across, then 4 / 3 / 2 / 1. */
+@media (max-width: 1500px) { .quiz-page .quiz-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 1200px) { .quiz-page .quiz-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 900px) { .quiz-page .quiz-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .quiz-page .quiz-grid { grid-template-columns: 1fr; } }
 .quiz-page .quiz-card {
   /* `backwards` (not `both`): the entrance keeps its pre-start state but the
      finished animation stops applying `transform`, so :hover's lift works. */
@@ -396,7 +402,7 @@ html.dark-mode body.dashboard .quiz-page .quiz-cover .cover-qs {
   letter-spacing: .04em;
 }
 .quiz-page .quiz-card.is-ended {
-  /* Ended is not a permission failure, so do not use the not-allowed cursor. */
+  /* A missing (deadline-passed) quiz is not a permission failure, so do not use the not-allowed cursor. */
   cursor: default;
   opacity: .82;
 }
@@ -916,94 +922,25 @@ html.dark-mode body.dashboard .quiz-take .briefing-chip.chip-green {
 }
 .quiz-take #toastContainer .toast { font-size: 13px; }
 
-/* Quiz carousel (horizontal scroll row with arrows) */
-.quiz-page .quiz-carousel { position: relative; }
-.quiz-page .quiz-carousel .quiz-grid {
-  display: flex;
-  gap: 16px;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scroll-snap-type: x mandatory;
-  scroll-padding: 4px;
-  padding: 4px 4px 12px;
-  margin: 0 -4px;
-  scrollbar-width: none;
-  cursor: grab;
-}
-.quiz-page .quiz-carousel .quiz-grid::-webkit-scrollbar { display: none; }
-.quiz-page .quiz-carousel .quiz-grid.dragging {
-  scroll-snap-type: none;
-  cursor: grabbing;
-}
-.quiz-page .quiz-carousel .quiz-card {
-  flex: 0 0 min(240px, 80vw);
-  width: min(240px, 80vw);
-  scroll-snap-align: start;
-}
-
-/* Grid skeleton placeholders shown until the first arranged paint. */
-.quiz-page .quiz-carousel .quiz-grid .skeleton-card {
-  flex: 0 0 min(240px, 80vw);
-  width: min(240px, 80vw);
-  scroll-snap-align: start;
+/* Grid skeleton placeholders shown until the first arranged paint. They sit in
+   the same tracks as the cards, so the swap in is a no-jump. */
+.quiz-page .quiz-grid .skeleton-card {
   border: 1px solid var(--border);
   border-radius: 16px;
   background: var(--surface);
   overflow: hidden;
   padding: 0 0 18px;
 }
-.quiz-page .quiz-carousel .quiz-grid .skeleton-cover {
+.quiz-page .quiz-grid .skeleton-cover {
   height: 92px;
   background: linear-gradient(100deg, var(--border) 30%, color-mix(in srgb, var(--border) 45%, var(--surface)) 50%, var(--border) 70%);
   background-size: 200% 100%;
   animation: q-shimmer 1.2s linear infinite;
 }
-.quiz-page .quiz-carousel .quiz-grid .skeleton-body { padding: 14px 16px 0; }
+.quiz-page .quiz-grid .skeleton-body { padding: 14px 16px 0; }
 @keyframes q-shimmer {
   from { background-position: 180% 0; }
   to { background-position: -80% 0; }
-}
-.quiz-page .carousel-arrow {
-  position: absolute;
-  top: 38%;
-  transform: translateY(-50%);
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  box-shadow: 0 6px 18px rgba(15, 23, 42, .16);
-  color: var(--ink);
-  font-size: 14px;
-  cursor: pointer;
-  display: grid;
-  place-items: center;
-  z-index: 2;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity .2s ease, background-color .15s ease, color .15s ease, border-color .15s ease;
-}
-.quiz-page .carousel-arrow.prev { left: -14px; }
-.quiz-page .carousel-arrow.next { right: -14px; }
-.quiz-page .carousel-arrow:hover:not(:disabled) {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
-}
-.quiz-page .carousel-arrow:disabled {
-  opacity: 0 !important;
-  pointer-events: none !important;
-}
-@media (hover: hover) {
-  .quiz-page .carousel-arrow:not(:disabled) {
-    opacity: .95;
-    pointer-events: auto;
-  }
-  .quiz-page .quiz-carousel:hover .carousel-arrow:not(:disabled),
-  .quiz-page .quiz-carousel:focus-within .carousel-arrow:not(:disabled) { opacity: 1; }
-}
-@media (hover: none) {
-  .quiz-page .carousel-arrow { display: none; }
 }
 
 /* All-quizzes library page (quizzes.html) */
@@ -1245,7 +1182,7 @@ html.dark-mode body.dashboard .quiz-take .attempt-strip .grade-chip.pending { co
 }
 @media (prefers-reduced-motion: reduce) {
   .quiz-page .quiz-card { animation: none; }
-  .quiz-page .quiz-carousel .quiz-grid .skeleton-cover { animation: none; }
+  .quiz-page .quiz-grid .skeleton-cover { animation: none; }
   .quiz-take #confirmSubmitModal > div:last-child,
   .quiz-take #resultModal > div:last-child { animation: none; }
 }

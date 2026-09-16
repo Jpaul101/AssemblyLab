@@ -42,13 +42,13 @@
   }
   function scoreStatus(p) {
     if (p == null) return 'awaiting grade';
-    if (p >= 70) return 'passing';
+    if (window.AssemblyLabGrading.isPass(p)) return 'passing';
     if (p >= 40) return 'needs review';
     return 'needs support';
   }
   function scoreClass(p) {
     if (p == null) return '';
-    if (p >= 70) return 'value-positive';
+    if (window.AssemblyLabGrading.isPass(p)) return 'value-positive';
     if (p >= 40) return 'value-warning';
     return 'value-danger';
   }
@@ -229,20 +229,24 @@
         const closed = isPast(dueMs);
         // Fetch both legacy columns
         const [au, aU] = await Promise.all([
-          window.supabase.from('quiz_attempts').select('user_id,quiz_id,quizId,percent,score,earnedPoints,totalPoints').in('user_id', ids).limit(800),
-          window.supabase.from('quiz_attempts').select('userId,quiz_id,quizId,percent,score,earnedPoints,totalPoints').in('userId', ids).limit(800)
+          window.supabase.from('quiz_attempts').select('id,user_id,quiz_id,quizId,percent,score,earnedPoints,totalPoints').in('user_id', ids).limit(800),
+          window.supabase.from('quiz_attempts').select('id,userId,quiz_id,quizId,percent,score,earnedPoints,totalPoints').in('userId', ids).limit(800)
         ]);
         const best = {};
-        ((au && au.data) || []).forEach(a => {
+        // Best attempt per student, so a row click opens that student's answers.
+        const attemptByStudent = {};
+        const consider = (a, uid) => {
+          if (!uid) return;
           if (String(a.quiz_id || a.quizId || '') !== String(qid)) return;
           const p = attemptPercent(a);
-          if (p !== null) best[a.user_id] = Math.max(best[a.user_id] || 0, p);
-        });
-        ((aU && aU.data) || []).forEach(a => {
-          if (String(a.quiz_id || a.quizId || '') !== String(qid)) return;
-          const p = attemptPercent(a);
-          if (p !== null) best[a.userId] = Math.max(best[a.userId] || 0, p);
-        });
+          const prev = attemptByStudent[uid];
+          if (!prev || (p != null && (prev.pct == null || p > prev.pct))) {
+            attemptByStudent[uid] = { id: a.id, pct: p };
+          }
+          if (p !== null) best[uid] = Math.max(best[uid] || 0, p);
+        };
+        ((au && au.data) || []).forEach(a => consider(a, a.user_id));
+        ((aU && aU.data) || []).forEach(a => consider(a, a.userId));
         // Students recorded as having attempted, even without a usable score, so
         // a submitted-but-ungraded attempt is never labelled Missed.
         const attempted = {};
@@ -251,7 +255,7 @@
         let passed = 0;
         let missed = 0;
         ids.forEach(id => {
-          if ((best[id] || 0) >= 70) passed++;
+          if (window.AssemblyLabGrading.isPass(best[id])) passed++;
           if (best[id] == null && !attempted[id] && closed) missed++;
         });
         statsHtml = `<div><strong>${passed}</strong><span>passed</span></div><div><strong>${ids.length}</strong><span>assigned</span></div>`
@@ -275,7 +279,13 @@
           } else {
             status = `<span class="roster-stat">Not started</span>`;
           }
-          return `<li>${avatarHtml(p, name, photos)}<span>${esc(name)}<span class="sr-only">${esc(profiles.find(x=>x.id===id)?.email || '')}</span></span><span class="roster-stats">${status}</span></li>`;
+          const at = attemptByStudent[id];
+          const target = at && at.id ? `teacherQuiz-review.html?attemptId=${encodeURIComponent(at.id)}` : '';
+          const open = target ? `<i class="fa-solid fa-chevron-right roster-open" aria-hidden="true"></i>` : '';
+          const attrs = target
+            ? ` class="is-clickable" role="button" tabindex="0" data-target="${esc(target)}" aria-label="View ${esc(name)} answers"`
+            : '';
+          return `<li${attrs}>${avatarHtml(p, name, photos)}<span>${esc(name)}<span class="sr-only">${esc(profiles.find(x=>x.id===id)?.email || '')}</span></span><span class="roster-stats">${status}${open}</span></li>`;
         }).join('');
       } else {
         // Lesson / series
@@ -297,6 +307,21 @@
             doneBy[r.student_id][r.lesson_id] = true;
           });
         }
+        // Latest lesson attempt per student, so a row click opens their answers.
+        const attemptByStudent = {};
+        if (lessonIds.length) {
+          try {
+            const { data: attempts } = await window.supabase.from('lesson_attempts')
+              .select('id,user_id,lesson_id,started_at,completed_at')
+              .in('user_id', ids).in('lesson_id', lessonIds).limit(1500);
+            (attempts || []).forEach(r => {
+              if (!r.user_id) return;
+              const t = Date.parse(r.completed_at || r.started_at || '') || 0;
+              const cur = attemptByStudent[r.user_id];
+              if (!cur || t >= cur.t) attemptByStudent[r.user_id] = { id: r.id, t: t };
+            });
+          } catch (e) { /* lesson attempts are optional */ }
+        }
         let finished = 0;
         ids.forEach(id => {
           const n = lessonIds.filter(lid => doneBy[id] && doneBy[id][lid]).length;
@@ -313,12 +338,37 @@
           const status = (!total || n >= total)
             ? `<span class="roster-stat value-positive" aria-hidden="true">✓</span><span class="sr-only">finished</span>`
             : `<span class="roster-stat">${n}/${total}<span class="sr-only"> in progress</span></span>`;
-          return `<li>${avatarHtml(p, name, photos)}<span>${esc(name)}<span class="sr-only">${esc(profiles.find(x=>x.id===id)?.email || '')}</span></span><span class="roster-stats">${status}</span></li>`;
+          const at = attemptByStudent[id];
+          const target = at && at.id ? `teacherLesson-progress.html?attemptId=${encodeURIComponent(at.id)}` : '';
+          const open = target ? `<i class="fa-solid fa-chevron-right roster-open" aria-hidden="true"></i>` : '';
+          const attrs = target
+            ? ` class="is-clickable" role="button" tabindex="0" data-target="${esc(target)}" aria-label="View ${esc(name)} answers"`
+            : '';
+          return `<li${attrs}>${avatarHtml(p, name, photos)}<span>${esc(name)}<span class="sr-only">${esc(profiles.find(x=>x.id===id)?.email || '')}</span></span><span class="roster-stats">${status}${open}</span></li>`;
         }).join('');
       }
 
       el('activityStats').innerHTML = statsHtml;
       el('activityRoster').innerHTML = rowsHtml || '<li class="status-note">No activity yet.</li>';
+
+      // Clicking a student opens their submitted answers (quiz review page for
+      // quizzes, progress review page for lessons).
+      const rosterEl = el('activityRoster');
+      if (rosterEl) {
+        const openTarget = (node) => {
+          const li = node && node.closest ? node.closest('li[data-target]') : null;
+          if (!li) return;
+          const target = li.getAttribute('data-target');
+          if (target) window.location.href = target;
+        };
+        rosterEl.addEventListener('click', (e) => openTarget(e.target));
+        rosterEl.addEventListener('keydown', (e) => {
+          if (e.key !== 'Enter' && e.key !== ' ') return;
+          if (!e.target.closest || !e.target.closest('li[data-target]')) return;
+          e.preventDefault();
+          openTarget(e.target);
+        });
+      }
 
       // Search filter
       const search = el('activitySearch');

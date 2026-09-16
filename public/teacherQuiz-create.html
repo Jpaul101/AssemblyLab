@@ -1022,8 +1022,22 @@
     #quizUploadModal .dropzone.dragover { border-color: #2563eb; background: #dbeafe; }
     #quizUploadModal .dropzone input[type="file"] { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
     #quizUploadModal .dropzone .file-name { font-weight: 600; color: #475569; }
-    #quizUploadModal .ai-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    #quizUploadModal .ai-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: center; }
     #quizUploadModal .helper { font-size: 12px; font-weight: 600; color: #475569; display: inline-flex; align-items: center; gap: 6px; }
+    /* AI busy overlay: covers the card while questions are being drafted */
+    #quizUploadModal .modal-card { position: relative; }
+    #quizUploadModal .ai-busy { position: absolute; inset: 0; z-index: 8; display: none; align-items: center; justify-content: center; background: rgba(255,255,255,.72); border-radius: 18px; }
+    #quizUploadModal .ai-busy.show { display: flex; }
+    #quizUploadModal .ai-busy-card { display: grid; gap: 8px; justify-items: center; text-align: center; background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 16px 22px; box-shadow: 0 18px 50px rgba(15,23,42,.18); }
+    #quizUploadModal .ai-busy-title { font-size: 13.5px; font-weight: 700; color: #0f172a; }
+    #quizUploadModal .ai-busy-note { font-size: 12px; font-weight: 600; color: #64748b; }
+    #quizUploadModal .ai-busy .ai-spinner { width: 26px; height: 26px; border-radius: 50%; border: 3px solid #dbeafe; border-top-color: #2563eb; animation: quiz-busy-spin .8s linear infinite; }
+    @keyframes quiz-busy-spin { to { transform: rotate(360deg); } }
+    html.dark-mode #quizUploadModal .ai-busy { background: rgba(10,12,16,.72); }
+    html.dark-mode #quizUploadModal .ai-busy-card { background: #1a1c1f; border-color: #36393e; }
+    html.dark-mode #quizUploadModal .ai-busy-title { color: #e5e6e8; }
+    html.dark-mode #quizUploadModal .ai-busy-note { color: #9aa1a8; }
+    html.dark-mode #quizUploadModal .ai-busy .ai-spinner { border-color: #1e3a5f; border-top-color: #60a5fa; }
     #quizUploadModal .pop-x {
       width: 32px; height: 32px; min-width: 32px; display: inline-flex; align-items: center; justify-content: center;
       border: 1px solid transparent; background: transparent; border-radius: 8px; cursor: pointer; color: #94a3b8; font-size: 14px;
@@ -1431,14 +1445,20 @@
         <div id="quizUploadStatus" style="margin-top:12px; color:var(--wg-text-muted); font-size:12px;"></div>
         <div class="ai-row">
           <button id="quizGenQuestionsBtn" class="btn-primary" type="button"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>Generate questions</button>
-          <span class="helper"><i class="fa-solid fa-circle-info" aria-hidden="true"></i>Drafts are editable.</span>
+        </div>
+      </div>
+      <div class="ai-busy" id="quizBusy" aria-live="polite">
+        <div class="ai-busy-card">
+          <div class="ai-spinner" aria-hidden="true"></div>
+          <div class="ai-busy-title">Generating questions with AI…</div>
+          <div class="ai-busy-note">Reading your file and drafting quiz items — keep this window open.</div>
         </div>
       </div>
     </div>
   </div>
 
   <!-- Supabase Client -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.42.0/dist/umd/supabase.min.js"></script>
+  <script src="vendor/supabase-2.110.3.min.js"></script>
   <script src="supabase-config.min.js"></script>
   <script src="js/generator.js"></script>
   <script src="js/lesson-import.js"></script>
@@ -1457,9 +1477,10 @@
   </style>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/codemirror.min.js"></script>
   <script src="js/asm-editor.js"></script>
-  <script src="js/8086-emulator.js?v=20260915a"></script>
+  <script src="js/tutor-rules.js?v=20260915a"></script>
+  <script src="js/8086-emulator.js?v=20260915b"></script>
+  <script src="js/grading-rules.js?v=20260915a"></script>
   <script src="js/code-io-judge.js?v=20260913q"></script>
-  <script src="js/code-runner.js"></script>
 <script src="js/assign-class-modal.js?v=20260914a"></script>
   <script src="js/shared-sidebar.js"></script>
   <script src="js/dashboard.js?v=20260915c"></script>
@@ -1608,6 +1629,11 @@
         uploadStatus.style.color = isErr ? 'var(--wg-error, #dc2626)' : 'var(--wg-text-muted)';
       }
 
+      function setQuizBusy(show) {
+        const busy = document.getElementById('quizBusy');
+        if (busy) busy.classList.toggle('show', show !== false);
+      }
+
       // File picked: mirror the lesson dialog — only record the name here.
       // Reading + generation happen on the "Generate questions" click.
       uploadFileInput.addEventListener('change', () => {
@@ -1659,6 +1685,7 @@
           const file = (uploadFileInput.files || [])[0];
           if (!file) { setQuizUploadStatus('Choose a PDF, TXT, or DOCX file first.', true); return; }
           if (!/\.(pdf|txt|text|docx)$/i.test(file.name || '')) { setQuizUploadStatus('Please choose a PDF, TXT, or DOCX file.', true); return; }
+          setQuizBusy(true);
           let text = '';
           if (/\.pdf$/i.test(file.name)) {
             try {
@@ -1779,6 +1806,7 @@
           setQuizUploadStatus('Could not draft questions: ' + (err.message || 'try again'), true);
         } finally {
           genQuestionsBtn.disabled = false;
+          setQuizBusy(false);
         }
       });
 

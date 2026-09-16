@@ -2,10 +2,19 @@
 // answers authoritatively on submit. Auto-served by Vercel at /api/judge and
 // mounted at the same path by backend/server.js.
 const { gradeIO, gradeCompletion, DEFAULT_MAX_STEPS } = require('./_judge-engine.js');
+// Point maths is shared with the browser so both award identical marks.
+const { scoreFromCases, scoreFromCompletion } = require('../public/js/grading-rules.js');
 const { supabase: envSupabase } = require('./_supabase.js');
 
 const RATE_WINDOW_MS = 10 * 60 * 1000;
-const RATE_MAX = 30;
+// Per student. One code question costs one call, and the client retries a few
+// times on a transport blip, so a submission costs a handful. This has to stay
+// well clear of that: the client refuses to record an attempt it could not grade
+// (grading is automatic, so an ungraded attempt is never a valid result), which
+// means hitting this limit would block a legitimate student's submit rather than
+// merely degrade it. 30 was low enough for a long quiz on a flaky connection to
+// reach it on retries alone.
+const RATE_MAX = 200;
 const buckets = new Map();
 
 function rateHit(key) {
@@ -38,12 +47,6 @@ async function jwtUserId(req, supabase) {
   } catch (e) { return null; }
 }
 
-function scoreFor(q, passed, total) {
-  const points = Math.max(1, Number(q && q.points) || 1);
-  if (q && q.gradingKind === 'completion') return passed === 1 ? points : 0;
-  if (!total) return 0;
-  return Math.round((points * passed / total) * 100) / 100;
-}
 
 module.exports = async function judgeHandler(req, res, ctx) {
   const supabase = (ctx && ctx.supabase) || envSupabase || null;
@@ -85,7 +88,9 @@ module.exports = async function judgeHandler(req, res, ctx) {
       gradingKind: q.gradingKind,
       passed: result.passed,
       total: result.total,
-      earnedPoints: scoreFor(q, result.passed, result.total),
+      earnedPoints: q.gradingKind === 'completion'
+        ? scoreFromCompletion(q.points, result.passed)
+        : scoreFromCases(q.points, result.passed, result.total),
       perCase: result.perCase
     });
   } catch (e) {

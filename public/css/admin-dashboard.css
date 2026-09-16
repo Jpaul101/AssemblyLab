@@ -1575,8 +1575,7 @@ html.dark-mode .admin-sidebar .brand-logo { background: rgba(255, 255, 255, 0.92
   letter-spacing: 0.02em;
 }
 
-.governance-form input,
-.bulk-value-input {
+.governance-form input {
   min-width: 0;
   border: 1px solid rgba(55, 65, 81, 0.18);
   border-radius: 10px;
@@ -1600,20 +1599,11 @@ html.dark-mode .admin-sidebar .brand-logo { background: rgba(255, 255, 255, 0.92
 }
 
 .governance-panel {
+  /* The Activity Log is the tab's only panel — span the full content width
+     (same idiom as .queue-panel/.import-panel) instead of leaving the right
+     half of the grid empty. */
+  grid-column: 1 / -1;
   min-width: 0;
-}
-
-.governance-toolbar,
-.governance-bulk-bar {
-  flex-wrap: wrap;
-}
-
-.governance-bulk-bar {
-  margin-bottom: 0.85rem;
-}
-
-.governance-bulk-bar .bulk-value-input {
-  flex: 1 1 160px;
 }
 
 /* ==============================================================
@@ -1694,7 +1684,9 @@ html.dark-mode .admin-sidebar .brand-logo { background: rgba(255, 255, 255, 0.92
 .audit-list {
   display: grid;
   gap: 0.7rem;
-  max-height: 580px;
+  /* Fill the available viewport height instead of capping at a fixed 580px,
+     with a floor so short windows keep a usable scroll area. */
+  max-height: max(420px, calc(100vh - 320px));
   overflow: auto;
   padding-right: 0.25rem;
 }
@@ -1737,7 +1729,6 @@ html.dark-mode .admin-sidebar .brand-logo { background: rgba(255, 255, 255, 0.92
 }
 
 .dark-mode .governance-form input,
-.dark-mode .bulk-value-input,
 .dark-mode .audit-item {
   border-color: rgba(255, 255, 255, 0.12);
   background: color-mix(in srgb, var(--surface) 70%, transparent);
@@ -1752,8 +1743,7 @@ html.dark-mode .admin-sidebar .brand-logo { background: rgba(255, 255, 255, 0.92
     grid-column: auto;
   }
 
-  .user-details-actions .btn,
-  .governance-bulk-bar>* {
+  .user-details-actions .btn {
     width: 100%;
   }
 }
@@ -2358,42 +2348,6 @@ html.dark-mode body.dashboard .preview-errors {
   outline-offset: -2px;
 }
 
-.metric-toggle {
-  display: inline-flex;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  overflow: hidden;
-}
-
-.metric-btn {
-  appearance: none;
-  border: none;
-  background: transparent;
-  color: var(--muted);
-  font: inherit;
-  font-size: 0.75rem;
-  font-weight: 700;
-  padding: 6px 12px;
-  cursor: pointer;
-  transition: all 0.18s ease;
-}
-
-.metric-btn.active {
-  background: color-mix(in srgb, var(--admin-accent, #2563eb) 16%, transparent);
-  color: var(--admin-accent, #2563eb);
-}
-
-.metric-btn:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
-  outline-offset: -2px;
-}
-
-.analytics-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 14px;
-}
-
 .chart-card {
   display: grid;
   gap: 10px;
@@ -2417,10 +2371,6 @@ html.dark-mode body.dashboard .preview-errors {
 .chart-wrap {
   position: relative;
   height: 300px;
-}
-
-.chart-wrap--tall {
-  height: 380px;
 }
 
 .chart-state {
@@ -2804,10 +2754,6 @@ html.dark-mode body.dashboard .team-row {
    ============================================================== */
 
 @media (max-width: 860px) {
-  .analytics-grid {
-    grid-template-columns: 1fr;
-  }
-
   .analytics-toolbar {
     align-items: flex-start;
     flex-direction: column;
@@ -2817,10 +2763,6 @@ html.dark-mode body.dashboard .team-row {
 @media (max-width: 560px) {
   .chart-wrap {
     height: 260px;
-  }
-
-  .chart-wrap--tall {
-    height: 320px;
   }
 
   .leaderboard-stats {
@@ -2903,7 +2845,6 @@ html.dark-mode body.dashboard .toast {
   .main-tab,
   .queue-tab,
   .range-btn,
-  .metric-btn,
   .stat-clickable,
   .queue-item,
   .team-row {
@@ -3017,6 +2958,25 @@ html.dark-mode body.dashboard .toast {
   gap: 1px;
   background: var(--border);
   border: 1px solid var(--border);
+}
+
+/* TEMP: three-up layout while the Active Users KPI is hidden (see the TEMP
+   marker in admin-dashboard.html). Keeps 3 real columns above 560px so no
+   empty grey cell ever shows; reverts to 1 column on small screens. When the
+   fourth KPI returns, delete this whole block and the `kpi-grid--three`
+   class on the container in admin-dashboard.html. */
+.kpi-grid--three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+@media (max-width: 1180px) {
+  .kpi-grid--three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 560px) {
+  .kpi-grid--three {
+    grid-template-columns: 1fr;
+  }
 }
 
 .kpi-card {
@@ -3135,70 +3095,11 @@ html.dark-mode body.dashboard .toast {
   font-variant-numeric: tabular-nums;
 }
 
-/* More analytics — collapsed by default */
-.more-analytics {
-  border: 1px solid var(--border);
-  background: var(--surface);
-}
-
-.more-analytics-toggle {
-  appearance: none;
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 14px 20px;
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  font: inherit;
-  font-size: 0.9rem;
-  font-weight: 700;
-  color: var(--ink);
-  transition: background 0.15s ease;
-}
-
-.more-analytics-toggle:hover {
-  background: color-mix(in srgb, var(--accent) 5%, transparent);
-}
-
-.more-analytics-toggle:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
-  outline-offset: -2px;
-}
-
-.more-analytics-toggle span i {
-  color: var(--accent);
-  margin-right: 8px;
-}
-
-.more-analytics-chevron {
-  color: var(--muted);
-  transition: transform 0.2s ease;
-}
-
-.more-analytics-chevron.rotated {
-  transform: rotate(180deg);
-}
-
-.more-analytics-panel {
-  padding: 16px;
-  border-top: 1px solid var(--border);
-}
-
 /* Footer sits flush inside the frame */
 .content-frame .admin-footer {
   margin-top: 0;
   padding: 18px 20px;
   border-radius: 0;
-}
-
-
-@media (prefers-reduced-motion: reduce) {
-  .more-analytics-chevron {
-    transition: none;
-  }
 }
 
 /* === Approval Funnel chart === */
@@ -3280,8 +3181,7 @@ html.dark-mode body.dashboard.admin-theme {
   --surface: #232629;
 }
 html.dark-mode body.dashboard .queue-search,
-html.dark-mode body.dashboard .queue-sort,
-html.dark-mode body.dashboard .bulk-value-input {
+html.dark-mode body.dashboard .queue-sort {
   background: var(--surface);
   border-color: var(--border);
   color: var(--ink);
@@ -3310,8 +3210,7 @@ html.dark-mode body.dashboard .preview-table th {
   color: var(--ink);
   border-color: var(--border);
 }
-html.dark-mode body.dashboard .governance-form input,
-html.dark-mode body.dashboard .bulk-value-input {
+html.dark-mode body.dashboard .governance-form input {
   background: var(--surface);
   border-color: var(--border);
   color: var(--ink);
@@ -3353,3 +3252,25 @@ html.dark-mode body.dashboard .admin-profile { background: color-mix(in srgb, va
 html.dark-mode body.dashboard .admin-avatar { box-shadow: none; }
 /* Pre-paint theme hook (paired with head script): dark scrollbars/controls before body class lands. */
 html.dark-mode{color-scheme:dark}
+
+/* ==============================================================
+   ACTIVE USERS PANEL (live presence)
+   ============================================================== */
+.active-users-panel { grid-column: 1 / -1; }
+.active-users-toolbar { grid-template-columns: minmax(0, 220px); }
+.active-users-panel .queue-list { max-height: 340px; overflow-y: auto; }
+.active-users-panel .queue-avatar { width: 34px; height: 34px; font-size: 13px; }
+.active-user-online { display: inline-flex; align-items: center; gap: 6px; color: #166534; font-weight: 600; }
+.active-user-online .live-dot { width: 6px; height: 6px; animation: none; }
+.active-users-panel .status-chip.role-guest { color: #5b21b6; background: #ede9fe; border-color: #ddd6fe; }
+.active-users-panel .status-chip.role-unknown,
+.active-users-panel .status-chip.role-other { color: #475569; background: #e2e8f0; border-color: #cbd5e1; }
+.pill--live.is-offline { background: #e2e8f0; color: #475569; }
+html.dark-mode .active-user-online { color: #4ade80; }
+html.dark-mode .active-users-panel .status-chip.role-guest { color: #c4b5fd; background: rgba(139, 92, 246, 0.16); border-color: rgba(139, 92, 246, 0.35); }
+html.dark-mode .active-users-panel .status-chip.role-unknown,
+html.dark-mode .active-users-panel .status-chip.role-other { color: #cbd3da; background: #2a2d33; border-color: #3a3f46; }
+html.dark-mode .pill--live.is-offline { background: #2a2d33; color: #cbd3da; }
+@media (prefers-reduced-motion: reduce) {
+  .active-user-online .live-dot { animation: none; }
+}

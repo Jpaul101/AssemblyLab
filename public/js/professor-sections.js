@@ -352,7 +352,7 @@
         return `<button type="button" class="pick-card" data-kind="${it.kind}" data-id="${esc(it.id)}"`
           + ` aria-pressed="${sel ? 'true' : 'false'}"${done ? ' disabled' : ''}>`
           + `<strong>${esc(it.title || 'Untitled')}</strong>`
-          + `<small>${esc(shortDate(it.at))}${it.due ? ' • due ' + esc(shortDate(it.due)) : ''}${done ? ' • posted' : ''}</small></button>`;
+          + `<small>${esc(shortDate(it.at))}${it.due ? ' • due ' + esc(shortDateTime(it.due)) : ''}${done ? ' • posted' : ''}</small></button>`;
       }).join('') + `</div>`
     ).join('');
     box.querySelectorAll('.pick-card:not([disabled])').forEach(b => b.addEventListener('click', () => {
@@ -522,11 +522,18 @@
     try { return new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); }
     catch (e) { return ''; }
   }
+  // Due dates always show the time — a date-only deadline hides the cutoff hour.
+  function shortDateTime(iso) {
+    const t = Date.parse(iso || '');
+    if (!t) return '';
+    try { return new Date(t).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); }
+    catch (e) { return ''; }
+  }
   function dueChip(iso) {
     const t = Date.parse(iso || '');
     if (!t) return '';
     const late = t < Date.now();
-    return ` <span class="roster-stat ${late ? 'value-danger' : 'value-warning'}" aria-hidden="true">due ${esc(shortDate(iso))}</span><span class="sr-only">${late ? 'overdue, due ' : 'due '}${esc(shortDate(iso))}</span>`;
+    return ` <span class="roster-stat ${late ? 'value-danger' : 'value-warning'}" aria-hidden="true">due ${esc(shortDateTime(iso))}</span><span class="sr-only">${late ? 'overdue, due ' : 'due '}${esc(shortDateTime(iso))}</span>`;
   }
   async function fetchAssign(table, cols, cid) {
     // is_archived may not exist pre-migration-023: fall back to unfiltered
@@ -799,7 +806,7 @@
     }
     if (d.kind === 'quiz') {
       let passed = 0;
-      d.ids.forEach(id => { if ((d.best[id] || 0) >= 70) passed++; });
+      d.ids.forEach(id => { if (window.AssemblyLabGrading.isPass(d.best[id])) passed++; });
       return statPairHtml(passed, d.ids.length, 'passed');
     }
     if (!d.lessonIds.length) return statPairHtml(0, d.ids.length, 'finished');
@@ -821,7 +828,7 @@
       const name = d.names[id] || 'Student';
       if (d.kind === 'quiz') {
         const v = d.best[id];
-        if ((v || 0) >= 70) {
+        if (window.AssemblyLabGrading.isPass(v)) {
           return statStudentRow(p, name, `<span class="roster-stat ${scoreClass(v)}" aria-hidden="true">${v}%</span><span class="sr-only">${v} percent, ${scoreStatus(v)}</span>`);
         }
         return statStudentRow(p, name, v == null
@@ -848,13 +855,13 @@
   }
   function scoreStatus(p) {
     if (p === null || p === undefined) return 'awaiting grade';
-    if (p >= 70) return 'passing';
+    if (window.AssemblyLabGrading.isPass(p)) return 'passing';
     if (p >= 40) return 'needs review';
     return 'needs support';
   }
   function scoreClass(p) {
     if (p === null || p === undefined) return '';
-    if (p >= 70) return 'value-positive';
+    if (window.AssemblyLabGrading.isPass(p)) return 'value-positive';
     if (p >= 40) return 'value-warning';
     return 'value-danger';
   }

@@ -682,7 +682,7 @@ function dashboardPercent(attempt) {
 /* Three-tier score color so low scores never read as neutral. */
 function dashboardScoreClass(percent) {
   if (percent === null || percent === undefined) return "";
-  if (percent >= 70) return "value-positive";
+  if (window.AssemblyLabGrading.isPass(percent)) return "value-positive";
   if (percent >= 40) return "value-warning";
   return "value-danger";
 }
@@ -691,7 +691,7 @@ function dashboardScoreClass(percent) {
    SR users hear "72 percent, needs review". Visual text unchanged. */
 function dashboardScoreStatus(percent) {
   if (percent === null || percent === undefined) return "awaiting grade";
-  if (percent >= 70) return "passing";
+  if (window.AssemblyLabGrading.isPass(percent)) return "passing";
   if (percent >= 40) return "needs review";
   return "needs support";
 }
@@ -804,7 +804,14 @@ function dashboardSkeletonFor(id) {
   if (id === "studentContinueCard") {
     return "<div class='skel-row'><span class='skel skel-ic' aria-hidden='true'></span><span class='skel skel-ln' aria-hidden='true'></span></div><span class='sr-only'>Loading…</span>";
   }
-  if (id === "studentDueList" || id === "studentGradesList" || id === "studentUpNext" || id === "studentLatestWork") {
+  if (id === "studentDueList") {
+    return "<div class='home-lib-rail' aria-hidden='true'>"
+      + "<div class='home-lib-card skel'><span class='home-cover'></span><div class='home-card-body'><span class='skel skel-ln'></span><span class='skel skel-ln skel-short'></span></div></div>"
+      + "<div class='home-lib-card skel'><span class='home-cover'></span><div class='home-card-body'><span class='skel skel-ln'></span><span class='skel skel-ln skel-short'></span></div></div>"
+      + "<div class='home-lib-card skel'><span class='home-cover'></span><div class='home-card-body'><span class='skel skel-ln'></span><span class='skel skel-ln skel-short'></span></div></div>"
+      + "</div><span class='sr-only'>Loading…</span>";
+  }
+  if (id === "studentGradesList" || id === "studentUpNext" || id === "studentLatestWork") {
     return "<div class='skel-row'><span class='skel skel-ic' aria-hidden='true'></span><span class='skel skel-ln' aria-hidden='true'></span></div><div class='skel-row'><span class='skel skel-ic' aria-hidden='true'></span><span class='skel skel-ln' aria-hidden='true'></span></div><div class='skel-row'><span class='skel skel-ic' aria-hidden='true'></span><span class='skel skel-ln' aria-hidden='true'></span></div>";
   }
   if (id === "studentActivityRail") {
@@ -944,8 +951,8 @@ function renderProfessorLoadFailure(error) {
 function renderStudentLoadFailure(error) {
   var p1 = dashboardFailureCopy("Continue learning", error);
   renderDashboardListError("studentContinueCard", "Could not load your next lesson", "Check your connection and try again.", p1.details);
-  var p2 = dashboardFailureCopy("Due dates", error);
-  renderDashboardListError("studentDueList", "Could not load due dates", "Check your connection and try again.", p2.details);
+  var p2 = dashboardFailureCopy("Ongoing quizzes", error);
+  renderDashboardListError("studentDueList", "Could not load ongoing quizzes", "Check your connection and try again.", p2.details);
   var p3 = dashboardFailureCopy("Grades", error);
   renderDashboardListError("studentGradesList", "Could not load recent grades", "Check your connection and try again.", p3.details);
   var p4 = dashboardFailureCopy("Activity", error);
@@ -1055,10 +1062,9 @@ function renderStudentDashboard(data) {
     setContinueCard("<div class='continue-card-icon' aria-hidden='true'>" + dashboardFeatherSvg("<circle cx=\"12\" cy=\"12\" r=\"10\"></circle><polygon points=\"16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76\"></polygon>", 21) + "</div><div class='continue-card-copy'><strong>Start your first lesson</strong><span>Join a lesson from the Lessons hub to begin building your learning history.</span></div><a class='dashboard-btn dashboard-btn-primary dashboard-btn-small' href='studentLesson.html'>Browse lessons " + dashboardFeatherSvg("<line x1=\"5\" y1=\"12\" x2=\"19\" y2=\"12\"></line><polyline points=\"12 5 19 12 12 19\"></polyline>", 14) + "</a>", false);
   }
 
-  // Due & upcoming: ONLY real deadlines — assigned quizzes that are not yet
-  // attempted and carry a due date, nearest first (overdue on top). Lessons
-  // have no due dates in the data model and in-progress lessons are not "due",
-  // so neither is listed here.
+  // Deadlines pool: assigned quizzes that carry a due date and have no attempt
+  // yet. Lessons have no due dates in the data model, so they never qualify.
+  // Shared by the Ongoing panel (cards) and the Recent activity rail.
   var assigned = (data.assignments && typeof data.assignments === "object") ? data.assignments : null;
   var assignedQuizzes = assigned && Array.isArray(assigned.quizzes) ? assigned.quizzes : [];
   var assignedLessons = assigned && Array.isArray(assigned.lessons) ? assigned.lessons : [];
@@ -1077,31 +1083,9 @@ function renderStudentDashboard(data) {
     if (!q || !q.id || attemptedQuizIds[String(q.id)]) return;
     var dueMs = getSubmittedMs(q.dueAt);
     if (!dueMs) return;
-    datedDue.push({
-      ref: q,
-      dueMs: dueMs,
-      html: "<a class='dashboard-list-row dashboard-list-link' href='quiz-take.html?quiz=" + encodeURIComponent(q.id) + "'><div class='list-row-icon' aria-hidden='true'>" + dashboardFeatherSvg("<polyline points=\"9 11 12 14 22 4\"></polyline><path d=\"M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11\"></path>", 21) + "</div><div class='list-row-copy'><strong>" + escDashHtml(q.title || "Quiz") + "</strong><span>Due " + escDashHtml(dashboardShortDate(q.dueAt)) + "</span></div>" + (dueMs < nowMs ? "<b class='list-row-value value-danger'>Overdue</b>" : "<b class='list-row-value value-warning'>Due " + escDashHtml(dashboardShortDate(q.dueAt)) + "</b>") + "</a>"
-    });
+    datedDue.push({ ref: q, dueMs: dueMs });
   });
   datedDue.sort(function (a, b) { return a.dueMs - b.dueMs; });
-  var dueHtml = datedDue.slice(0, 5).map(function (entry) { return entry.html; }).join("");
-  if (!dueHtml) {
-    dueHtml = "<div class='dashboard-empty-state dashboard-empty-state--panel'>"
-      + "<span class='dashboard-empty-icon' aria-hidden='true'>" + dashboardFeatherSvg("<circle cx=\"12\" cy=\"12\" r=\"10\"></circle><polyline points=\"12 6 12 12 16 14\"></polyline>", 26) + "</span>"
-      + (assigned
-        ? "<strong>Nothing due right now</strong><span class='dashboard-empty-copy'>You're all caught up. Quizzes with deadlines will show up here.</span>"
-        : "<strong>No assigned work yet</strong><span class='dashboard-empty-copy'>Join a class to see your assigned quizzes and lessons here.</span>")
-      + "</div>";
-  }
-  setDashboardHtml("studentDueList", dueHtml);
-  try {
-    var dueHint = document.getElementById("studentDueHint");
-    if (dueHint) {
-      // The empty state already explains the situation — drop the duplicate hint.
-      dueHint.textContent = datedDue.length ? "Nearest deadline first — overdue at the top." : "";
-      dueHint.style.display = datedDue.length ? "" : "none";
-    }
-  } catch(e){}
 
   // Recent grades: latest attempts with color-coded scores.
   const recentAttempts = attempts.slice().sort(function (a, b) { return getSubmittedMs(b.submittedAt || b.finished_at || b.created_at) - getSubmittedMs(a.submittedAt || a.finished_at || a.created_at); }).slice(0, 3);
@@ -1163,9 +1147,13 @@ function renderStudentDashboard(data) {
   attempts.slice().sort(function (a, b) { return getSubmittedMs(b.submittedAt || b.finished_at || b.created_at) - getSubmittedMs(a.submittedAt || a.finished_at || a.created_at); }).slice(0, 6).forEach(function (attempt) {
     var pct = dashboardPercent(attempt);
     var gradePill = pct === null ? "Graded" : (pct + "% accuracy");
-    var acls = railClassForQuiz(dashboardAttemptQuizId(attempt));
+    var attemptQuizId = dashboardAttemptQuizId(attempt);
+    var acls = railClassForQuiz(attemptQuizId);
     var subText = (acls ? acls + " · " : "") + dashboardTimestamp(attempt.submittedAt || attempt.finished_at || attempt.created_at);
-    railCards.push("<a class='home-lib-card' href='pastResults.html' aria-label='View result: " + escDashHtml(attempt.quizTitle || attempt.quiz_title || "Quiz attempt") + "'>"
+    // Open the quiz itself — its attempt strip carries this score — rather than
+    // the standalone records page, so every rail card lands on a quiz.
+    var attemptHref = attemptQuizId ? "quiz-take.html?quiz=" + encodeURIComponent(attemptQuizId) : "studentQuiz.html";
+    railCards.push("<a class='home-lib-card' href='" + attemptHref + "' aria-label='Open quiz: " + escDashHtml(attempt.quizTitle || attempt.quiz_title || "Quiz attempt") + "'>"
       + "<span class='home-cover cover-" + nextStudentCover() + "' aria-hidden='true'>"
       + "<i class='fa-solid fa-clipboard-check'></i>"
       + "<span class='cover-qs'>" + escDashHtml(gradePill) + "</span>"
@@ -1184,6 +1172,37 @@ function renderStudentDashboard(data) {
       + "</div>";
   }
   setDashboardHtml("studentActivityRail", railHtml);
+
+  // Ongoing panel: assigned quizzes whose deadline has NOT passed. A past
+  // deadline means the quiz is ended (same vocabulary as the teacher quiz
+  // tabs), so ended quizzes drop off this panel entirely. Cover cards, so the
+  // panel reads like the Recent activity rail instead of a table of rows.
+  var ongoingDue = datedDue.filter(function (entry) { return entry.dueMs > nowMs; });
+  var ongoingHtml = ongoingDue.slice(0, 6).map(function (entry) {
+    var q = entry.ref;
+    var ongoingClass = railClassForQuiz(q.id);
+    return railAssignedCard("quiz", "quiz-take.html?quiz=" + encodeURIComponent(q.id), q.title || "Quiz", ongoingClass ? "Class: " + ongoingClass : "Assigned quiz", entry.dueMs);
+  }).join("");
+  if (ongoingHtml) {
+    ongoingHtml = "<div class='home-lib-rail' id='studentDueRail'>" + ongoingHtml + "</div>";
+  } else {
+    ongoingHtml = "<div class='dashboard-empty-state dashboard-empty-state--panel'>"
+      + "<span class='dashboard-empty-icon' aria-hidden='true'>" + dashboardFeatherSvg("<circle cx=\"12\" cy=\"12\" r=\"10\"></circle><polyline points=\"12 6 12 12 16 14\"></polyline>", 26) + "</span>"
+      + (assigned
+        ? "<strong>Nothing ongoing right now</strong><span class='dashboard-empty-copy'>Assigned quizzes stay here until their deadline passes.</span>"
+        : "<strong>No assigned work yet</strong><span class='dashboard-empty-copy'>Join a class to see your assigned quizzes and lessons here.</span>")
+      + "</div>";
+  }
+  setDashboardHtml("studentDueList", ongoingHtml);
+  try {
+    var dueHint = document.getElementById("studentDueHint");
+    if (dueHint) {
+      // The empty state already explains the situation — drop the duplicate hint.
+      dueHint.textContent = ongoingDue.length ? "Nearest deadline first." : "";
+      dueHint.style.display = ongoingDue.length ? "" : "none";
+    }
+  } catch(e){}
+
   wireHomeLibRailControls();
 
   ["studentContinueCard", "studentDueList", "studentGradesList", "studentActivityRail"].forEach(function (id) {
@@ -1306,6 +1325,8 @@ function wireHomeLibRailControls() {
   // Both share .home-lib-rail drag/wheel wiring; arrows are professor-only.
   var studentTrack = document.getElementById("studentActivityRail");
   if (studentTrack) wireHomeLibRailTrack(studentTrack, null, null);
+  var dueTrack = document.getElementById("studentDueRail");
+  if (dueTrack) wireHomeLibRailTrack(dueTrack, null, null);
   const track = document.getElementById("professorLibRail");
   const prev = document.getElementById("libRailPrev");
   const next = document.getElementById("libRailNext");
@@ -1465,8 +1486,8 @@ function renderProfessorDashboard(data) {
   }).join("") : "<div class='dashboard-empty-state'>" + dashboardFeatherSvg("<circle cx=\"12\" cy=\"12\" r=\"10\"></circle><polyline points=\"12 6 12 12 16 14\"></polyline>", 16) + "<span>Publish a quiz, share the code, submissions land here.</span></div>");
 
 
-  // Needs attention: low-pass-rate quizzes (2+ attempts, avg under 70) and
-  // struggling students (2+ attempts, avg under 60). Auto-graded data only.
+  // Needs attention: low-pass-rate quizzes (2+ attempts, average below the pass
+  // mark) and struggling students (2+ attempts, avg under 60). Auto-graded only.
   var quizGroups = {};
   attempts.forEach(function (attempt) {
     var qid = dashboardAttemptQuizId(attempt);
@@ -1479,7 +1500,7 @@ function renderProfessorDashboard(data) {
     var g = quizGroups[qid];
     var avgQ = Math.round(g.scores.reduce(function (s, v) { return s + v; }, 0) / g.scores.length);
     return { id: qid, title: g.title, avg: avgQ, n: g.scores.length };
-  }).filter(function (q) { return q.n >= 2 && q.avg < 70; })
+  }).filter(function (q) { return q.n >= 2 && !window.AssemblyLabGrading.isPass(q.avg); })
     .sort(function (a, b) { return a.avg - b.avg; }).slice(0, 2);
   var studentGroups = {};
   attempts.forEach(function (attempt) {
@@ -1840,6 +1861,18 @@ async function initDashboard() {
       console.error("Dashboard: profile not found in user_profiles", profileError);
       window.location.href = "login.html";
       return;
+    }
+
+    // Accounts provisioned with a temporary password must choose their own
+    // password before entering the dashboard. Skip re-prompting when this tab
+    // has already set one but the flag RPC could not clear it yet.
+    if (profileData.must_change_password === true) {
+      let passwordSetInTab = false;
+      try { passwordSetInTab = sessionStorage.getItem("assemblyLabPasswordSetupDone") === user.id; } catch (e) {}
+      if (!passwordSetInTab) {
+        window.location.href = "set-password.html";
+        return;
+      }
     }
 
     const role = profileData.role || "student";

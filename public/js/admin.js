@@ -1653,18 +1653,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     showToast('Need help? Reach the AssemblyLab team from your school administrator.', 'info');
   });
 
-  // "More analytics" collapses the secondary Overview panels by default.
-  const moreAnalyticsToggle = document.getElementById('moreAnalyticsToggle');
-  const moreAnalyticsPanel = document.getElementById('moreAnalyticsPanel');
-  moreAnalyticsToggle?.addEventListener('click', () => {
-    const expanded = moreAnalyticsToggle.getAttribute('aria-expanded') === 'true';
-    moreAnalyticsToggle.setAttribute('aria-expanded', String(!expanded));
-    moreAnalyticsToggle.querySelector('.more-analytics-chevron')?.classList.toggle('rotated', !expanded);
-    moreAnalyticsPanel?.classList.toggle('hidden', expanded);
-    // Charts rendered while the panel was collapsed need a resize pass.
-    if (!expanded) window.dispatchEvent(new Event('resize'));
-  });
-
   // === Keyboard shortcut: "/" focuses the queue search ===
   document.addEventListener('keydown', (e) => {
     if (e.key !== '/') return;
@@ -1693,15 +1681,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   const usersNextPageBtn = document.getElementById('usersNextPageBtn');
   const usersPageInfoEl = document.getElementById('usersPageInfo');
   const usersTotalTag = document.getElementById('usersTotalTag');
-  const studentBulkBar = document.getElementById('studentBulkBar');
-  const selectAllStudentsCheck = document.getElementById('selectAllStudentsCheck');
-  const selectedStudentsCount = document.getElementById('selectedStudentsCount');
-  const studentBulkField = document.getElementById('studentBulkField');
-  const studentBulkValue = document.getElementById('studentBulkValue');
-  const applyStudentBulkBtn = document.getElementById('applyStudentBulkBtn');
 
   let allUsersCache = [];
-  let selectedStudentIds = new Set();
   let usersCurrentPage = 1;
   const USERS_PAGE_SIZE = 10;
 
@@ -1924,7 +1905,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       el.style.animationDelay = (idx * 40) + 'ms';
       el.innerHTML = `
         <div class="queue-left">
-          ${roleName === 'student' ? '<input type="checkbox" class="student-checkbox queue-checkbox" data-student-id="' + escapeHtml(String(u.id)) + '" aria-label="Select ' + escapeHtml(displayName) + '" ' + (selectedStudentIds.has(String(u.id)) ? 'checked' : '') + '>' : ''}
           ${userAvatarHtml(u)}
           <div class="queue-info">
             <p class="queue-name">${escapeHtml(displayName)}</p>
@@ -1945,14 +1925,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     usersListEl.querySelectorAll('[data-view-user]').forEach(btn => {
       btn.addEventListener('click', () => openUserDetails(btn.dataset.viewUser));
     });
-    usersListEl.querySelectorAll('[data-student-id]').forEach(cb => {
-      cb.addEventListener('change', () => {
-        const id = String(cb.dataset.studentId);
-        if (cb.checked) selectedStudentIds.add(id); else selectedStudentIds.delete(id);
-        updateStudentBulkBar();
-      });
-    });
-    updateStudentBulkBar(pageItems);
 
     if (totalPages <= 1) {
       usersPaginationBar?.classList.add('hidden');
@@ -2010,14 +1982,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   const studentEditCloseBtn = document.getElementById('studentEditCloseBtn');
   const studentEditCancelBtn = document.getElementById('studentEditCancelBtn');
   let studentEditLastFocus = null;
-
-  function updateStudentBulkBar(pageItems = getFilteredUsers().slice((usersCurrentPage - 1) * USERS_PAGE_SIZE, usersCurrentPage * USERS_PAGE_SIZE)) {
-    const studentPage = pageItems.filter(user => String(user.role || '').toLowerCase() === 'student');
-    studentBulkBar?.classList.toggle('hidden', !studentPage.length);
-    if (selectedStudentsCount) selectedStudentsCount.textContent = selectedStudentIds.size + ' students selected';
-    if (applyStudentBulkBtn) applyStudentBulkBtn.disabled = selectedStudentIds.size === 0 || !studentBulkValue?.value.trim();
-    if (selectAllStudentsCheck) selectAllStudentsCheck.checked = studentPage.length > 0 && studentPage.every(user => selectedStudentIds.has(String(user.id)));
-  }
 
   function closeStudentEditor() {
     studentEditModal?.classList.add('hidden');
@@ -2099,24 +2063,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   studentEditCloseBtn?.addEventListener('click', closeStudentEditor);
   studentEditCancelBtn?.addEventListener('click', closeStudentEditor);
   studentEditModal?.addEventListener('click', event => { if (event.target === studentEditModal) closeStudentEditor(); });
-  studentBulkValue?.addEventListener('input', () => updateStudentBulkBar());
-  selectAllStudentsCheck?.addEventListener('change', () => {
-    const pageItems = getFilteredUsers().slice((usersCurrentPage - 1) * USERS_PAGE_SIZE, usersCurrentPage * USERS_PAGE_SIZE).filter(user => String(user.role || '').toLowerCase() === 'student');
-    pageItems.forEach(user => selectAllStudentsCheck.checked ? selectedStudentIds.add(String(user.id)) : selectedStudentIds.delete(String(user.id)));
-    renderUsers();
-  });
-  applyStudentBulkBtn?.addEventListener('click', async () => {
-    const field = studentBulkField.value;
-    const value = studentBulkValue.value.trim();
-    if (!selectedStudentIds.size || !value) return;
-    try {
-      await governanceRequest({ action: 'bulk-update-students', userIds: [...selectedStudentIds], updates: { [field]: value } });
-      selectedStudentIds.clear();
-      studentBulkValue.value = '';
-      showToast('Updated selected students and recorded the change.', 'success');
-      await Promise.all([loadUsers(), loadStudentCount(), loadAuditTrail()]);
-    } catch (error) { showToast('Bulk update failed: ' + error.message, 'error'); }
-  });
 
   // === Activity log (audit trail) ===
   const auditTrailList = document.getElementById('auditTrailList');

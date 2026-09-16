@@ -216,6 +216,7 @@
         + "<h4 class='library-title'>" + escapeHtml(item.title || "Untitled Lesson") + "</h4>"
         + "<p class='library-desc'>" + sectionCount + " Lessons &bull; " + questionCount + " Questions</p>"
         + "<p class='library-meta'><span>" + escapeHtml(fmtShort(item.updated_at)) + "</span></p>"
+        + "<span class='assign-badges' data-assign-for='lesson:" + escapeHtml(item.id || "") + "'></span>"
         + "</div>"
         + "</article>";
     }).join("");
@@ -336,6 +337,7 @@ title: "Archive lesson?",
       + "<h4 class='library-title'>" + escapeHtml(s.title || "Untitled Topic") + "</h4>"
       + "<p class='library-desc'>" + bites.length + " Lessons &bull; " + totalQ + " Questions</p>"
       + "<p class='library-meta'><span>" + escapeHtml(fmtShort(s.updated_at)) + "</span></p>"
+      + "<span class='assign-badges' data-assign-for='series:" + escapeHtml(s.id) + "'></span>"
       + "</div>"
       + "</article>";
   }
@@ -363,7 +365,7 @@ title: "Archive lesson?",
     var iconTone = String(status).toLowerCase() === "published" ? "green" : "";
     return "<div class='ltable-row' role='row' data-status='" + escapeHtml(status.toLowerCase()) + "' data-drawer-series='" + escapeHtml(s.id) + "' tabindex='0' aria-label='Open details for " + escapeHtml(s.title || "Untitled Topic") + "'>"
       + "<span class='c-check select-box' role='cell'><input type='checkbox' data-select-series='" + escapeHtml(s.id) + "' aria-label='Select " + escapeHtml(s.title || "Untitled Topic") + "'></span>"
-      + "<span class='c-title' role='cell'><span class='topic-icon " + iconTone + "'><i class='fa-solid fa-book-open' aria-hidden='true'></i></span><span>" + escapeHtml(s.title || "Untitled Topic") + "</span></span>"
+      + "<span class='c-title' role='cell'><span class='topic-icon " + iconTone + "'><i class='fa-solid fa-book-open' aria-hidden='true'></i></span><span>" + escapeHtml(s.title || "Untitled Topic") + "</span><span class='assign-badges' data-assign-for='series:" + escapeHtml(s.id) + "'></span></span>"
       + "<span class='c-struct c-meta' role='cell'>" + bites.length + (bites.length === 1 ? " lesson" : " lessons") + "</span>"
       + "<span class='c-modified c-meta' role='cell'>" + escapeHtml(fmtShort(s.updated_at)) + "</span>"
       + "<span class='c-actions' role='cell'><button type='button' class='row-chevron' data-drawer-series='" + escapeHtml(s.id) + "' aria-label='Open details'>›</button></span>"
@@ -376,7 +378,7 @@ title: "Archive lesson?",
     var q = content.filter(function (x) { return x && x.interaction && String(x.interaction.type || "none") !== "none"; }).length;
     return "<div class='ltable-row' role='row' data-status='" + escapeHtml(status.toLowerCase()) + "' data-drawer-lesson='" + escapeHtml(item.id || "") + "' tabindex='0' aria-label='Open details for " + escapeHtml(item.title || "Untitled Lesson") + "'>"
       + "<span class='c-check select-box' role='cell'><input type='checkbox' data-select-lesson='" + escapeHtml(item.id || "") + "' aria-label='Select " + escapeHtml(item.title || "Untitled Lesson") + "'></span>"
-      + "<span class='c-title' role='cell'><span class='topic-icon'><i class='fa-solid fa-code' aria-hidden='true'></i></span><span>" + escapeHtml(item.title || "Untitled Lesson") + "</span></span>"
+      + "<span class='c-title' role='cell'><span class='topic-icon'><i class='fa-solid fa-code' aria-hidden='true'></i></span><span>" + escapeHtml(item.title || "Untitled Lesson") + "</span><span class='assign-badges' data-assign-for='lesson:" + escapeHtml(item.id || "") + "'></span></span>"
       + "<span class='c-struct c-meta' role='cell'>1 lesson</span>"
       + "<span class='c-modified c-meta' role='cell'>" + escapeHtml(fmtShort(item.updated_at)) + "</span>"
       + "<span class='c-actions' role='cell'><button type='button' class='row-chevron' data-drawer-lesson='" + escapeHtml(item.id || "") + "' aria-label='Open details'>›</button></span>"
@@ -1037,7 +1039,8 @@ title: "Archive lesson?",
       archive: document.getElementById("drawerArchiveBtn"),
       paneStudents: document.getElementById("drawerPaneStudents"),
       rosterSummary: document.getElementById("drawerRosterSummary"),
-      roster: document.getElementById("drawerRoster")
+      roster: document.getElementById("drawerRoster"),
+      origin: document.getElementById("drawerOriginLine")
     };
   }
 
@@ -1089,6 +1092,7 @@ title: "Archive lesson?",
     var status = isSeries ? String(ctx.series.status || "draft") : String(ctx.lesson.status || "draft");
     d.title.textContent = title;
     d.pillRow.innerHTML = "<span class='status-pill " + statusPillClass(status) + "'>" + escapeHtml(statusPillLabel(status)) + "</span>";
+    if (d.origin) d.origin.innerHTML = "";
     var pubLabel = d.publish.querySelector("span");
     if (pubLabel) pubLabel.textContent = String(status).toLowerCase() === "published" ? "Unpublish" : "Publish";
     if (d.archive) d.archive.innerHTML = String(status).toLowerCase() === "archived"
@@ -1098,6 +1102,20 @@ title: "Archive lesson?",
     d.rosterSummary.innerHTML = "";
     d.roster.innerHTML = "<p class='status-note'>Loading class list...</p>";
     loadDrawerRoster();
+  }
+
+  // Origin line for the drawer: name the sections this topic/lesson was
+  // posted to (parity with the quiz drawer's "Posted to:" line).
+  async function paintDrawerOrigin(d, classIds) {
+    if (!d.origin) return;
+    if (!classIds || !classIds.length) { d.origin.innerHTML = ""; return; }
+    try {
+      var res = await window.supabase.from("classes").select("id,title").in("id", classIds);
+      var titles = (res.data || []).map(function (c) { return c.title || "Section"; });
+      d.origin.innerHTML = titles.length
+        ? "<p class='status-note lesson-origin-line'><i class='fa-solid fa-users' aria-hidden='true'></i>Posted to: " + titles.map(escapeHtml).join(", ") + "</p>"
+        : "";
+    } catch (e) { d.origin.innerHTML = ""; }
   }
 
   async function loadDrawerRoster() {
@@ -1116,6 +1134,7 @@ title: "Archive lesson?",
       var aRes = await assignQ;
       if (aRes.error) throw aRes.error;
       var classIds = [...new Set((aRes.data || []).map(function (r) { return r.class_id; }).filter(Boolean))];
+      paintDrawerOrigin(d, classIds);
       if (!classIds.length) {
         d.roster.innerHTML = "<p class='status-note'>Not posted to any section yet. Post it from the Sections page to see students here.</p>";
         return;
@@ -1450,21 +1469,50 @@ title: "Archive lesson?",
   var assignBadgeCache = null; // { key, byTarget }
   function invalidateAssignBadges() { assignBadgeCache = null; }
   if (typeof window !== "undefined") { window.__alInvalidateAssignBadges = invalidateAssignBadges; }
-  function paintAssignBadges(nodes, byTarget) {
+  function paintAssignBadges(nodes, byTarget, byTargetIds) {
     nodes.forEach(function (n) {
       var key = String(n.getAttribute("data-assign-for") || "");
       var list = byTarget[key] || [];
+      // Section ids live on the card/row so the toolbar section filter can
+      // hide whole cards rather than just the badge span.
+      var host = n.closest ? (n.closest(".lesson-home-item, .ltable-row") || n) : n;
+      var idList = (byTargetIds && byTargetIds[key]) || [];
+      if (idList.length) host.setAttribute("data-section-ids", idList.join(" "));
+      else host.removeAttribute("data-section-ids");
       if (!list.length) {
-        n.textContent = ". ";
-        n.className = "assign-none";
+        n.textContent = "";
+        n.classList.remove("has-tags");
         return;
       }
-      n.className = "";
+      n.classList.remove("assign-none");
+      n.classList.add("has-tags");
       n.innerHTML = list.slice(0, 3).map(function (t) {
         return "<span class='assign-tag'>" + escapeHtml(t) + "</span>";
       }).join("") + (list.length > 3 ? "<span class='assign-none'>+" + (list.length - 3) + "</span>" : "");
     });
+    if (typeof window.__alApplyLessonFilter === "function") {
+      try { window.__alApplyLessonFilter(); } catch (e) {}
+    }
   }
+
+  // Fill the toolbar's section filter with the sections this teacher's lessons
+  // are actually posted to, preserving the active choice when possible.
+  function paintLessonSectionOptions(classIds, titles) {
+    var sel = document.getElementById("lessonSectionFilter");
+    if (!sel) return;
+    var current = String(window.__alLessonSectionFilter || sel.value || "");
+    var list = (classIds || []).map(function (id) {
+      return { id: id, title: (titles && titles[id]) || "Section" };
+    }).sort(function (a, b) { return a.title.localeCompare(b.title); });
+    sel.innerHTML = "<option value=''>All sections</option>" + list.map(function (s) {
+      return "<option value='" + escapeHtml(s.id) + "'>" + escapeHtml(s.title) + "</option>";
+    }).join("");
+    var stillThere = list.some(function (s) { return String(s.id) === current; });
+    sel.value = stillThere ? current : "";
+    sel.disabled = list.length < 2;
+    if (!stillThere) window.__alLessonSectionFilter = "";
+  }
+
   async function refreshAssignBadges() {
     try {
       var nodes = Array.prototype.slice.call(document.querySelectorAll("[data-assign-for]"));
@@ -1477,7 +1525,8 @@ title: "Archive lesson?",
       });
       var key = "s:" + seriesIds.slice().sort().join(",") + "|l:" + lessonIds.slice().sort().join(",");
       if (assignBadgeCache && assignBadgeCache.key === key) {
-        paintAssignBadges(nodes, assignBadgeCache.byTarget);
+        paintAssignBadges(nodes, assignBadgeCache.byTarget, assignBadgeCache.byTargetIds);
+        paintLessonSectionOptions(assignBadgeCache.classIds, assignBadgeCache.titles);
         return;
       }
       var settled = await Promise.all([
@@ -1496,6 +1545,7 @@ title: "Archive lesson?",
         (cRes.data || []).forEach(function (c) { titles[c.id] = c.title || "Section"; });
       }
       var byTarget = {};
+      var byTargetIds = {};
       links.forEach(function (r) {
         var t = titles[r.class_id];
         if (!t) return;
@@ -1503,9 +1553,12 @@ title: "Archive lesson?",
         if (!k) return;
         (byTarget[k] = byTarget[k] || []);
         if (byTarget[k].indexOf(t) === -1) byTarget[k].push(t);
+        var ids = (byTargetIds[k] = byTargetIds[k] || []);
+        if (r.class_id && ids.indexOf(r.class_id) === -1) ids.push(r.class_id);
       });
-      assignBadgeCache = { key: key, byTarget: byTarget };
-      paintAssignBadges(nodes, byTarget);
+      assignBadgeCache = { key: key, byTarget: byTarget, byTargetIds: byTargetIds, classIds: classIds, titles: titles };
+      paintAssignBadges(nodes, byTarget, byTargetIds);
+      paintLessonSectionOptions(classIds, titles);
     } catch (e) { /* badges stay neutral */ }
   }
 

@@ -309,6 +309,27 @@
     // not the lesson library. Only lessons and topics appear on this page.
     var all = trackedStandalone.concat(trackedSeries, postedLessons, postedSeries);
 
+    // Stamp every item with when it was assigned (0 if never posted), so the
+    // Available rail can lead with the newest assignment. The same post to
+    // several sections yields one link per class, so keep the newest stamp.
+    // Series items carry a "series:" coverKey prefix; strip it for the lookup.
+    var assignedAtMap = {};
+    ((assignments && assignments.lessonLinks) || []).forEach(function (link) {
+      if (!link) return;
+      var ts = Number(new Date(link.created_at || 0)) || 0;
+      if (!ts) return;
+      ["lesson_id", "series_id"].forEach(function (field) {
+        var id = String(link[field] || "");
+        if (!id) return;
+        if (ts > (Number(assignedAtMap[id]) || 0)) assignedAtMap[id] = ts;
+      });
+    });
+    all.forEach(function (item) {
+      var key = String(item.coverKey || "");
+      var id = key.indexOf("series:") === 0 ? key.slice("series:".length) : key;
+      item.assignedAt = Number(assignedAtMap[id]) || 0;
+    });
+
     // trackedStandalone is what the old stat strip counted; kept for callers
     // that need the raw progress rows.
     return { tracked: trackedStandalone.concat(trackedSeries), all: all };
@@ -405,17 +426,26 @@
   // calls it after replacing cards; if arrows return, this is where they bind.
   function wireRails() {}
 
-  // Every item belongs to exactly one group, so the page never shows the same
-  // lesson twice:
-  //   new       everything posted and not opened (lessons + topics)
-  //   recent    opened, not finished, newest first
-  //   completed finished lessons
+  // A lesson or topic can sit in two rails at once, but never twice in one:
+  //   completed  finished items (only here)
+  //   available  everything posted that is not finished yet, newest assignment
+  //              first — an in-progress lesson is still available, so it stays
+  //              here while it also appears in Recent
+  //   recent     started, not finished, most recently opened first
   function groupItems(items) {
     var groups = { new: [], recent: [], completed: [] };
     items.forEach(function (item) {
-      if (!item.tracked) { groups.new.push(item); return; }
       if (item.completed) { groups.completed.push(item); return; }
-      groups.recent.push(item);
+      // Not finished = still available. Started items also stay in Recent.
+      groups.new.push(item);
+      if (item.tracked) groups.recent.push(item);
+    });
+    // "Available" leads with the most recently assigned work; items opened
+    // without an assignment row (direct link) fall back to last-opened.
+    groups.new.sort(function (a, b) {
+      var ta = Number(a.assignedAt || 0) || Number(a.lastAccessed || 0) || 0;
+      var tb = Number(b.assignedAt || 0) || Number(b.lastAccessed || 0) || 0;
+      return tb - ta;
     });
     // "Recent" means most recently opened first.
     groups.recent.sort(function (a, b) {

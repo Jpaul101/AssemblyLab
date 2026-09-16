@@ -8,7 +8,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
   <link rel="stylesheet" href="css/dashboard.css?v=20260915c">
-  <link rel="stylesheet" href="css/admin-dashboard.css?v=20260915c" />
+  <link rel="stylesheet" href="css/admin-dashboard.css?v=20260916f" />
 </head>
 
 <body class="dashboard admin-theme" data-role="admin">
@@ -217,6 +217,21 @@
             </p>
             <p class="kpi-hint"><i class="fas fa-user-graduate"></i> Enrolled learner accounts</p>
           </article>
+
+          <!-- TEMP: Active Users KPI hidden temporarily — to restore, delete
+               the style/hidden attributes on the article below (the matching
+               roster card in the Users tab is hidden the same way). -->
+          <article class="kpi-card" style="display:none" hidden>
+            <div class="kpi-top">
+              <p class="kpi-label">Active Users</p>
+              <span class="pill pill--live"><span class="live-dot" aria-hidden="true"></span>Live</span>
+            </div>
+            <p class="kpi-value" id="onlineCount">
+              <span class="skeleton skeleton-lg"></span>
+              <span class="skeleton-value">0</span>
+            </p>
+            <p class="kpi-hint" id="onlineHint"><i class="fas fa-users"></i> Signed-in users</p>
+          </article>
         </div>
 
           <!-- Recent Requests (invoices analog) — sole secondary panel on overview -->
@@ -240,31 +255,6 @@
               </table>
             </div>
           </article>
-
-          <!-- Snapshot — single chart, collapsed by default (restores density without 3-chart wall) -->
-          <div class="more-analytics more-analytics--snapshot">
-            <button id="moreAnalyticsToggle" class="more-analytics-toggle" type="button" aria-expanded="false"
-              aria-controls="moreAnalyticsPanelSnapshot">
-              <span><i class="fas fa-chart-pie" aria-hidden="true"></i> Snapshot</span>
-              <i class="fas fa-chevron-down more-analytics-chevron" aria-hidden="true"></i>
-            </button>
-            <div id="moreAnalyticsPanelSnapshot" class="analytics-grid more-analytics-panel hidden">
-              <article class="panel-card chart-card" id="topQuizzesCard">
-                <div class="panel-head">
-                  <h3><i class="fas fa-trophy" aria-hidden="true"></i> Top Performing Quizzes</h3>
-                  <div class="metric-toggle" role="group" aria-label="Ranking metric">
-                    <button class="metric-btn active" data-metric="avg" type="button">Avg score</button>
-                    <button class="metric-btn" data-metric="attempts" type="button">Attempts</button>
-                  </div>
-                </div>
-                <p class="chart-sub">Top 5 quizzes ranked by average score (min 5 attempts). Switch to Attempts for popularity.</p>
-                <div class="chart-wrap chart-wrap--tall hidden">
-                  <canvas id="topQuizzesChart" role="img" aria-label="Top performing quizzes"></canvas>
-                </div>
-                <div class="chart-state" data-state="loading"><span class="chart-spinner" aria-hidden="true"></span>Loading analytics…</div>
-              </article>
-            </div>
-          </div>
       </section>
 
       <!-- ============ TEACHERS TAB ============ -->
@@ -455,19 +445,6 @@
               </select>
             </div>
 
-            <div id="studentBulkBar" class="bulk-bar hidden governance-bulk-bar">
-              <label class="bulk-check-label"><input id="selectAllStudentsCheck" type="checkbox"><span>Select
-                  page</span></label>
-              <span id="selectedStudentsCount" class="bulk-count">0 students selected</span>
-              <select id="studentBulkField" class="queue-sort" aria-label="Student field to update">
-                <option value="program">Program</option>
-                <option value="section">Section</option>
-                <option value="year_level">Year level</option>
-              </select>
-              <input id="studentBulkValue" class="queue-search bulk-value-input" placeholder="New value" maxlength="120" aria-label="New value for selected students">
-              <button id="applyStudentBulkBtn" class="btn btn-approve" type="button" disabled>Apply</button>
-            </div>
-
             <div id="usersList" class="queue-list">
               <div class="queue-item queue-loading">Loading users...</div>
             </div>
@@ -480,6 +457,31 @@
               <button id="usersNextPageBtn" class="ghost-btn" type="button">
                 Next <i class="fas fa-chevron-right"></i>
               </button>
+            </div>
+          </article>
+
+          <!-- TEMP: Active Users roster hidden temporarily — to restore, delete
+               the style/hidden attributes on the article below (the matching
+               KPI card in the Overview tab is hidden the same way). -->
+          <article class="panel-card active-users-panel" id="activeUsersPanel" style="display:none" hidden>
+            <div class="panel-head">
+              <h3><i class="fas fa-signal"></i> Active Users</h3>
+              <div class="panel-head-actions">
+                <span class="tag" id="activeUsersTotal">Connecting…</span>
+                <span class="pill pill--live" id="activeUsersLive"><span class="live-dot" aria-hidden="true"></span>Live</span>
+              </div>
+            </div>
+            <p class="chart-sub">Accounts signed in right now, across every page.</p>
+            <div class="queue-toolbar active-users-toolbar">
+              <select id="activeUsersRoleFilter" class="queue-sort" aria-label="Filter active users by role">
+                <option value="all">All roles</option>
+                <option value="teacher">Teachers</option>
+                <option value="student">Students</option>
+                <option value="guest">Guests</option>
+              </select>
+            </div>
+            <div id="activeUsersList" class="queue-list">
+              <div class="queue-item queue-loading">Connecting…</div>
             </div>
           </article>
         </div>
@@ -515,14 +517,23 @@
 
   <div class="grain-overlay" aria-hidden="true"></div>
 
-  <!-- Supabase Client -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.42.0/dist/umd/supabase.min.js"></script>
-  <script src="supabase-config.min.js"></script>
+  <!-- Supabase Client — self-hosted at 2.110.3. Two reasons: (1) Edge Tracking
+       Prevention denies storage access to the jsdelivr copy (the repeated
+       "Tracking Prevention blocked access to storage" console warnings pointed
+       at exactly this script), and the auth client needs localStorage for the
+       session; (2) the 2.42.0 realtime client no longer receives presence sync
+       events from the current Supabase Realtime server — it joins, gets its
+       track acknowledged, yet presenceState() stays empty forever, which was
+       the "Connecting..." roster bug. 2.110.3 is proven against this project
+       (scripts/tmp-supabase242-presence-parity.cjs). -->
+  <script src="vendor/supabase-2.110.3.min.js"></script>
+  <script src="supabase-config.min.js?v=20260916b"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <!-- Chart.js for the Overview analytics charts -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="js/admin.js"></script>
-  <script src="js/admin-analytics.js"></script>
+  <script>console.info('[admin-dashboard] page rev 20260916e (HTML is fresh)');</script>
+  <script src="js/admin-analytics.js?v=20260916e"></script>
 </body>
 
 </html>

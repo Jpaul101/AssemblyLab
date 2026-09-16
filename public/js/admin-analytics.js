@@ -3,36 +3,194 @@
    scripts/migrations/017_admin_analytics.sql). Self-contained module: it
    performs its own admin check and renders only if authorized. */
 
+// Revision beacon. Every failure and stall path in this module logs, so a
+// "Connecting..." card with nothing in the console means this line never ran
+// — i.e. the browser served a cached copy of this file or a stale page.
+console.info('[admin-analytics] rev 20260916e loaded');
+
 document.addEventListener('DOMContentLoaded', async () => {
+  // The presence card ships with a "Connecting…" skeleton and the KPI with a
+  // placeholder value. If this module bails out or stalls (no client, no
+  // session, a session read that never answers) nothing would ever replace
+  // them, and a stuck skeleton is indistinguishable from a broken channel — so
+  // say what happened, in the card and in the console. The helpers below only
+  // touch the DOM directly, so they are safe before the panel's element handles
+  // are initialized (those `const`s are still in the temporal dead zone here).
+  //
+  // supabase-js v2's auth.getSession() takes the exclusive web lock
+  // `lock:sb-<ref>-auth-token` with no acquire timeout at all: navigatorLock only
+  // arms its abort timer when the timeout is > 0, and getSession() passes -1 (it
+  // awaits initialize() first, which uses -1 as well). A tab left holding that
+  // lock — a token refresh stuck on a stalled request, a background tab hung on
+  // a throttled fetch — therefore keeps the promise pending for the life of the
+  // page. Nothing throws and nothing logs, so without a deadline this module
+  // would never reach the presence wiring below and the skeleton would simply
+  // stay: exactly the "Connecting…" that never ends.
+  const STARTUP_TIMEOUT_MS = 8000; // mirrors PRESENCE_SESSION_TIMEOUT_MS in supabase-config.js
+  const STARTUP_MAX_ATTEMPTS = 3;
+
+  const presenceStatusNow = () => {
+    return (window.AssemblyLabPresence && typeof window.AssemblyLabPresence.status === 'function')
+      ? window.AssemblyLabPresence.status()
+      : 'unknown';
+  };
+
+  const errorText = (error) => {
+    if (error && error.message) return String(error.message);
+    return String(error === undefined || error === null ? 'unknown error' : error);
+  };
+
+  // A stall (the deadline fired) and a failure (the step rejected) need
+  // different advice: only a stall points at the auth lock, and only a stall is
+  // worth waiting out with retries.
+  const isStall = (error) => !!(error && error.startupDeadline);
+
+  const startupRecoveryHint = (error) => isStall(error)
+    ? ' — a Supabase auth lock held by another tab is the usual cause; close other AssemblyLab tabs and reload'
+    : ' — reload the page to try again';
+
+  // The KPI value is a `.skeleton` until the feed reports, and the feed lives in
+  // this module. setStatValue() does exactly these two DOM writes, but it is only
+  // reachable after the admin check below, so the same writes happen here instead
+  // (CSS hides `.skeleton` under `.loaded`).
+  const settleOnlineKpi = (value, hintText) => {
+    const el = document.getElementById('onlineCount');
+    if (el) {
+      el.classList.add('loaded');
+      const valueEl = el.querySelector('.skeleton-value');
+      if (valueEl) valueEl.textContent = String(value);
+    }
+    const hintEl = document.getElementById('onlineHint');
+    if (hintEl) hintEl.innerHTML = '<i class="fas fa-plug-circle-xmark"></i> ' + hintText;
+  };
+
+  const abandonPresence = (reason, listText) => {
+    console.warn('Admin analytics: online roster disabled — ' + reason
+      + ' (presence status: ' + presenceStatusNow() + ')');
+    const list = document.getElementById('activeUsersList');
+    if (list) list.innerHTML = '<div class="queue-item queue-empty">'
+      + (listText || 'Live updates are unavailable right now.') + '</div>';
+    const total = document.getElementById('activeUsersTotal');
+    if (total) total.textContent = '—';
+    const live = document.getElementById('activeUsersLive');
+    if (live) {
+      live.classList.add('is-offline');
+      live.textContent = 'Offline';
+    }
+    settleOnlineKpi('—', 'Realtime unavailable');
+  };
+
+  // A startup step that has not answered yet is not a broken feed, so this only
+  // says what is true — but it never leaves the skeleton unreplaced, because that
+  // is the state that reads as "broken" in the UI. The normal render path
+  // overwrites it as soon as the step lands, so this is not a terminal state.
+  const reportStartupStall = (label, attempt, error) => {
+    const stalled = isStall(error);
+    console.warn('Admin analytics: ' + label + (stalled
+      ? ' has not answered after ' + Math.round(STARTUP_TIMEOUT_MS / 1000) + 's'
+      : ' failed (' + errorText(error) + ')')
+      + ' (attempt ' + attempt + ' of ' + STARTUP_MAX_ATTEMPTS + ', presence status: ' + presenceStatusNow() + ').'
+      + (stalled ? ' A Supabase auth lock held by another tab is the usual cause; close any other AssemblyLab tabs.' : '')
+      + ' AssemblyLabPresence.debug() reports the feed state.');
+    const list = document.getElementById('activeUsersList');
+    if (list) list.innerHTML = '<div class="queue-item queue-loading">Still starting — ' + label + '</div>';
+    const total = document.getElementById('activeUsersTotal');
+    if (total) total.textContent = 'Connecting…';
+    settleOnlineKpi('…', 'Still starting — ' + label);
+  };
+
+  // Races one startup step against a deadline. supabase-js's own lock
+  // acquisition has no timeout, so this is the only thing standing between a
+  // held auth lock and an await that never settles. run() is invoked in a
+  // microtask, so a broken client surfaces as a rejection the caller reports
+  // instead of an unhandled module failure.
+  const withStartupDeadline = (run, label) => new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      const error = new Error(label + ' did not answer within ' + Math.round(STARTUP_TIMEOUT_MS / 1000) + 's');
+      error.startupDeadline = true; // tells a stall (wait it out) from a failure (report it)
+      reject(error);
+    }, STARTUP_TIMEOUT_MS);
+    Promise.resolve().then(run).then(
+      value => { clearTimeout(timer); resolve(value); },
+      error => { clearTimeout(timer); reject(error); }
+    );
+  });
+
+  // Retries a read-only startup step while it stalls, reporting every stall so a
+  // slow start is never mistaken for a broken feed. The last error is returned
+  // when every attempt timed out or failed.
+  async function runStartupStep(label, run) {
+    let lastError = null;
+    for (let attempt = 1; attempt <= STARTUP_MAX_ATTEMPTS; attempt++) {
+      try {
+        return { value: await withStartupDeadline(run, label), error: null };
+      } catch (error) {
+        lastError = error;
+        reportStartupStall(label, attempt, error);
+      }
+    }
+    return { value: null, error: lastError };
+  }
+
   let retries = 0;
   while (!window.supabase && retries < 50) {
     await new Promise(resolve => setTimeout(resolve, 100));
     retries++;
   }
-  if (!window.supabase) return; // admin.js handles the login redirect
+  if (!window.supabase) {
+    abandonPresence('the Supabase client never loaded'); // admin.js handles the login redirect
+    return;
+  }
 
   const supabase = window.supabase;
 
-  const { data: { session } } = await supabase.auth.getSession();
-  if (!session) return; // admin.js handles the login redirect
+  const sessionStep = await runStartupStep('the signed-in session read', () => supabase.auth.getSession());
+  if (sessionStep.error) {
+    abandonPresence('the signed-in session could not be read (' + errorText(sessionStep.error) + ')'
+      + startupRecoveryHint(sessionStep.error),
+      'Live updates could not start: the session read never answered.');
+    return;
+  }
+  const session = (sessionStep.value && sessionStep.value.data && sessionStep.value.data.session) || null;
+  if (!session) {
+    abandonPresence('no signed-in session'); // admin.js handles the login redirect
+    return;
+  }
 
-  const { data: profile } = await supabase
+  const profileStep = await runStartupStep('the admin profile lookup', () => supabase
     .from('user_profiles')
     .select('role,account_status')
     .eq('id', session.user.id)
-    .single();
-  const role = String(profile?.role || '').trim().toLowerCase();
-  if (role !== 'admin' || profile?.account_status === 'suspended') return; // admin.js redirects
-
-  // Trim guard 2026-09-10: Overview no longer shows charts/funnels — skip analytics fetches when mounts are absent
-  const hasAnalyticsMount = document.getElementById('activityCard') || document.getElementById('topQuizzesCard') || document.getElementById('approvalFunnelCard') || document.getElementById('topStudentsCard');
-  if (!hasAnalyticsMount) {
-    // Still allow online presence shim to degrade gracefully (no card to update)
+    .single());
+  if (profileStep.error) {
+    abandonPresence('the admin profile lookup could not be read (' + errorText(profileStep.error) + ')'
+      + startupRecoveryHint(profileStep.error),
+      'Live updates could not start: the admin profile lookup never answered.');
     return;
   }
-  if (typeof Chart === 'undefined') {
-    setCardState('topQuizzesCard', 'error', 'Chart library failed to load. Check your connection and refresh the page.');
+  if (profileStep.value && profileStep.value.error) {
+    // PostgREST answers with an error object rather than rejecting, so report
+    // what the database actually said instead of blaming the account's role.
+    abandonPresence('the admin profile lookup failed (' + errorText(profileStep.value.error) + ')');
     return;
+  }
+  const profile = (profileStep.value && profileStep.value.data) || null;
+  const role = String(profile?.role || '').trim().toLowerCase();
+  if (role !== 'admin' || profile?.account_status === 'suspended') {
+    abandonPresence('this account is not an active admin'); // admin.js redirects
+    return;
+  }
+
+  // Mount-driven: the Overview charts (and the Snapshot panel that held the
+  // last one) are gone, so the only work left here is the online-presence
+  // roster. Every chart helper below is already guarded on its own card
+  // existing — setCardState, drawChart and refresh all return when their mount
+  // is absent — so they stay dormant instead of this guard bailing out early
+  // and taking presence down with the charts.
+  if (typeof Chart === 'undefined') {
+    // No chart card is left to report the failure on, so this is a no-op today;
+    // it stays so a re-added chart card still surfaces the problem.
+    setCardState('topQuizzesCard', 'error', 'Chart library failed to load. Check your connection and refresh the page.');
   }
 
   const ANALYTICS_API = ((window.SUPABASE_CONFIG && window.SUPABASE_CONFIG.apiBase) || '') + '/api/admin-analytics';
@@ -443,7 +601,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       conversionTag.className = 'tag';
     }
 
-    // Build the visual funnel (CSS-based, each step narrows proportionally)
+    // Build the visual funnel (CSS-based, each step narrows proportionally).
+    // The funnel card was trimmed from the Overview, so the mount can be gone.
+    if (!funnelContainer) return;
     funnelContainer.innerHTML = rows.map((row, index) => {
       const count = Number(row.count || 0);
       const pct = totalSignups > 0 ? (count / totalSignups) * 100 : 0;
@@ -548,18 +708,21 @@ document.addEventListener('DOMContentLoaded', async () => {
   // only opaque user ids (privacy: the channel is readable with the public
   // anon key), so names and roles are resolved here from user_profiles.
   let profileLookup = new Map(); // user_id -> { name, role }
+  let presenceHasSynced = false; // has the channel delivered its first sync?
+  let presenceStatus = 'connecting'; // last status reported by the shared tracker
 
   async function loadProfileLookup() {
     const { data, error } = await supabase
       .from('user_profiles')
-      .select('id,firstname,lastname,role');
+      .select('id,firstname,lastname,role,profilePhotoUrl,profilePhotoDataUrl');
     if (error) {
       console.error('Online users lookup failed:', error.message);
       return false;
     }
     profileLookup = new Map((data || []).map(p => [String(p.id), {
       name: ((p.firstname || '') + ' ' + (p.lastname || '')).trim(),
-      role: String(p.role || '').toLowerCase()
+      role: String(p.role || '').toLowerCase(),
+      photo: String(p.profilePhotoUrl || p.profilePhotoDataUrl || '')
     }]));
     return true;
   }
@@ -570,26 +733,120 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!valueEl) return;
     if (!state) { // realtime channel unavailable
       setStatValue('onlineCount', '—');
-      if (hintEl) hintEl.innerHTML = '<i class="fas fa-plug-circle-xmark"></i> Realtime unavailable';
+      if (hintEl) {
+        const detail = (presenceStatus && presenceStatus !== 'connecting'
+          && presenceStatus !== 'SUBSCRIBED' && presenceStatus !== 'unavailable')
+          ? ' (' + escapeHtml(presenceStatus) + ')' : '';
+        hintEl.innerHTML = '<i class="fas fa-plug-circle-xmark"></i> Realtime unavailable' + detail;
+      }
       return;
     }
     const ids = Object.keys(state);
     setStatValue('onlineCount', ids.length);
-    const counts = { student: 0, teacher: 0, admin: 0, other: 0 };
+    const counts = { student: 0, teacher: 0, admin: 0, guest: 0, other: 0 };
     ids.forEach(id => {
       const role = profileLookup.get(String(id))?.role;
       if (role === 'student') counts.student++;
       else if (role === 'professor' || role === 'teacher') counts.teacher++;
       else if (role === 'admin') counts.admin++;
+      else if (role === 'guest') counts.guest++;
       else counts.other++; // pending teachers and unknown accounts
     });
     const parts = [];
     if (counts.student) parts.push(counts.student + (counts.student === 1 ? ' student' : ' students'));
     if (counts.teacher) parts.push(counts.teacher + (counts.teacher === 1 ? ' teacher' : ' teachers'));
     if (counts.admin) parts.push(counts.admin + (counts.admin === 1 ? ' admin' : ' admins'));
+    if (counts.guest) parts.push(counts.guest + (counts.guest === 1 ? ' guest' : ' guests'));
     if (counts.other) parts.push(counts.other + ' other');
-    if (hintEl) hintEl.innerHTML = '<i class="fas fa-users"></i> ' + (parts.join(' · ') || 'Signed-in users');
+    if (hintEl) {
+      hintEl.innerHTML = '<i class="fas fa-users"></i> '
+        + (parts.join(' · ') || (ids.length ? 'Signed-in users' : 'Synced — no tabs reporting'));
+    }
   }
+
+  // === Active Users panel ===
+  // Same live presence feed as the online KPI, rendered as a filterable roster.
+  // Role filters: all (default), teacher, student, guest.
+  const activeUsersList = document.getElementById('activeUsersList');
+  const activeUsersRoleFilter = document.getElementById('activeUsersRoleFilter');
+  const activeUsersTotal = document.getElementById('activeUsersTotal');
+  const activeUsersLive = document.getElementById('activeUsersLive');
+  let activeUsersLiveOnline = null;
+
+  function setActiveUsersLive(online) {
+    if (!activeUsersLive || activeUsersLiveOnline === online) return;
+    activeUsersLiveOnline = online;
+    activeUsersLive.classList.toggle('is-offline', !online);
+    activeUsersLive.innerHTML = online
+      ? '<span class="live-dot" aria-hidden="true"></span>Live'
+      : 'Offline';
+  }
+
+  function activeUserBucket(role) {
+    const normalized = String(role || '').toLowerCase();
+    if (normalized === 'professor' || normalized === 'teacher') return 'teacher';
+    if (normalized === 'guest') return 'guest';
+    if (normalized === 'student') return 'student';
+    return 'other';
+  }
+
+  function activeUsersAvatarHtml(entry) {
+    if (entry.photo) return '<img class="queue-avatar" src="' + escapeHtml(entry.photo) + '" alt="" loading="lazy">';
+    return '<div class="queue-avatar" data-has-photo="false" aria-hidden="true"><i class="fas fa-user" aria-hidden="true"></i></div>';
+  }
+
+  function renderActiveUsers(state) {
+    if (!activeUsersList) return;
+
+    if (!state) {
+      setActiveUsersLive(false);
+      activeUsersList.innerHTML = '<div class="queue-item queue-empty">Live updates are unavailable right now.</div>';
+      if (activeUsersTotal) activeUsersTotal.textContent = '—';
+      return;
+    }
+    setActiveUsersLive(true);
+
+    const entries = Object.keys(state).map(id => {
+      const profile = profileLookup.get(String(id)) || {};
+      const presences = state[id] || [];
+      const onlineAt = presences.map(p => p && p.online_at).filter(Boolean).sort().slice(-1)[0] || '';
+      return {
+        id: String(id),
+        name: profile.name || 'Unknown user',
+        bucket: activeUserBucket(profile.role),
+        roleLabel: String(profile.role || 'unknown').toLowerCase(),
+        photo: profile.photo || '',
+        onlineAt: onlineAt
+      };
+    }).sort((a, b) => String(b.onlineAt).localeCompare(String(a.onlineAt)));
+
+    const filter = activeUsersRoleFilter ? activeUsersRoleFilter.value : 'all';
+    const filtered = filter === 'all' ? entries : entries.filter(e => e.bucket === filter);
+    if (activeUsersTotal) activeUsersTotal.textContent = filtered.length + ' online';
+
+    if (!filtered.length) {
+      activeUsersList.innerHTML = '<div class="queue-item queue-empty">'
+        + (filter === 'all' ? 'No one is signed in right now.' : 'No active users match this filter.')
+        + '</div>';
+      return;
+    }
+
+    activeUsersList.innerHTML = filtered.map(e => `
+      <div class="queue-item user-item">
+        <div class="queue-left">
+          ${activeUsersAvatarHtml(e)}
+          <div class="queue-info">
+            <p class="queue-name">${escapeHtml(e.name)}</p>
+            <p class="queue-meta">
+              <span class="status-chip role-${escapeHtml(e.roleLabel)}">${escapeHtml(e.roleLabel.replace(/_/g, ' '))}</span>
+              <span class="active-user-online"><span class="live-dot" aria-hidden="true"></span>Online ${escapeHtml(formatDateRelative(e.onlineAt))}</span>
+            </p>
+          </div>
+        </div>
+      </div>
+    `).join('');
+  }
+
   // === Init ===
   // Announce chart card state changes (loading / empty / error) to screen readers.
   document.querySelectorAll('.chart-state').forEach(el => el.setAttribute('role', 'status'));
@@ -599,30 +856,145 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Presence updates arrive live and independently of the analytics refresh
   // cycle. lastPresenceState distinguishes "still connecting" (undefined)
   // from "realtime unavailable" (null), so the card keeps its skeleton
-  // "Connecting…" state until the first sync or failure callback.
+  // "Connecting…" state until the first sync or failure callback — an empty
+  // snapshot is never rendered as a count before the first sync, so the card
+  // cannot show a false zero while the join is still in flight.
   let lastPresenceState;
-  function onPresenceSync(state) {
+  function applyPresence(state) {
+    if (!presenceHasSynced) {
+      if (!state) return; // still connecting — keep the skeleton
+      if (!Object.keys(state).length) return; // joined but not synced yet
+    }
     lastPresenceState = state;
     renderOnlineUsers(state);
+    renderActiveUsers(state);
   }
 
-  const initialPresence = window.AssemblyLabPresence?.state();
-  if (initialPresence) lastPresenceState = initialPresence;
-  window.AssemblyLabPresence?.onChange(onPresenceSync);
+  function forcePresenceRender(state) {
+    lastPresenceState = state;
+    renderOnlineUsers(state);
+    renderActiveUsers(state);
+  }
+
+  // Presence is owned end-to-end by the shared tracker in supabase-config.js:
+  // it joins the single 'online-users' channel for the page, keeps it alive and
+  // rebuilds it after a failure. This page only consumes that channel through
+  // its public API. Joining the topic here as well was the bug — realtime-js
+  // unsubscribes any existing channel on the same topic when a new one joins
+  // (RealtimeClient._leaveOpenTopic), so the tracker and this page kept killing
+  // each other's subscription and the roster reported a dead channel.
+  const presenceTracker = window.AssemblyLabPresence || null;
+
+  function readPresenceState() {
+    return presenceTracker && typeof presenceTracker.state === 'function'
+      ? presenceTracker.state()
+      : null;
+  }
+
+  if (!presenceTracker) {
+    // The config script never loaded, so no presence feed can arrive. Say so
+    // instead of leaving the card on "Connecting…" forever.
+    forcePresenceRender(null);
+  } else {
+    presenceTracker.onChange((state) => {
+      if (!state) {
+        // Only a real failure (CLOSED / CHANNEL_ERROR / TIMED_OUT / retries
+        // exhausted) reports null — that is exactly what "unavailable" means.
+        presenceStatus = typeof presenceTracker.status === 'function' ? presenceTracker.status() : 'unavailable';
+        forcePresenceRender(null);
+        return;
+      }
+      presenceHasSynced = true;
+      presenceStatus = typeof presenceTracker.status === 'function' ? presenceTracker.status() : 'SUBSCRIBED';
+      applyPresence(state);
+    });
+    presenceTracker.start();
+    // The tracker reports failures through onChange, but a join whose websocket
+    // never answers (or whose auth lock is held elsewhere) can leave the card
+    // on "Connecting..." with nothing in the console. Name that state once so
+    // the silence itself is visible; the tracker's own failure path still owns
+    // flipping the card to "unavailable".
+    window.setTimeout(() => {
+      if (presenceHasSynced) return;
+      console.warn('Admin analytics: the live roster join has not synced after '
+        + Math.round(STARTUP_TIMEOUT_MS / 1000) + 's (presence status: ' + presenceStatusNow()
+        + '). A Supabase auth lock held by another tab or a blocked realtime websocket are the usual causes; close other AssemblyLab tabs and hard-reload.');
+    }, STARTUP_TIMEOUT_MS);
+    // The tracker may have synced before this listener was attached, so seed
+    // from its current state rather than waiting for the next event.
+    const initialPresence = readPresenceState();
+    if (initialPresence && Object.keys(initialPresence).length) applyPresence(initialPresence);
+  }
+
+  // A failure report is sent exactly once, so a page that attaches late (or a
+  // listener that misses the transition) would otherwise keep a "Connecting…"
+  // skeleton that is no longer true. Reconcile against the tracker's status.
+  function reconcilePresenceStatus() {
+    if (!presenceTracker || typeof presenceTracker.status !== 'function') return;
+    if (presenceTracker.status() !== 'unavailable') return;
+    if (lastPresenceState === null) return; // already reported
+    presenceStatus = 'unavailable';
+    forcePresenceRender(null);
+  }
+  reconcilePresenceStatus();
 
   // Re-render once the profile lookup resolves so role names appear even if
   // the first sync fired before the lookup finished.
   loadProfileLookup().then(() => {
-    if (lastPresenceState !== undefined) renderOnlineUsers(lastPresenceState);
-  });
-  if (lastPresenceState !== undefined) renderOnlineUsers(lastPresenceState);
-
-  // Safety net: if no presence callback ever arrives, stop showing
-  // "Connecting…" after a reasonable wait.
-  window.setTimeout(() => {
-    if (lastPresenceState === undefined) {
-      lastPresenceState = null;
-      renderOnlineUsers(null);
+    if (lastPresenceState !== undefined) {
+      renderOnlineUsers(lastPresenceState);
+      renderActiveUsers(lastPresenceState);
     }
-  }, 10000);
+  });
+  if (lastPresenceState !== undefined) {
+    renderOnlineUsers(lastPresenceState);
+    renderActiveUsers(lastPresenceState);
+  }
+
+  // Presence is event-driven, and a sync can slip past during startup or after
+  // a reconnect. Poll the tracker's state so the KPI and the roster always
+  // converge on the truth instead of sitting on a stale value. A null state
+  // means the tracker currently holds no channel and is rebuilding one; that
+  // transition is already announced through onChange, so the poll stays quiet.
+  window.setInterval(() => {
+    reconcilePresenceStatus();
+    const state = readPresenceState();
+    if (!state || !Object.keys(state).length) return;
+    applyPresence(state);
+  }, 15000);
+
+  // Background tabs throttle timers, so refresh as soon as the admin looks at
+  // the page again.
+  function refreshPresenceNow() {
+    if (document.visibilityState === 'hidden') return;
+    const state = readPresenceState();
+    if (!state || !Object.keys(state).length) return;
+    applyPresence(state);
+  }
+  document.addEventListener('visibilitychange', refreshPresenceNow);
+  window.addEventListener('focus', refreshPresenceNow);
+
+  // Self-heal, one rejoin per page load (the tracker's own retry budget owns
+  // anything beyond that). Two stale states qualify: a join that never
+  // delivered a first sync, and a sync that reported no participants — both
+  // mean this tab is not visible on the shared channel. Ask the tracker to
+  // drop the channel and join again instead of tracking a second channel
+  // from here.
+  let presenceRejoinIssued = false;
+  window.setTimeout(() => {
+    if (presenceRejoinIssued) return;
+    const state = readPresenceState();
+    const isEmpty = state !== null && typeof state === 'object' && Object.keys(state).length === 0;
+    if (!presenceHasSynced || isEmpty) {
+      presenceRejoinIssued = true;
+      console.warn('Presence '
+        + (presenceHasSynced ? 'reported no participants' : 'never delivered a first sync')
+        + '; re-joining the shared channel once.');
+      presenceTracker?.rejoin?.();
+    }
+  }, 12000);
+
+  activeUsersRoleFilter?.addEventListener('change', () => {
+    if (lastPresenceState !== undefined) renderActiveUsers(lastPresenceState);
+  });
 });

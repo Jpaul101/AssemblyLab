@@ -62,6 +62,26 @@
     const profLabel = document.getElementById('myProfLabel');
     if (profLabel) profLabel.textContent = profNames || '. ';
 
+    // Section origin: resolve each feed item back to the class(es) that posted
+    // it, from the assignment links myAssignments() already returns.
+    const classTitle = {};
+    cls.forEach(c => { if (c && c.id) classTitle[String(c.id)] = c.title || 'Section'; });
+    function originsFor(links, key, id) {
+      const out = [];
+      (links || []).forEach(l => {
+        if (String(l[key] || '') !== String(id)) return;
+        const t = classTitle[String(l.class_id)];
+        if (t && out.indexOf(t) === -1) out.push(t);
+      });
+      return out;
+    }
+    function originHtml(list) {
+      return (list || []).length
+        ? '<p class="feed-origin">' + list.slice(0, 2).map(t => '<span class="origin-chip">' + esc(t) + '</span>').join('')
+          + (list.length > 2 ? '<span class="origin-chip origin-more">+' + (list.length - 2) + '</span>' : '') + '</p>'
+        : '';
+    }
+
     const lessonBox = document.getElementById('sectionFeedLessons') || document.getElementById('sectionFeed');
     if (lessonBox && data.lessons) {
       const items = [...(data.series || []).map(s => ({ kind: 'series', id: s.id, title: s.title, desc: s.description })),
@@ -70,6 +90,7 @@
         `<article class="library-card section-feed-card">
           <strong>${esc(it.title)}</strong> <span class="section-feed-kind" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg></span><span class="sr-only">lesson</span>
           <p class="status-note">${esc(it.desc || '')}</p>
+          ${originHtml(originsFor(data.lessonLinks, it.kind === 'series' ? 'series_id' : 'lesson_id', it.id))}
           <a href="${it.kind === 'series' ? 'series-take.html?seriesId' : 'lesson-take.html?lessonId'}=${encodeURIComponent(it.id)}" class="panel-link section-feed-open">Open <i class="fa-solid fa-chevron-right" aria-hidden="true"></i></a>
         </article>`).join('')
         : '<p class="status-note">No lessons posted to your section yet.</p>';
@@ -80,6 +101,7 @@
         `<article class="library-card section-feed-card">
           <strong>${esc(q.title)}</strong>
           <p class="status-note">${esc(q.description || '')}</p>
+          ${originHtml(originsFor(data.quizLinks, 'quiz_id', q.id))}
           <a href="quiz-take.html?quiz=${encodeURIComponent(q.id)}" class="panel-link section-feed-open">Take quiz <i class="fa-solid fa-chevron-right" aria-hidden="true"></i></a>
         </article>`).join('')
         : '<p class="status-note">No quizzes posted to your section yet.</p>';

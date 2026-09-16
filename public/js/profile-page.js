@@ -108,6 +108,102 @@
     })();
   }
 
+  /* ---- Change password ---------------------------------------------------
+     A signed-in user can replace their own password here. The password is
+     changed through Supabase Auth; the first-sign-in flag (for accounts that
+     still use an admin-issued temporary password) is cleared with the
+     complete_password_setup() RPC, since the browser cannot write that column. */
+  var passwordPolicy = {
+    length: function (value) { return value.length >= 8; },
+    upper: function (value) { return /[A-Z]/.test(value); },
+    number: function (value) { return /\d/.test(value); },
+    special: function (value) { return /[!@#$%^&*]/.test(value); }
+  };
+
+  function setPasswordStatus(msg, kind) {
+    var el = document.getElementById('profilePasswordStatus');
+    if (!el) return;
+    el.textContent = msg || '';
+    el.className = 'profile-page-status' + (msg && kind ? ' is-' + kind : '');
+  }
+
+  function updatePasswordRequirements() {
+    var password = document.getElementById('profileNewPassword');
+    var confirmation = document.getElementById('profileConfirmPassword');
+    var button = document.getElementById('profileChangePasswordBtn');
+    if (!password || !confirmation || !button) return null;
+    var value = password.value || '';
+    var confirm = confirmation.value || '';
+    var checks = {
+      profileReqLength: passwordPolicy.length(value),
+      profileReqUpper: passwordPolicy.upper(value),
+      profileReqNumber: passwordPolicy.number(value),
+      profileReqSpecial: passwordPolicy.special(value),
+      profileReqMatch: Boolean(value) && value === confirm
+    };
+    Object.keys(checks).forEach(function (id) {
+      var item = document.getElementById(id);
+      if (item) item.className = checks[id] ? 'valid' : 'invalid';
+    });
+    button.disabled = !(checks.profileReqLength && checks.profileReqUpper && checks.profileReqNumber && checks.profileReqSpecial && checks.profileReqMatch);
+    return checks;
+  }
+
+  async function clearPasswordFlag() {
+    try {
+      var result = await window.supabase.rpc('complete_password_setup');
+      if (result && result.error) console.warn('Password flag not cleared:', result.error.message || result.error);
+    } catch (error) {
+      console.warn('Password flag not cleared:', error);
+    }
+  }
+
+  function setupPasswordSection(user) {
+    var section = document.getElementById('profilePasswordSection');
+    if (!section) return;
+    var role = String((user && user.role) || '').toLowerCase();
+    if (role === 'guest') { section.style.display = 'none'; return; }
+
+    var password = document.getElementById('profileNewPassword');
+    var confirmation = document.getElementById('profileConfirmPassword');
+    var button = document.getElementById('profileChangePasswordBtn');
+    if (!password || !confirmation || !button) return;
+
+    if (!section.dataset.wired) {
+      section.dataset.wired = 'true';
+      password.addEventListener('input', updatePasswordRequirements);
+      confirmation.addEventListener('input', updatePasswordRequirements);
+      button.addEventListener('click', async function () {
+        var checks = updatePasswordRequirements();
+        if (!checks || !(checks.profileReqLength && checks.profileReqUpper && checks.profileReqNumber && checks.profileReqSpecial && checks.profileReqMatch)) {
+          setPasswordStatus('Choose a password that meets all requirements and confirm it.', 'error');
+          return;
+        }
+        var label = button.innerHTML;
+        button.disabled = true;
+        button.textContent = 'Updating...';
+        setPasswordStatus('', '');
+        try {
+          var result = await window.supabase.auth.updateUser({ password: password.value });
+          if (result && result.error) throw result.error;
+          await clearPasswordFlag();
+          password.value = '';
+          confirmation.value = '';
+          setPasswordStatus('Password updated.', 'success');
+          showProfileToast('Password updated.', 'success');
+        } catch (error) {
+          console.error('Password update failed:', error);
+          setPasswordStatus('Could not update your password. Please try again.', 'error');
+          showProfileToast('Could not update your password.', 'error');
+        } finally {
+          button.innerHTML = label;
+          updatePasswordRequirements();
+        }
+      });
+    }
+    updatePasswordRequirements();
+  }
+
   function loadUser() {
     var client = window.supabase;
     if (!client || typeof client.auth.getSession !== 'function') {
@@ -153,6 +249,7 @@
         } catch (e) { window.currentDashboardUser = full; }
         try { if (typeof writeDashboardProfileCache === 'function') writeDashboardProfileCache(full); } catch (e) {}
         syncProfileUI(full);
+        setupPasswordSection(full);
         try { if (typeof snapshotProfileBaseline === "function") snapshotProfileBaseline(); } catch (e) {}
         setStatus('');
       });

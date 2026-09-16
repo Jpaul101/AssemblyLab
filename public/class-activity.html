@@ -144,6 +144,11 @@
     }
     .roster-list li:last-child { border-bottom: none; }
     .roster-list li.is-hidden { display: none; }
+    .roster-list li.is-clickable { cursor: pointer; border-radius: 10px; transition: background .15s ease; }
+    .roster-list li.is-clickable:hover { background: #f8fbff; }
+    .roster-list li.is-clickable:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+    .roster-open { color: #94a3b8; font-size: 11px; }
+    html.dark-mode body.dashboard .roster-list li.is-clickable:hover { background: rgba(59, 130, 246, 0.12); }
     .roster-avatar {
       flex: none; width: 36px; height: 36px; border-radius: 50%;
       display: inline-flex; align-items: center; justify-content: center;
@@ -257,11 +262,12 @@
       </article>
     </main>
   </div>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.42.0/dist/umd/supabase.min.js"></script>
+  <script src="vendor/supabase-2.110.3.min.js"></script>
   <script src="supabase-config.min.js"></script>
   <script src="js/sections.js"></script>
   <script src="js/series.js"></script>
   <script src="js/shared-sidebar.js"></script>
+  <script src="js/grading-rules.js?v=20260915a"></script>
   <script src="js/dashboard.js?v=20260915c"></script>
   <script src="js/class-activity.js"></script>
 </body>

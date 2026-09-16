@@ -133,13 +133,17 @@
       background: var(--surface); border: 1px solid var(--border);
       border-radius: 16px; box-shadow: var(--lift); padding: 22px 24px;
     }
-    .read-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+    /* Left pane heading is the lesson title, not the step title. */
+    #lessonTitleSide { margin: 0; font-size: clamp(26px, 3.2vw, 36px); font-weight: 800; line-height: 1.15; letter-spacing: -0.02em; color: var(--ink); }
+    #lessonTitleSide:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 8px; }
+    /* Step context lives on the right now — same flex row, new container. */
+    .do-step-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; flex-wrap: wrap; padding: 18px 20px 0; }
     #sectionTitle {
-      margin: 0; font-size: clamp(26px, 3.2vw, 36px); font-weight: 800;
-      line-height: 1.15; letter-spacing: -0.02em; color: var(--ink);
+      margin: 0; font-size: 16px; font-weight: 700;
+      line-height: 1.15; letter-spacing: -0.01em; color: var(--ink);
     }
     #sectionTitle:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 8px; }
-    .read-chips { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .read-chips, .do-step-chips { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
     .chip {
       display: inline-flex; align-items: center; border-radius: 999px; padding: 5px 10px;
       font-size: 12px; font-weight: 700; letter-spacing: .02em;
@@ -160,7 +164,6 @@
     .read-outcomes[open] > summary::after { content: ' ▾'; }
     .read-outcomes > div { padding: 0 14px 14px; }
     .read-outcomes .status-note { color: color-mix(in srgb, var(--muted) 62%, var(--ink)); }
-    #lessonTitleSide { margin: 0 0 4px; font-size: 16px; font-weight: 700; color: var(--ink); line-height: 1.35; }
     #lessonOutcomeList { margin: 8px 0 0; padding-left: 18px; color: color-mix(in srgb, var(--muted) 62%, var(--ink)); font-size: 16px; line-height: 1.6; }
 
     /* Body copy: 16px/1.65 with a real reading measure (DESIGN.md Body). */
@@ -175,7 +178,7 @@
       max-width: 68ch; white-space: pre-wrap;
     }
     .read-body p { margin: 0 0 1em; }    .read-body pre { background: #0f172a; color: #e2e8f0; padding: 12px 14px; border-radius: 10px; overflow-x: auto; font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace; font-size: 12.5px; line-height: 1.6; }
-    .read-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--border); }
+    .do-nav { display: flex; gap: 8px; flex-wrap: wrap; margin: 18px 20px 20px; padding-top: 16px; border-top: 1px solid var(--border); }
 
     /* ── 5. Do pane: the one action per step ────────────────────────────── */
     .do-pane { position: sticky; top: 104px; padding: 0; overflow: hidden; }
@@ -349,39 +352,33 @@
       </div>
 
       <section id="lessonWorkspace" class="session-workspace hidden reveal">
-        <!-- Read left (always visible), answer right (gated behind Start). -->
+        <!-- Left: lesson title + content only. Right: question + choices + nav. -->
         <div class="session-split">
           <article class="read-pane">
-            <div class="read-head">
-              <div>
-                <h2 id="sectionTitle" tabindex="-1">Section</h2>
-                <p id="sectionPosition" class="status-note" style="margin-top:6px;">Section 1 of 1</p>
-              </div>
-              <div class="read-chips">
-                <span id="challengeTypeChip" class="chip">Concept</span>
-                <span id="sectionBloom" class="chip bloom">Remember</span>
-              </div>
-            </div>
-
+            <h2 id="lessonTitleSide" tabindex="-1">Lesson</h2>
+            <p id="lessonMeta" class="status-note">Bloom level and outcomes</p>
             <details class="read-outcomes">
               <summary>Lesson details</summary>
               <div>
-                <h3 id="lessonTitleSide">Lesson</h3>
-                <p id="lessonMeta" class="status-note">Bloom level and outcomes</p>
                 <ul id="lessonOutcomeList"></ul>
               </div>
             </details>
 
             <p id="readingFromLabel" class="reading-from" hidden></p>
             <div id="sectionBody" class="read-body">Lesson content</div>
-
-            <div class="read-actions">
-              <button id="prevSectionBtn" class="ghost-btn" type="button"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Previous</button>
-              <button id="nextSectionBtn" class="ghost-btn" type="button">Next <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button>
-            </div>
           </article>
 
           <aside class="do-pane is-gated" aria-label="Your turn">
+            <div class="do-step-head">
+              <div>
+                <h3 id="sectionTitle" tabindex="-1">Section</h3>
+                <p id="sectionPosition" class="status-note" style="margin-top:6px;">Section 1 of 1</p>
+              </div>
+              <div class="do-step-chips">
+                <span id="challengeTypeChip" class="chip">Concept</span>
+                <span id="sectionBloom" class="chip bloom">Remember</span>
+              </div>
+            </div>
             <!-- Start gate: the challenge stays covered until the student commits
                  to it. Removed once they press Start, and re-armed per step (the
                  page re-adds .is-gated when the section changes). -->
@@ -410,6 +407,10 @@
               <p id="challengeFeedback" class="challenge-feedback" role="status" aria-live="polite"></p>
             </div>
             <p class="do-idle">No challenge on this step — read on, then continue to the next one.</p>
+            <div class="do-nav">
+              <button id="prevSectionBtn" class="ghost-btn" type="button"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Previous</button>
+              <button id="nextSectionBtn" class="ghost-btn" type="button">Next <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button>
+            </div>
           </aside>
         </div>
       </section>
@@ -437,9 +438,10 @@
   </div>
 
   <!-- Supabase Client -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.42.0/dist/umd/supabase.min.js"></script>
+  <script src="vendor/supabase-2.110.3.min.js"></script>
   <script src="supabase-config.min.js"></script>
   <script src="js/shared-sidebar.js"></script>
+  <script src="js/grading-rules.js?v=20260915a"></script>
   <script src="js/dashboard.js?v=20260915c"></script>
   <script src="js/student-lesson.js"></script>
   <script>

@@ -55,6 +55,10 @@ const state = {
   rosterToken: 0,
   // Quiz whose detail drawer is open (null when closed).
   drawerQuizId: null,
+    // Sections the open quiz is posted to, and the active submissions filter.
+    drawerSections: [],
+    drawerSectionId: "",
+    drawerSubsToken: 0,
     retakeTarget: null,
     quizView: null,
     quizSelecting: false,
@@ -184,6 +188,9 @@ const state = {
       metaParts.push(Number(item.questionCount || 0) + " Questions");
       if (dueText) metaParts.push(escapeHtml(dueText));
       var meta = metaParts.join(" \u2022 ");
+      var sectionChips = (item.sections || []).map(function (s) {
+        return "<span class='assign-tag'>" + escapeHtml(s) + "</span>";
+      }).join("");
       var cover = coverClass(item.id);
       return ""
         + "<article class='quiz-card t-quiz-card " + cover + "' data-id='" + escapeHtml(item.id) + "' tabindex='0' role='button' aria-label='Open " + escapeHtml(item.title || "Untitled Quiz") + "' style='--d:" + Math.min(i * 50, 320) + "ms'>"
@@ -192,6 +199,7 @@ const state = {
         + "<div class='quiz-body'>"
         + "<h3>" + escapeHtml(item.title || "Untitled Quiz") + "</h3>"
         + "<p class='quiz-author'>" + meta + "</p>"
+        + (sectionChips ? "<div class='assign-badges has-tags'>" + sectionChips + "</div>" : "")
         + "</div>"
         + "</article>";
     }).join("");
@@ -297,7 +305,9 @@ const state = {
         : "<button type='button' class='ghost-btn quiz-archive-btn' data-id='" + escapeHtml(item.id) + "'>Archive</button>";
       return "<div class='quiz-table-row' role='row' data-id='" + escapeHtml(item.id) + "'>"
         + "<span class='c-check select-box' role='cell'><input type='checkbox' data-select-quiz='" + escapeHtml(item.id) + "' aria-label='Select " + escapeHtml(item.title || "Untitled Quiz") + "'" + checked + "></span>"
-        + "<span class='c-title' role='cell'><span>" + escapeHtml(item.title || "Untitled Quiz") + "</span></span>"
+        + "<span class='c-title' role='cell'><span>" + escapeHtml(item.title || "Untitled Quiz") + "</span>"
+        + ((item.sections || []).length ? "<span class='assign-badges has-tags'>" + (item.sections || []).map(function (s) { return "<span class='assign-tag'>" + escapeHtml(s) + "</span>"; }).join("") + "</span>" : "")
+        + "</span>"
         + "<span class='c-meta' role='cell'>" + Number(item.questionCount || 0) + " questions</span>"
         + "<span class='c-meta' role='cell'>" + escapeHtml(dueText) + "</span>"
         + "<span class='c-actions' role='cell'><button type='button' class='ghost-btn quiz-edit-btn' data-id='" + escapeHtml(item.id) + "'>Edit</button>" + archiveBtn + "</span>"
@@ -835,6 +845,7 @@ const state = {
 
     var all = state.quizzes.map(function (quiz) {
       var linked = assignmentByQuiz[quiz.id] || [];
+    var sectionNames = sectionsForQuiz(quiz.id);
       var nearestAssignmentDue = linked
         .map(function (entry) { return getTimeMs(entry.dueAt); })
         .filter(function (v) { return v != null; })
@@ -869,7 +880,8 @@ const state = {
         status: derivedStatus,
         rawStatus: quiz.status,
         dueAt: dueAt,
-        joinCodes: joinCodes
+        joinCodes: joinCodes,
+        sections: sectionNames
       };
 
       if (derivedStatus === "archive") archive.push(base);
@@ -891,6 +903,38 @@ const state = {
 
   async function loadAssignments() {
     state.assignments = [];
+    state.classTitles = state.classTitles || {};
+    try {
+      var res = await window.supabase
+        .from("quiz_assignments")
+        .select("*")
+        .limit(500);
+      if (res && res.error) throw res.error;
+      state.assignments = res.data || [];
+      var classIds = [];
+      state.assignments.forEach(function (a) {
+        var cid = a.class_id || a.classId;
+        if (cid && classIds.indexOf(cid) === -1) classIds.push(cid);
+      });
+      if (classIds.length) {
+        var cRes = await window.supabase.from("classes").select("id,title").in("id", classIds);
+        (cRes.data || []).forEach(function (c) { state.classTitles[c.id] = c.title || "Section"; });
+      }
+    } catch (e) {
+      console.error("Error loading quiz assignments:", e);
+      state.assignments = [];
+    }
+  }
+
+  // Section titles a quiz was posted to (empty when posted nowhere).
+  function sectionsForQuiz(quizId) {
+    var names = [];
+    (state.assignments || []).forEach(function (a) {
+      if (String(a.quiz_id || a.quizId || "") !== String(quizId)) return;
+      var t = (state.classTitles || {})[a.class_id || a.classId];
+      if (t && names.indexOf(t) === -1) names.push(t);
+    });
+    return names;
   }
 
   // ---- Quiz detail drawer -------------------------------------------------
@@ -904,6 +948,8 @@ const state = {
       pillRow: document.getElementById("quizDrawerPillRow"),
       meta: document.getElementById("quizDrawerMeta"),
       roster: document.getElementById("quizDrawerRoster"),
+      submissions: document.getElementById("quizDrawerSubmissionList"),
+      sectionFilter: document.getElementById("quizDrawerSectionFilter"),
       publish: document.getElementById("quizDrawerPublishBtn"),
       archive: document.getElementById("quizDrawerArchiveBtn"),
       edit: document.getElementById("quizDrawerEditBtn"),
@@ -944,6 +990,7 @@ const state = {
 
   function openQuizDrawer(id) {
     state.drawerQuizId = id;
+    state.drawerSectionId = "";
     renderQuizDrawer();
     showQuizDrawer(true);
   }
@@ -972,13 +1019,161 @@ const state = {
       bits.push(quiz.questionCount + " question" + (quiz.questionCount === 1 ? "" : "s"));
       if (quiz.durationMinutes) bits.push(quiz.durationMinutes + " min");
       if (quiz.type) bits.push(escapeHtml(quiz.type));
-      d.meta.innerHTML = "<p class='status-note'>" + bits.join(" \u00b7 ") + "</p>";
+      var metaHtml = "<p class='status-note'>" + bits.join(" \u00b7 ") + "</p>";
+      var drawerSections = sectionsForQuiz(quiz.id);
+      if (drawerSections.length) {
+        metaHtml += "<p class='status-note quiz-origin-line'><i class='fa-solid fa-users' aria-hidden='true'></i> Sections: " + escapeHtml(drawerSections.join(", ")) + "</p>";
+      }
+      d.meta.innerHTML = metaHtml;
     }
-    // Quiz assignments are not loaded on this page yet, so the roster pane
-    // states that plainly rather than implying an empty roster.
+    // Roster pane: name the sections when the quiz was posted, otherwise
+    // state plainly that it has not been posted anywhere.
     if (d.roster) {
-      d.roster.innerHTML = "<p class='status-note'>Not posted to any section yet. Post it from the Sections page to see students here.</p>";
+      var rosterSections = sectionsForQuiz(quiz.id);
+      d.roster.innerHTML = rosterSections.length
+        ? "<p class='status-note'>Posted to: " + escapeHtml(rosterSections.join(", ")) + "</p>"
+        : "<p class='status-note'>Not posted to any section yet. Post it from the Sections page to see students here.</p>";
     }
+    loadDrawerSubmissions();
+  }
+
+  // ---- Drawer student submissions -----------------------------------------
+  // Mirrors the lesson drawer roster: every enrolled student with their status,
+  // plus a section filter. Selecting a student opens their answers side by side
+  // with the correct answers.
+
+  function clampPct(value) {
+    return Math.max(0, Math.min(100, Math.round(value)));
+  }
+
+  function quizAttemptPercent(row) {
+    if (row.percent != null && isFinite(Number(row.percent))) return clampPct(Number(row.percent));
+    if (row.score != null && isFinite(Number(row.score))) {
+      var score = Number(row.score);
+      return clampPct(score <= 1 ? score * 100 : score);
+    }
+    var earned = Number(row.earnedPoints);
+    var total = Number(row.totalPoints);
+    return total > 0 ? clampPct((earned / total) * 100) : null;
+  }
+
+  function quizAttemptUserKey(row) {
+    return String(row.user_id != null ? row.user_id : (row.userId || ""));
+  }
+
+  function drawerStudentName(profile) {
+    if (!profile) return "Student";
+    return ((profile.firstname || "") + " " + (profile.lastname || "")).trim() || profile.email || "Student";
+  }
+
+  function paintDrawerSectionFilter() {
+    var d = quizDrawerEls();
+    if (!d.sectionFilter) return;
+    var sections = state.drawerSections || [];
+    d.sectionFilter.innerHTML = "<option value=''>All sections</option>" + sections.map(function (s) {
+      return "<option value='" + escapeHtml(s.id) + "'>" + escapeHtml(s.title) + "</option>";
+    }).join("");
+    d.sectionFilter.value = state.drawerSectionId || "";
+    d.sectionFilter.disabled = sections.length < 2;
+  }
+
+  async function loadDrawerSubmissions() {
+    var quiz = currentDrawerQuiz();
+    var d = quizDrawerEls();
+    if (!quiz || !d.submissions) return;
+    var token = ++state.drawerSubsToken;
+    d.submissions.innerHTML = "<p class='status-note'>Loading submissions...</p>";
+    try {
+      var sb = window.supabase;
+      var aRes = await sb.from("quiz_assignments").select("class_id").eq("quiz_id", quiz.id).limit(200);
+      var classIds = [...new Set((aRes.data || []).map(function (r) { return r.class_id; }).filter(Boolean))];
+      var titles = {};
+      if (classIds.length) {
+        var cRes = await sb.from("classes").select("id,title").in("id", classIds);
+        (cRes.data || []).forEach(function (c) { titles[c.id] = c.title || "Section"; });
+      }
+      state.drawerSections = classIds.map(function (id) {
+        return { id: id, title: titles[id] || "Section" };
+      }).sort(function (a, b) { return a.title.localeCompare(b.title); });
+      if (state.drawerSectionId && !state.drawerSections.some(function (s) {
+        return String(s.id) === String(state.drawerSectionId);
+      })) {
+        state.drawerSectionId = "";
+      }
+      paintDrawerSectionFilter();
+      if (!classIds.length) {
+        d.submissions.innerHTML = "<p class='status-note'>Not posted to any section yet, so there are no submissions to show.</p>";
+        return;
+      }
+      var activeClassIds = state.drawerSectionId ? [state.drawerSectionId] : classIds;
+      var mRes = await sb.from("class_students").select("student_id,class_id").in("class_id", activeClassIds).limit(1000);
+      var studentIds = [...new Set((mRes.data || []).map(function (r) { return r.student_id; }).filter(Boolean))];
+      if (!studentIds.length) {
+        d.submissions.innerHTML = "<p class='status-note'>No students are enrolled in the selected section yet.</p>";
+        return;
+      }
+      var profiles = {};
+      var pRes = await sb.from("user_profiles").select("id,firstname,lastname,email").in("id", studentIds);
+      (pRes.data || []).forEach(function (p) { profiles[p.id] = p; });
+
+      var settled = await Promise.all([
+        sb.from("quiz_attempts").select("id,user_id,userId,quiz_id,quizId,status,percent,score,earnedPoints,totalPoints,submittedAt,startedAt,finished_at").eq("quizId", quiz.id).limit(800),
+        sb.from("quiz_attempts").select("id,user_id,userId,quiz_id,quizId,status,percent,score,earnedPoints,totalPoints,submittedAt,startedAt,finished_at").eq("quiz_id", quiz.id).limit(800)
+      ]);
+      var seen = {};
+      var byStudent = {};
+      (settled[0].data || []).concat(settled[1].data || []).forEach(function (row) {
+        if (!row || !row.id || seen[row.id]) return;
+        seen[row.id] = true;
+        var uid = quizAttemptUserKey(row);
+        if (!uid || studentIds.indexOf(uid) === -1) return;
+        var pct = quizAttemptPercent(row);
+        var existing = byStudent[uid];
+        if (!existing || (pct != null && (existing.pct == null || pct > existing.pct))) {
+          byStudent[uid] = { attemptId: String(row.id), pct: pct, row: row };
+        }
+      });
+      if (token !== state.drawerSubsToken) return;
+      renderDrawerSubmissions(profiles, studentIds, byStudent);
+    } catch (e) {
+      if (token !== state.drawerSubsToken) return;
+      console.error("Unable to load quiz submissions:", e);
+      d.submissions.innerHTML = "<p class='status-note'>Unable to load submissions right now.</p>";
+    }
+  }
+
+  function renderDrawerSubmissions(profiles, studentIds, byStudent) {
+    var d = quizDrawerEls();
+    if (!d.submissions) return;
+    var submitted = studentIds.filter(function (id) { return byStudent[id]; });
+    var sorted = studentIds.slice().sort(function (a, b) {
+      var pa = byStudent[a] ? (byStudent[a].pct == null ? -1 : byStudent[a].pct) : -2;
+      var pb = byStudent[b] ? (byStudent[b].pct == null ? -1 : byStudent[b].pct) : -2;
+      if (pa !== pb) return pb - pa;
+      return drawerStudentName(profiles[a]).localeCompare(drawerStudentName(profiles[b]));
+    });
+    var head = "<p class='status-note' style='margin-bottom:10px;'>" + submitted.length + " of " + studentIds.length
+      + " student" + (studentIds.length === 1 ? "" : "s") + " submitted</p>";
+    d.submissions.innerHTML = head + sorted.map(function (sid) {
+      var name = drawerStudentName(profiles[sid]);
+      var info = byStudent[sid];
+      if (!info) {
+        return "<div class='submission-row is-empty'><span class='submission-name'>" + escapeHtml(name)
+          + "</span><span class='submission-meta'><span class='status-note'>Not submitted</span></span></div>";
+      }
+      var pct = info.pct;
+      var tone = pct == null ? "" : (window.AssemblyLabGrading && window.AssemblyLabGrading.isPass(pct)
+        ? "value-positive" : (pct >= 40 ? "value-warning" : "value-danger"));
+      var scoreText = pct == null ? "Awaiting grade" : pct + "%";
+      var when = formatDate(info.row.submittedAt || info.row.finished_at || info.row.startedAt);
+      return "<button type='button' class='submission-row' data-attempt-id='" + escapeHtml(info.attemptId)
+        + "' data-student-name='" + escapeHtml(name) + "' aria-label='View " + escapeHtml(name) + " answers'>"
+        + "<span class='submission-name'>" + escapeHtml(name) + "</span>"
+        + "<span class='submission-meta'>"
+        + "<span class='submission-score " + tone + "'>" + escapeHtml(scoreText) + "</span>"
+        + "<span class='status-note' style='white-space:nowrap;'>" + escapeHtml(when) + "</span>"
+        + "<i class='fa-solid fa-chevron-right submission-chevron' aria-hidden='true'></i></span></button>";
+    }).join("");
   }
 
   async function setQuizStatus(id, status) {
@@ -1022,6 +1217,23 @@ const state = {
         closeQuizDrawer();
       } catch (e) { setActionFeedback("Could not archive this quiz.", "error"); }
     });
+    if (d.sectionFilter) {
+      d.sectionFilter.addEventListener("change", function () {
+        state.drawerSectionId = String(d.sectionFilter.value || "");
+        loadDrawerSubmissions();
+      });
+    }
+    if (d.submissions) {
+      d.submissions.addEventListener("click", function (event) {
+        var row = event.target && event.target.closest ? event.target.closest(".submission-row[data-attempt-id]") : null;
+        if (!row) return;
+        var attemptId = row.getAttribute("data-attempt-id") || "";
+        if (!attemptId) return;
+        var name = row.getAttribute("data-student-name") || "";
+        window.location.href = "teacherQuiz-review.html?attemptId=" + encodeURIComponent(attemptId)
+          + (name ? "&student=" + encodeURIComponent(name) : "");
+      });
+    }
   }
 
   async function loadQuizzes() {

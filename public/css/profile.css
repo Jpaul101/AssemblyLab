@@ -70,3 +70,22 @@ body.dashboard.dark-mode .profile-toast { box-shadow: 0 14px 30px rgba(0, 0, 0, 
   .profile-photo-actions > * { flex: 1 1 auto; min-height: 44px; }
   .profile-page-wrap { padding-bottom: 84px; }
 }
+/* Password settings. Collapsed by default so the compact card still fits a
+   viewport; the card scrolls if the section is expanded on a short screen. */
+.profile-page-card { overflow-y: auto; }
+.profile-page-card .profile-password-details { flex: none; }
+.profile-page-card .profile-password-summary { display: flex; align-items: center; gap: 7px; cursor: pointer; list-style: none; }
+.profile-page-card .profile-password-summary::-webkit-details-marker { display: none; }
+.profile-page-card .profile-password-summary::after { content: "\f078"; font-family: "Font Awesome 6 Free"; font-weight: 900; font-size: 9px; color: var(--muted); margin-left: auto; transition: transform .18s ease; }
+.profile-page-card .profile-password-details[open] .profile-password-summary::after { transform: rotate(180deg); }
+.profile-page-card .profile-password-summary:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 40%, transparent); outline-offset: 2px; border-radius: 6px; }
+.profile-page-card .profile-password-reqs { margin: 2px 0 12px; padding-left: 18px; color: var(--muted); font-size: 11.5px; line-height: 1.7; }
+.profile-page-card .profile-password-reqs .valid { color: #15803d; }
+.profile-page-card .profile-password-reqs .invalid { color: var(--muted); }
+.profile-page-card #profileChangePasswordBtn { min-height: 40px; font-size: 13px; }
+.profile-page-card #profilePasswordStatus.is-success { color: #15803d; }
+.profile-page-card #profilePasswordStatus.is-error { color: #b91c1c; }
+body.dashboard.dark-mode .profile-page-card .profile-password-reqs .valid { color: #4ade80; }
+body.dashboard.dark-mode .profile-page-card #profilePasswordStatus.is-success { color: #4ade80; }
+body.dashboard.dark-mode .profile-page-card #profilePasswordStatus.is-error { color: #f87171; }
+@media (prefers-reduced-motion: reduce) { .profile-page-card .profile-password-summary::after { transition: none; } }

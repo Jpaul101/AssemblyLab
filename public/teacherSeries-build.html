@@ -157,6 +157,22 @@
     .dropzone .file-name { font-weight: 600; color: #475569; }
     .ai-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: end; }
     .helper { font-size: 12px; font-weight: 600; color: #475569; display: inline-flex; align-items: center; gap: 6px; }
+    /* Upload modal: primary action centered under the dropzone */
+    #aiModal .ai-row { justify-content: center; }
+    /* AI busy overlay: covers the card while lessons are being drafted */
+    .modal-card { position: relative; }
+    .ai-busy { position: absolute; inset: 0; z-index: 6; display: none; align-items: center; justify-content: center; background: rgba(255,255,255,.72); border-radius: 18px; }
+    .ai-busy.show { display: flex; }
+    .ai-busy-card { display: grid; gap: 8px; justify-items: center; text-align: center; background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 16px 22px; box-shadow: 0 18px 50px rgba(15,23,42,.18); }
+    .ai-busy-title { font-size: 13.5px; font-weight: 700; color: #0f172a; }
+    .ai-busy-note { font-size: 12px; font-weight: 600; color: #64748b; }
+    .ai-busy .ai-spinner { width: 26px; height: 26px; border-radius: 50%; border: 3px solid #dbeafe; border-top-color: #2563eb; animation: ai-busy-spin .8s linear infinite; }
+    @keyframes ai-busy-spin { to { transform: rotate(360deg); } }
+    html.dark-mode .ai-busy { background: rgba(10,12,16,.72); }
+    html.dark-mode .ai-busy-card { background: #1a1c1f; border-color: #36393e; }
+    html.dark-mode .ai-busy-title { color: #e5e6e8; }
+    html.dark-mode .ai-busy-note { color: #9aa1a8; }
+    html.dark-mode .ai-busy .ai-spinner { border-color: #1e3a5f; border-top-color: #60a5fa; }
     /* Lesson path ,  winding route with popup inspector (overlay, no layout shift) */
     .journey { position: relative; margin-top: 8px; overflow-x: clip; overflow-y: auto; overscroll-behavior: contain; flex: 1 0 auto; display: flex; flex-direction: column; max-height: clamp(420px, 68vh, 900px); scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
     .journey::-webkit-scrollbar { width: 8px; }
@@ -434,8 +450,14 @@
         </label>
               <div class="ai-row">
                 <button id="aiGenBitesBtn" class="btn-primary" type="button"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>Generate lessons</button>
-                <span class="helper"><i class="fa-solid fa-circle-info" aria-hidden="true"></i>Drafts are editable.</span>
               </div>
+      </div>
+      <div class="ai-busy" id="aiBusy" aria-live="polite">
+        <div class="ai-busy-card">
+          <div class="ai-spinner" aria-hidden="true"></div>
+          <div class="ai-busy-title">Generating lessons with AI…</div>
+          <div class="ai-busy-note">Reading your file and drafting short lessons — keep this window open.</div>
+        </div>
       </div>
     </div>
   </div>
@@ -470,7 +492,7 @@
       </div>
     </div>
   </div>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.42.0/dist/umd/supabase.min.js"></script>
+  <script src="vendor/supabase-2.110.3.min.js"></script>
   <script src="supabase-config.min.js"></script>
   <script src="js/generator.js"></script>
   <script src="js/lesson-import.js"></script>
@@ -480,6 +502,7 @@
   <script src="js/series.js"></script>
   <script src="js/assign-class-modal.js?v=20260914a"></script>
   <script src="js/shared-sidebar.js"></script>
+  <script src="js/grading-rules.js?v=20260915a"></script>
   <script src="js/dashboard.js?v=20260915c"></script>
   <script>
     (function () {
@@ -800,6 +823,10 @@
         return docxLoading;
       }
       // AI: uploaded material -> N lessons (content + 5+ questions each).
+      function showAiBusy(show) {
+        const b = el('aiBusy');
+        if (b) b.classList.toggle('show', show !== false);
+      }
       // "Automatic" lets splitSections decide the count from headings/length.
       async function genBites() {
         const btn = el('aiGenBitesBtn');
@@ -810,6 +837,7 @@
           const file = (el('aiUploadInput') || {}).files && el('aiUploadInput').files[0];
           if (!file) { fb('Choose a PDF, TXT, or DOCX file first.', true); return; }
           if (!/\.(pdf|txt|text|docx)$/i.test(file.name || '')) { fb('Please choose a PDF, TXT, or DOCX file.', true); return; }
+          showAiBusy(true);
           if (/pdf$/i.test(file.type) || /\.pdf$/i.test(file.name)) {
               try {
                 await ensurePdfJs();
@@ -930,7 +958,7 @@
           el('aiFileName').textContent = 'PDF / TXT / DOCX';
           await reload();
         } catch (e) { console.error(e); fb('Could not draft lessons: ' + (e.message || 'try again'), true); }
-        finally { btn.disabled = false; closeAiModal(); }
+        finally { btn.disabled = false; showAiBusy(false); closeAiModal(); }
       }
       // --- Presentation sync (additive; data logic untouched) ---
       function syncTopicChip() {

@@ -23,7 +23,7 @@ function pctOf(a) {
 }
 function sc(p) {
   if (p == null) return 'value-missing';
-  if (p >= 70) return 'value-positive';
+  if (window.AssemblyLabGrading.isPass(p)) return 'value-positive';
   if (p >= 40) return 'value-warning';
   return 'value-danger';
 }
@@ -222,7 +222,7 @@ function exportCsv() {
       ids.map(function (sid) {
         var g = S.quiz[qk(sid, S.openQuiz)];
         if (!g || g.best == null) return [S.names[sid] || 'Student', '—', '—', '0', { v: 'Missing', t: 'bad' }];
-        var t = g.best >= 70 ? 'good' : g.best >= 40 ? 'warn' : 'bad';
+        var t = window.AssemblyLabGrading.isPass(g.best) ? 'good' : g.best >= 40 ? 'warn' : 'bad';
         return [S.names[sid] || 'Student', { v: g.best + '%', t: t }, g.first + '%', String(g.count), { v: 'Submitted', t: 'good' }];
       }));
   } else if (S.tab === 'lessons' && S.openTopic) {

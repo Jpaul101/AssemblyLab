@@ -1867,6 +1867,21 @@ main.dashboard-main.professor-dashboard-main > section:last-child { flex: 1 0 au
 .section-feed-kind { color: var(--accent); display: inline-flex; align-items: center; }
 .section-feed-kind svg { display: block; }
 .section-feed-open { font-size: 12px; padding: 9px 14px; min-height: 44px; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
+/* Section origin chips (student side): where a posted quiz/lesson came from.
+   Shared by the quiz-card renderer (js/quiz-cards.js) and the section feed
+   (js/section-feed.js); every student page loads this stylesheet. */
+.quiz-origin, .feed-origin { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin: 2px 0 10px; }
+.origin-chip {
+  display: inline-flex; align-items: center; max-width: 100%;
+  padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 700;
+  color: var(--accent, #2563eb);
+  background: color-mix(in srgb, var(--accent, #2563eb) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent, #2563eb) 26%, transparent);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.origin-chip.origin-more { color: var(--muted, #64748b); background: transparent; border-color: var(--border, #e2e8f0); }
+html.dark-mode .origin-chip { color: #93c5fd; background: rgba(59, 130, 246, 0.15); border-color: rgba(59, 130, 246, 0.32); }
+html.dark-mode .origin-chip.origin-more { color: var(--muted, #9aa1a8); background: transparent; border-color: var(--border); }
 /* Destructive confirm: flat Fail Red, white text 4.83:1 AA pass (no gradient). */
 .solid-btn.modal-confirm-danger { background: #dc2626; border-color: transparent; color: #fff; }
 
