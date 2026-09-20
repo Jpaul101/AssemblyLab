@@ -104,6 +104,7 @@
   async function saveSeries(status) {
     try {
       const title = el('seriesTitleInput').value, desc = el('seriesDescInput').value;
+      if (state.active && String(state.active.status || '').toLowerCase() === 'archived') { fb('Restore this topic before editing.', true); return; }
       if (state.active) {
         const { error } = await window.supabase.from('lesson_series').update({ title, description: desc, status, is_active: status === 'published' }).eq('id', state.active.id);
         if (error) throw error;

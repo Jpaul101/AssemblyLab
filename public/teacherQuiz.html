@@ -933,6 +933,10 @@
     .drawer-body { padding: 14px 18px 24px; overflow-y: auto; flex: 1 1 auto; }
     .drawer-danger-zone { margin-top: auto; padding: 14px 18px 18px; border-top: 1px solid #e2e8f0; }
     .drawer-btn-block { width: 100%; justify-content: center; }
+    .drawer-danger-zone [hidden] { display: none !important; }
+    .avatar-circle { width: 28px; height: 28px; flex: none; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; color: #fff; background: linear-gradient(135deg, #3b82f6, #2563eb); overflow: hidden; }
+    .avatar-circle img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; display: block; }
+    .submission-name { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
     .status-pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }
     .status-pill.draft { background: #fffbeb; color: #b45309; border: 1px solid #fde68a; }
     .status-pill.published { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
@@ -1229,6 +1233,7 @@
     </section>
   </div>
   <div class="drawer-danger-zone">
+    <button class="drawer-btn drawer-btn-block" id="quizDrawerRestoreBtn" type="button" hidden><i class="fa-solid fa-box-open" aria-hidden="true"></i>Restore to draft</button>
     <button class="drawer-btn danger drawer-btn-block" id="quizDrawerArchiveBtn" type="button"><i class="fa-solid fa-box-archive" aria-hidden="true"></i>Archive</button>
   </div>
 </aside>

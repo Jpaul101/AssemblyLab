@@ -2079,7 +2079,7 @@ html.dark-mode body.dashboard .dash-avatar { background: #2a2d33; }
 .wg-type strong { font-size: 14px; font-weight: 800; letter-spacing: -0.01em; }
 .wg-type > span:last-child { font-size: 12px; color: var(--muted); line-height: 1.5; }
 @media (max-width: 900px) { .wg-top { grid-template-columns: 1fr; } .wg-types { grid-template-columns: repeat(2, minmax(0, 1fr)); } .wg-hello-machine { display: none; } }
-@media (max-width: 620px) { .wg-rail { grid-auto-columns: minmax(172px, 200px); } .wg-join-row { flex-direction: column; } .wg-join-btn { width: 100%; } .professor-dashboard-main .wg-types--actions, .student-dashboard-main .wg-types--actions { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .wg-types--actions .wg-type { padding: 14px 6px; gap: 4px; border-radius: 10px; } .wg-types--actions .wg-type-icon { width: 40px; height: 40px; border-radius: 10px; } .wg-types--actions .wg-type-icon svg { width: 18px; height: 18px; } .wg-types--actions .wg-type strong { font-size: 12.5px; } .wg-types--actions .wg-type > span:last-child { font-size: 10.5px; } }
+@media (max-width: 620px) { .wg-rail { grid-auto-columns: minmax(172px, 200px); } .wg-join-row { flex-direction: column; align-items: stretch; } .wg-join-input { width: 100%; flex: none; } .wg-join-btn { width: 100%; } .professor-dashboard-main .wg-types--actions, .student-dashboard-main .wg-types--actions { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .wg-types--actions .wg-type { padding: 14px 6px; gap: 4px; border-radius: 10px; } .wg-types--actions .wg-type-icon { width: 40px; height: 40px; border-radius: 10px; } .wg-types--actions .wg-type-icon svg { width: 18px; height: 18px; } .wg-types--actions .wg-type strong { font-size: 12.5px; } .wg-types--actions .wg-type > span:last-child { font-size: 10.5px; } }
 @media (prefers-reduced-motion: reduce) { .wg-rail { scroll-behavior: auto; scroll-snap-type: none; } .wg-card:hover, .wg-type:hover { transform: none; } }
 html.dark-mode body.dashboard .wg-join-card { box-shadow: 0 7px 22px rgba(0,0,0,0.35); }
 html.dark-mode body.dashboard .wg-hello-card { border-color: rgba(255,255,255,0.1); box-shadow: 0 7px 22px rgba(0,0,0,0.35); }
@@ -2311,5 +2311,49 @@ html.dark-mode .list-row-avatar-initials { background: color-mix(in srgb, var(--
    space (the rail carousels scroll internally, so nothing is lost). */
 @media (max-width: 620px) {
   body.dashboard { overflow-x: clip; }
+}
+
+/* Student hero on phones: split into two cards like the reference —
+   a white join-code card on top, then a slim blue greeting banner.
+   Desktop layout is untouched. */
+@media (max-width: 768px) {
+  main.student-main.student-dashboard-main { padding-top: 70px; }
+  .student-dashboard-main .wg-teacher-hero {
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .student-dashboard-main .wg-teacher-greet {
+    order: 1;
+    background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 50%, #2563eb 100%);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 14px;
+    padding: 16px;
+  }
+  .student-dashboard-main .wg-teacher-hero h1 { font-size: 19px; line-height: 1.2; }
+  .student-dashboard-main .wg-teacher-greet .dashboard-subtitle { display: none; }
+  .student-hero-side {
+    order: 2;
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    box-shadow: var(--lift);
+    padding: 14px;
+    justify-items: stretch;
+    gap: 8px;
+  }
+  .student-hero-side .wg-join-label { font-size: 12px; color: var(--ink); }
+  .student-hero-side .wg-join-row { width: 100%; align-items: stretch; }
+  .student-hero-side .wg-join-input,
+  .student-hero-side .wg-join-btn { width: 100% !important; max-width: 100%; flex: none !important; }
+  .student-hero-side .wg-join-input { min-height: 42px; font-size: 13px; background: #f8fafc; }
+  .student-hero-side #joinClassFeedback { color: var(--muted); }
+  html.dark-mode .student-hero-side { background: #232629; border-color: #36393e; }
+  html.dark-mode .student-hero-side .wg-join-label { color: #e5e6e8; }
+  html.dark-mode .student-hero-side .wg-join-input { background: #1a1c1f; }
 }
 

@@ -20,6 +20,9 @@
     body.dashboard { font-family:'Plus Jakarta Sans',system-ui,-apple-system,'Segoe UI',sans-serif; background:var(--paper); }
     body.dashboard main.join-main { width:min(640px,100%); margin:0 auto; padding:40px 20px 48px; display:grid; gap:16px; place-content:start center; min-height:100vh; }
     .join-card { background:var(--card); border:1px solid var(--card-border); border-radius:20px; box-shadow:0 4px 20px -2px rgba(15,23,42,0.04); padding:24px; display:grid; gap:14px; }
+    .join-card #joinCodeInput:focus { outline:none; border-color:var(--blue); box-shadow:0 0 0 3px rgba(59,130,246,0.18); }
+    .join-card #joinCodeInput[aria-invalid="true"] { border-color:#dc2626; box-shadow:0 0 0 3px rgba(220,38,38,0.12); }
+    .join-card #joinCodeInput::placeholder { color:var(--muted); opacity:0.6; letter-spacing:0.18em; }
     .join-header { display:flex; gap:12px; align-items:center; }
     .join-icon { width:44px; height:44px; border-radius:12px; display:grid; place-items:center; background:#eff6ff; color:#2563eb; border:1px solid #dbeafe; font-size:18px; flex:none; }
     .join-title { margin:0; font-size:22px; font-weight:800; letter-spacing:-0.02em; color:var(--ink); }
@@ -35,8 +38,6 @@
     .status-note { font-size:13px; color:var(--muted); min-height:1.4em; }
     .status-note.is-ok { color:#16a34a; font-weight:700; }
     .status-note.is-err { color:#dc2626; font-weight:700; }
-    .invite-link-box { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:6px; }
-    .invite-link-box input { flex:1 1 200px; min-width:0; font-family:'JetBrains Mono',ui-monospace,monospace; font-size:12px; letter-spacing:0.04em; }
     html.dark-mode body.dashboard .join-card { background:#232629; border-color:#36393e; }
     html.dark-mode body.dashboard .invite-code-display { background:#1a1c1f; border-color:#36393e; color:#e5e6e8; }
     html.dark-mode body.dashboard .join-title { color:#e5e6e8; }
@@ -52,7 +53,6 @@
       .join-card { padding: 20px 16px; border-radius: 16px; }
       .join-title { font-size: 19px; }
       .join-actions > * { flex: 1 1 auto; justify-content: center; }
-      .invite-link-box input { min-width: 0; }
     }
   </style>
 </head>
@@ -81,22 +81,14 @@
 
       <div>
         <label for="joinCodeInput" style="display:block; font-size:12px; font-weight:800; letter-spacing:0.04em; text-transform:uppercase; color:var(--muted); margin-bottom:6px;">Class code</label>
-        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-          <input id="joinCodeInput" class="sec-input" placeholder="e.g. X7KQ2M" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" style="flex:1 1 160px; font-family:'JetBrains Mono',ui-monospace,monospace; letter-spacing:0.08em; text-transform:uppercase;">
-          <button id="joinCodeBtn" class="solid-btn" type="button"><i class="fa-solid fa-right-to-bracket"></i> Join</button>
+        <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+          <div style="position:relative; flex:1 1 180px; min-width:0;">
+            <input id="joinCodeInput" class="sec-input" placeholder="X7KQ2M" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" style="flex:1; width:100%; font-family:'JetBrains Mono',ui-monospace,monospace; letter-spacing:0.18em; text-transform:uppercase; padding:14px 16px; font-size:16px; font-weight:600; border:2px solid var(--card-border); border-radius:12px; background:var(--card); color:var(--ink); transition:border-color 0.15s ease, box-shadow 0.15s ease;">
+            <span style="position:absolute; right:12px; top:50%; transform:translateY(-50%); font-size:11px; font-weight:700; color:var(--muted); pointer-events:none; font-family:'Plus Jakarta Sans',sans-serif; letter-spacing:0.02em;">6 characters</span>
+          </div>
+          <button id="joinCodeBtn" class="solid-btn" type="button" style="min-height:52px; padding:0 24px; font-size:14px; font-weight:800;"><i class="fa-solid fa-right-to-bracket"></i> Join</button>
         </div>
         <p id="joinFeedback" class="status-note" role="status" aria-live="polite" style="margin:8px 0 0;"></p>
-      </div>
-
-      <div class="invite-link-box" id="inviteLinkBox" hidden>
-        <input id="inviteLinkInput" class="sec-input" readonly maxlength="2000" aria-label="Invite link">
-        <button id="copyLinkBtn" class="ghost-btn" type="button"><i class="fa-solid fa-link"></i> Copy link</button>
-      </div>
-      <p id="inviteLinkFeedback" class="status-note" role="status" aria-live="polite"></p>
-
-      <div id="joinActions" style="display:flex; gap:8px; flex-wrap:wrap;">
-        <a id="goToClassBtn" href="my-class.html" class="ghost-btn" hidden style="text-decoration:none;"><i class="fa-solid fa-eye"></i> View My class</a>
-        <button id="leaveClassBtn" class="ghost-btn" type="button" hidden style="color:#b91c1c; border-color:#fecaca;"><i class="fa-solid fa-right-from-bracket"></i> Leave class</button>
       </div>
 
       <p class="join-sub" style="margin-top:4px; font-size:12px;">Tip: teachers can also share a direct link — it looks like <code id="exampleLink" style="font-family:'JetBrains Mono',monospace; background:#f1f5f9; border:1px solid #e2e8f0; border-radius:6px; padding:1px 6px;">/join.html?code=ABC123</code>. Opening it will prefill the code.</p>
@@ -122,7 +114,7 @@
           if(m2) return m2[1].toUpperCase();
         }
       } catch(e){}
-      return s.toUpperCase().replace(/[\s-]+/g,'').replace(/[^A-Za-z0-9]/g,'').slice(0,12);
+      return s.toUpperCase().replace(/[\s-]+/g,'').replace(/[^A-Za-z0-9]/g,'').slice(0,6);
     }
     function codeFromUrl(){
       try { const p=new URLSearchParams(location.search); return normalize(p.get('code')||p.get('c')||p.get('share_code')||p.get('invite')||''); } catch(e){ return ''; }
@@ -139,31 +131,15 @@
       n.classList.toggle('is-err', !!isErr && !!msg);
       n.classList.toggle('is-ok', !!msg && !isErr);
     }
-    function setLinkFeedback(msg, isErr){
-      const n=el('inviteLinkFeedback');
-      if(!n) return;
-      n.textContent=msg||'';
-      n.classList.toggle('is-err', !!isErr);
-      n.classList.toggle('is-ok', !!msg && !isErr);
-      if(msg && !isErr) setTimeout(()=>{ if(n.textContent===msg) n.textContent=''; }, 2500);
-    }
-    async function copyText(t){
-      try { await navigator.clipboard.writeText(t); return true; } catch(e){ return false; }
-    }
     async function updatePreview(code){
       const preview=el('joinClassPreview');
       const nameEl=el('joinClassName');
       const metaEl=el('joinClassMeta');
-      const linkInput=el('inviteLinkInput');
-      const linkBox=el('inviteLinkBox');
       if(!code || !JOIN_CODE_RE.test(code)){
         if(preview) preview.hidden=true;
-        if(linkBox) linkBox.hidden=true;
         el('exampleLink').textContent = location.origin + '/join.html?code=ABC123';
         return;
       }
-      if(linkInput) linkInput.value = inviteLinkFor(code);
-      if(linkBox) linkBox.hidden=false;
       el('exampleLink').textContent = inviteLinkFor(code);
       // try to fetch class info by code (may fail due to RLS, then stay hidden)
       try {
@@ -195,27 +171,22 @@
       const code=normalize(input.value);
       if(!JOIN_CODE_RE.test(code)){
         input.setAttribute('aria-invalid','true');
+        input.style.borderColor = '#dc2626';
         setFeedback('Enter the 6-character code. Letters and numbers only.', true);
         input.focus();
         return;
       }
       input.removeAttribute('aria-invalid');
+      input.style.borderColor = '#16a34a';
       btn.disabled=true;
       setFeedback('Joining…');
       try {
-        const res = await window.AssemblyLabSections.joinClassByCode(code);
+        await window.AssemblyLabSections.joinClassByCode(code);
         setFeedback('Joined — redirecting to My class…');
         await updatePreview(code);
-        // show view/leave
-        const goBtn=el('goToClassBtn');
-        if(goBtn) goBtn.hidden=false;
-        const leaveBtn=el('leaveClassBtn');
-        if(leaveBtn){ leaveBtn.hidden=false; leaveBtn.dataset.classId = (res && res.class_id) || ''; }
-        // store code for link
-        const linkInput=el('inviteLinkInput');
-        if(linkInput) { linkInput.value = inviteLinkFor(code); el('inviteLinkBox').hidden=false; }
         setTimeout(()=>{ window.location.href='my-class.html'; }, 900);
       } catch(e){
+        input.style.borderColor = '#dc2626';
         setFeedback((e&&e.message)||'Could not join. Check the code.', true);
       } finally { btn.disabled=false; }
     }
@@ -253,39 +224,26 @@
       // listeners
       el('joinCodeBtn').addEventListener('click', handleJoin);
       el('joinCodeInput').addEventListener('input', ()=>{
-        el('joinCodeInput').removeAttribute('aria-invalid');
+        const input = el('joinCodeInput');
+        input.removeAttribute('aria-invalid');
         setFeedback('');
-        updatePreview(normalize(el('joinCodeInput').value));
+        const normalized = normalize(input.value);
+        // Show real-time character count feedback
+        const remaining = Math.max(0, 6 - normalized.replace(/[^A-Za-z0-9]/g, '').length);
+        if (input.value && remaining > 0) {
+          input.style.borderColor = 'var(--blue)';
+        } else if (normalized.length === 6) {
+          input.style.borderColor = '#16a34a';
+        }
+        updatePreview(normalized);
       });
       el('joinCodeInput').addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); handleJoin(); } });
-      el('copyLinkBtn').addEventListener('click', async ()=>{
-        const v=el('inviteLinkInput').value.trim();
-        if(!v){ setLinkFeedback('No link yet.', true); return; }
-        const ok=await copyText(v);
-        setLinkFeedback(ok?'Link copied.':'Copy blocked — long-press to copy.', !ok);
-        if(ok) try{ el('inviteLinkInput').select(); }catch(e){}
-      });
-      el('leaveClassBtn').addEventListener('click', async ()=>{
-        const id=el('leaveClassBtn').dataset.classId;
-        if(!id) return;
-        el('leaveClassBtn').disabled=true;
-        try { await window.AssemblyLabSections.leaveClass(id); setFeedback('Left the class.'); el('leaveClassBtn').hidden=true; el('goToClassBtn').hidden=true; }
-        catch(e){ setFeedback((e&&e.message)||'Could not leave.', true); }
-        finally { el('leaveClassBtn').disabled=false; }
-      });
-      // also handle ?code= auto-prefill link box
-      if(urlCode) {
-        const linkInput=el('inviteLinkInput');
-        if(linkInput && !linkInput.value) linkInput.value = inviteLinkFor(urlCode);
-        const box=el('inviteLinkBox');
-        if(box) box.hidden=false;
-      }
     }
 
     // Guest mode: replace the join form with a sign-in prompt (guests are
     // blocked from joining server-side, so the form would always fail).
     function renderGuestPrompt(urlCode) {
-      ['joinCodeInput','inviteLinkBox','inviteLinkFeedback','joinActions','exampleLink'].forEach(function(id){
+      ['joinCodeInput','exampleLink'].forEach(function(id){
         const node = el(id);
         if (node) node.hidden = true;
       });

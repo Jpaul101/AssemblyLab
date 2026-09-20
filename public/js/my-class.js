@@ -3,8 +3,63 @@
  */
 (function () {
   const el = (id) => document.getElementById(id);
-  const state = { user: null, data: null, leaving: null };
+  const state = { user: null, data: null, leaving: null, activeTab: 'active', search: '' };
   const JOIN_CODE_RE = /^[A-Za-z0-9]{6}$/;
+  const TABS = ['active', 'archived'];
+  function isArchived(c) { return !!(c && c.is_archived); }
+  function classesInTab(tab) {
+    const all = ((state.data && state.data.classes) || []);
+    if (tab === 'archived') return all.filter(isArchived);
+    return all.filter(c => !isArchived(c));
+  }
+  function updateTabCounts() {
+    const set = (id, n) => { const nEl = el(id); if (nEl) nEl.textContent = String(n); };
+    const all = ((state.data && state.data.classes) || []);
+    set('tabCountActive', all.filter(c => !isArchived(c)).length);
+    set('tabCountArchived', all.filter(isArchived).length);
+    const legacy = el('tabCountAll');
+    if (legacy) legacy.textContent = String(classesInTab(state.activeTab).length);
+  }
+  function setActiveTab(tab, opts) {
+    if (TABS.indexOf(tab) === -1) tab = 'active';
+    state.activeTab = tab;
+    try { sessionStorage.setItem('myClass:activeTab', tab); } catch (e) {}
+    document.querySelectorAll('.tab-bar [data-tab]').forEach(b => {
+      const on = b.dataset.tab === tab;
+      b.classList.toggle('is-active', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    if (!opts || !opts.silent) render();
+    try {
+      const u = new URL(window.location.href);
+      if (u.searchParams.get('tab') !== tab) { u.searchParams.set('tab', tab); window.history.replaceState(null, '', u.toString()); }
+    } catch (e) {}
+  }
+  function wireTabsAndSearch() {
+    let initial = 'active';
+    try {
+      const q = new URLSearchParams(window.location.search).get('tab');
+      const saved = sessionStorage.getItem('myClass:activeTab');
+      if (TABS.indexOf(q) !== -1) initial = q;
+      else if (TABS.indexOf(saved) !== -1) initial = saved;
+    } catch (e) {}
+    document.querySelectorAll('.tab-bar [data-tab]').forEach(b => {
+      if (!b._myClassTabBound) {
+        b._myClassTabBound = true;
+        b.addEventListener('click', () => setActiveTab(b.dataset.tab));
+      }
+    });
+    const search = el('myClassSearchInput');
+    if (search && !search._myClassBound) {
+      search._myClassBound = true;
+      search.addEventListener('input', () => { state.search = search.value || ''; render(); });
+    }
+    setActiveTab(initial, { silent: true });
+  }
+  function matchesSearch(c, teacher, meta, ql) {
+    if (!ql) return true;
+    return String([c.title, teacher, meta].filter(Boolean).join(' ').toLowerCase()).indexOf(ql) !== -1;
+  }
 
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function fb(msg, err) {
@@ -24,9 +79,12 @@
   function render() {
     const box = el('myClassList');
     const badge = el('myClassCount');
-    const classes = (state.data && state.data.classes) || [];
-    if (badge) badge.textContent = classes.length + (classes.length === 1 ? ' class' : ' classes');
-    if (!classes.length) {
+    updateTabCounts();
+    const all = (state.data && state.data.classes) || [];
+    const inTab = classesInTab(state.activeTab);
+    const ql = String(state.search || '').toLowerCase().trim();
+    if (badge) badge.textContent = all.length + (all.length === 1 ? ' class' : ' classes');
+    if (!all.length) {
       box.innerHTML = '<div class="sec-empty" role="status"><span class="sec-empty-icon" aria-hidden="true"><i class="fa-solid fa-user-group"></i></span>'
         + '<p class="sec-empty-title">No class yet</p>'
         + '<p class="sec-empty-text">Ask your teacher for the 6-character class code. Your lessons and quizzes will appear here after you join.</p>'
@@ -36,16 +94,39 @@
     const profMap = (state.data && state.data.profMap) || {};
     const lessonLinks = (state.data && state.data.lessonLinks) || [];
     const quizLinks = (state.data && state.data.quizLinks) || [];
-    box.innerHTML = classes.map(c => {
+    const withMeta = inTab.map(c => {
       const teacher = profMap[c.professor_id] || '';
       const meta = [c.program, c.year_level].filter(Boolean).join(' • ');
+      return { c, teacher, meta };
+    }).filter(x => matchesSearch(x.c, x.teacher, x.meta, ql));
+    if (!withMeta.length) {
+      if (ql) {
+        box.innerHTML = '<p class="status-note">No classes match &ldquo;' + esc(state.search.trim()) + '&rdquo;.</p>';
+        return;
+      }
+      const emptyCopy = state.activeTab === 'archived'
+        ? { title: 'No archived classes', text: 'When your teacher archives a class, it moves here. You can still open it to review old work, or Leave to remove it.' }
+        : { title: 'No active classes', text: 'Ask your teacher for the 6-character class code. Your lessons and quizzes will appear here after you join.' };
+      box.innerHTML = '<div class="sec-empty" role="status"><span class="sec-empty-icon" aria-hidden="true"><i class="fa-solid fa-user-group"></i></span>'
+        + '<p class="sec-empty-title">' + emptyCopy.title + '</p>'
+        + '<p class="sec-empty-text">' + emptyCopy.text + '</p>'
+        + (state.activeTab === 'active' ? '<a class="solid-btn primary sec-empty-cta" href="join.html"><i class="fa-solid fa-plus" aria-hidden="true"></i>Join class</a>' : '')
+        + '</div>';
+      return;
+    }
+    box.innerHTML = withMeta.map(x => {
+      const c = x.c;
+      const teacher = x.teacher;
+      const meta = x.meta;
+      const archived = isArchived(c);
       const nL = lessonLinks.filter(l => l.class_id === c.id).length;
       const nQ = quizLinks.filter(l => l.class_id === c.id).length;
       const viewHref = `student-class-view.html?classId=${encodeURIComponent(c.id)}`;
-      const openLabel = `Open ${c.title}${teacher ? ', taught by ' + teacher : ''}`;
+      const openLabel = `Open ${c.title}${teacher ? ', taught by ' + teacher : ''}${archived ? ', archived' : ''}`;
+      const archivedBadge = archived ? ' <span class="class-code-chip" title="Archived" style="background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;font-size:11px;">Archived</span>' : '';
       return `<div class="class-row">`
         + `<button type="button" data-href="${viewHref}" class="class-main" aria-label="${esc(openLabel)}">`
-        + `<span class="class-copy"><strong>${esc(c.title)}</strong><small>${esc([teacher, meta].filter(Boolean).join(' • '))}</small></span>`
+        + `<span class="class-copy"><strong>${esc(c.title)}${archivedBadge}</strong><small>${esc([teacher, meta].filter(Boolean).join(' • '))}</small></span>`
         + `<span class="class-count-chip">${classCountChip(nL, nQ)}</span>`
         + `<i class="fa-solid fa-chevron-right class-chevron" aria-hidden="true"></i>`
         + `</button>`
@@ -127,6 +208,7 @@
         window.location.href = 'login.html'; return;
       }
       state.user = session.user;
+      wireTabsAndSearch();
       // handle invite link ?code= on load (Google Classroom style)
       const inviteFromUrl = getInviteCodeFromUrl();
       if (inviteFromUrl && JOIN_CODE_RE.test(inviteFromUrl)) {

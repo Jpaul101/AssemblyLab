@@ -886,7 +886,18 @@
     .drawer-btn.danger:hover { border-color: #fca5a5; background: #fef2f2; color: #b91c1c; }
     .drawer-body { padding: 14px 18px 24px; overflow-y: auto; flex: 1 1 auto; }
     .drawer-danger-zone { margin-top: auto; padding: 14px 18px 18px; border-top: 1px solid #e2e8f0; }
+    .drawer-submissions { margin-top: 18px; border-top: 1px solid #e2e8f0; padding-top: 14px; }
+    .drawer-submissions-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+    .drawer-submissions-head h3 { margin: 0; font-size: 14px; font-weight: 800; letter-spacing: -0.01em; color: #0f172a; }
+    .drawer-section-select { border: 1px solid #e2e8f0; border-radius: 9px; padding: 7px 9px; font-size: 12.5px; font-weight: 700; color: #0f172a; background: #fff; max-width: 190px; font-family: inherit; cursor: pointer; }
+    .drawer-section-select:disabled { opacity: 0.55; cursor: default; }
+    html.dark-mode .drawer-submissions { border-color: #36393e; }
+    html.dark-mode .drawer-submissions-head h3 { color: #e5e6e8; }
+    html.dark-mode .drawer-section-select { background: #1a1c1f; border-color: #36393e; color: #e5e6e8; }
     .drawer-btn-block { width: 100%; justify-content: center; }
+    .drawer-danger-zone [hidden] { display: none !important; }
+    .avatar-circle { width: 28px; height: 28px; flex: none; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; color: #fff; background: linear-gradient(135deg, #3b82f6, #2563eb); overflow: hidden; }
+    .avatar-circle img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; display: block; }
     .drawer-pane { display: none; }
     .drawer-pane.is-active { display: block; }
     .outline-row { display: flex; align-items: center; gap: 10px; border: 1px solid #e2e8f0; border-radius: 10px; padding: 9px 11px; margin-bottom: 7px; background: #fff; }
@@ -1253,11 +1264,20 @@
     <div class="drawer-body">
       <div class="drawer-pane is-active" id="drawerPaneStudents" role="tabpanel" aria-label="Assigned students and progress">
         <div id="drawerOriginLine"></div>
-        <div id="drawerRosterSummary"></div>
-        <div id="drawerRoster"></div>
+        <section class="drawer-submissions" aria-label="Students">
+          <div class="drawer-submissions-head">
+            <h3>Students</h3>
+            <select id="lessonDrawerSectionFilter" class="drawer-section-select" aria-label="Filter students by section" disabled>
+              <option value="">All sections</option>
+            </select>
+          </div>
+          <div id="drawerRosterSummary"></div>
+          <div id="drawerRoster"></div>
+        </section>
       </div>
     </div>
     <div class="drawer-danger-zone">
+      <button class="drawer-btn drawer-btn-block" id="drawerRestoreBtn" type="button" hidden><i class="fa-solid fa-box-open" aria-hidden="true"></i>Restore to drafts</button>
       <button class="drawer-btn danger drawer-btn-block" id="drawerArchiveBtn" type="button"><i class="fa-solid fa-box-archive" aria-hidden="true"></i>Archive</button>
     </div>
   </aside>

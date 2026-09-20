@@ -158,8 +158,8 @@
         return;
       }
 
-      // Leave handlers
-      el('leaveClassCancelBtn').addEventListener('click', () => closeLeaveModal(true));
+       // Leave handlers
+       el('leaveClassCancelBtn').addEventListener('click', () => closeLeaveModal(true));
       el('leaveClassModal').addEventListener('click', (e) => {
         if (e.target === el('leaveClassModal')) closeLeaveModal(false);
       });

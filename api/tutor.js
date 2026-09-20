@@ -13,7 +13,12 @@
 const { handleOptions, sendJson, supabase } = require("./_supabase");
 const { askAI, aiConfigured } = require("./_ai");
 
-const MAX_SYS_CHARS = 4000;
+// MAX_SYS_CHARS must stay above the emulator's TUTOR_SYS prompt, which embeds
+// the full instruction contract derived from the assembler tables (see
+// TUTOR_EMU_CONTRACT in public/js/8086-emulator.js). That prompt is ~5000
+// chars, so 4000 silently truncated the code-output rules; the conformance spec
+// tutor-prompt-contract-spec.cjs fails if the prompt ever outgrows this cap.
+const MAX_SYS_CHARS = 6000;
 const MAX_USER_CHARS = 6000;
 const TIMEOUT_MS = 30000; // 120b reasons longer than 20b; keep headroom under Vercel limits
 

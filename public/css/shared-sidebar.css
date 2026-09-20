@@ -630,28 +630,39 @@ html.dark-mode body.dashboard .student-profile-avatar[data-has-photo="false"] {
 }
 
 /* ============================================================
-   MOBILE (<=768px): the shared sidebar becomes an off-canvas drawer.
-   A floating hamburger button + backdrop are injected by shared-sidebar.js.
+   MOBILE (<=768px): Wayground-style bottom tab bar + top-right hamburger.
+   The desktop sidebar rail is hidden; nav links live in the bottom bar and
+   the hamburger dropdown holds profile / theme / logout only.
    ============================================================ */
-.mobile-nav-toggle {
+.mobile-bottom-nav,
+.mobile-topbar,
+.mobile-nav-toggle,
+.mobile-profile-menu {
   display: none;
+}
+
+/* Mobile dropdown reuses the sidebar moon/sun glyph swap. */
+.mobile-profile-item .sidebar-theme-svg .sun { display: none; }
+.mobile-profile-item .sidebar-theme-svg .moon { display: block; }
+html.dark-mode .mobile-profile-item .sidebar-theme-svg .sun { display: block; }
+html.dark-mode .mobile-profile-item .sidebar-theme-svg .moon { display: none; }
+.mobile-bottom-item:focus-visible,
+.mobile-nav-toggle:focus-visible,
+.mobile-profile-item:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  outline-offset: 2px;
 }
 
 .mobile-nav-backdrop {
-  display: none;
+  display: none !important;
 }
 
 @media (max-width: 768px) {
-  body.mobile-nav-open {
-    overflow: hidden;
-  }
-
   /* Single-column shells: content takes the full viewport width. */
   .student-theme .student-app,
   .student-theme .professor-app,
   .student-theme .emulator-app {
-    display: grid !important;
-    grid-template-columns: 1fr !important;
+    display: block !important;
     min-height: 100vh;
   }
 
@@ -671,76 +682,36 @@ html.dark-mode body.dashboard .student-profile-avatar[data-has-photo="false"] {
     overflow: visible !important;
   }
 
-  /* The sidebar itself slides in from the left when body.mobile-nav-open.
-     animation:none kills the .reveal entrance animation — its "forwards" fill
-     pins transform:translateY(0) forever, which would override the drawer's
-     translateX and leave the panel stuck open over the page. */
+  /* Desktop rail never renders on phones — nav moved to the bottom bar. */
   .student-theme .student-sidebar,
   .student-theme .student-app .student-sidebar,
   .student-theme .professor-app .student-sidebar,
   .student-theme .emulator-app .student-sidebar {
-    position: fixed !important;
-    top: 0 !important;
-    left: 0 !important;
-    bottom: 0 !important;
-    height: 100dvh !important;
-    width: 280px !important;
-    max-width: 85vw !important;
-    padding: 18px 14px max(18px, env(safe-area-inset-bottom)) !important;
-    border-right: 1px solid var(--border) !important;
-    transform: translateX(-100%) !important;
-    transition: transform 0.25s ease;
-    z-index: 1200 !important;
-    overflow-y: auto !important;
-    box-shadow: 0 0 40px rgba(2, 6, 23, 0.25);
-    background: var(--surface, #fff);
-    animation: none !important;
-    opacity: 1 !important;
+    display: none !important;
   }
 
-  /* .student-theme may be the <body> itself (no space) or a wrapper div (space form). */
-  body.mobile-nav-open.student-theme .student-sidebar,
-  body.mobile-nav-open.student-theme .student-app .student-sidebar,
-  body.mobile-nav-open .student-app .student-sidebar,
-  body.mobile-nav-open .professor-app .student-sidebar,
-  body.mobile-nav-open .emulator-app .student-sidebar {
-    transform: translateX(0) !important;
+  /* Reserve room so the floating bar never covers CTAs / list ends. */
+  .student-theme .student-main,
+  .student-theme .emulator-main,
+  .student-theme .dashboard-main,
+  .student-theme main.student-main,
+  body.dashboard main {
+    padding-bottom: 104px !important;
   }
 
-  /* Always show labels inside the drawer, whatever the collapsed/expanded state. */
-  .student-theme .student-sidebar .student-brand-title,
-  .student-theme .student-sidebar .student-brand-sub,
-  .student-theme .student-sidebar .student-profile-meta,
-  .student-theme .student-sidebar .student-nav span,
-  .student-theme .student-sidebar .profile-caret {
-    visibility: visible !important;
-    opacity: 1 !important;
+  /* Top-right hamburger cluster. */
+  .mobile-topbar {
     display: block !important;
+    position: fixed;
+    top: max(14px, env(safe-area-inset-top));
+    right: max(14px, env(safe-area-inset-right));
+    z-index: 1300;
   }
 
-  /* Match the specificity of the professor collapsed-state display:none above. */
-  .student-theme .professor-app.sidebar-collapsed .student-brand-title,
-  .student-theme .professor-app.sidebar-collapsed .student-brand-sub,
-  .student-theme .professor-app.sidebar-collapsed .student-profile-meta,
-  .student-theme .professor-app.sidebar-collapsed .student-nav span,
-  .student-theme .professor-app.sidebar-collapsed .profile-caret {
-    display: block !important;
-    opacity: 1 !important;
-  }
-
-  .student-theme .student-sidebar .student-brand > div:last-child {
-    display: block !important;
-  }
-
-  /* Floating hamburger button (injected by shared-sidebar.js). */
   .mobile-nav-toggle {
-    display: flex;
+    display: flex !important;
     align-items: center;
     justify-content: center;
-    position: fixed;
-    top: 14px;
-    left: 14px;
-    z-index: 1300;
     width: 44px;
     height: 44px;
     border-radius: 12px;
@@ -750,49 +721,213 @@ html.dark-mode body.dashboard .student-profile-avatar[data-has-photo="false"] {
     font-size: 18px;
     cursor: pointer;
     box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
-
-  /* Notched phones: keep the hamburger inside the safe area. */
-  top: max(14px, env(safe-area-inset-top));
-  left: max(14px, env(safe-area-inset-left));
-
   }
 
-  /* Dimmed backdrop behind the open drawer. */
-  .mobile-nav-backdrop {
-    display: block;
-    position: fixed;
-    inset: 0;
-    background: rgba(15, 23, 42, 0.45);
-    z-index: 1100;
+  body.mobile-nav-open .mobile-nav-toggle {
+    background: var(--surface, #fff);
+  }
+
+  /* Small dropdown under the hamburger: profile / theme / logout only. */
+  .mobile-profile-menu {
+    display: grid !important;
+    gap: 4px;
+    position: absolute;
+    top: calc(100% + 10px);
+    right: 0;
+    width: 262px;
+    max-width: calc(100vw - 28px);
+    max-height: calc(100dvh - 140px);
+    overflow-y: auto;
+    padding: 8px;
+    border-radius: 16px;
+    border: 1px solid var(--border);
+    background: var(--surface, #fff);
+    box-shadow: 0 18px 48px rgba(15, 23, 42, 0.18);
     opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+    transform-origin: top right;
+    transition: opacity 0.16s ease, transform 0.16s ease;
     pointer-events: none;
-    transition: opacity 0.25s ease;
   }
 
-  body.mobile-nav-open .mobile-nav-backdrop {
-    opacity: 1;
-    pointer-events: auto;
-  }
-
-  /* Hide the desktop expand/collapse toggle inside the drawer. */
-  .student-theme .student-sidebar .sidebar-toggle-btn {
+  .mobile-profile-menu[hidden] {
     display: none !important;
   }
 
-  /* Left-align the profile button (collapsed desktop state centers icons only). */
-  .student-theme .student-sidebar .student-profile-btn.card {
-    justify-content: flex-start !important;
+  .mobile-profile-menu.show {
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
   }
 
-  .student-theme .student-sidebar .student-profile-avatar,
-  .student-theme .student-app .student-profile-avatar,
-  .student-theme .professor-app .student-profile-avatar,
-  .student-theme .emulator-app .student-profile-avatar {
+  .mobile-profile-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent) 14%, var(--border));
+    margin-bottom: 4px;
+  }
+
+  .mobile-profile-head .student-profile-avatar {
+    width: 38px !important;
+    height: 38px !important;
+    min-width: 38px !important;
+    flex: none;
     margin: 0 !important;
   }
 
-  .student-theme .student-sidebar .student-nav a {
-    justify-content: flex-start !important;
+  .mobile-profile-meta {
+    min-width: 0;
+  }
+
+  .mobile-profile-name {
+    font-weight: 800;
+    font-size: 14px;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .mobile-profile-sub {
+    font-size: 12px;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .mobile-profile-note {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    font-size: 12.5px;
+    color: var(--muted);
+    cursor: default;
+  }
+
+  .mobile-profile-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 11px 12px;
+    min-height: 44px;
+    border: none;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--ink, #0f172a);
+    font: inherit;
+    font-size: 13.5px;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: left;
+    box-sizing: border-box;
+  }
+
+  .mobile-profile-item:hover {
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+    color: var(--accent);
+  }
+
+  .mobile-profile-item i {
+    width: 20px;
+    text-align: center;
+    color: var(--muted);
+  }
+
+  .mobile-profile-item:hover i {
+    color: var(--accent);
+  }
+
+  .mobile-profile-item.danger,
+  .mobile-profile-item.danger i {
+    color: #dc2626;
+  }
+
+  .mobile-profile-item.danger:hover {
+    background: rgba(220, 38, 38, 0.08);
+    color: #dc2626;
+  }
+
+  .mobile-profile-item .sidebar-theme-svg {
+    width: 20px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--muted);
+  }
+
+  /* Floating bottom tab bar (Wayground-style pill). */
+  .mobile-bottom-nav {
+    display: flex !important;
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    z-index: 1290;
+    align-items: stretch;
+    justify-content: space-around;
+    gap: 2px;
+    padding: 8px 6px calc(8px + env(safe-area-inset-bottom) * 0);
+    border-radius: 20px;
+    border: 1px solid var(--border);
+    background: color-mix(in srgb, var(--surface) 96%, transparent);
+    backdrop-filter: blur(12px);
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16);
+  }
+
+  .mobile-bottom-item {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 7px 2px 6px;
+    border-radius: 14px;
+    color: var(--muted);
+    text-decoration: none;
+    font-size: 10.5px;
+    font-weight: 700;
+    line-height: 1.1;
+    min-height: 52px;
+    box-sizing: border-box;
+  }
+
+  .mobile-bottom-item i {
+    font-size: 19px;
+    line-height: 1;
+  }
+
+  .mobile-bottom-item span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+
+  .mobile-bottom-item:hover {
+    color: var(--accent);
+  }
+
+  .mobile-bottom-item.is-active {
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+  }
+
+  html.dark-mode .mobile-bottom-nav {
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  }
+
+  html.dark-mode .mobile-profile-item.danger,
+  html.dark-mode .mobile-profile-item.danger i {
+    color: #f87171;
   }
 }
 

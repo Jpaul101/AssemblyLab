@@ -381,10 +381,11 @@
       </section>
       <section class="tabbed-manager-card" aria-label="Class manager">
         <div class="tab-bar" role="tablist" aria-label="Filter classes">
-          <button class="tab-btn is-active" type="button" role="tab" aria-selected="true" data-tab="all">All classes <span class="tab-count" id="tabCountAll">0</span></button>
+          <button class="tab-btn is-active" type="button" role="tab" aria-selected="true" data-tab="active">Active <span class="tab-count" id="tabCountActive">0</span></button>
+          <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="archived">Archived <span class="tab-count" id="tabCountArchived">0</span></button>
         </div>
         <div class="tab-panels">
-          <div class="tab-panel is-active" role="tabpanel" aria-label="All classes">
+          <div class="tab-panel is-active" role="tabpanel" aria-label="Classes">
             <div id="myClassList" class="class-list" aria-live="polite"><div class="skel-row" aria-hidden="true"><span class="skel skel-ic"></span><span class="skel skel-ln"></span></div><div class="skel-row" aria-hidden="true"><span class="skel skel-ic"></span><span class="skel skel-ln"></span></div><span class="sr-only">Loading your classes…</span></div>
           </div>
         </div>
@@ -420,27 +421,8 @@
           return;
         }
       } catch (e) {}
-      var search = document.getElementById('myClassSearchInput');
-      var list = document.getElementById('myClassList');
-      function applyFilter() {
-        if (!search || !list) return;
-        var q = (search.value || '').toLowerCase().trim();
-        list.querySelectorAll(':scope > .class-row').forEach(function (row) {
-          if (!q) { row.style.display = ''; return; }
-          row.style.display = row.textContent.toLowerCase().indexOf(q) !== -1 ? '' : 'none';
-        });
-      }
-      if (search) search.addEventListener('input', applyFilter);
-      if (list && 'MutationObserver' in window) {
-        new MutationObserver(function () {
-          applyFilter();
-          var tab = document.getElementById('tabCountAll');
-          if (tab) {
-            var rows = list.querySelectorAll(':scope > .class-row').length;
-            tab.textContent = String(list.querySelector('.sec-empty') ? 0 : rows);
-          }
-        }).observe(list, { childList: true, subtree: true });
-      }
+      // Search + counts are owned by js/my-class.js (tab-aware).
+      // Kept as a guard for cached pages referencing tabCountAll.
     })();
   </script>
 </body>

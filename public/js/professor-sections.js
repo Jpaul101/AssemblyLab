@@ -1,6 +1,55 @@
 (function () {
   const el = (id) => document.getElementById(id);
-  const state = { user: null, classes: [], activeClass: null, lessons: [], quizzes: [], roster: null, la: [], qa: [], posted: { lessons: 0, quizzes: 0 }, postStats: {}, classFilter: '' };
+  const state = { user: null, classes: [], activeClass: null, lessons: [], quizzes: [], roster: null, la: [], qa: [], posted: { lessons: 0, quizzes: 0 }, postStats: {}, classFilter: '', activeTab: 'mine' };
+  const CLASS_LIST_TABS = ['mine', 'archived', 'unclaimed'];
+  function isArchivedClass(c) { return !!(c && c.is_archived); }
+  function isUnclaimedClass(c) { return !!c && !c.is_archived && (!c.professor_id || (state.user && c.professor_id !== state.user.id)); }
+  function isMineClass(c) { return !!c && !c.is_archived && !!state.user && c.professor_id === state.user.id; }
+  function classesInTab(tab) {
+    const list = Array.isArray(state.classes) ? state.classes : [];
+    if (tab === 'archived') return list.filter(isArchivedClass);
+    if (tab === 'unclaimed') return list.filter(isUnclaimedClass);
+    return list.filter(isMineClass);
+  }
+  function updateTabCounts() {
+    const set = (id, n) => { const nEl = el(id); if (nEl) nEl.textContent = String(n); };
+    set('tabCountMine', classesInTab('mine').length);
+    set('tabCountArchived', classesInTab('archived').length);
+    set('tabCountUnclaimed', classesInTab('unclaimed').length);
+    const legacy = el('tabCountAll');
+    if (legacy) legacy.textContent = String(classesInTab(state.activeTab).length);
+  }
+  function setActiveTab(tab, opts) {
+    if (CLASS_LIST_TABS.indexOf(tab) === -1) tab = 'mine';
+    state.activeTab = tab;
+    try { sessionStorage.setItem('sections:activeTab', tab); } catch (e) {}
+    document.querySelectorAll('.tab-bar [data-tab]').forEach(b => {
+      const on = b.dataset.tab === tab;
+      b.classList.toggle('is-active', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    if (!opts || !opts.silent) renderClasses();
+    try {
+      const u = new URL(window.location.href);
+      if (u.searchParams.get('tab') !== tab) { u.searchParams.set('tab', tab); window.history.replaceState(null, '', u.toString()); }
+    } catch (e) {}
+  }
+  function wireClassTabs() {
+    let initial = 'mine';
+    try {
+      const q = new URLSearchParams(window.location.search).get('tab');
+      const saved = sessionStorage.getItem('sections:activeTab');
+      if (CLASS_LIST_TABS.indexOf(q) !== -1) initial = q;
+      else if (CLASS_LIST_TABS.indexOf(saved) !== -1) initial = saved;
+    } catch (e) {}
+    document.querySelectorAll('.tab-bar [data-tab]').forEach(b => {
+      if (!b._secTabBound) {
+        b._secTabBound = true;
+        b.addEventListener('click', () => setActiveTab(b.dataset.tab));
+      }
+    });
+    setActiveTab(initial, { silent: true });
+  }
 
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function fb(msg, tone) { const n = el('secFeedback'); if (n) { n.textContent = msg || ''; const isErr = (tone === true || tone === 'error') && !!msg; const isInfo = tone === 'info' && !!msg; n.classList.toggle('is-err', isErr); n.classList.toggle('is-info', isInfo); n.classList.toggle('is-ok', !!msg && !isErr && !isInfo); } }
@@ -164,7 +213,12 @@
         classesDone = true;
         state.activeClass = state.classes.find(x => x.id === want) || null;
         if (!state.activeClass) { window.location.href = 'professor-sections.html'; return; }
-        if (cached && cached.roster && String(cached.classId) === String(want)) {
+        if (state.activeClass.is_archived && state.activeClass.professor_id !== state.user.id && !window.AssemblyLabGuest?.isGuest?.()) {
+          window.location.href = 'professor-sections.html';
+          fb('This class has been archived and is no longer accessible.', true);
+          return;
+        }
+         if (cached && cached.roster && String(cached.classId) === String(want)) {
           // Hydrate from cache for instant Posted/Roster
           state.roster = cached.roster;
           state.la = cached.la || [];
@@ -191,6 +245,7 @@
         // Preselect handled inside loadActiveDetail after roster
       } else if (isList) {
         wireClassFilter();
+        wireClassTabs();
         // List page: cache classes for 60s
         try {
           const raw = sessionStorage.getItem('sections:list');
@@ -279,9 +334,21 @@
     try { return new Date(t).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }); }
     catch (e) { return 'Undated'; }
   }
+  function isActiveClassArchived() { return !!(state.activeClass && state.activeClass.is_archived); }
+  function syncPostButton() {
+    const btn = el('addWorkBtn');
+    if (!btn || !state.activeClass) return;
+    const archived = isActiveClassArchived();
+    btn.disabled = archived;
+    btn.setAttribute('aria-disabled', archived ? 'true' : 'false');
+    btn.title = archived ? 'Restore this class to post work' : '';
+    btn.style.opacity = archived ? '0.55' : '';
+    if (archived && picker.open) closePicker(false);
+  }
   function openPicker() {
     const p = el('postPicker');
     if (!p || !p.classList.contains('hidden')) return;
+    if (isActiveClassArchived()) { fb('Restore this class to post new work.', true); return; }
     picker.open = true;
     picker.type = null;
     picker.selected = null;
@@ -365,6 +432,7 @@
   async function onPickPost() {
     try {
       if (!state.activeClass) return fb('Select a class first.', true);
+      if (isActiveClassArchived()) return fb('Restore this class to post new work.', true);
       const s = picker.selected;
       if (!s) return fb('Choose a card first.', true);
       const keys = postedKeys();
@@ -1114,9 +1182,10 @@
     return hay.indexOf(ql) !== -1;
   }
   function filteredClasses() {
+    const inTab = classesInTab(state.activeTab || 'mine');
     const ql = classFilterQuery().toLowerCase();
-    if (!ql) return state.classes;
-    return state.classes.filter((c) => matchesClassFilter(c, ql));
+    if (!ql) return inTab;
+    return inTab.filter((c) => matchesClassFilter(c, ql));
   }
   function updateFilterChrome(filtered, total) {
     const q = classFilterQuery();
@@ -1170,16 +1239,31 @@
     const box = el('secList');
     if (!box) return;
     box.setAttribute('aria-busy', 'false');
+    updateTabCounts();
     const countEl = el('secCount');
     if (countEl) countEl.textContent = state.classes.length ? 'Classes · ' + state.classes.length : 'Classes';
-    const total = state.classes.length;
+    const tab = state.activeTab || 'mine';
+    const inTab = classesInTab(tab);
+    const total = inTab.length;
     const filtered = filteredClasses();
     updateFilterChrome(filtered, total);
-    if (!total) { box.innerHTML = '<div class="sec-empty" role="status"><span class="sec-empty-icon" aria-hidden="true"><i class="fa-solid fa-users"></i></span><p class="sec-empty-title">No classes yet</p><p class="sec-empty-text">Create a class to get an invite code students use to join.</p><button type="button" class="solid-btn primary sec-empty-cta" data-create-class><i class="fa-solid fa-plus" aria-hidden="true"></i>Create class</button></div>'; const cta = box.querySelector('[data-create-class]'); if (cta) cta.addEventListener('click', () => openNewClassModal()); return; }
+    if (!state.classes.length) { box.innerHTML = '<div class="sec-empty" role="status"><span class="sec-empty-icon" aria-hidden="true"><i class="fa-solid fa-users"></i></span><p class="sec-empty-title">No classes yet</p><p class="sec-empty-text">Create a class to get an invite code students use to join.</p><button type="button" class="solid-btn primary sec-empty-cta" data-create-class><i class="fa-solid fa-plus" aria-hidden="true"></i>Create class</button></div>'; const cta = box.querySelector('[data-create-class]'); if (cta) cta.addEventListener('click', () => openNewClassModal()); return; }
     if (!filtered.length) {
-      box.innerHTML = '<p class="status-note">No classes match &ldquo;' + esc(classFilterQuery()) + '&rdquo;. <button type="button" class="sec-inline-clear" data-clear-filter>Clear filter</button></p>';
-      const b = box.querySelector('[data-clear-filter]');
-      if (b) b.addEventListener('click', () => clearClassFilter(true));
+      if (classFilterQuery()) {
+        box.innerHTML = '<p class="status-note">No classes match &ldquo;' + esc(classFilterQuery()) + '&rdquo;. <button type="button" class="sec-inline-clear" data-clear-filter>Clear filter</button></p>';
+        const b = box.querySelector('[data-clear-filter]');
+        if (b) b.addEventListener('click', () => clearClassFilter(true));
+        return;
+      }
+      const emptyCopy = tab === 'archived'
+        ? { title: 'No archived classes', text: 'Archived classes land here. Archive a class from its menu to hide it from My Classes without deleting work.' }
+        : tab === 'unclaimed'
+        ? { title: 'No unclaimed classes', text: 'Classes without a teacher land here. Press Claim to take ownership.' }
+        : { title: 'No classes yet', text: 'Create a class to get an invite code students use to join.' };
+      const ctaBtn = tab === 'mine' ? '<button type="button" class="solid-btn primary sec-empty-cta" data-create-class><i class="fa-solid fa-plus" aria-hidden="true"></i>Create class</button>' : '';
+      box.innerHTML = '<div class="sec-empty" role="status"><span class="sec-empty-icon" aria-hidden="true"><i class="fa-solid fa-users"></i></span><p class="sec-empty-title">' + emptyCopy.title + '</p><p class="sec-empty-text">' + emptyCopy.text + '</p>' + ctaBtn + '</div>';
+      const cta = box.querySelector('[data-create-class]');
+      if (cta) cta.addEventListener('click', () => openNewClassModal());
       return;
     }
     box.innerHTML = filtered.map(c => {
@@ -1189,22 +1273,31 @@
       const chip = code
         ? `<span class="class-code-chip" title="Invite code ${esc(code)}">${esc(code)}</span>`
         : `<span class="class-code-chip is-empty" title="Invite code not yet issued">······</span>`;
-      const openLabel = code ? `Open ${c.title}, invite code ${code}` : `Open ${c.title}`;
-      return `<div class="class-row">`
-        + `<button type="button" data-id="${esc(c.id)}" class="class-main" aria-label="${esc(openLabel)}">`
-        + `<span class="class-copy"><strong>${esc(c.title)}</strong><small>${esc(meta)}${unclaimed ? ' <span class="unclaimed-flag">(unclaimed)</span>' : ''}</small></span>`
-        + chip
-        + `<i class="fa-solid fa-chevron-right class-chevron" aria-hidden="true"></i>`
-        + `</button>`
-        + (unclaimed ? `<button type="button" data-claim="${esc(c.id)}" class="sec-claim-btn" aria-label="Claim ${esc(c.title)}">Claim</button>` : '')
-        + `<div class="class-menu-wrap">`
-        + `<button type="button" class="class-menu-btn" data-menu="${esc(c.id)}" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for ${esc(c.title)}"><i class="fa-solid fa-ellipsis" aria-hidden="true"></i></button>`
-        + `<div class="class-menu" role="menu" hidden>`
-        + `<button type="button" role="menuitem" data-act="copy" data-id="${esc(c.id)}"><i class="fa-solid fa-copy" aria-hidden="true" style="margin-right:6px;"></i>Copy invite code</button>`
-        + `<button type="button" role="menuitem" data-act="copylink" data-id="${esc(c.id)}"><i class="fa-solid fa-link" aria-hidden="true" style="margin-right:6px;"></i>Copy invite link</button>`
-        + `<button type="button" role="menuitem" data-act="newcode" data-id="${esc(c.id)}">Get new code</button>`
-        + `<button type="button" role="menuitem" data-act="rename" data-id="${esc(c.id)}">Rename</button>`
-        + `</div></div></div>`;
+       const openLabel = code ? `Open ${c.title}, invite code ${code}` : `Open ${c.title}`;
+       const archivedBadge = c.is_archived ? ' <span class="class-code-chip is-empty" title="Archived" style="background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;">Archived</span>' : '';
+       return `<div class="class-row">`
+         + `<button type="button" data-id="${esc(c.id)}" class="class-main" aria-label="${esc(openLabel)}">`
+         + `<span class="class-copy"><strong>${esc(c.title)}</strong><small>${esc(meta)}${unclaimed ? ' <span class="unclaimed-flag">(unclaimed)</span>' : ''}${archivedBadge}</small></span>`
+         + chip
+         + `<i class="fa-solid fa-chevron-right class-chevron" aria-hidden="true"></i>`
+         + `</button>`
+         + (unclaimed ? `<button type="button" data-claim="${esc(c.id)}" class="sec-claim-btn" aria-label="Claim ${esc(c.title)}">Claim</button>` : '')
+         + `<div class="class-menu-wrap">`
+         + `<button type="button" class="class-menu-btn" data-menu="${esc(c.id)}" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for ${esc(c.title)}"><i class="fa-solid fa-ellipsis" aria-hidden="true"></i></button>`
+         + `<div class="class-menu" role="menu" hidden>`
+         + `<button type="button" role="menuitem" data-act="copy" data-id="${esc(c.id)}"><i class="fa-solid fa-copy" aria-hidden="true" style="margin-right:6px;"></i>Copy invite code</button>`
+         + `<button type="button" role="menuitem" data-act="copylink" data-id="${esc(c.id)}"><i class="fa-solid fa-link" aria-hidden="true" style="margin-right:6px;"></i>Copy invite link</button>`
+         + `<button type="button" role="menuitem" data-act="newcode" data-id="${esc(c.id)}">Get new code</button>`
+         + `<button type="button" role="menuitem" data-act="rename" data-id="${esc(c.id)}">Rename</button>`
+         + (!unclaimed && !c.is_archived
+            ? `<button type="button" role="menuitem" data-act="archive" data-id="${esc(c.id)}"><i class="fa-solid fa-archive" aria-hidden="true" style="margin-right:6px;"></i>Archive class</button>`
+            : c.is_archived
+            ? `<button type="button" role="menuitem" data-act="restore" data-id="${esc(c.id)}"><i class="fa-solid fa-box-open" aria-hidden="true" style="margin-right:6px;"></i>Restore class</button>`
+            : '')
+         + (!unclaimed && !c.is_archived
+           ? `<button type="button" role="menuitem" data-act="unclaim" data-id="${esc(c.id)}"><i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true" style="margin-right:6px;"></i>Unclaim</button>`
+           : '')
+         + `</div></div></div>`;
     }).join('');
     bindClassRows(box);
     bindClaimButtons(box);
@@ -1366,9 +1459,40 @@
           }
         } else if (b.dataset.act === 'newcode') {
           openNewCodeModal(cls);
-        } else if (b.dataset.act === 'rename') {
-          startRename(box, cls);
-        }
+         } else if (b.dataset.act === 'rename') {
+           startRename(box, cls);
+          } else if (b.dataset.act === 'archive') {
+            if (!confirm('Archive "' + cls.title + '"? Students will lose access but assignments stay intact.')) return;
+            try {
+              b.disabled = true;
+              await window.AssemblyLabSections.archiveClass(cls.id);
+              cls.is_archived = true;
+              await loadClasses();
+              renderClasses();
+              fb('Class archived. Students can no longer join.');
+            } catch (err) { showRowError(id, (err && err.message) || 'Could not archive the class.'); }
+            finally { b.disabled = false; }
+          } else if (b.dataset.act === 'restore') {
+            try {
+              b.disabled = true;
+              await window.AssemblyLabSections.restoreClass(cls.id);
+              cls.is_archived = false;
+              await loadClasses();
+              renderClasses();
+              fb('Class restored. Students can join again.');
+            } catch (err) { showRowError(id, (err && err.message) || 'Could not restore the class.'); }
+            finally { b.disabled = false; }
+          } else if (b.dataset.act === 'unclaim') {
+            if (!confirm('Unclaim "' + cls.title + '"? Another teacher can then claim it.')) return;
+            try {
+              b.disabled = true;
+              await window.AssemblyLabSections.unclaimClass(cls.id);
+              await loadClasses();
+              renderClasses();
+              fb('Class unclaimed. Another teacher can now claim it.');
+            } catch (err) { showRowError(id, (err && err.message) || 'Could not unclaim the class.'); }
+            finally { b.disabled = false; }
+          }
       } catch (err) { showRowError(id, (err && err.message) || 'Action failed.'); }
     }));
   }
@@ -1495,6 +1619,7 @@
     if (!el('secDetailTitle')) return;
     const c = state.activeClass;
     el('secDetailTitle').textContent = c ? c.title : 'Class';
+    syncPostButton();
     // Guest-owned classes are private sandboxes: no invite code, no roster
     // paths. Server-side blocks (migration 028) are the real enforcement;
     // this keeps the UI honest about it.
@@ -1551,9 +1676,66 @@
       b.addEventListener('click', () => {
         openRemoveStudentModal(b.dataset.remove, b.dataset.name || 'this student');
       }));
-    renderAssigned();
-    applyRosterFilter();
-  }
+     renderAssigned();
+     applyRosterFilter();
+      // Archive/restore/unclaim buttons
+      const archiveBtn = el('archiveRestoreBtn');
+      const unclaimBtn = el('unclaimBtn');
+      if (archiveBtn && c) {
+        const isUnclaimed = !c.professor_id;
+        const isArchived = c.is_archived;
+        // Only show archive/restore for claimed classes the teacher owns
+        archiveBtn.style.display = (isUnclaimed || !c.professor_id || c.professor_id !== state.user.id) ? 'none' : '';
+        if (archiveBtn.style.display !== 'none') {
+          const label = el('archiveRestoreLabel');
+          if (label) label.textContent = isArchived ? 'Restore' : 'Archive';
+          archiveBtn.onclick = async () => {
+            if (isArchived) {
+              if (!confirm('Restore "' + c.title + '"? Students can join again.')) return;
+              try {
+                archiveBtn.disabled = true;
+                await window.AssemblyLabSections.restoreClass(c.id);
+                await loadClasses();
+                state.activeClass = state.classes.find(x => x.id === c.id) || state.activeClass;
+                renderDetail();
+                fb('Class restored. Students can join again.');
+              } catch (err) { fb((err && err.message) || 'Could not restore the class.', true); }
+              finally { archiveBtn.disabled = false; }
+            } else {
+              if (!confirm('Archive "' + c.title + '"? Students will lose access but assignments stay intact.')) return;
+              try {
+                archiveBtn.disabled = true;
+                await window.AssemblyLabSections.archiveClass(c.id);
+                await loadClasses();
+                state.activeClass = state.classes.find(x => x.id === c.id) || state.activeClass;
+                renderDetail();
+                fb('Class archived. Students can no longer join.');
+              } catch (err) { fb((err && err.message) || 'Could not archive the class.', true); }
+              finally { archiveBtn.disabled = false; }
+            }
+          };
+        }
+      }
+      if (unclaimBtn && c) {
+        const isOwner = c.professor_id === state.user.id;
+        const isArchived = c.is_archived;
+        unclaimBtn.style.display = (isOwner && !isArchived) ? '' : 'none';
+        if (isOwner && !isArchived) {
+          unclaimBtn.onclick = async () => {
+            if (!confirm('Unclaim "' + c.title + '"? Another teacher can then claim it.')) return;
+            try {
+              unclaimBtn.disabled = true;
+              await window.AssemblyLabSections.unclaimClass(c.id);
+              await loadClasses();
+              state.activeClass = state.classes.find(x => x.id === c.id) || state.activeClass;
+              renderDetail();
+              fb('Class unclaimed. Another teacher can now claim it.');
+            } catch (err) { fb((err && err.message) || 'Could not unclaim the class.', true); }
+            finally { unclaimBtn.disabled = false; }
+          };
+        }
+      }
+   }
 
   function openRemoveStudentModal(memberId, name) {    state.removingStudent = { id: memberId };
     el('removeStudentBody').textContent = `Remove ${name} from this class? They will lose access to its lessons and quizzes.`;

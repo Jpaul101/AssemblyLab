@@ -195,6 +195,43 @@
           { href: "my-class.html", label: "Class", icon: "fa-user-group", page: "class" }
         ];
 
+    // Short labels keep the mobile bottom bar on one row (Wayground-style).
+    function mobileLabel(label) {
+      if (label === '8086 Emulator') return 'Emulator';
+      return label;
+    }
+
+    var mobileNavItems = links.map(function (link) {
+      return '    <a href="' + link.href + '" aria-label="' + link.label + '" class="mobile-bottom-item' + activeClass(activePage, link.page) + '"><i class="fa-solid ' + link.icon + '" aria-hidden="true"></i><span>' + mobileLabel(link.label) + '</span></a>';
+    }).join("\n");
+
+    // Mobile hamburger dropdown: profile + theme + logout only (nav lives in
+    // the bottom bar). Mirrors the desktop profile menu actions so behavior
+    // stays identical across breakpoints.
+    var mobileMenuItems = [
+      isGuest
+        ? '      <div class="mobile-profile-note"><i class="fa-solid fa-user-secret" aria-hidden="true"></i><span>Guest mode &mdash; work is temporary</span></div>'
+        : '',
+      isGuest
+        ? '      <button type="button" class="mobile-profile-item" onclick="alGuestSignInFromSidebar()"><i class="fa-solid fa-right-to-bracket" aria-hidden="true"></i><span>Sign in</span></button>'
+        : '',
+      '      <button type="button" class="mobile-profile-item" onclick="alOpenProfileFromMenu()">',
+      '        <i class="fa-solid fa-user" aria-hidden="true"></i>',
+      '        <span>Profile</span>',
+      '      </button>',
+      '      <button type="button" class="mobile-profile-item" onclick="toggleSidebarTheme(event)" aria-label="Toggle dark mode">',
+      '        <span class="sidebar-theme-svg" aria-hidden="true"><svg class="icon moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg><svg class="icon sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path></svg></span>',
+      '        <span id="mobileThemeLabel">Theme</span>',
+      '      </button>',
+      canSwitchWorkspace
+        ? '      <button type="button" class="mobile-profile-item" onclick="switchAssemblyLabWorkspace(\'' + (isProfessor ? 'student' : 'professor') + '\')"><i class="fa-solid fa-repeat" aria-hidden="true"></i><span>Switch to ' + (isProfessor ? 'student' : 'teacher') + '</span></button>'
+        : '',
+      '      <button type="button" class="mobile-profile-item danger" onclick="logoutFromMenu()">',
+      '        <i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>',
+      '        <span>' + (isGuest ? 'Exit guest mode' : 'Logout') + '</span>',
+      '      </button>'
+    ].join("\n");
+
     return [
       '<aside class="student-sidebar">',
       '  <div class="student-brand">',
@@ -252,7 +289,25 @@
       '',
       '  </div>',
       '  </div>',
-      '</aside>'
+      '</aside>',
+      '<nav class="mobile-bottom-nav" aria-label="Primary">',
+      mobileNavItems,
+      '</nav>',
+      '<div class="mobile-topbar">',
+      '  <button id="mobileNavToggle" class="mobile-nav-toggle" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="mobileProfileMenu">',
+      '    <i class="fa-solid fa-bars" aria-hidden="true"></i>',
+      '  </button>',
+      '  <div id="mobileProfileMenu" class="mobile-profile-menu" hidden>',
+      '    <div class="mobile-profile-head">',
+      '      <div class="student-profile-avatar" id="mobileAvatar" data-has-photo="false" aria-hidden="true"><i class="fa-solid fa-user" aria-hidden="true"></i></div>',
+      '      <div class="mobile-profile-meta">',
+      '        <div class="mobile-profile-name" id="mobileProfileName">' + (isProfessor ? "Teacher User" : "Student User") + '</div>',
+      '        <div class="mobile-profile-sub" id="mobileProfileSub">' + (isGuest ? 'Guest session' : (isProfessor ? "Teacher workspace" : "Account details")) + '</div>',
+      '      </div>',
+      '    </div>',
+      mobileMenuItems,
+      '  </div>',
+      '</div>'
     ].join("\n");
   }
 
@@ -287,6 +342,12 @@
       }
       // Invalidate caches rendered before the Reports nav item was added.
       if (cachedSidebar && cachedSidebar.indexOf('teacher-reports.html') === -1) {
+        localStorage.removeItem(cacheKey);
+        cachedSidebar = null;
+      }
+      // Invalidate caches rendered before the Wayground-style mobile bottom
+      // nav + top-right hamburger (profile/theme/logout) was added.
+      if (cachedSidebar && cachedSidebar.indexOf('mobile-bottom-nav') === -1) {
         localStorage.removeItem(cacheKey);
         cachedSidebar = null;
       }
@@ -445,93 +506,123 @@
     } catch (e) {
       // ignore storage errors
     }
-    // Mobile off-canvas drawer: floating hamburger + backdrop (shown only <=768px via CSS).
+    // Mobile (Wayground-style): bottom tab bar carries the nav links, and a
+    // top-right hamburger opens a small dropdown with profile/theme/logout
+    // only. Markup ships inside buildSidebarMarkup(); here we only wire it.
     (function attachMobileNav() {
-      if (document.getElementById('mobileNavToggle')) return;
-
-      var btn = document.createElement('button');
-      btn.id = 'mobileNavToggle';
-      btn.className = 'mobile-nav-toggle';
-      btn.type = 'button';
-      btn.setAttribute('aria-label', 'Open menu');
-      btn.setAttribute('aria-expanded', 'false');
-      btn.innerHTML = '<i class="fa-solid fa-bars" aria-hidden="true"></i>';
-
-      var backdrop = document.createElement('div');
-      backdrop.id = 'mobileNavBackdrop';
-      backdrop.className = 'mobile-nav-backdrop';
+      var btn = mount.querySelector('#mobileNavToggle') || document.getElementById('mobileNavToggle');
+      var menu = mount.querySelector('#mobileProfileMenu') || document.getElementById('mobileProfileMenu');
+      if (!btn || !menu) return;
+      // Remove legacy off-canvas leftovers from older cached sidebars.
+      try {
+        var legacyBackdrop = document.getElementById('mobileNavBackdrop');
+        if (legacyBackdrop) legacyBackdrop.remove();
+      } catch (e) {}
 
       function setMenuState(open) {
+        if (open) menu.hidden = false;
         document.body.classList.toggle('mobile-nav-open', open);
         btn.setAttribute('aria-expanded', open ? 'true' : 'false');
         btn.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
         btn.innerHTML = open
           ? '<i class="fa-solid fa-xmark" aria-hidden="true"></i>'
           : '<i class="fa-solid fa-bars" aria-hidden="true"></i>';
+        if (open) {
+          requestAnimationFrame(function () {
+            menu.classList.add('show');
+          });
+        } else {
+          menu.classList.remove('show');
+          // Keep it focusable-friendly: hide after the fade-out.
+          setTimeout(function () {
+            if (!document.body.classList.contains('mobile-nav-open')) menu.hidden = true;
+          }, 180);
+        }
       }
+
+      window.closeMobileProfileMenu = function () { setMenuState(false); };
+
+      if (btn.dataset.mobileWired === 'true') return;
+      btn.dataset.mobileWired = 'true';
 
       btn.addEventListener('click', function (e) {
         e.stopPropagation();
         setMenuState(!document.body.classList.contains('mobile-nav-open'));
       });
-      backdrop.addEventListener('click', function () { setMenuState(false); });
 
-      // Swipe-left anywhere on the drawer closes it (mobile affordance).
-      (function attachSwipeClose() {
-        var drawer = mount.querySelector('.student-sidebar');
-        if (!drawer) return;
-        var startX = 0, startY = 0, tracking = false;
-        drawer.addEventListener('touchstart', function (e) {
-          if (e.touches.length !== 1) { tracking = false; return; }
-          tracking = true;
-          startX = e.touches[0].clientX;
-          startY = e.touches[0].clientY;
-        }, { passive: true });
-        drawer.addEventListener('touchend', function (e) {
-          if (!tracking) return;
-          tracking = false;
-          var t = e.changedTouches[0];
-          var dx = t.clientX - startX, dy = t.clientY - startY;
-          if (dx < -60 && Math.abs(dx) > Math.abs(dy) * 1.5) setMenuState(false);
-        }, { passive: true });
-      })();
-
-      // Focus trap: while the drawer is open, Tab cycles inside the sidebar.
-      document.addEventListener('keydown', function (e) {
-        if (e.key !== 'Tab' || !document.body.classList.contains('mobile-nav-open')) return;
-        var panel = mount.querySelector('.student-sidebar');
-        if (!panel) return;
-        var focusables = panel.querySelectorAll(
-          'a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])'
-        );
-        if (!focusables.length) return;
-        var first = focusables[0], last = focusables[focusables.length - 1];
-        if (!panel.contains(document.activeElement)) {
-          e.preventDefault(); first.focus(); return;
+      menu.addEventListener('click', function (e) {
+        // Any action inside the dropdown dismisses it (navigation happens
+        // via the inline onclick handlers like alOpenProfileFromMenu).
+        if (e.target.closest('button, a')) {
+          // Theme toggles keep the menu open-feel snappy: close anyway so
+          // the user sees the result.
+          setMenuState(false);
         }
-        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+        e.stopPropagation();
       });
+
+      document.addEventListener('click', function (e) {
+        if (!document.body.classList.contains('mobile-nav-open')) return;
+        var t = e.target;
+        if (menu.contains(t) || btn.contains(t)) return;
+        setMenuState(false);
+      }, true);
 
       document.addEventListener('keydown', function (e) {
         if (e.key === 'Escape' || e.key === 'Esc') setMenuState(false);
       });
 
-      // Close the drawer after tapping a nav link so the target page is visible.
-      var nav = mount.querySelector('.student-nav');
-      if (nav) {
-        nav.addEventListener('click', function (e) {
-          if (e.target.closest('a')) setMenuState(false);
-        });
-      }
-
-      // Growing past the mobile breakpoint must drop the drawer state.
+      // Growing past the mobile breakpoint must drop the dropdown state.
       window.addEventListener('resize', function () {
         if (window.innerWidth > 768) setMenuState(false);
       });
 
-      document.body.appendChild(backdrop);
-      document.body.appendChild(btn);
+      // Mirror desktop profile data into the mobile header. shared-profile.js
+      // only writes sidebarProfileName/Sub + sidebarAvatar, so wrap it once.
+      function syncMobileProfileHeader() {
+        try {
+          var srcName = document.getElementById('sidebarProfileName');
+          var srcSub = document.getElementById('sidebarProfileSub');
+          var srcAvatar = document.getElementById('sidebarAvatar');
+          var dstName = document.getElementById('mobileProfileName');
+          var dstSub = document.getElementById('mobileProfileSub');
+          var dstAvatar = document.getElementById('mobileAvatar');
+          if (srcName && dstName) dstName.textContent = srcName.textContent;
+          if (srcSub && dstSub) dstSub.textContent = srcSub.textContent;
+          if (srcAvatar && dstAvatar) {
+            dstAvatar.innerHTML = srcAvatar.innerHTML;
+            var hasPhoto = srcAvatar.getAttribute('data-has-photo');
+            if (hasPhoto) dstAvatar.setAttribute('data-has-photo', hasPhoto);
+            var bg = srcAvatar.style && srcAvatar.style.backgroundImage;
+            if (bg) dstAvatar.style.backgroundImage = bg;
+          }
+        } catch (e) {}
+      }
+      try {
+        if (typeof window.syncProfileUI === 'function' && !window.syncProfileUI.__mobileMirrored) {
+          var origSync = window.syncProfileUI;
+          var wrapped = function (userData) {
+            var out = origSync.apply(this, arguments);
+            syncMobileProfileHeader();
+            return out;
+          };
+          wrapped.__mobileMirrored = true;
+          window.syncProfileUI = wrapped;
+          if (typeof syncProfileUI === 'function') {
+            try { syncProfileUI = wrapped; } catch (e2) {}
+          }
+        }
+      } catch (e) {}
+      // Initial paint + late profile loads (dashboard.js fetches async).
+      syncMobileProfileHeader();
+      try {
+        var mo = new MutationObserver(syncMobileProfileHeader);
+        var sName = document.getElementById('sidebarProfileName');
+        var sAvatar = document.getElementById('sidebarAvatar');
+        if (sName) mo.observe(sName, { childList: true, characterData: true, subtree: true });
+        if (sAvatar) mo.observe(sAvatar, { childList: true, attributes: true, subtree: true });
+      } catch (e) {}
+      document.addEventListener('DOMContentLoaded', syncMobileProfileHeader);
     })();
 
     // Note: shared-profile.js is only loaded once (deferred, injected at the
@@ -552,6 +643,16 @@
           if (themeTrigger) themeTrigger.classList.remove('open');
           if (profileMenu) profileMenu.classList.remove('show');
           if (profileTrigger) profileTrigger.classList.remove('menu-open');
+          try {
+            if (typeof window.closeMobileProfileMenu === 'function') window.closeMobileProfileMenu();
+            else {
+              document.body.classList.remove('mobile-nav-open');
+              var mm = document.getElementById('mobileProfileMenu');
+              var mb = document.getElementById('mobileNavToggle');
+              if (mm) { mm.classList.remove('show'); mm.hidden = true; }
+              if (mb) { mb.setAttribute('aria-expanded', 'false'); mb.setAttribute('aria-label', 'Open menu'); }
+            }
+          } catch (e2) {}
           try { document.documentElement.style.overflowX = ''; } catch (e) {}
         } catch (e) {
           // ignore
@@ -559,6 +660,11 @@
       }
 
       // Click/tap outside handler
+      // NOTE: the mobile hamburger dropdown MUST be exempt here. These run in
+      // the capture phase, i.e. before the tapped button's own onclick. Without
+      // the exemption, a touchstart inside the open dropdown closes it (and
+      // flips it to pointer-events:none) before the tap's click dispatches, so
+      // every Profile/Theme/Logout tap is swallowed and appears to do nothing.
       document.addEventListener('click', function (e) {
         var target = e.target;
         // If click is inside theme flyout or its trigger, ignore
@@ -566,9 +672,13 @@
         var themeTrigger = document.getElementById('themeMenuTrigger');
         var profileMenu = document.getElementById('profileMenu');
         var profileTrigger = document.getElementById('profileMenuTrigger');
+        var mobileMenu = document.getElementById('mobileProfileMenu');
+        var mobileBtn = document.getElementById('mobileNavToggle');
 
         if (themeFlyout && (themeFlyout.contains(target) || (themeTrigger && themeTrigger.contains(target)))) return;
         if (profileMenu && (profileMenu.contains(target) || (profileTrigger && profileTrigger.contains(target)))) return;
+        if (mobileMenu && mobileMenu.contains(target)) return;
+        if (mobileBtn && mobileBtn.contains(target)) return;
 
         closeAllMenus();
       }, true);
@@ -580,8 +690,12 @@
         var themeTrigger = document.getElementById('themeMenuTrigger');
         var profileMenu = document.getElementById('profileMenu');
         var profileTrigger = document.getElementById('profileMenuTrigger');
+        var mobileMenu = document.getElementById('mobileProfileMenu');
+        var mobileBtn = document.getElementById('mobileNavToggle');
         if (themeFlyout && (themeFlyout.contains(target) || (themeTrigger && themeTrigger.contains(target)))) return;
         if (profileMenu && (profileMenu.contains(target) || (profileTrigger && profileTrigger.contains(target)))) return;
+        if (mobileMenu && mobileMenu.contains(target)) return;
+        if (mobileBtn && mobileBtn.contains(target)) return;
         closeAllMenus();
       }, true);
 

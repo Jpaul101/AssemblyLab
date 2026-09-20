@@ -511,10 +511,12 @@
       </section>
       <section class="tabbed-manager-card" aria-label="Classes manager">
         <div class="tab-bar" role="tablist" aria-label="Filter classes by status">
-          <button class="tab-btn is-active" type="button" role="tab" aria-selected="true" data-tab="all">All classes <span class="tab-count" id="tabCountAll">0</span></button>
+          <button class="tab-btn is-active" type="button" role="tab" aria-selected="true" data-tab="mine">My Classes <span class="tab-count" id="tabCountMine">0</span></button>
+          <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="archived">Archived <span class="tab-count" id="tabCountArchived">0</span></button>
+          <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="unclaimed">Unclaimed <span class="tab-count" id="tabCountUnclaimed">0</span></button>
         </div>
         <div class="tab-panels">
-          <div class="tab-panel" role="tabpanel" aria-label="All classes" style="display:block;">
+          <div class="tab-panel" role="tabpanel" aria-label="Classes" style="display:block;">
             <div id="secList" class="class-list" aria-live="polite" aria-busy="true">
               <div class="skel-row" aria-hidden="true"><span class="skel skel-ic"></span><span class="skel skel-ln"></span></div>
               <div class="skel-row" aria-hidden="true"><span class="skel skel-ic"></span><span class="skel skel-ln"></span></div>
@@ -564,20 +566,8 @@
   <script src="js/dashboard.js?v=20260915c"></script>
   <script src="js/professor-sections.js"></script>
   <script>
-    (function () {
-      var list = document.getElementById('secList');
-      var badge = document.getElementById('secCount');
-      function sync() {
-        var tab = document.getElementById('tabCountAll');
-        if (!tab) return;
-        var n = list ? list.querySelectorAll('.class-row').length : 0;
-        if (list && list.querySelector('.sec-empty')) n = 0;
-        tab.textContent = String(n);
-      }
-      if (list && 'MutationObserver' in window) new MutationObserver(sync).observe(list, { childList: true, subtree: true });
-      if (badge && 'MutationObserver' in window) new MutationObserver(sync).observe(badge, { childList: true, characterData: true, subtree: true });
-      sync();
-    })();
+    // Tab counts are rendered by js/professor-sections.js (renderClasses).
+    // Kept as a no-op guard for cached pages referencing tabCountAll.
   </script>
 </body>
 </html>

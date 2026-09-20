@@ -18,7 +18,10 @@
     series: [],
     pendingProgress: [],
     selected: new Set(),
-    selecting: false
+    selecting: false,
+    drawer: { kind: null, id: null },
+    drawerSections: [],
+    drawerSectionId: ""
   };
 
   function escapeHtml(value) {
@@ -1037,6 +1040,8 @@ title: "Archive lesson?",
       quiz: document.getElementById("drawerQuizBtn"),
       assign: document.getElementById("drawerAssignBtn"),
       archive: document.getElementById("drawerArchiveBtn"),
+      restore: document.getElementById("drawerRestoreBtn"),
+      sectionFilter: document.getElementById("lessonDrawerSectionFilter"),
       paneStudents: document.getElementById("drawerPaneStudents"),
       rosterSummary: document.getElementById("drawerRosterSummary"),
       roster: document.getElementById("drawerRoster"),
@@ -1058,12 +1063,14 @@ title: "Archive lesson?",
 
   function openDrawerSeries(id) {
     state.drawer = { kind: "series", id: id };
+    state.drawerSectionId = "";
     renderDrawer();
     showDrawer(true);
   }
 
   function openDrawerLesson(id) {
     state.drawer = { kind: "lesson", id: id };
+    state.drawerSectionId = "";
     renderDrawer();
     showDrawer(true);
   }
@@ -1083,6 +1090,11 @@ title: "Archive lesson?",
 
   function closeDrawer() { showDrawer(false); }
 
+  function isCtxArchived(ctx) {
+    if (!ctx) return false;
+    var st = ctx.kind === "series" ? String((ctx.series && ctx.series.status) || "draft") : String((ctx.lesson && ctx.lesson.status) || "draft");
+    return st.toLowerCase() === "archived";
+  }
   function renderDrawer() {
     var ctx = drawerContext();
     var d = drawerEls();
@@ -1098,6 +1110,17 @@ title: "Archive lesson?",
     if (d.archive) d.archive.innerHTML = String(status).toLowerCase() === "archived"
       ? "<i class='fa-solid fa-trash' aria-hidden='true'></i>Delete"
       : "<i class='fa-solid fa-box-archive' aria-hidden='true'></i>Archive";
+    var archived = isCtxArchived(ctx);
+    if (d.restore) d.restore.hidden = !archived;
+    if (d.archive && archived) d.archive.innerHTML = "<i class='fa-solid fa-trash' aria-hidden='true'></i>Delete";
+    [["edit", "Restore to edit"], ["publish", "Restore to change status"], ["quiz", "Restore to create quiz"], ["assign", "Restore to post"]].forEach(function (pair) {
+      var btn = d[pair[0]];
+      if (!btn) return;
+      btn.disabled = archived;
+      btn.setAttribute("aria-disabled", archived ? "true" : "false");
+      btn.title = archived ? pair[1] : "";
+      btn.style.opacity = archived ? "0.55" : "";
+    });
     // Students class list is the only pane .  load it right away
     d.rosterSummary.innerHTML = "";
     d.roster.innerHTML = "<p class='status-note'>Loading class list...</p>";
@@ -1118,6 +1141,45 @@ title: "Archive lesson?",
     } catch (e) { d.origin.innerHTML = ""; }
   }
 
+  function paintLessonSectionFilter() {
+    var d = drawerEls();
+    if (!d.sectionFilter) return;
+    var sections = state.drawerSections || [];
+    d.sectionFilter.innerHTML = "<option value=''>All sections</option>" + sections.map(function (s) {
+      return "<option value='" + escapeHtml(s.id) + "'>" + escapeHtml(s.title) + "</option>";
+    }).join("");
+    d.sectionFilter.value = state.drawerSectionId || "";
+    d.sectionFilter.disabled = sections.length < 2;
+  }
+  async function restoreDrawerItem() {
+    var ctx = drawerContext();
+    if (!ctx || !isCtxArchived(ctx)) return;
+    try {
+      if (ctx.kind === "series") {
+        var biteIds = (ctx.bites || []).map(function (b) { return b.id; }).filter(Boolean);
+        applySeriesStatusLocal([ctx.series.id], "draft");
+        if (biteIds.length) applyLessonStatusLocal(biteIds, "draft");
+        renderLessonHome();
+        renderDrawer();
+        setActionFeedback("Topic restored to drafts.", "success");
+        var sb2 = window.supabase;
+        var jobs = [sb2.from("lesson_series").update({ status: "draft", is_active: false }).eq("id", ctx.series.id)];
+        if (biteIds.length) jobs.push(sb2.from("lessons").update({ status: "draft", is_active: false }).in("id", biteIds));
+        var res = await Promise.all(jobs);
+        res.forEach(function (r) { if (r && r.error) throw r.error; });
+      } else {
+        applyLessonStatusLocal([ctx.lesson.id], "draft");
+        renderLessonHome();
+        renderDrawer();
+        setActionFeedback("Lesson restored to drafts.", "success");
+        var up = await window.supabase.from("lessons").update({ status: "draft", is_active: false }).eq("id", ctx.lesson.id);
+        if (up.error) throw up.error;
+      }
+      await reloadLibrary();
+      renderLessonHome();
+      renderDrawer();
+    } catch (e) { console.error(e); setActionFeedback("Could not restore.", "error"); }
+  }
   async function loadDrawerRoster() {
     var d = drawerEls();
     var ctx = drawerContext();
@@ -1136,19 +1198,40 @@ title: "Archive lesson?",
       var classIds = [...new Set((aRes.data || []).map(function (r) { return r.class_id; }).filter(Boolean))];
       paintDrawerOrigin(d, classIds);
       if (!classIds.length) {
+        state.drawerSections = [];
+        state.drawerSectionId = "";
+        paintLessonSectionFilter();
         d.roster.innerHTML = "<p class='status-note'>Not posted to any section yet. Post it from the Sections page to see students here.</p>";
         return;
       }
-      var mRes = await sb.from("class_students").select("student_id").in("class_id", classIds);
+      try {
+        var cRes = await sb.from("classes").select("id,title").in("id", classIds);
+        state.drawerSections = ((cRes && cRes.data) || []).map(function (c) { return { id: String(c.id), title: c.title || "Section" }; })
+          .sort(function (a, b) { return a.title.localeCompare(b.title); });
+      } catch (e) { state.drawerSections = []; }
+      if (state.drawerSectionId && !state.drawerSections.some(function (s) { return String(s.id) === String(state.drawerSectionId); })) state.drawerSectionId = "";
+      paintLessonSectionFilter();
+      var activeClassIds = state.drawerSectionId ? [state.drawerSectionId] : classIds;
+      var mRes = await sb.from("class_students").select("student_id,class_id").in("class_id", activeClassIds);
       if (mRes.error) throw mRes.error;
       var studentIds = [...new Set((mRes.data || []).map(function (r) { return r.student_id; }).filter(Boolean))];
       if (!studentIds.length) {
         d.roster.innerHTML = "<p class='status-note'>Sections have no enrolled students yet.</p>";
         return;
       }
-      var pRes = await sb.from("user_profiles").select("id,firstname,lastname,email").in("id", studentIds);
       var profiles = {};
-      (pRes.data || []).forEach(function (p) { profiles[p.id] = p; });
+      var photos = {};
+      try {
+        var pRes = await sb.from("user_profiles").select("id,firstname,lastname,email,profilePhotoUrl,profilePhotoDataUrl").in("id", studentIds);
+        (pRes.data || []).forEach(function (p) {
+          profiles[p.id] = p;
+          var url = p.profilePhotoUrl || p.profilePhotoDataUrl || "";
+          if (url) photos[p.id] = url;
+        });
+      } catch (e) {
+        var fbRes = await sb.from("user_profiles").select("id,firstname,lastname,email").in("id", studentIds);
+        (fbRes.data || []).forEach(function (p) { profiles[p.id] = p; });
+      }
       var prRes = await sb.from("lesson_progress").select("student_id,lesson_id,completed,progress_percent,last_accessed_at").in("student_id", studentIds).in("lesson_id", biteIds.length ? biteIds : ["00000000-0000-0000-0000-000000000000"]);
       var byStudent = {};
       (prRes.data || []).forEach(function (r) {
@@ -1165,13 +1248,17 @@ title: "Archive lesson?",
         var last = rowsFor.map(function (r) { return r.last_accessed_at; }).filter(Boolean).sort().pop() || null;
         var st = done >= total && total > 0 ? ["done", "Completed"] : (done > 0 ? ["progress", "In Progress"] : ["todo", "Not Started"]);
         if (st[0] === "done") doneCount++;
-        return { name: name, st: st, done: done, pct: pct, last: last ? formatDate(last) : ". " };
+        var url = photos[sid] || "";
+        var avatar = url
+          ? "<span class='avatar-circle' aria-hidden='true'><img src='" + escapeHtml(url) + "' alt='' loading='lazy'></span>"
+          : "<span class='avatar-circle' aria-hidden='true'>" + escapeHtml(String(name).trim().split(/\s+/).map(function (w) { return w.charAt(0); }).join("").slice(0, 2).toUpperCase() || "?") + "</span>";
+        return { name: name, avatar: avatar, st: st, done: done, pct: pct, last: last ? formatDate(last) : ". " };
       }).sort(function (a, b) { return b.pct - a.pct; });
       var pctAll = studentIds.length ? Math.round((doneCount / studentIds.length) * 100) : 0;
       d.rosterSummary.innerHTML = "<span class='roster-summary'>" + doneCount + "/" + studentIds.length + " Students Completed (" + pctAll + "%)</span>";
       d.roster.innerHTML = "<table class='roster-table'><thead><tr><th>Student</th><th>Status</th><th>Progress</th><th>Last active</th></tr></thead><tbody>"
         + rows.map(function (r) {
-          return "<tr><td>" + escapeHtml(r.name) + "</td>"
+          return "<tr><td><span style='display:inline-flex;align-items:center;gap:8px;'>" + r.avatar + escapeHtml(r.name) + "</span></td>"
             + "<td><span class='roster-pill " + r.st[0] + "'>" + r.st[1] + "</span></td>"
             + "<td>" + r.pct + "% &bull; " + r.done + "/" + total + " lessons</td>"
             + "<td>" + escapeHtml(r.last) + "</td></tr>";
@@ -1185,6 +1272,7 @@ title: "Archive lesson?",
   async function toggleDrawerStatus() {
     var ctx = drawerContext();
     if (!ctx) return;
+    if (isCtxArchived(ctx)) { setActionFeedback("Restore to change status.", "error"); return; }
     var isSeries = ctx.kind === "series";
     var cur = isSeries ? String(ctx.series.status || "draft") : String(ctx.lesson.status || "draft");
     var toPublished = cur.toLowerCase() !== "published";
@@ -1331,17 +1419,37 @@ title: "Archive lesson?",
     if (d.edit) d.edit.addEventListener("click", function () {
       var ctx = drawerContext();
       if (!ctx) return;
+      if (isCtxArchived(ctx)) { setActionFeedback("Restore to edit this.", "error"); return; }
       if (ctx.kind === "series") window.location.href = "teacherSeries-build.html?seriesId=" + encodeURIComponent(ctx.series.id);
       else window.location.href = "teacherLesson-create.html?lessonId=" + encodeURIComponent(ctx.lesson.id) + (ctx.lesson.series_id ? "&seriesId=" + encodeURIComponent(ctx.lesson.series_id) : "");
     });
-    if (d.publish) d.publish.addEventListener("click", toggleDrawerStatus);
-    if (d.quiz) d.quiz.addEventListener("click", function () { genDrawerQuiz(); });
+    if (d.publish) d.publish.addEventListener("click", function () {
+      var ctx = drawerContext();
+      if (isCtxArchived(ctx)) { setActionFeedback("Restore to change status.", "error"); return; }
+      toggleDrawerStatus();
+    });
+    if (d.quiz) d.quiz.addEventListener("click", function () {
+      if (isCtxArchived(drawerContext())) { setActionFeedback("Restore to create quiz.", "error"); return; }
+      genDrawerQuiz();
+    });
     if (d.assign) d.assign.addEventListener("click", function () {
       var ctx = drawerContext();
       if (!ctx) return;
+      if (isCtxArchived(ctx)) { setActionFeedback("Restore to post this.", "error"); return; }
       if (ctx.kind === "series") window.location.href = "professor-sections.html?seriesId=" + encodeURIComponent(ctx.series.id);
       else window.location.href = "professor-sections.html?lessonId=" + encodeURIComponent(ctx.lesson.id);
     });
+    if (d.restore && !d.restore.dataset.bound) {
+      d.restore.dataset.bound = "1";
+      d.restore.addEventListener("click", function () { restoreDrawerItem(); });
+    }
+    if (d.sectionFilter && !d.sectionFilter.dataset.bound) {
+      d.sectionFilter.dataset.bound = "1";
+      d.sectionFilter.addEventListener("change", function () {
+        state.drawerSectionId = String(d.sectionFilter.value || "");
+        loadDrawerRoster();
+      });
+    }
     if (d.archive) d.archive.addEventListener("click", async function () {
       var ctx = drawerContext();
       if (!ctx) return;

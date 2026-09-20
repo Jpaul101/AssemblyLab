@@ -406,6 +406,17 @@
       closeConfirmModal();
       return;
     }
+    if (state.editQuizId) {
+      try {
+        var cur = await window.supabase.from("quizzes").select("id,status").eq("id", state.editQuizId).maybeSingle();
+        if (cur && cur.data && String(cur.data.status || "").toLowerCase() === "archived") {
+          setFeedback("Restore this quiz before editing.", true);
+          closeConfirmModal();
+          setButtonsDisabled(false);
+          return;
+        }
+      } catch (e) {}
+    }
 
     setButtonsDisabled(true);
     setConfirmBusy(status);

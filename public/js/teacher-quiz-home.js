@@ -952,6 +952,7 @@ const state = {
       sectionFilter: document.getElementById("quizDrawerSectionFilter"),
       publish: document.getElementById("quizDrawerPublishBtn"),
       archive: document.getElementById("quizDrawerArchiveBtn"),
+      restore: document.getElementById("quizDrawerRestoreBtn"),
       edit: document.getElementById("quizDrawerEditBtn"),
       assign: document.getElementById("quizDrawerAssignBtn"),
       close: document.getElementById("quizDrawerCloseBtn")
@@ -987,6 +988,19 @@ const state = {
       return String(q.id) === String(state.drawerQuizId);
     })[0] || null;
   }
+  function isQuizArchived(q) { return !!(q && (String(q.status || "").toLowerCase() === "archived" || q.is_archived || q.isArchived)); }
+  function syncQuizDrawerLock(quiz) {
+    var d = quizDrawerEls();
+    var archived = isQuizArchived(quiz);
+    [["edit", "Restore to edit"], ["publish", "Restore to change status"], ["assign", "Restore to post"]].forEach(function (pair) {
+      var btn = d[pair[0]];
+      if (!btn) return;
+      btn.disabled = archived;
+      btn.setAttribute("aria-disabled", archived ? "true" : "false");
+      btn.title = archived ? pair[1] : "";
+      btn.style.opacity = archived ? "0.55" : "";
+    });
+  }
 
   function openQuizDrawer(id) {
     state.drawerQuizId = id;
@@ -1014,6 +1028,8 @@ const state = {
         ? "<i class='fa-solid fa-trash' aria-hidden='true'></i>Delete"
         : "<i class='fa-solid fa-box-archive' aria-hidden='true'></i>Archive";
     }
+    if (d.restore) d.restore.hidden = status.toLowerCase() !== "archived";
+    syncQuizDrawerLock(quiz);
     if (d.meta) {
       var bits = [];
       bits.push(quiz.questionCount + " question" + (quiz.questionCount === 1 ? "" : "s"));
@@ -1113,8 +1129,18 @@ const state = {
         return;
       }
       var profiles = {};
-      var pRes = await sb.from("user_profiles").select("id,firstname,lastname,email").in("id", studentIds);
-      (pRes.data || []).forEach(function (p) { profiles[p.id] = p; });
+      var photos = {};
+      try {
+        var pRes = await sb.from("user_profiles").select("id,firstname,lastname,email,profilePhotoUrl,profilePhotoDataUrl").in("id", studentIds);
+        (pRes.data || []).forEach(function (p) {
+          profiles[p.id] = p;
+          var url = p.profilePhotoUrl || p.profilePhotoDataUrl || "";
+          if (url) photos[p.id] = url;
+        });
+      } catch (e) {
+        var fbRes = await sb.from("user_profiles").select("id,firstname,lastname,email").in("id", studentIds);
+        (fbRes.data || []).forEach(function (p) { profiles[p.id] = p; });
+      }
 
       var settled = await Promise.all([
         sb.from("quiz_attempts").select("id,user_id,userId,quiz_id,quizId,status,percent,score,earnedPoints,totalPoints,submittedAt,startedAt,finished_at").eq("quizId", quiz.id).limit(800),
@@ -1134,7 +1160,7 @@ const state = {
         }
       });
       if (token !== state.drawerSubsToken) return;
-      renderDrawerSubmissions(profiles, studentIds, byStudent);
+      renderDrawerSubmissions(profiles, studentIds, byStudent, photos);
     } catch (e) {
       if (token !== state.drawerSubsToken) return;
       console.error("Unable to load quiz submissions:", e);
@@ -1142,7 +1168,13 @@ const state = {
     }
   }
 
-  function renderDrawerSubmissions(profiles, studentIds, byStudent) {
+  function avatarFor(sid, name, photos) {
+    var url = photos ? photos[sid] : "";
+    if (url) return "<span class='avatar-circle' aria-hidden='true'><img src='" + escapeHtml(url) + "' alt='' loading='lazy'></span>";
+    var initials = String(name || "?").trim().split(/\s+/).map(function (w) { return w.charAt(0); }).join("").slice(0, 2).toUpperCase() || "?";
+    return "<span class='avatar-circle' aria-hidden='true'>" + escapeHtml(initials) + "</span>";
+  }
+  function renderDrawerSubmissions(profiles, studentIds, byStudent, photos) {
     var d = quizDrawerEls();
     if (!d.submissions) return;
     var submitted = studentIds.filter(function (id) { return byStudent[id]; });
@@ -1156,9 +1188,10 @@ const state = {
       + " student" + (studentIds.length === 1 ? "" : "s") + " submitted</p>";
     d.submissions.innerHTML = head + sorted.map(function (sid) {
       var name = drawerStudentName(profiles[sid]);
+      var avatar = avatarFor(sid, name, photos);
       var info = byStudent[sid];
       if (!info) {
-        return "<div class='submission-row is-empty'><span class='submission-name'>" + escapeHtml(name)
+        return "<div class='submission-row is-empty'><span class='submission-name'>" + avatar + escapeHtml(name)
           + "</span><span class='submission-meta'><span class='status-note'>Not submitted</span></span></div>";
       }
       var pct = info.pct;
@@ -1168,7 +1201,7 @@ const state = {
       var when = formatDate(info.row.submittedAt || info.row.finished_at || info.row.startedAt);
       return "<button type='button' class='submission-row' data-attempt-id='" + escapeHtml(info.attemptId)
         + "' data-student-name='" + escapeHtml(name) + "' aria-label='View " + escapeHtml(name) + " answers'>"
-        + "<span class='submission-name'>" + escapeHtml(name) + "</span>"
+        + "<span class='submission-name'>" + avatar + escapeHtml(name) + "</span>"
         + "<span class='submission-meta'>"
         + "<span class='submission-score " + tone + "'>" + escapeHtml(scoreText) + "</span>"
         + "<span class='status-note' style='white-space:nowrap;'>" + escapeHtml(when) + "</span>"
@@ -1195,26 +1228,48 @@ const state = {
     });
     if (d.edit) d.edit.addEventListener("click", function () {
       if (!state.drawerQuizId) return;
+      if (isQuizArchived(currentDrawerQuiz())) { setActionFeedback("Restore to edit this.", "error"); return; }
       window.location.href = "teacherQuiz-create.html?quizId=" + encodeURIComponent(state.drawerQuizId);
     });
     if (d.assign) d.assign.addEventListener("click", function () {
+      if (isQuizArchived(currentDrawerQuiz())) { setActionFeedback("Restore to post this.", "error"); return; }
       window.location.href = "professor-sections.html";
     });
     if (d.publish) d.publish.addEventListener("click", async function () {
       var quiz = currentDrawerQuiz();
       if (!quiz) return;
+      if (isQuizArchived(quiz)) { setActionFeedback("Restore to change status.", "error"); return; }
       var next = String(quiz.status).toLowerCase() === "published" ? "draft" : "published";
       try { await setQuizStatus(quiz.id, next); setActionFeedback(next === "published" ? "Quiz published." : "Quiz unpublished.", "ok"); }
       catch (e) { setActionFeedback("Could not change status.", "error"); }
     });
+    if (d.restore && !d.restore.dataset.bound) {
+      d.restore.dataset.bound = "1";
+      d.restore.addEventListener("click", async function () {
+        var quiz = currentDrawerQuiz();
+        if (!quiz || !isQuizArchived(quiz)) return;
+        try {
+          await setQuizStatus(quiz.id, "draft");
+          setActionFeedback("Quiz restored to draft.", "ok");
+        } catch (e) { setActionFeedback("Could not restore this quiz.", "error"); }
+      });
+    }
     if (d.archive) d.archive.addEventListener("click", async function () {
       var quiz = currentDrawerQuiz();
       if (!quiz) return;
       var archived = String(quiz.status).toLowerCase() === "archived";
       try {
-        await setQuizStatus(quiz.id, archived ? "draft" : "archived");
-        setActionFeedback(archived ? "Quiz restored to draft." : "Quiz archived.", "ok");
-        closeQuizDrawer();
+        if (archived) {
+          if (!confirm("Permanently delete this quiz? This cannot be undone.")) return;
+          var del = await window.supabase.from("quizzes").delete().eq("id", quiz.id);
+          if (del && del.error) throw del.error;
+          setActionFeedback("Quiz deleted.", "ok");
+          closeQuizDrawer();
+        } else {
+          await setQuizStatus(quiz.id, "archived");
+          setActionFeedback("Quiz archived.", "ok");
+          closeQuizDrawer();
+        }
       } catch (e) { setActionFeedback("Could not archive this quiz.", "error"); }
     });
     if (d.sectionFilter) {

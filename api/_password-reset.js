@@ -172,7 +172,7 @@ async function handlePasswordResetRequest({ body, headers, ip, supabase, sendMai
   const requestIp = clientIp(headers || {}, ip);
   const limit = checkResetRateLimit(attemptStore, email, requestIp, timestamp);
   if (!limit.allowed) {
-    return { status: 429, json: { error: "Too many reset attempts. Please wait a few minutes and try again." } };
+    return { status: 429, json: { error: "Too many reset attempts. Please wait a few minutes and try again.", retryAfterSec: limit.retryAfterSec } };
   }
   recordResetAttempt(attemptStore, email, requestIp, timestamp);
 

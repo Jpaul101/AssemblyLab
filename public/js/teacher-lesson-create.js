@@ -465,11 +465,22 @@
   }
 
   async function saveLesson(status) {
-    const errors = validateForSave(status);
-    if (errors.length) {
-      setFeedback(errors.join(" "), "error");
-      return;
-    }
+      const errors = validateForSave(status);
+      if (errors.length) {
+        setFeedback(errors.join(" "), "error");
+        return;
+      }
+      if (state.lessonId) {
+        try {
+          var cur = await window.supabase.from("lessons").select("id,status").eq("id", state.lessonId).maybeSingle();
+          if (cur && cur.data && String(cur.data.status || "").toLowerCase() === "archived") {
+            setFeedback("Restore this lesson before editing.", "error");
+            elements.saveDraftBtn.disabled = false;
+            elements.publishLessonBtn.disabled = false;
+            return;
+          }
+        } catch (e) {}
+      }
 
     elements.saveDraftBtn.disabled = true;
     elements.publishLessonBtn.disabled = true;

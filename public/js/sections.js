@@ -17,15 +17,43 @@
   }
 
   // ---- Professor ----
-  async function myClasses(profUid) {
-    const { data, error } = await sb().from('classes').select('*').or(`professor_id.eq.${profUid},professor_id.is.null`).order('title');
-    if (error) throw error;
-    return data || [];
-  }
-  async function claimClass(classId, profUid) {
-    const { error } = await sb().from('classes').update({ professor_id: profUid }).eq('id', classId);
-    if (error) throw error;
-  }
+   async function myClasses(profUid) {
+     // Teachers (profUid matches current user) see ALL their classes
+     // including archived ones so they can restore them, plus
+     // unclaimed classes (professor_id is null) so they can claim them.
+     // Students only see non-archived classes they are a member of.
+     const { data, error } = await sb().from('classes')
+       .select('*')
+       .or(`professor_id.eq.${profUid},professor_id.is.null`)
+       .order('title');
+     if (error) throw error;
+     const { data: { session } } = await sb().auth.getSession();
+     const isOwner = session?.user?.id === profUid;
+     if (!isOwner && data) {
+       return data.filter(c => !c.is_archived);
+     }
+     return data || [];
+   }
+   async function claimClass(classId, profUid) {
+     const { data, error } = await sb().rpc('claim_class', { p_class_id: classId });
+     if (error) throw error;
+     return data;
+   }
+   async function archiveClass(classId) {
+     const { data, error } = await sb().rpc('archive_class', { p_class_id: classId });
+     if (error) throw error;
+     return data;
+   }
+   async function restoreClass(classId) {
+     const { data, error } = await sb().rpc('restore_class', { p_class_id: classId });
+     if (error) throw error;
+     return data;
+   }
+   async function unclaimClass(classId) {
+     const { data, error } = await sb().rpc('unclaim_class', { p_class_id: classId });
+     if (error) throw error;
+     return data;
+   }
   async function createClass(profUid, fields) {
     const payload = {
       professor_id: profUid,
@@ -160,13 +188,16 @@
       const probe = await sb().rpc('leave_class_by_code', { p_class_id: id });
       if (!probe.error) return probe.data;
       const m = String((probe.error && probe.error.message) || '');
+      // Known RPC errors — rethrow with a clear message.
+      if (/NOT_AUTHENTICATED/i.test(m)) throw new Error('Sign in again to leave this section.');
+      if (/NOT_A_MEMBER/i.test(m)) throw new Error('You are not a member of this class.');
+      // Missing function — fall through to direct delete.
       if (!/not exist|schema cache|function|not found/i.test(m)) throw probe.error;
     } catch (e) {
       const m = String((e && e.message) || '');
-      if (/permission|denied|policy|not allowed|RLS/i.test(m)) throw e;
-      if (!/not exist|schema cache|function|not found|Failed to fetch|Load failed|network/i.test(m)) {
-        // Unknown RPC failure .  still try the direct delete so the server decides.
-      }
+      if (/permission|denied|policy|not allowed|RLS/i.test(m)) throw new Error('Could not leave .  ask your teacher to remove you.');
+      if (!/not exist|schema cache|function|not found|Failed to fetch|Load failed|network/i.test(m)) throw e;
+      // Unknown RPC failure — still try the direct delete so the server decides.
     }
     const { data: { session } } = await sb().auth.getSession();
     const uid = session && session.user && session.user.id;
@@ -199,7 +230,7 @@
 
   // ---- Student ----
   async function myMemberships(studentUid) {
-    const { data, error } = await sb().from('class_students').select('class_id, classes(id,title,professor_id,program,year_level)').eq('student_id', studentUid);
+    const { data, error } = await sb().from('class_students').select('class_id, classes(id,title,professor_id,program,year_level,is_archived)').eq('student_id', studentUid);
     if (error) throw error;
     return data || [];
   }
@@ -368,12 +399,43 @@
     try { const u = await sessionUser(); invalidateAssignCache(u.id); sessionStorage.removeItem('classDetail:'+String(classId)); } catch (e) {}
     return r;
   }
+  async function assertClassPostable(classId) {
+    try {
+      const { data, error } = await sb().from('classes').select('id,is_archived').eq('id', classId).maybeSingle();
+      if (error) return;
+      if (data && data.is_archived) throw new Error('Restore this class to post new work.');
+    } catch (e) {
+      if (e && /Restore this class/.test(e.message || '')) throw e;
+    }
+  }
+  async function assertWorkPostable(opts, quizId) {
+    try {
+      if (opts && opts.series_id) {
+        const s = await sb().from('lesson_series').select('id,status').eq('id', opts.series_id).maybeSingle();
+        if (s && s.data && String(s.data.status || '').toLowerCase() === 'archived') throw new Error('Restore this topic before posting.');
+      }
+      if (opts && opts.lesson_id) {
+        const l = await sb().from('lessons').select('id,status').eq('id', opts.lesson_id).maybeSingle();
+        if (l && l.data && String(l.data.status || '').toLowerCase() === 'archived') throw new Error('Restore this lesson before posting.');
+      }
+      if (quizId) {
+        const q = await sb().from('quizzes').select('id,status').eq('id', quizId).maybeSingle();
+        if (q && q.data && String(q.data.status || '').toLowerCase() === 'archived') throw new Error('Restore this quiz before posting.');
+      }
+    } catch (e) {
+      if (e && /Restore this (topic|lesson|quiz)/.test(e.message || '')) throw e;
+    }
+  }
   async function assignLessonWrap(classId, uid, opts) {
+    await assertClassPostable(classId);
+    await assertWorkPostable(opts, null);
     const r = await _origAL(classId, uid, opts);
     try { invalidateAssignCache(uid); sessionStorage.removeItem('classDetail:'+String(classId)); } catch (e) {}
     return r;
   }
   async function assignQuizWrap(classId, uid, quizId) {
+    await assertClassPostable(classId);
+    await assertWorkPostable(null, quizId);
     const r = await _origAQ(classId, uid, quizId);
     try { invalidateAssignCache(uid); sessionStorage.removeItem('classDetail:'+String(classId)); } catch (e) {}
     return r;
@@ -389,9 +451,10 @@
     return r;
   }
 
-  global.AssemblyLabSections = {
-    sessionUser, myClasses, claimClass, createClass, classRoster, enrollByEmail,
-    ensureClassCode, mintClassCode, copyClassRoster, joinClassByCode: joinClassByCodeWrap, leaveClass: leaveClassWrap,
-    assignLesson: assignLessonWrap, assignQuiz: assignQuizWrap, unassign: unassignWrap, myMemberships, myAssignments, myAssignmentsForClass, profileNames, invalidateAssignCache
-  };
+   global.AssemblyLabSections = {
+     sessionUser, myClasses, claimClass, createClass, classRoster, enrollByEmail,
+     ensureClassCode, mintClassCode, copyClassRoster, joinClassByCode: joinClassByCodeWrap, leaveClass: leaveClassWrap,
+     assignLesson: assignLessonWrap, assignQuiz: assignQuizWrap, unassign: unassignWrap, myMemberships, myAssignments, myAssignmentsForClass, profileNames, invalidateAssignCache,
+     archiveClass, restoreClass, unclaimClass
+   };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -217,7 +217,10 @@
       var response = await fetch(getBackendResetEndpoint(), fetchOptions);
       if (response.ok) return "sent";
       if (response.status === 400) return "invalid";
-      if (response.status === 429) return "limited";
+      if (response.status === 429) {
+        var data = await response.json().catch(function() { return null; });
+        return data && data.retryAfterSec ? { result: "limited", retryAfterSec: data.retryAfterSec } : "limited";
+      }
       if (response.status === 403) return "forbidden";
       if (response.status === 404 || response.status === 501) return "fallback";
       return "failed";
@@ -280,8 +283,9 @@
           showMessage(message, "Enter a valid email address.", "error");
           return;
         }
-        if (backendResult === "limited") {
-          showMessage(message, "Too many reset attempts. Please wait a few minutes and try again.", "error");
+        if (backendResult === "limited" || (backendResult && backendResult.result === "limited")) {
+          var waitSec = (backendResult && backendResult.retryAfterSec) || 60;
+          showMessage(message, "Too many reset attempts. Please wait " + waitSec + " seconds and try again.", "error");
           return;
         }
         if (backendResult === "forbidden") {
