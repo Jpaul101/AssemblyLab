@@ -140,14 +140,13 @@
     }
   }
 
-  /* ---------- scroll reveals ---------- */
+  /* ---------- scroll reveals (bidirectional) ---------- */
   function initReveals() {
     var nodes = Array.prototype.slice.call(document.querySelectorAll('[data-reveal]'));
     if (!nodes.length) return;
 
     // Stagger: explicit data-reveal-delay wins, otherwise index within a
-    // [data-reveal-group], capped so long groups never feel sluggish
-    // (same idea as js/scroll-anim.js).
+    // [data-reveal-group], capped so long groups never feel sluggish.
     document.querySelectorAll('[data-reveal-group]').forEach(function (group) {
       var items = group.querySelectorAll('[data-reveal]');
       Array.prototype.forEach.call(items, function (item, i) {
@@ -166,52 +165,24 @@
       return;
     }
 
-    var pending = [];
-
-    function reveal(node) {
-      node.classList.add('is-in');
-      io.unobserve(node);
-      var at = pending.indexOf(node);
-      if (at !== -1) pending.splice(at, 1);
-      if (!pending.length) window.removeEventListener('scroll', onScroll);
-    }
-
-    // Safety net: a jump scroll (anchor link, End key, scrollbar drag) can take a
-    // node from below the viewport to above it between two frames, so the ratio
-    // never crosses the threshold and the observer never fires. Anything the
-    // scroll has already passed is revealed here instead of staying invisible.
-    var ticking = false;
-    function sweep() {
-      pending.slice().forEach(function (node) {
-        if (node.getBoundingClientRect().top < window.innerHeight * 0.92) reveal(node);
-      });
-    }
-    function onScroll() {
-      if (ticking) return;
-      ticking = true;
-      window.requestAnimationFrame(function () {
-        sweep();
-        ticking = false;
-      });
-    }
-
     var io = new IntersectionObserver(function (entries) {
       entries.forEach(function (entry) {
-        if (entry.isIntersecting) reveal(entry.target);
+        var el = entry.target;
+        if (entry.isIntersecting) {
+          el.classList.remove('is-out');
+          el.classList.add('is-in');
+        } else {
+          // When scrolling back up past an element, remove is-in to trigger reverse.
+          // Add is-out so reverse transition skips the stagger delay.
+          el.classList.add('is-out');
+          el.classList.remove('is-in');
+        }
       });
-    }, { threshold: 0.15, rootMargin: '0px 0px -10% 0px' });
+    }, { threshold: 0.12, rootMargin: '0px 0px -8% 0px' });
 
     nodes.forEach(function (node) {
-      // Anything already on screen at load reveals immediately.
-      if (node.getBoundingClientRect().top < window.innerHeight * 0.92) {
-        node.classList.add('is-in');
-        return;
-      }
-      pending.push(node);
       io.observe(node);
     });
-
-    if (pending.length) window.addEventListener('scroll', onScroll, { passive: true });
   }
 
   /* ---------- active nav link ---------- */
@@ -401,6 +372,69 @@
     sync();
   }
 
+  /* ---------- 3D card tilt ---------- */
+  function initCardTilt() {
+    if (reduceMotion.matches) return;
+    var cards = document.querySelectorAll('.feature');
+    cards.forEach(function (card) {
+      card.addEventListener('mousemove', function (e) {
+        var rect = card.getBoundingClientRect();
+        var x = e.clientX - rect.left;
+        var y = e.clientY - rect.top;
+        var cx = rect.width / 2;
+        var cy = rect.height / 2;
+        var rotateX = ((y - cy) / cy) * -8;
+        var rotateY = ((x - cx) / cx) * 8;
+        card.style.transition = 'none';
+        card.style.transform = 'perspective(800px) rotateX(' + rotateX + 'deg) rotateY(' + rotateY + 'deg) scale3d(1.02, 1.02, 1.02)';
+      });
+      card.addEventListener('mouseleave', function () {
+        card.style.transition = 'transform 0.5s cubic-bezier(0.22, 1, 0.36, 1)';
+        card.style.transform = 'perspective(800px) rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)';
+      });
+    });
+  }
+
+  /* ---------- magnetic buttons ---------- */
+  function initMagneticButtons() {
+    if (reduceMotion.matches) return;
+    var btns = document.querySelectorAll('.hero-actions .btn, .cta-buttons .btn');
+    btns.forEach(function (btn) {
+      btn.classList.add('is-magnetic');
+      btn.addEventListener('mousemove', function (e) {
+        var rect = btn.getBoundingClientRect();
+        var x = e.clientX - rect.left - rect.width / 2;
+        var y = e.clientY - rect.top - rect.height / 2;
+        btn.style.transform = 'translate(' + (x * 0.3) + 'px, ' + (y * 0.3) + 'px)';
+      });
+      btn.addEventListener('mouseleave', function () {
+        btn.style.transform = 'translate(0px, 0px)';
+      });
+    });
+  }
+
+  /* ---------- demo 3D tilt ---------- */
+  function initDemoTilt() {
+    if (reduceMotion.matches) return;
+    var demo = document.getElementById('heroDemo');
+    if (!demo) return;
+    demo.addEventListener('mousemove', function (e) {
+      var rect = demo.getBoundingClientRect();
+      var x = e.clientX - rect.left;
+      var y = e.clientY - rect.top;
+      var cx = rect.width / 2;
+      var cy = rect.height / 2;
+      var rotateX = ((y - cy) / cy) * -5;
+      var rotateY = ((x - cx) / cx) * 5;
+      demo.style.transition = 'none';
+      demo.style.transform = 'perspective(800px) rotateX(' + rotateX + 'deg) rotateY(' + rotateY + 'deg) scale3d(1.01, 1.01, 1.01)';
+    });
+    demo.addEventListener('mouseleave', function () {
+      demo.style.transition = 'transform 0.5s cubic-bezier(0.22, 1, 0.36, 1)';
+      demo.style.transform = 'perspective(800px) rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)';
+    });
+  }
+
   function init() {
     applyTheme();
     initThemeToggle();
@@ -408,6 +442,9 @@
     initReveals();
     initActiveNav();
     initDemo();
+    initCardTilt();
+    initMagneticButtons();
+    initDemoTilt();
   }
 
   if (document.readyState === 'loading') {

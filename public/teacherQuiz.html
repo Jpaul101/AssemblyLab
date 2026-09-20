@@ -7,6 +7,7 @@
   <title>Quiz Library | AssemblyLab</title>
   <link rel="stylesheet" href="css/dashboard.css?v=20260915c">
   <link rel="stylesheet" href="css/shared-sidebar.css?v=20260915c">
+  <link rel="stylesheet" href="css/dropdown.css?v=20260921a">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -213,6 +214,9 @@
       border: 1px solid var(--card-border, #e2e8f0);
       border-radius: 20px;
       box-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.04);
+      /* Above the animated manager card (see teacherLesson). */
+      position: relative;
+      z-index: 5;
     }
 
     .quick-toolbar .field {
@@ -681,10 +685,14 @@
     html.dark-mode .ghost-add-quiz:hover { background:rgba(59,130,246,0.08); }
     html.dark-mode .empty-illustration { background:#1a1c1f; border-color:#36393e; }
 
-    /* Quiz manager tabs (mirrors Lesson Library tab-bar) */
+    /* Quiz manager tabs (mirrors Lesson Library tab-bar). The bar and panels
+       sit inside .quiz-home-panel (padding 20px 22px), so negative margins
+       cancel the panel padding and reproduce the lesson geometry exactly:
+       tabs 16px from the card edge, 14px below the card top. */
     .quiz-tab-bar {
       display: flex;
       gap: 8px;
+      margin: -20px -22px 0;
       padding: 14px 16px 0;
       overflow-x: auto;
       scrollbar-width: thin;
@@ -726,7 +734,7 @@
       text-align: center;
     }
     .quiz-tab-btn.is-active .tab-count { background: rgba(255,255,255,0.22); color: #fff; }
-    .quiz-tab-panels { padding: 16px 16px 2rem; overflow: visible; }
+    .quiz-tab-panels { margin: 0 -22px -20px; padding: 16px 16px 2rem; overflow: visible; }
     .quiz-tab-panel { display: none; }
     .quiz-tab-panel.is-active { display: block; min-height: 320px; animation: quizTabIn 200ms ease-out; }
     @keyframes quizTabIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
@@ -1035,13 +1043,13 @@
       <!-- Quiz manager: one container, toggleable status tabs (mirrors Lesson Library) -->
       <section aria-label="Quiz manager">
         <article class="quiz-home-panel full-span">
-          <div class="quiz-tab-bar" role="tablist" aria-label="Filter quizzes by status">
+          <div class="quiz-tab-bar reveal" role="tablist" aria-label="Filter quizzes by status">
             <button class="quiz-tab-btn is-active" type="button" role="tab" aria-selected="true" data-tab="ongoing" id="quizTabBtnOngoing">Ongoing <span class="tab-count" id="quizTabCountOngoing">0</span></button>
             <button class="quiz-tab-btn" type="button" role="tab" aria-selected="false" data-tab="ended" id="quizTabBtnEnded">Ended <span class="tab-count" id="quizTabCountEnded">0</span></button>
             <button class="quiz-tab-btn" type="button" role="tab" aria-selected="false" data-tab="draft" id="quizTabBtnDraft">Draft <span class="tab-count" id="quizTabCountDraft">0</span></button>
             <button class="quiz-tab-btn" type="button" role="tab" aria-selected="false" data-tab="archive" id="quizTabBtnArchive">Archive <span class="tab-count" id="quizTabCountArchive">0</span></button>
           </div>
-          <div class="quiz-tab-panels" tabindex="0" role="region" aria-label="Quiz list">
+          <div class="quiz-tab-panels reveal delay-1" tabindex="0" role="region" aria-label="Quiz list">
             <div class="quiz-tab-panel is-active" data-panel="ongoing" role="tabpanel" aria-label="Ongoing quizzes">
               <div id="ongoingList" class="skeleton-stack" aria-live="polite">
                 <div class="skeleton-card"><div class="skeleton-line w-55"></div><div class="skeleton-line w-80"></div><div class="skeleton-line w-40"></div></div>
@@ -1130,6 +1138,7 @@
   <script src="js/grading-rules.js?v=20260915a"></script>
   <script src="js/dashboard.js?v=20260915c"></script>
   <script src="js/teacher-quiz-home.js"></script>
+  <script src="js/dropdown.js?v=20260921a"></script>
 
   <!-- Client-side Search & Status Filtering -->
   <script>
@@ -1225,7 +1234,7 @@
     <section class="drawer-submissions" aria-label="Student submissions">
       <div class="drawer-submissions-head">
         <h3>Student Submissions</h3>
-        <select id="quizDrawerSectionFilter" class="drawer-section-select" aria-label="Filter submissions by section" disabled>
+        <select id="quizDrawerSectionFilter" class="drawer-section-select" data-al-dropdown aria-label="Filter submissions by section" disabled>
           <option value="">All sections</option>
         </select>
       </div>

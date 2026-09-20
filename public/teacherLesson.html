@@ -7,6 +7,7 @@
   <title>Lesson Management | AssemblyLab</title>
   <link rel="stylesheet" href="css/dashboard.css?v=20260915c">
   <link rel="stylesheet" href="css/shared-sidebar.css?v=20260915c">
+  <link rel="stylesheet" href="css/dropdown.css?v=20260921a">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -543,6 +544,11 @@
       display: flex;
       gap: 10px;
       align-items: center;
+      /* Above the animated manager card: .reveal fill-forwards keeps the
+         card a stacking context, so the toolbar owns a real z-index and an
+         open dropdown never slides under the cards below. */
+      position: relative;
+      z-index: 5;
     }
     .toolbar-search {
       flex: 1;
@@ -1168,7 +1174,7 @@
 
     <main class="student-main">
       <!-- 1. Compact page header (no banner) -->
-      <section class="page-header" aria-label="Lesson library">
+      <section class="page-header reveal" aria-label="Lesson library">
         <div class="page-head-left">
           <h1>Lesson Library</h1>
           <p class="page-sub">Manage lesson drafts, published modules, and section assignments.</p>
@@ -1184,14 +1190,14 @@
       <!-- 3. Series are managed in the map builder (one entry point) -->
 
       <!-- 4. Toolbar -->
-      <section class="lesson-toolbar" aria-label="Search and view">
+      <section class="lesson-toolbar reveal delay-1" aria-label="Search and view">
         <label class="toolbar-search" for="teacherLessonSearch">
           <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
           <input id="teacherLessonSearch" type="search" maxlength="120" placeholder="Search for lesson" autocomplete="off">
         </label>
         <label class="toolbar-select" for="lessonSectionFilter">
           <i class="fa-solid fa-user-group" aria-hidden="true"></i>
-          <select id="lessonSectionFilter" aria-label="Filter lessons by section" disabled>
+          <select id="lessonSectionFilter" data-al-dropdown aria-label="Filter lessons by section" disabled>
             <option value="">All sections</option>
           </select>
         </label>
@@ -1215,7 +1221,7 @@
       </section>
 
       <!-- 5. Tabbed manager (table layout default) -->
-      <section class="tabbed-manager-card is-table-view" id="tabbedLessonManager" aria-label="Lesson manager">
+      <section class="tabbed-manager-card is-table-view reveal delay-2" id="tabbedLessonManager" aria-label="Lesson manager">
         <div class="tab-bar" role="tablist" aria-label="Filter lessons by status">
           <button class="tab-btn is-active" type="button" role="tab" aria-selected="true" data-tab="published" id="tabBtnPublished">Published <span class="tab-count" id="tabCountPublished">0</span></button>
           <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="draft" id="tabBtnDraft">Draft <span class="tab-count" id="tabCountDraft">0</span></button>
@@ -1267,7 +1273,7 @@
         <section class="drawer-submissions" aria-label="Students">
           <div class="drawer-submissions-head">
             <h3>Students</h3>
-            <select id="lessonDrawerSectionFilter" class="drawer-section-select" aria-label="Filter students by section" disabled>
+            <select id="lessonDrawerSectionFilter" class="drawer-section-select" data-al-dropdown aria-label="Filter students by section" disabled>
               <option value="">All sections</option>
             </select>
           </div>
@@ -1320,6 +1326,7 @@
   <script src="js/grading-rules.js?v=20260915a"></script>
   <script src="js/dashboard.js?v=20260915c"></script>
   <script src="js/teacher-lesson-home.js?v=20260913t"></script>
+  <script src="js/dropdown.js?v=20260921a"></script>
   <script>
     (function () {
       function normalize(value) { return String(value || '').toLowerCase().trim(); }

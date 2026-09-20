@@ -94,6 +94,9 @@
       font-variant-numeric: tabular-nums;
     }
     .page-sub { margin: 6px 0 0; color: var(--muted); font-size: 13.5px; line-height: 1.55; max-width: 62ch; }
+    /* The status line takes no space until it has a message, so the toolbar
+       sits at the same height as on the other library pages. */
+    #secFeedback:empty { display: none; }
     .page-head-actions { display: flex; gap: 8px; }
     .btn-hero-primary {
       border: 1px solid transparent; border-radius: 10px; padding: 11px 18px; min-height: 44px;
@@ -110,6 +113,9 @@
       box-sizing: border-box; width: 100%;
       background: var(--card, #ffffff); border: 1px solid var(--card-border, #e2e8f0);
       border-radius: 20px; box-shadow: var(--card-shadow, 0 4px 20px -2px rgba(15,23,42,0.04));
+      /* Above the animated manager card (see teacherLesson). */
+      position: relative;
+      z-index: 5;
     }
     .toolbar-search {
       flex: 1; display: flex; align-items: center; gap: 10px;
@@ -488,7 +494,7 @@
   <div class="student-app emulator-app sidebar-collapsed professor-app">
     <div id="sharedSidebarMount" data-active-page="class" style="display: contents;"></div>
     <main class="student-main">
-      <section class="page-header" aria-label="Class library">
+      <section class="page-header reveal" aria-label="Class library">
         <div class="page-head-left">
           <h1>Your classes</h1>
           <p class="page-sub">Create a class, share its invite code, and students join from their home. No approval step.</p>
@@ -499,7 +505,7 @@
         </div>
       </section>
       <p id="secFeedback" class="status-note" role="status" aria-live="polite"></p>
-      <section class="lesson-toolbar" aria-label="Search and filter classes">
+      <section class="lesson-toolbar reveal delay-1" aria-label="Search and filter classes">
         <label class="toolbar-search" for="secFilterInput">
           <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
           <input id="secFilterInput" type="text" maxlength="120" placeholder="Search classes by name, program, year, or code" autocomplete="off" aria-controls="secList" aria-describedby="secFilterCount">
@@ -509,7 +515,7 @@
           <p id="secFilterCount" class="status-note sec-filter-count" role="status" aria-live="polite"></p>
         </div>
       </section>
-      <section class="tabbed-manager-card" aria-label="Classes manager">
+      <section class="tabbed-manager-card reveal delay-2" aria-label="Classes manager">
         <div class="tab-bar" role="tablist" aria-label="Filter classes by status">
           <button class="tab-btn is-active" type="button" role="tab" aria-selected="true" data-tab="mine">My Classes <span class="tab-count" id="tabCountMine">0</span></button>
           <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="archived">Archived <span class="tab-count" id="tabCountArchived">0</span></button>

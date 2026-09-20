@@ -68,6 +68,23 @@
     el.textContent = message || '';
   }
 
+  function setCount(inputId, countId, max) {
+    var field = $(inputId);
+    var node = $(countId);
+    if (!node) return;
+    var len = field ? String(field.value == null ? '' : field.value).length : 0;
+    node.textContent = len + ' / ' + max;
+    if (len > max) node.classList.add('is-over');
+    else node.classList.remove('is-over');
+  }
+
+  function updateCounts() {
+    setCount('programTitle', 'programTitleCount', TITLE_MAX);
+    setCount('programDescription', 'programDescriptionCount', DESC_MAX);
+    syncCodeToTextarea();
+    setCount('programCode', 'programCodeCount', CODE_MAX);
+  }
+
   function getCode() {
     try {
       if (cm && typeof cm.getValue === 'function') return String(cm.getValue() || '');
@@ -83,6 +100,7 @@
     try {
       if (cm && typeof cm.setValue === 'function' && cm.getValue() !== v) cm.setValue(v);
     } catch (e) {}
+    updateCounts();
   }
 
   function initCodeMirror() {
@@ -105,6 +123,7 @@
       cm.on('change', function () {
         try { cm.save(); } catch (e) {}
         setCodeErrors('');
+        updateCounts();
       });
     } catch (e) { cm = null; }
   }
@@ -217,9 +236,37 @@
     if (!list) return;
     list.textContent = '';
     if (!items.length) {
-      var empty = document.createElement('p');
-      empty.className = 'assign-none';
-      empty.textContent = 'No sample programs yet. Create your first program to get started.';
+      var emptyCopy = { title: 'No sample programs yet', text: 'Create your first program to get started.' };
+      if (state.tab === 'published') emptyCopy = { title: 'No published programs', text: 'Publish a program to share it with your classes.' };
+      else if (state.tab === 'drafts') emptyCopy = { title: 'No drafts', text: 'Save a program as a draft to keep working on it later.' };
+      else if (state.tab === 'archived') emptyCopy = { title: 'No archived programs', text: 'Archived programs move here for safekeeping.' };
+      var empty = document.createElement('div');
+      empty.className = 'empty-illustration';
+      empty.setAttribute('role', 'status');
+      var badge = document.createElement('span');
+      badge.className = 'empty-icon-badge';
+      badge.setAttribute('aria-hidden', 'true');
+      var badgeIcon = document.createElement('i');
+      badgeIcon.className = 'fa-solid fa-code';
+      badgeIcon.setAttribute('aria-hidden', 'true');
+      badge.appendChild(badgeIcon);
+      empty.appendChild(badge);
+      var emptyTitle = document.createElement('h4');
+      emptyTitle.textContent = emptyCopy.title;
+      empty.appendChild(emptyTitle);
+      var emptyText = document.createElement('p');
+      emptyText.textContent = emptyCopy.text;
+      empty.appendChild(emptyText);
+      var cta = document.createElement('button');
+      cta.type = 'button';
+      cta.className = 'empty-cta';
+      var ctaIcon = document.createElement('i');
+      ctaIcon.className = 'fa-solid fa-plus';
+      ctaIcon.setAttribute('aria-hidden', 'true');
+      cta.appendChild(ctaIcon);
+      cta.appendChild(document.createTextNode('New program'));
+      cta.addEventListener('click', function () { openModal(null); });
+      empty.appendChild(cta);
       list.appendChild(empty);
       return;
     }
@@ -596,6 +643,14 @@
 
     var fresh = $('newProgramBtn');
     if (fresh) fresh.addEventListener('click', function () { openModal(null); });
+
+    ['programTitle', 'programDescription', 'programCode'].forEach(function (id) {
+      var field = $(id);
+      if (field && !field._countBound) {
+        field._countBound = true;
+        field.addEventListener('input', updateCounts);
+      }
+    });
 
     var cancel = $('programModalCancel');
     if (cancel) cancel.addEventListener('click', closeModal);
