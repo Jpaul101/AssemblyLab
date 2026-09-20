@@ -6,7 +6,8 @@
     "dev": "node backend/server.js",
     "build": "echo 'No build required - static site'",
     "minify:config": "terser assets-src/supabase-config.js --compress --mangle --output public/supabase-config.min.js --comments false",
-    "test:emu": "node scripts/emu-conformance/run.cjs"
+    "test:emu": "node scripts/emu-conformance/run.cjs",
+    "test:programs": "node scripts/emu-conformance/program-library-spec.cjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.110.3",
