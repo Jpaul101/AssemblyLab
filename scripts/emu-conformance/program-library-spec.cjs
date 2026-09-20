@@ -20,5 +20,9 @@ const sec = read('public/js/sections.js');
 check('sections assignProgram upserts class+program', /assignProgram/.test(sec) && /program_assignments/.test(sec) && /onConflict/.test(sec));
 check('myAssignments fetches programs', /sample_programs/.test(sec) && /programLinks/.test(sec));
 check('unassign cache clears program detail', /myAssignments:/.test(sec) && /classDetail:/.test(sec));
+const tp = read('public/teacherPrograms.html');
+check('teacher page has list + search + tabs', /id="programList"/.test(tp) && /id="programSearch"/.test(tp) && /data-tab/.test(tp));
+check('teacher page loads teacher-programs.js', /teacher-programs\.js/.test(tp));
+check('sidebar has Programs link', /teacherPrograms\.html/.test(read('public/js/shared-sidebar.js')));
 if (failures) { console.log('FAILURES: ' + failures); process.exit(1); }
 console.log('All program-library checks passed.');

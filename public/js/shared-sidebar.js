@@ -184,6 +184,7 @@
           { href: "emulator.html", label: "8086 Emulator", icon: "fa-microchip", page: "emulator" },
           { href: "teacherLesson.html", label: "Lessons", icon: "fa-book-open", page: "lesson" },
           { href: "teacherQuiz.html", label: "Quiz", icon: "fa-list-check", page: "quiz" },
+          { href: "teacherPrograms.html", label: "Programs", icon: "fa-code", page: "programs" },
           { href: "professor-sections.html", label: "Class", icon: "fa-user-group", page: "class" },
           { href: "teacher-reports.html", label: "Reports", icon: "fa-chart-line", page: "reports" }
         ]
