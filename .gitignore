@@ -25,3 +25,27 @@ Thumbs.db
 .idea/
 *.swp
 *.swo
+
+# Local agent/tool scratch (generated, never push)
+.impeccable/critique/
+.kilo/
+.opencode/
+
+# Agent/design-tool session state (regenerated on every run)
+.zcode/
+.impeccable/surfaces/
+.impeccable/brief-*.md
+.impeccable/*.sidecar.md
+.claude/settings.local.json
+opencode.json
+
+# Runtime logs (node.err is NOT matched by *.log)
+*.err
+node.err
+server.log
+
+# Throwaway probe scripts. The two presence probes are wired into
+# `npm run test:presence`, so they stay tracked on purpose.
+scripts/tmp-*
+!scripts/tmp-presence-recovery-check.cjs
+!scripts/tmp-admin-presence-stall-check.cjs
