@@ -747,16 +747,20 @@ async function runProgram(src, inputs) {
       const noStepBubble=(typeof addTutorStepBubble==='undefined');
       refreshTutorKeyState();
       const inputDisabled=document.getElementById('tutor-input').disabled===true;
+      const storedKey=localStorage.getItem('8086_wkey');
       return {what:local.what,
         inSteps:html.indexOf('step-explain')!==-1 && html.indexOf('Pushes a word onto the stack')!==-1,
         hasTrace:html.indexOf('chip')!==-1,
-        noStepBubble, inputDisabled};
+        noStepBubble, inputDisabled, storedKey};
     })()`, sandbox);
     check('local PUSH explanation content', /stack/i.test(res.what), JSON.stringify(res.what));
     check('step explanation renders in the Steps tab entry', res.inSteps === true, JSON.stringify(res));
     check('step entry keeps register trace chips', res.hasTrace === true);
     check('tutor no longer gets step-note bubbles', res.noStepBubble === true);
-    check('chat input disabled without key', res.inputDisabled === true);
+    // The provider key now lives on the server (POST /api/tutor), so there is no
+    // per-browser key to gate the chat input on — it must stay enabled, and the
+    // client must never have to store key material to use the tutor.
+    check('chat input enabled with no browser-side key', res.inputDisabled === false && res.storedKey === null, JSON.stringify(res));
   }
 
   // --- Test 26: chat with key renders user bubble + AI reply ---
@@ -766,10 +770,13 @@ async function runProgram(src, inputs) {
       clearTutorCache();clearTutorChat();
       const input=document.getElementById('tutor-input');
       input.disabled=false;input.value='What is happening right now?';
-      const replyBody=JSON.stringify({result:JSON.stringify({what:'AI says hi',why:'Because AI.',tip:'Tip!'})});
-      const replyObj={result:JSON.stringify({what:'AI says hi',why:'Because AI.',tip:'Tip!'})};
+      // /api/tutor replies {success:true, reply:<text>}. Provider-specific
+      // shapes (and the provider key itself) never reach the browser.
+      const replyText=JSON.stringify({what:'AI says hi',why:'Because AI.',tip:'Tip!'});
+      const replyBody=JSON.stringify({success:true,reply:replyText});
+      const replyObj={success:true,reply:replyText};
       let sentBody=null;
-      fetch=function(url,opts){sentBody=JSON.parse(opts.body);return Promise.resolve({text:function(){return Promise.resolve(replyBody);},json:function(){return Promise.resolve(replyObj);}});};
+      fetch=function(url,opts){sentBody=JSON.parse(opts.body);return Promise.resolve({ok:true,status:200,text:function(){return Promise.resolve(replyBody);},json:function(){return Promise.resolve(replyObj);}});};
       getEditorValue=function(){return 'MOV AX, 1';};
       assemble('MOV AX, 1');regs.IP=0x100;
       const ctx=buildTutorContext();
@@ -796,8 +803,8 @@ async function runProgram(src, inputs) {
       try{localStorage.setItem('8086_wkey','test-key');}catch(e){}
       clearTutorCache();clearTutorChat();
       let calls=0;
-      const replyBody2=JSON.stringify({result:'cached answer'});
-      fetch=function(){calls++;return Promise.resolve({text:function(){return Promise.resolve(replyBody2);},json:function(){return Promise.resolve({result:'cached answer'});}});};
+      const replyBody2=JSON.stringify({success:true,reply:'cached answer'});
+      fetch=function(){calls++;return Promise.resolve({ok:true,status:200,text:function(){return Promise.resolve(replyBody2);},json:function(){return Promise.resolve({success:true,reply:'cached answer'});}});};
       getEditorValue=function(){return 'MOV AX, 1';};
       await sendTutorMessage('What is the AX register?');
       const first=calls;
@@ -819,7 +826,7 @@ async function runProgram(src, inputs) {
       try{localStorage.setItem('8086_wkey','test-key');}catch(e){}
       clearTutorCache();clearTutorChat();
       let calls=0;
-      fetch=function(){calls++;return Promise.resolve({text:function(){return Promise.resolve('{"result":"should never be called"}');},json:function(){return Promise.resolve({result:'should never be called'});}});};
+      fetch=function(){calls++;return Promise.resolve({ok:true,status:200,text:function(){return Promise.resolve('{"success":true,"reply":"should never be called"}');},json:function(){return Promise.resolve({success:true,reply:'should never be called'});}});};
       await sendTutorMessage('hi');
       const tEl=document.getElementById('tutor-thread');
       const html=tEl.children.map(function(c){return c.innerHTML||'';}).join('');
@@ -838,7 +845,7 @@ async function runProgram(src, inputs) {
       try{localStorage.setItem('8086_wkey','test-key');}catch(e){}
       clearTutorCache();clearTutorChat();
       let capturedBody=null;
-      fetch=function(url,opts){capturedBody=JSON.parse(opts.body);return Promise.resolve({text:function(){return Promise.resolve('{"result":"sure!"}');},json:function(){return Promise.resolve({result:'sure!'});}});};
+      fetch=function(url,opts){capturedBody=JSON.parse(opts.body);return Promise.resolve({ok:true,status:200,text:function(){return Promise.resolve('{"success":true,"reply":"sure!"}');},json:function(){return Promise.resolve({success:true,reply:'sure!'});}});};
       await sendTutorMessage('What does the MOV instruction do?');
       fetch=undefined;
       try{localStorage.removeItem('8086_wkey');}catch(e){}
@@ -1004,8 +1011,8 @@ async function runProgram(src, inputs) {
     const res = await vm.runInContext(`(async()=>{
       try{localStorage.setItem('8086_wkey','test-key');}catch(e){}
       clearTutorCache();clearTutorChat();
-      const replyBody3=JSON.stringify({result:'not json at all'});
-      fetch=function(){return Promise.resolve({text:function(){return Promise.resolve(replyBody3);},json:function(){return Promise.resolve({result:'not json at all'});}});};
+      const replyBody3=JSON.stringify({success:true,reply:'not json at all'});
+      fetch=function(){return Promise.resolve({ok:true,status:200,text:function(){return Promise.resolve(replyBody3);},json:function(){return Promise.resolve({success:true,reply:'not json at all'});}});};
       getEditorValue=function(){return 'MOV AX, 1';};
       await sendTutorMessage('Explain this step.');
       const threadEl2=document.getElementById('tutor-thread');
@@ -1027,11 +1034,12 @@ async function runProgram(src, inputs) {
       const panel=document.getElementById('tutor-panel');
       panel.classList.remove('open');
       toggleTutorPanel(true);
-      const replyBody=JSON.stringify({result:JSON.stringify({what:'Copies data','why':'Source to dest','tip':'Does not affect flags'})});
+      const replyText=JSON.stringify({what:'Copies data','why':'Source to dest','tip':'Does not affect flags'});
+      const replyBody=JSON.stringify({success:true,reply:replyText});
       let sentUserMsg='__NOT_SENT__';
       fetch=function(url,opts){
         sentUserMsg=JSON.parse(opts.body).userMsg;
-        return Promise.resolve({text:function(){return Promise.resolve(replyBody);},json:function(){return Promise.resolve(JSON.parse(replyBody));}});
+        return Promise.resolve({ok:true,status:200,text:function(){return Promise.resolve(replyBody);},json:function(){return Promise.resolve(JSON.parse(replyBody));}});
       };
       getEditorValue=function(){return 'MOV AX, 1'};
       assemble('MOV AX, 1');regs.IP=0x100;
@@ -1063,7 +1071,7 @@ async function runProgram(src, inputs) {
   {
     const res = await vm.runInContext(`(async()=>{
       try{localStorage.setItem('8086_wkey','test-key');}catch(e){}
-      fetch=function(){return Promise.resolve({text:function(){return Promise.resolve('{"result":"just some prose, no json"}');},json:function(){return Promise.resolve({result:'just some prose, no json'});}});};
+      fetch=function(){return Promise.resolve({ok:true,status:200,text:function(){return Promise.resolve('{"success":true,"reply":"just some prose, no json"}');},json:function(){return Promise.resolve({success:true,reply:'just some prose, no json'});}});};
       getEditorValue=function(){return 'MOV AX, 1\\nADD AX, 2\\nHLT';};
       await tutorProgramExplain();
       const threadEl3=document.getElementById('tutor-thread');
@@ -1083,7 +1091,7 @@ async function runProgram(src, inputs) {
     const res = await vm.runInContext(`(async()=>{
       try{localStorage.setItem('8086_wkey','test-key');}catch(e){}
       clearTutorCache();clearTutorChat();
-      fetch=function(){return Promise.resolve({text:function(){return Promise.resolve('{"result":"nope"}');},json:function(){return Promise.resolve({result:'nope'});}});};
+      fetch=function(){return Promise.resolve({ok:true,status:200,text:function(){return Promise.resolve('{"success":true,"reply":"nope"}');},json:function(){return Promise.resolve({success:true,reply:'nope'});}});};
       getEditorValue=function(){return 'MOV AX, 5\\nADD AX, 3\\nHLT';};
       const f0={ZF:0,CF:0,SF:0,OF:0,PF:0,DF:0};
       const mk=(raw,srcLine,before,after,chg)=>({inst:{raw:raw,srcLine:srcLine},changedRegs:chg,beforeRegs:before,afterRegs:after,changedFlags:[],beforeFlags:f0,afterFlags:f0,output:''});
@@ -1128,8 +1136,8 @@ async function runProgram(src, inputs) {
     const res = await vm.runInContext(`(async()=>{
       try{localStorage.setItem('8086_wkey','test-key');}catch(e){}
       clearTutorCache();clearTutorChat();
-      const replyBody4=JSON.stringify({result:'{oops {{{ not json'});
-      fetch=function(){return Promise.resolve({text:function(){return Promise.resolve(replyBody4);},json:function(){return Promise.resolve({result:'{oops {{{ not json'});}});};
+      const replyBody4=JSON.stringify({success:true,reply:'{oops {{{ not json'});
+      fetch=function(){return Promise.resolve({ok:true,status:200,text:function(){return Promise.resolve(replyBody4);},json:function(){return Promise.resolve({success:true,reply:'{oops {{{ not json'});}});};
       getEditorValue=function(){return 'MOV AX, 1';};
       await tutorProgramExplain();
       const threadEl4=document.getElementById('tutor-thread');
@@ -1245,58 +1253,86 @@ async function runProgram(src, inputs) {
     check('VGA foreground is light red (#ff5555)', res.html.includes('#ff5555'), 'html=' + res.html.substring(0,200));
   }
 
-  // --- Test 36: multi-key rotation on 429 ---
+  // --- Test 36: tutor traffic goes to the same-origin /api/tutor proxy ---
+  // These two tests replace the old client-side multi-key rotation tests. The
+  // provider key moved server-side (api/_ai.js reads TUTOR_PROVIDER /
+  // TUTOR_API_KEY), so there is no per-browser key left to rotate. What is
+  // worth pinning now is the contract that replaced it: the browser may only
+  // ever talk to the same-origin proxy, and must never hold key material.
   {
     const res = await vm.runInContext(`(async()=>{
-      // Set up two keys: first one returns 429, second returns success.
-      localStorage.setItem('8086_wkey','https://primary.example.com, https://backup.example.com');
-      _resetKeyRotation();
-      let callCount=0;
-      fetch=function(url){
-        callCount++;
-        if(url.indexOf('primary')!==-1){
-          return Promise.resolve({status:429,text:function(){return Promise.resolve('');},json:function(){return Promise.resolve({});}});
-        }
-        return Promise.resolve({status:200,text:function(){return Promise.resolve(JSON.stringify({result:'backup-reply'}));},json:function(){return Promise.resolve({result:'backup-reply'});}});
+      window.SUPABASE_CONFIG={apiBase:'https://api.example.com'};
+      localStorage.removeItem('8086_wkey');
+      clearTutorCache();clearTutorChat();
+      let seenUrl=null,seenBody=null;
+      fetch=function(url,opts){
+        seenUrl=url;seenBody=JSON.parse(opts.body);
+        return Promise.resolve({ok:true,status:200,text:function(){return Promise.resolve('{"success":true,"reply":"proxied-reply"}');},json:function(){return Promise.resolve({success:true,reply:'proxied-reply'});}});
       };
-      clearTutorCache();
       getEditorValue=function(){return 'MOV AX, 5\\nHLT';};
       await sendTutorMessage('What does MOV do?');
       fetch=undefined;
       try{delete globalThis.getEditorValue;}catch(e){}
-      localStorage.removeItem('8086_wkey');
-      return {callCount};
+      const threadEl=document.getElementById('tutor-thread');
+      const html=threadEl.children.map(function(c){return c.innerHTML||'';}).join('');
+      const out={seenUrl,bodyKeys:Object.keys(seenBody||{}).sort().join(','),
+        body:JSON.stringify(seenBody||{}),
+        rendered:html.indexOf('proxied-reply')!==-1,
+        storedKey:localStorage.getItem('8086_wkey')};
+      delete window.SUPABASE_CONFIG;
+      return out;
     })()`, sandbox);
-    // Expect 2 calls: primary (429) then backup (200).
-    check('key rotates to backup on 429', res.callCount === 2, 'callCount=' + res.callCount);
+    check('tutor POSTs to the same-origin /api/tutor proxy', res.seenUrl === 'https://api.example.com/api/tutor', 'url=' + res.seenUrl);
+    check('proxy request body is {sys,userMsg,maxTokens,jsonMode}', res.bodyKeys === 'jsonMode,maxTokens,sys,userMsg', String(res.bodyKeys));
+    // maxTokens legitimately contains "Token", so match key MATERIAL and
+    // key-bearing field names rather than that substring.
+    check('proxy request body carries no provider key material',
+      !/gsk_|sk-[A-Za-z0-9]{16}|AIza[A-Za-z0-9_-]{16}/.test(res.body) && !/"(apiKey|api_key|key|wkey|8086_wkey)"/i.test(res.body),
+      res.body.slice(0, 160));
+    check('proxied reply renders in the chat thread', res.rendered === true);
+    check('no provider key is ever stored in the browser', res.storedKey === null, String(res.storedKey));
   }
 
-  // --- Test 37: multi-provider adapter (Cloudflare + Groq mix) ---
+  // --- Test 37: the proxy's auth + error envelope drives the chat state ---
   {
     const res = await vm.runInContext(`(async()=>{
-      // Mix a Cloudflare key and a Groq key.
-      localStorage.setItem('8086_wkey','https://primary.workers.dev, gsk_TESTKEY00000000000000000000000000000000');
-      _resetKeyRotation();
-      let calls=[];
-      fetch=function(url){
-        calls.push(url);
-        // Cloudflare primary returns 429, forcing rotation to Groq.
-        if(url.indexOf('workers.dev')!==-1){
-          return Promise.resolve({status:429,text:function(){return Promise.resolve('');},json:function(){return Promise.resolve({});}});
-        }
-        // Groq backup returns OpenAI-style response.
-        return Promise.resolve({status:200,text:function(){return Promise.resolve(JSON.stringify({choices:[{message:{content:'groq-answer'}}]}));},json:function(){return Promise.resolve({choices:[{message:{content:'groq-answer'}}]});}});
-      };
-      clearTutorCache();
+      window.supabase={auth:{getSession:async function(){return {data:{session:{access_token:'test-jwt'}}};}}};
+      const threadHtml=function(){return document.getElementById('tutor-thread').children.map(function(c){return c.innerHTML||'';}).join('');};
       getEditorValue=function(){return 'MOV AX, 5\\nHLT';};
+      let seenAuth=null;
+      clearTutorCache();clearTutorChat();
+      fetch=function(url,opts){seenAuth=(opts.headers||{}).Authorization||null;return Promise.resolve({ok:true,status:200,text:function(){return Promise.resolve('{"success":true,"reply":"signed-reply"}');},json:function(){return Promise.resolve({success:true,reply:'signed-reply'});}});};
       await sendTutorMessage('What does MOV do?');
+      const signedIn=threadHtml().indexOf('signed-reply')!==-1;
+
+      clearTutorCache();clearTutorChat();
+      fetch=function(){return Promise.resolve({ok:false,status:401,text:function(){return Promise.resolve('');},json:function(){return Promise.resolve({error:'Sign in to use the AI tutor.'});}});};
+      await sendTutorMessage('What is the AX register?');
+      const bad401=threadHtml();
+
+      clearTutorCache();clearTutorChat();
+      fetch=function(){return Promise.resolve({ok:false,status:429,text:function(){return Promise.resolve('');},json:function(){return Promise.resolve({error:'The AI tutor is resting (too many requests).'});}});};
+      await sendTutorMessage('What is the BX register?');
+      const bad429=threadHtml();
+
+      clearTutorCache();clearTutorChat();
+      fetch=function(){return Promise.resolve({ok:true,status:200,text:function(){return Promise.resolve('{}');},json:function(){return Promise.resolve({});}});};
+      await sendTutorMessage('What is the CX register?');
+      const notOk=threadHtml();
+
       fetch=undefined;
       try{delete globalThis.getEditorValue;}catch(e){}
-      localStorage.removeItem('8086_wkey');
-      return {calls, reply:tutorHistory.length>0?tutorHistory[tutorHistory.length-1].text:''};
+      delete window.supabase;
+      return {seenAuth,signedIn,
+        signIn:bad401.indexOf('Sign in')!==-1,
+        resting:bad429.toLowerCase().indexOf('resting')!==-1,
+        surfaced:notOk.toLowerCase().indexOf('unavailable')!==-1};
     })()`, sandbox);
-    check('rotates from Cloudflare to Groq key', res.calls.length===2 && res.calls[0].indexOf('workers.dev')!==-1 && res.calls[1].indexOf('groq.com')!==-1, JSON.stringify(res.calls));
-    check('extracts Groq OpenAI-style reply', res.reply.indexOf('groq-answer')!==-1, 'reply=' + res.reply);
+    check('signed-in request carries the Supabase JWT', res.seenAuth === 'Bearer test-jwt', String(res.seenAuth));
+    check('signed-in reply still renders', res.signedIn === true);
+    check('401 renders the sign-in message', res.signIn === true);
+    check('429 renders the resting message', res.resting === true);
+    check('success!==true is surfaced, not swallowed', res.surfaced === true);
   }
 
   console.log(failures ? ('\n' + failures + ' FAILURE(S)') : '\nALL PASS');
