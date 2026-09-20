@@ -24,5 +24,9 @@ const tp = read('public/teacherPrograms.html');
 check('teacher page has list + search + tabs', /id="programList"/.test(tp) && /id="programSearch"/.test(tp) && /data-tab/.test(tp));
 check('teacher page loads teacher-programs.js', /teacher-programs\.js/.test(tp));
 check('sidebar has Programs link', /teacherPrograms\.html/.test(read('public/js/shared-sidebar.js')));
+const tj = read('public/js/teacher-programs.js');
+check('validates title/code limits', /120/.test(tj) && /20000/.test(tj) && /validateAssemblySyntax/.test(tj));
+check('CRUD uses sample_programs', /from\(['"]sample_programs['"]\)/.test(tj) && /\.insert/.test(tj) && /\.update/.test(tj) && /\.delete/.test(tj));
+check('assign uses assignProgram', /assignProgram/.test(tj));
 if (failures) { console.log('FAILURES: ' + failures); process.exit(1); }
 console.log('All program-library checks passed.');
