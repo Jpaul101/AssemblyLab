@@ -3650,19 +3650,21 @@ end`
 function populateExamplesTab(){
   const examplesList=document.getElementById('example-list');
   if(!examplesList) return;
-  
+
   const samples=generateSamplePrograms();
   examplesList.innerHTML=samples.map(function(sample){
     const difficulty=(sample.difficulty||'beginner');
     const label=difficulty.charAt(0).toUpperCase()+difficulty.slice(1);
     return `
       <button class="example-btn" type="button" onclick="loadExample(this)">
-        <div class="example-title">${sample.title}</div>
-        <div class="example-desc">${label} example</div>
-        <textarea style="display:none">${sample.code}</textarea>
+        <div class="example-title">${escH(sample.title)}</div>
+        <div class="example-desc">${escH(label)} example</div>
+        <textarea style="display:none">${escH(sample.code)}</textarea>
       </button>
     `;
   }).join('');
+  // Class programs merge async; fetch-on-click keeps code out of the DOM.
+  try{renderClassExampleGroup().catch(function(){});}catch(e){}
 }
 
 function loadExample(element){
@@ -3672,6 +3674,101 @@ function loadExample(element){
   }
   // It's a picker, not a persistent workspace .  close it after loading.
   try{toggleExamplesPanel(false);}catch(e){}
+}
+
+// Class-assigned sample programs (Program Library): merged above the
+// hardcoded samples. Titles render via textContent; code is fetched on
+// click so it never sits in the DOM. RLS scopes rows to enrollment.
+async function renderClassExampleGroup(){
+  const host=document.getElementById('class-example-list');
+  if(!host) return;
+  host.innerHTML='';
+  let programs=[];
+  try{
+    if(!(window.supabase&&window.supabase.auth&&typeof window.supabase.auth.getSession==='function'))return;
+    const sess=await window.supabase.auth.getSession();
+    const sessUser=sess&&sess.data&&sess.data.session&&sess.data.session.user;
+    if(!sessUser||!sessUser.id)return;
+    if(window.AssemblyLabSections&&typeof window.AssemblyLabSections.myAssignments==='function'){
+      const data=await window.AssemblyLabSections.myAssignments(sessUser.id);
+      programs=(data&&data.programs)||[];
+    }else{
+      const sb=window.supabase;
+      const pl=await sb.from('program_assignments').select('program_id');
+      if(pl.error)return;
+      const ids=[...new Set((pl.data||[]).map(function(x){return x&&x.program_id;}).filter(Boolean))];
+      if(!ids.length)return;
+      const pr=await sb.from('sample_programs').select('id,title,difficulty').in('id',ids).eq('status','published');
+      if(pr.error)return;
+      programs=pr.data||[];
+    }
+  }catch(e){return;}
+  if(!programs.length)return;
+  const label=document.createElement('div');
+  label.className='example-group-label';
+  label.textContent='From your class ('+programs.length+')';
+  host.appendChild(label);
+  programs.forEach(function(p){
+    if(!p||!p.id)return;
+    const btn=document.createElement('button');
+    btn.className='example-btn';
+    btn.type='button';
+    btn.setAttribute('data-program-id',String(p.id));
+    btn.setAttribute('onclick','loadClassProgram(this)');
+    const t=document.createElement('div');
+    t.className='example-title';
+    t.textContent=p.title||'Untitled program';
+    const d=document.createElement('div');
+    d.className='example-desc';
+    const diff=String(p.difficulty||'beginner');
+    d.textContent=diff.charAt(0).toUpperCase()+diff.slice(1)+' \u2022 from your class';
+    btn.appendChild(t);
+    btn.appendChild(d);
+    host.appendChild(btn);
+  });
+}
+
+// Fetch-on-click single program load (RLS enforces enrollment).
+async function loadClassProgram(elOrId){
+  let id='';
+  try{
+    if(typeof elOrId==='string')id=elOrId;
+    else if(elOrId&&typeof elOrId.getAttribute==='function')id=elOrId.getAttribute('data-program-id')||'';
+  }catch(e){}
+  id=String(id||'').trim();
+  if(!id)return;
+  try{
+    const sb=window.supabase;
+    if(!sb||typeof sb.from!=='function')return;
+    const r=await sb.from('sample_programs').select('id,title,code').eq('id',id).maybeSingle();
+    if(r.error||!r.data||!r.data.code){
+      try{logLine('program unavailable \u2014 check your class enrollment.','err');}catch(e){}
+      return;
+    }
+    const code=String(r.data.code);
+    if(typeof setEditorValue==='function')setEditorValue(code);
+    else if(typeof cmEditor!=='undefined'&&cmEditor)cmEditor.setValue(code);
+    try{logLine('loaded '+(r.data.title||'program')+' from your class.','ok');}catch(e){}
+    try{toggleExamplesPanel(false);}catch(e){}
+  }catch(e){
+    try{logLine('program unavailable \u2014 check your class enrollment.','err');}catch(e2){}
+  }
+}
+
+// ?program=<uuid> deep-link: load one class program on boot. Runs on window
+// load (not DOMContentLoaded) so cmEditor/setEditorValue from emulator.html
+// are initialized before the fetched code lands in the editor.
+async function bootProgramDeepLink(){
+  let v='';
+  try{v=new URLSearchParams(location.search).get('program')||'';}catch(e){return;}
+  v=String(v).trim();
+  if(!/^[0-9a-fA-F-]{32,36}$/.test(v))return;
+  await loadClassProgram(v);
+}
+if(document.readyState==='complete'){
+  bootProgramDeepLink().catch(function(){});
+}else{
+  window.addEventListener('load',function(){bootProgramDeepLink().catch(function(){});},{once:true});
 }
 
 function applySavedTheme(){

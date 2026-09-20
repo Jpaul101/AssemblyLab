@@ -30,5 +30,14 @@ check('CRUD uses sample_programs', /from\(['"]sample_programs['"]\)/.test(tj) &&
 check('assign uses assignProgram', /assignProgram/.test(tj));
 check('my-class renders programs', /program/i.test(read('public/js/my-class.js')) && /emulator\.html\?program=/.test(read('public/js/my-class.js')));
 check('class view renders programs', /emulator\.html\?program=/.test(read('public/js/student-class-view.js')));
+const emu = read('public/js/8086-emulator.js');
+check('emulator has class group + deep link', /From your class/.test(emu) && /\?program=|URLSearchParams/.test(emu) && /loadClassProgram|sample_programs/.test(emu));
+check('hardcoded samples kept as fallback', /generateSamplePrograms/.test(emu));
+check('emulator deep link fetches code by id', /from\(['"]sample_programs['"]\)/.test(emu) && /maybeSingle/.test(emu));
+check('emulator has class example container', /id="class-example-list"/.test(read('public/emulator.html')));
+const mcj = read('public/js/my-class.js');
+check('my-class preview fetches code on click', /from\(['"]sample_programs['"]\)/.test(mcj) && /select\(['"]id,title,code['"]\)/.test(mcj) && /maybeSingle/.test(mcj));
+const scv = read('public/js/student-class-view.js');
+check('class view preview fetches code on click', /from\(['"]sample_programs['"]\)/.test(scv) && /select\(['"]id,title,code['"]\)/.test(scv) && /maybeSingle/.test(scv));
 if (failures) { console.log('FAILURES: ' + failures); process.exit(1); }
 console.log('All program-library checks passed.');

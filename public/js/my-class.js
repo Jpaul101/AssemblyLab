@@ -23,6 +23,7 @@
 
   function programRail(classId) {
     // Read-only rail: groups state.data.programs by class via programLinks (Task 2 shape).
+    // List rows exclude `code` (cache-light); Preview fetches one row on open.
     const links = ((state.data && state.data.programLinks) || []).filter(l => String(l.class_id) === String(classId));
     const byId = {};
     ((state.data && state.data.programs) || []).forEach(p => { if (p && p.id) byId[p.id] = p; });
@@ -31,12 +32,36 @@
     const cards = items.slice(0, 4).map(p =>
       `<span class="program-card"><strong>${esc(p.title)}</strong>`
       + (p.difficulty ? `<span class="program-diff">${esc(p.difficulty)}</span>` : '')
+      + `<details class="program-preview" data-program-id="${esc(p.id)}"><summary>Preview</summary><pre>Loading…</pre></details>`
       + `<a class="program-load" href="emulator.html?program=${encodeURIComponent(p.id)}">Load</a></span>`
     ).join('');
     const more = items.length > 4
       ? `<a class="program-more" href="student-class-view.html?classId=${encodeURIComponent(classId)}">+${items.length - 4} more</a>`
       : '';
     return `<div class="programs-rail" aria-label="Sample programs">${cards}${more}</div>`;
+  }
+
+  async function fetchProgramCode(programId) {
+    const { data, error } = await window.supabase.from('sample_programs').select('id,title,code').eq('id', programId).maybeSingle();
+    if (error || !data || !data.code) throw new Error('Program unavailable — check your class enrollment.');
+    return data;
+  }
+  async function fillPreview(details) {
+    const pre = details.querySelector('pre');
+    const id = (details.getAttribute && details.getAttribute('data-program-id')) || '';
+    try {
+      const row = await fetchProgramCode(id);
+      if (pre) pre.textContent = row.code;
+      details.dataset.loaded = '1';
+    } catch (e) {
+      if (pre) pre.textContent = 'Program unavailable — check your class enrollment.';
+    }
+  }
+  function wirePreviews(root) {
+    if (!root || !root.querySelectorAll) return;
+    root.querySelectorAll('details.program-preview').forEach(d => d.addEventListener('toggle', () => {
+      if (d.open && !d.dataset.loaded) fillPreview(d).catch(() => {});
+    }));
   }
 
   function render() {
@@ -76,6 +101,7 @@
     box.querySelectorAll('.class-main[data-href]').forEach(r => r.addEventListener('click', () => {
       window.location.href = r.dataset.href;
     }));
+    wirePreviews(box);
   }
 
   function openLeaveModal(classId, name) {
