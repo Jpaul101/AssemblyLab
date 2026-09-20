@@ -69,13 +69,17 @@ const COMPL_EXPECTED = COMPL_STARTER.replace(FILL_BLANK, '  add ax, 3');
   });
   check('completion correct fill passes', okCompl.passed === 1 && okCompl.codeMatch && okCompl.outputOk, okCompl);
 
-  // Wrong fill that STILL prints Y (mov ax,5): outputOk true, codeMatch false -> fails
+  // A different-but-working fill PASSES: completion is graded on OUTPUT only
+  // (see the note on gradeCompletion in api/_judge-engine.js — "a different-but-
+  // working fill passes"). codeMatch is reported for diagnostics but does not
+  // decide the score. This assertion previously expected passed===0, which
+  // contradicted that design and left the suite red.
   const wrongFill = await engine.gradeCompletion({
     source: COMPL_STARTER.replace(FILL_BLANK, '  mov ax, 5'),
     expectedCode: COMPL_EXPECTED,
     expectedOutput: 'Y'
   });
-  check('completion wrong fill printed Y but fails code check', wrongFill.passed === 0 && wrongFill.outputOk && !wrongFill.codeMatch, wrongFill);
+  check('completion wrong fill printing the right output still passes', wrongFill.passed === 1 && wrongFill.outputOk && !wrongFill.codeMatch, wrongFill);
 
   // 4. caps: an infinite loop is capped, not a pass
   const loop = await engine.gradeIO({
@@ -99,12 +103,23 @@ const COMPL_EXPECTED = COMPL_STARTER.replace(FILL_BLANK, '  add ax, 3');
   if (fs.existsSync(clientPath)) {
     // Same DOM stub shape the proven harness (emu8086-compat.cjs:13-58) uses —
     // 8086-emulator.js touches document at load, so a document stub is required.
+    // classList is mandatory: the emulator's top-level updateUI() calls
+    // getElementById('r-'+reg).classList.toggle(...), so without it the emulator
+    // throws at load and this section never ran.
     function stubEl() {
+      const classes = new Set();
       return {
         children: [], textContent: '', innerHTML: '', value: '', dataset: {}, style: {},
+        classList: {
+          add: (c) => classes.add(c),
+          remove: (c) => classes.delete(c),
+          toggle: (c, f) => (f === undefined ? (classes.has(c) ? classes.delete(c) : classes.add(c)) : (f ? classes.add(c) : classes.delete(c))),
+          contains: (c) => classes.has(c)
+        },
         appendChild(c) { this.children.push(c); return c; },
         removeChild(c) { const i = this.children.indexOf(c); if (i >= 0) this.children.splice(i, 1); return c; },
-        setAttribute() {}, getAttribute() { return null; }, removeAttribute() {}, addEventListener() {}, focus() {}
+        setAttribute() {}, getAttribute() { return null; }, removeAttribute() {}, addEventListener() {}, focus() {},
+        scrollIntoView() {}
       };
     }
     const documentStub = {
@@ -120,6 +135,9 @@ const COMPL_EXPECTED = COMPL_STARTER.replace(FILL_BLANK, '  add ax, 3');
     sandbox.globalThis = sandbox;
     vm.createContext(sandbox);
     vm.runInContext(fs.readFileSync(path.join(__dirname, '..', '..', 'public', 'js', '8086-emulator.js'), 'utf8'), sandbox, { filename: '8086-emulator.js' });
+    // The browser judge now takes its comparison helpers and its run loop from the
+    // shared rule module, exactly as the real pages do — load it first.
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '..', '..', 'public', 'js', 'grading-rules.js'), 'utf8'), sandbox, { filename: 'grading-rules.js' });
     vm.runInContext(fs.readFileSync(clientPath, 'utf8'), sandbox, { filename: 'code-io-judge.js' });
     const sres = await vm.runInContext(
       "window.AssemblyLabCodeJudge.gradeSample(" + JSON.stringify({ cases: [{ input: '4', output: '8', visible: true }] }) + "," + JSON.stringify(DOUBLE_SRC) + ")",

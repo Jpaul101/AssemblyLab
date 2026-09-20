@@ -6,7 +6,16 @@
     "dev": "node backend/server.js",
     "build": "echo 'No build required - static site'",
     "minify:config": "terser assets-src/supabase-config.js --compress --mangle --output public/supabase-config.min.js --comments false",
-    "test:emu": "node scripts/emu-conformance/run.cjs"
+    "test:emu": "node scripts/emu-conformance/run.cjs",
+    "test:ui": "node scripts/emu-conformance/emulator-ui-spec.cjs && node scripts/emu-conformance/student-lesson-ui-spec.cjs && node scripts/emu-conformance/series-path-ui-spec.cjs && node scripts/emu-conformance/lesson-session-ui-spec.cjs && node scripts/emu-conformance/lesson-session-runtime-spec.cjs && node scripts/emu-conformance/quiz-library-tabs-spec.cjs && node scripts/emu-conformance/class-activity-missed-spec.cjs && node scripts/emu-conformance/class-activity-missed-spec.cjs open",
+    "test:quiz-builder": "node scripts/emu-conformance/quiz-draft-guard-spec.cjs && node scripts/emu-conformance/quiz-items-gradable-spec.cjs",
+    "test:quiz-session": "node scripts/emu-conformance/grading-rules-spec.cjs && node scripts/emu-conformance/grading-wiring-spec.cjs && node scripts/emu-conformance/quiz-session-lifecycle-spec.cjs && node scripts/emu-conformance/quiz-submit-persistence-spec.cjs && node scripts/emu-conformance/quiz-submit-persistence-spec.cjs blocked && node scripts/emu-conformance/quiz-attempts-allowed-spec.cjs && node scripts/emu-conformance/quiz-start-denial-exit-spec.cjs && node scripts/emu-conformance/quiz-autograde-spec.cjs && node scripts/emu-conformance/quiz-autograde-spec.cjs up && node scripts/emu-conformance/quiz-timeout-grading-spec.cjs && node scripts/emu-conformance/quiz-timeout-grading-spec.cjs rate && node scripts/emu-conformance/judge-spec.cjs && node scripts/emu-conformance/quiz-judge-failure-spec.cjs && node scripts/emu-conformance/quiz-judge-failure-spec.cjs ungradable && node scripts/emu-conformance/quiz-judge-failure-spec.cjs outage",
+    "test:ai": "node scripts/emu-conformance/ai-quiz-plan-spec.cjs && node scripts/emu-conformance/ai-lesson-handler-spec.cjs && node scripts/emu-conformance/tutor-prompt-contract-spec.cjs",
+    "test:tutor": "node scripts/emu-conformance/tutor-prompt-contract-spec.cjs",
+    "test:auth": "node scripts/emu-conformance/password-setup-spec.cjs",
+    "test:grading": "node scripts/emu-conformance/grading-rules-spec.cjs && node scripts/emu-conformance/grading-wiring-spec.cjs && node scripts/emu-conformance/judge-spec.cjs && node scripts/emu-conformance/quiz-items-gradable-spec.cjs && node scripts/emu-conformance/judge-runloop-parity-spec.cjs && node scripts/emu-conformance/grading-doc-claims-spec.cjs",
+    "audit:grading-data": "node scripts/audit-grading-data.cjs",
+    "test:presence": "node scripts/tmp-presence-recovery-check.cjs && node scripts/tmp-admin-presence-stall-check.cjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.110.3",
