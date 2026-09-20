@@ -39,5 +39,8 @@ const mcj = read('public/js/my-class.js');
 check('my-class preview fetches code on click', /from\(['"]sample_programs['"]\)/.test(mcj) && /select\(['"]id,title,code['"]\)/.test(mcj) && /maybeSingle/.test(mcj));
 const scv = read('public/js/student-class-view.js');
 check('class view preview fetches code on click', /from\(['"]sample_programs['"]\)/.test(scv) && /select\(['"]id,title,code['"]\)/.test(scv) && /maybeSingle/.test(scv));
+check('migration has is_active + difficulty columns', /is_active/.test(mig) && /difficulty/.test(mig));
+check('teacher page has modal error + class list', /id="programModalError"/.test(tp) && /id="programClassList"/.test(tp));
+check('emulator escapes class program titles', /textContent\s*=\s*p\.title|esc\(\s*p\.title/.test(emu));
 if (failures) { console.log('FAILURES: ' + failures); process.exit(1); }
 console.log('All program-library checks passed.');

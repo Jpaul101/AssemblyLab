@@ -434,7 +434,7 @@
       render();
     } catch (e) {
       setModalError(String((e && e.message) || e || 'Could not update status.'));
-      await load();
+      try { await load(); } catch (e2) {}
     }
   }
 
@@ -556,6 +556,8 @@
       if (checkbox) checkbox.checked = !wantOn;
       var box = $('programClassList');
       if (box) {
+        var olds = box.querySelectorAll('.modal-error');
+        Array.prototype.forEach.call(olds, function (n) { try { n.remove(); } catch (r) {} });
         var err = document.createElement('p');
         err.className = 'modal-error';
         err.textContent = String((e && e.message) || e || 'Could not update assignment.');
