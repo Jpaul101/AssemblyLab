@@ -72,8 +72,51 @@
   }
 
   const KIND_ICONS = null; /* unused: posted work renders inside the class view only */
-  function classCountChip(nLessons, nQuizzes) {
-    return `${nLessons} lesson${nLessons === 1 ? '' : 's'} • ${nQuizzes} ${nQuizzes === 1 ? 'quiz' : 'quizzes'}`;
+  function classCountChip(nLessons, nQuizzes, nPrograms) {
+    return `${nLessons} lesson${nLessons === 1 ? '' : 's'} • ${nQuizzes} ${nQuizzes === 1 ? 'quiz' : 'quizzes'} • ${nPrograms} program${nPrograms === 1 ? '' : 's'}`;
+  }
+
+  function programRail(classId) {
+    // Read-only rail: groups state.data.programs by class via programLinks (Task 2 shape).
+    // List rows exclude `code` (cache-light); Preview fetches one row on open.
+    const links = ((state.data && state.data.programLinks) || []).filter(l => String(l.class_id) === String(classId));
+    const byId = {};
+    ((state.data && state.data.programs) || []).forEach(p => { if (p && p.id) byId[p.id] = p; });
+    const items = links.map(l => byId[l.program_id]).filter(Boolean);
+    if (!items.length) return '<p class="assign-none">No sample programs yet.</p>';
+    const cards = items.slice(0, 4).map(p =>
+      `<span class="program-card"><strong>${esc(p.title)}</strong>`
+      + (p.difficulty ? `<span class="program-diff">${esc(p.difficulty)}</span>` : '')
+      + `<details class="program-preview" data-program-id="${esc(p.id)}"><summary>Preview</summary><pre>Loading…</pre></details>`
+      + `<a class="program-load" href="emulator.html?program=${encodeURIComponent(p.id)}">Load</a></span>`
+    ).join('');
+    const more = items.length > 4
+      ? `<a class="program-more" href="student-class-view.html?classId=${encodeURIComponent(classId)}">+${items.length - 4} more</a>`
+      : '';
+    return `<div class="programs-rail" aria-label="Sample programs">${cards}${more}</div>`;
+  }
+
+  async function fetchProgramCode(programId) {
+    const { data, error } = await window.supabase.from('sample_programs').select('id,title,code').eq('id', programId).maybeSingle();
+    if (error || !data || !data.code) throw new Error('Program unavailable — check your class enrollment.');
+    return data;
+  }
+  async function fillPreview(details) {
+    const pre = details.querySelector('pre');
+    const id = (details.getAttribute && details.getAttribute('data-program-id')) || '';
+    try {
+      const row = await fetchProgramCode(id);
+      if (pre) pre.textContent = row.code;
+      details.dataset.loaded = '1';
+    } catch (e) {
+      if (pre) pre.textContent = 'Program unavailable — check your class enrollment.';
+    }
+  }
+  function wirePreviews(root) {
+    if (!root || !root.querySelectorAll) return;
+    root.querySelectorAll('details.program-preview').forEach(d => d.addEventListener('toggle', () => {
+      if (d.open && !d.dataset.loaded) fillPreview(d).catch(() => {});
+    }));
   }
 
   function render() {
@@ -94,10 +137,13 @@
     const profMap = (state.data && state.data.profMap) || {};
     const lessonLinks = (state.data && state.data.lessonLinks) || [];
     const quizLinks = (state.data && state.data.quizLinks) || [];
+    const progById = {};
+    ((state.data && state.data.programs) || []).forEach(p => { if (p && p.id) progById[p.id] = p.title || ''; });
     const withMeta = inTab.map(c => {
       const teacher = profMap[c.professor_id] || '';
       const meta = [c.program, c.year_level].filter(Boolean).join(' • ');
-      return { c, teacher, meta };
+      const progTitles = (((state.data && state.data.programLinks) || []).filter(l => String(l.class_id) === String(c.id)).map(l => progById[l.program_id]).filter(Boolean)).join(' ');
+      return { c, teacher, meta: progTitles ? (meta ? meta + ' ' + progTitles : progTitles) : meta };
     }).filter(x => matchesSearch(x.c, x.teacher, x.meta, ql));
     if (!withMeta.length) {
       if (ql) {
@@ -121,22 +167,25 @@
       const archived = isArchived(c);
       const nL = lessonLinks.filter(l => l.class_id === c.id).length;
       const nQ = quizLinks.filter(l => l.class_id === c.id).length;
+      const nP = ((state.data && state.data.programLinks) || []).filter(l => l.class_id === c.id).length;
       const viewHref = `student-class-view.html?classId=${encodeURIComponent(c.id)}`;
       const openLabel = `Open ${c.title}${teacher ? ', taught by ' + teacher : ''}${archived ? ', archived' : ''}`;
       const archivedBadge = archived ? ' <span class="class-code-chip" title="Archived" style="background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;font-size:11px;">Archived</span>' : '';
-      return `<div class="class-row">`
+      return `<div class="class-row" style="flex-wrap:wrap;">`
         + `<button type="button" data-href="${viewHref}" class="class-main" aria-label="${esc(openLabel)}">`
         + `<span class="class-copy"><strong>${esc(c.title)}${archivedBadge}</strong><small>${esc([teacher, meta].filter(Boolean).join(' • '))}</small></span>`
-        + `<span class="class-count-chip">${classCountChip(nL, nQ)}</span>`
+        + `<span class="class-count-chip">${classCountChip(nL, nQ, nP)}</span>`
         + `<i class="fa-solid fa-chevron-right class-chevron" aria-hidden="true"></i>`
         + `</button>`
         + `<button type="button" class="link-danger" data-leave="${esc(c.id)}" data-name="${esc(c.title)}">Leave</button>`
+        + programRail(c.id)
         + `</div>`;
     }).join('');
     box.querySelectorAll('[data-leave]').forEach(b => b.addEventListener('click', () => openLeaveModal(b.dataset.leave, b.dataset.name)));
     box.querySelectorAll('.class-main[data-href]').forEach(r => r.addEventListener('click', () => {
       window.location.href = r.dataset.href;
     }));
+    wirePreviews(box);
   }
 
   function openLeaveModal(classId, name) {

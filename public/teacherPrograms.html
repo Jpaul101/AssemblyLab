@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <script>try{if(localStorage.getItem('dashboardTheme')==='dark')document.documentElement.classList.add('dark-mode')}catch(e){}</script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Program Library | AssemblyLab</title>
+  <link rel="stylesheet" href="css/dashboard.css?v=20260915c">
+  <link rel="stylesheet" href="css/shared-sidebar.css?v=20260915c">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+  <!-- Sidebar preload: restore cached sidebar before first paint to prevent FOUC/CLS -->
+  <script>
+  (function(){
+    try{
+      var role=(localStorage.getItem('userRole')||'professor').toLowerCase();
+      var ws=localStorage.getItem('assemblyLabActiveWorkspace');
+      if(role==='professor'||role==='teacher') role=ws==='student'?'student':'professor';
+      var key='cachedSharedSidebar_'+role;
+      var html=localStorage.getItem(key);
+      if(!html) return;
+      var inject=function(){
+        var m=document.getElementById('sharedSidebarMount');
+        if(m && !m.innerHTML.trim()){ m.innerHTML=html; }
+      };
+      if(document.readyState==='loading'){
+        document.addEventListener('DOMContentLoaded', inject);
+        var obs=new MutationObserver(function(){ var m=document.getElementById('sharedSidebarMount'); if(m && !m.innerHTML.trim()) inject(); });
+        obs.observe(document.documentElement,{childList:true,subtree:true});
+        setTimeout(function(){ try{obs.disconnect();}catch(e){} },3000);
+      } else { inject(); }
+    }catch(e){}
+  })();
+  </script>
+  <style>
+    :root {
+      --paper: #f8fafc;
+      --card: #ffffff;
+      --card-border: #e2e8f0;
+      --card-radius: 20px;
+      --card-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.04);
+      --ink: #0f172a;
+      --ink-2: #334155;
+      --muted: #64748b;
+      --blue: #3b82f6;
+      --blue-deep: #2563eb;
+    }
+    body.dashboard {
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    }
+    ::selection { background: #dbeafe; color: #0f172a; }
+    body.dashboard main.student-main {
+      width: 100%;
+      max-width: none;
+      margin: 0;
+      padding: 24px 36px 48px !important;
+      gap: 16px;
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+      min-height: 100dvh;
+      box-sizing: border-box;
+      overflow-x: clip;
+    }
+    body.dashboard main.student-main > section.tabbed-manager-card { flex: 1 0 auto; min-height: 0; }
+    @media (min-width: 769px) {
+      body.dashboard main.student-main {
+        height: 100dvh !important;
+        min-height: 0 !important;
+        overflow: hidden !important;
+      }
+      body.dashboard main.student-main > section.tabbed-manager-card {
+        flex: 1 1 auto;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+      }
+      body.dashboard main.student-main .tab-panels {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior-y: contain;
+      }
+    }
+    :focus-visible {
+      outline: 2px solid var(--blue);
+      outline-offset: 2px;
+      border-radius: 8px;
+    }
+    .page-header {
+      display: flex; align-items: flex-end; justify-content: space-between;
+      gap: 16px; flex-wrap: wrap; padding: 6px 2px 0;
+    }
+    .page-head-left h1 {
+      margin: 0; font-size: clamp(22px, 2.4vw, 28px); font-weight: 800;
+      letter-spacing: -0.02em; color: var(--ink);
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    }
+    .page-title-icon {
+      width: 38px; height: 38px; border-radius: 11px; flex: none;
+      display: inline-flex; align-items: center; justify-content: center;
+      background: #eff6ff; color: #2563eb; border: 1px solid #dbeafe; font-size: 16px;
+    }
+    .count-badge {
+      font-size: 12px; font-weight: 800; color: var(--blue-deep);
+      background: #eff6ff; border: 1px solid #dbeafe;
+      border-radius: 999px; padding: 4px 12px; white-space: nowrap;
+    }
+    .page-sub { margin: 6px 0 0; color: var(--muted); font-size: 13.5px; }
+    .page-head-actions { display: flex; gap: 8px; }
+    .btn-hero-primary {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: var(--blue); color: #fff; border: 1px solid var(--blue);
+      border-radius: 12px; padding: 10px 18px;
+      font-weight: 800; font-size: 14px; cursor: pointer;
+    }
+    .btn-hero-primary:hover { background: var(--blue-deep); border-color: var(--blue-deep); }
+    .lesson-toolbar {
+      display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+      background: var(--card); border: 1px solid var(--card-border);
+      border-radius: var(--card-radius); padding: 12px 16px;
+      box-shadow: var(--card-shadow);
+    }
+    .toolbar-search {
+      display: flex; align-items: center; gap: 8px; flex: 1 1 220px;
+      border: 1px solid var(--card-border); border-radius: 10px;
+      padding: 8px 12px; color: var(--muted); background: var(--paper);
+    }
+    .toolbar-search input {
+      border: 0; outline: 0; background: transparent; width: 100%;
+      font: inherit; font-size: 14px; color: var(--ink);
+    }
+    .toolbar-select {
+      display: flex; align-items: center; gap: 8px;
+      border: 1px solid var(--card-border); border-radius: 10px;
+      padding: 8px 12px; color: var(--muted); background: var(--paper);
+      font-size: 14px;
+    }
+    .toolbar-select select { border: 0; outline: 0; background: transparent; font: inherit; color: var(--ink); }
+    .tabbed-manager-card {
+      background: var(--card); border: 1px solid var(--card-border);
+      border-radius: var(--card-radius); box-shadow: var(--card-shadow);
+      overflow: hidden;
+    }
+    .tab-bar {
+      display: flex; gap: 4px; padding: 12px 16px 0;
+      border-bottom: 1px solid var(--card-border); flex-wrap: wrap;
+    }
+    .tab-btn {
+      border: 0; background: transparent; cursor: pointer;
+      font: inherit; font-weight: 700; font-size: 13.5px; color: var(--muted);
+      padding: 10px 14px; border-bottom: 2px solid transparent; margin-bottom: -1px;
+    }
+    .tab-btn.is-active { color: var(--blue-deep); border-bottom-color: var(--blue); }
+    .tab-panels { padding: 16px; }
+    .program-grid {
+      display: grid; gap: 12px;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    }
+    .program-card {
+      border: 1px solid var(--card-border); border-radius: 14px;
+      padding: 14px 16px; background: #fff;
+    }
+    .program-card h3 { margin: 0 0 4px; font-size: 15px; color: var(--ink); }
+    .program-card p { margin: 0 0 8px; font-size: 13px; color: var(--muted); }
+    .program-card pre {
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 12px; background: var(--paper);
+      border: 1px solid var(--card-border); border-radius: 8px;
+      padding: 8px 10px; overflow-x: auto; max-height: 140px; overflow-y: auto;
+    }
+    .modal-overlay {
+      position: fixed; inset: 0; z-index: 1100;
+      background: rgba(15, 23, 42, 0.45);
+      display: flex; align-items: center; justify-content: center; padding: 20px;
+    }
+    .modal-overlay.hidden { display: none; }
+    .modal-box {
+      background: #fff; border-radius: 16px; max-width: 640px; width: 100%;
+      max-height: 90vh; overflow-y: auto; padding: 20px 22px;
+      border: 1px solid var(--card-border);
+    }
+    .modal-title { margin: 0 0 12px; font-size: 18px; color: var(--ink); }
+    .modal-box label { display: block; font-size: 13px; font-weight: 700; color: var(--ink-2); margin: 10px 0 4px; }
+    .modal-box input[type="text"],
+    .modal-box textarea,
+    .modal-box select {
+      width: 100%; box-sizing: border-box; font: inherit; font-size: 14px;
+      border: 1px solid var(--card-border); border-radius: 10px; padding: 8px 10px;
+      color: var(--ink); background: #fff;
+    }
+    .modal-box textarea { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; }
+    .modal-error {
+      display: none; margin-top: 10px; font-size: 13px; font-weight: 600;
+      color: #b91c1c; background: #fef2f2; border: 1px solid #fecaca;
+      border-radius: 10px; padding: 8px 12px;
+    }
+    .modal-error:not(:empty) { display: block; }
+    .code-errors { margin: 8px 0 0; font-size: 13px; color: #b91c1c; white-space: pre-wrap; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+    .ghost-btn {
+      border: 1px solid var(--card-border); background: #fff; color: var(--ink-2);
+      border-radius: 10px; padding: 8px 14px; font: inherit; font-weight: 700; cursor: pointer;
+    }
+    .solid-btn {
+      border: 1px solid var(--blue); background: var(--blue); color: #fff;
+      border-radius: 10px; padding: 8px 14px; font: inherit; font-weight: 700; cursor: pointer;
+    }
+    .solid-btn:hover { background: var(--blue-deep); border-color: var(--blue-deep); }
+    .solid-btn.secondary { background: #fff; color: var(--blue-deep); }
+    @media (max-width: 768px) {
+      body.dashboard main.student-main { padding: 20px 16px 36px !important; }
+    }
+  </style>
+</head>
+<body class="dashboard student-theme professor-theme" data-role="professor">
+  <div class="student-app emulator-app sidebar-collapsed professor-app">
+    <div id="sharedSidebarMount" data-active-page="programs" style="display: contents;"></div>
+
+    <main class="student-main">
+      <section class="page-header" aria-label="Program library">
+        <div class="page-head-left">
+          <h1><span class="page-title-icon"><i class="fa-solid fa-code" aria-hidden="true"></i></span>Program Library <span class="count-badge" id="programCount">0 programs</span></h1>
+          <p class="page-sub">Create sample 8086 programs and assign them to classes.</p>
+        </div>
+        <div class="page-head-actions">
+          <button id="newProgramBtn" class="btn-hero-primary" type="button"><i class="fa-solid fa-plus" aria-hidden="true"></i>New Program</button>
+        </div>
+      </section>
+
+      <section class="lesson-toolbar" aria-label="Search and filter programs">
+        <label class="toolbar-search" for="programSearch">
+          <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+          <input id="programSearch" type="search" maxlength="120" placeholder="Search programs" autocomplete="off">
+        </label>
+        <label class="toolbar-select" for="programFilter">
+          <i class="fa-solid fa-gauge-high" aria-hidden="true"></i>
+          <select id="programFilter" aria-label="Filter programs by difficulty">
+            <option value="">All levels</option>
+            <option value="beginner">Beginner</option>
+            <option value="intermediate">Intermediate</option>
+            <option value="advanced">Advanced</option>
+          </select>
+        </label>
+      </section>
+
+      <section class="tabbed-manager-card" aria-label="Program manager">
+        <div class="tab-bar" id="programTabs" role="tablist" aria-label="Filter programs by status">
+          <button class="tab-btn is-active" type="button" role="tab" aria-selected="true" data-tab="all">All</button>
+          <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="published">Published</button>
+          <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="drafts">Drafts</button>
+          <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="archived">Archived</button>
+        </div>
+        <div class="tab-panels" tabindex="0" role="region" aria-label="Program list">
+          <div id="programList" class="program-grid" aria-live="polite"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="modal-overlay hidden" id="programModal" role="dialog" aria-modal="true" aria-labelledby="programModalTitle">
+    <div class="modal-box">
+      <h3 class="modal-title" id="programModalTitle">New program</h3>
+      <label for="programTitle">Title</label>
+      <input type="text" id="programTitle" maxlength="120" autocomplete="off">
+      <label for="programDescription">Description</label>
+      <textarea id="programDescription" rows="3" maxlength="2000"></textarea>
+      <label for="programDifficulty">Level</label>
+      <select id="programDifficulty">
+        <option value="beginner">Beginner</option>
+        <option value="intermediate">Intermediate</option>
+        <option value="advanced">Advanced</option>
+      </select>
+      <label for="programCode">8086 assembly code</label>
+      <textarea id="programCode" rows="12" maxlength="20000" spellcheck="false"></textarea>
+      <div id="programCodeEditor" aria-label="Program code editor"></div>
+      <p class="code-errors" id="programCodeErrors" role="status" aria-live="polite"></p>
+      <p class="modal-error" id="programModalError" role="alert" aria-live="assertive"></p>
+      <div class="modal-actions">
+        <button id="programModalCancel" class="ghost-btn" type="button">Cancel</button>
+        <button id="programSaveDraft" class="solid-btn secondary" type="button">Save draft</button>
+        <button id="programSavePublished" class="solid-btn" type="button">Publish</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay hidden" id="programAssignModal" role="dialog" aria-modal="true" aria-labelledby="programAssignTitle">
+    <div class="modal-box">
+      <h3 class="modal-title" id="programAssignTitle">Assign to classes</h3>
+      <div id="programClassList"></div>
+      <div class="modal-actions">
+        <button id="programAssignClose" class="ghost-btn" type="button">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="vendor/supabase-2.110.3.min.js"></script>
+  <script src="supabase-config.min.js"></script>
+  <script src="js/sections.js"></script>
+  <script src="js/shared-sidebar.js"></script>
+  <script src="js/teacher-programs.js"></script>
+</body>
+</html>
