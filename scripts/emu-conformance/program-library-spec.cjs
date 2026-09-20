@@ -12,7 +12,7 @@ const mig = read('scripts/migrations/036_program_library.sql');
 check('migration creates sample_programs', /create table if not exists public\.sample_programs/i.test(mig));
 check('migration creates program_assignments', /create table if not exists public\.program_assignments/i.test(mig));
 check('unique class+program', /unique\s*\(\s*class_id\s*,\s*program_id\s*\)/i.test(mig));
-check('RLS references class_students enrollment', /class_students/i.test(mig) && /row level security/i.test(mig));
+check('RLS references class_students enrollment', /sp_select[\s\S]*?program_assignments[\s\S]*?class_students[\s\S]*?sample_programs\.id/i.test(mig));
 check('sections exposes assignProgram', /assignProgram/.test(read('public/js/sections.js')));
 check('teacher page exists', fs.existsSync(path.join(ROOT, 'public', 'teacherPrograms.html')));
 check('emulator merges class programs', /From your class|program_assignments|myAssignments/i.test(read('public/js/8086-emulator.js')));

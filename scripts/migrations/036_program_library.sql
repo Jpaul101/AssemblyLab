@@ -33,7 +33,15 @@ alter table public.sample_programs enable row level security;
 alter table public.program_assignments enable row level security;
 drop policy if exists "sp_select" on public.sample_programs;
 create policy "sp_select" on public.sample_programs for select to authenticated
-  using (status = 'published' or created_by = auth.uid() or public.is_admin_role());
+  using (
+    created_by = auth.uid()
+    or public.is_admin_role()
+    or (status = 'published' and exists (
+      select 1 from public.program_assignments pa
+      join public.class_students cs on cs.class_id = pa.class_id and cs.student_id = auth.uid()
+      where pa.program_id = sample_programs.id
+    ))
+  );
 drop policy if exists "sp_write_teacher" on public.sample_programs;
 create policy "sp_write_teacher" on public.sample_programs for all to authenticated
   using (created_by = auth.uid() or public.is_admin_role())
