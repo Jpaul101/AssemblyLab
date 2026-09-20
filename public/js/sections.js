@@ -192,6 +192,12 @@
       { onConflict: 'class_id,quiz_id' });
     if (error) throw error;
   }
+  async function assignProgram(classId, uid, programId) {
+    const { error } = await sb().from('program_assignments').upsert(
+      { class_id: classId, program_id: programId, created_by: uid },
+      { onConflict: 'class_id,program_id' });
+    if (error) throw error;
+  }
   async function unassign(table, id) {
     const { error } = await sb().from(table).delete().eq('id', id);
     if (error) throw error;
@@ -241,7 +247,7 @@
     const mem = await myMemberships(studentUid);
     const classIds = mem.map(m => m.class_id).filter(Boolean);
     if (!classIds.length) {
-      const empty = { classes: [], lessons: [], quizzes: [], series: [], profMap: {}, lessonLinks: [], quizLinks: [] };
+      const empty = { classes: [], lessons: [], quizzes: [], series: [], programs: [], profMap: {}, lessonLinks: [], quizLinks: [], programLinks: [] };
       if (useCache) writeAssignCache(studentUid, '', empty);
       return empty;
     }
@@ -255,10 +261,12 @@
     }
     const { data: la } = await sb().from('lesson_assignments').select('*').in('class_id', classIds);
     const { data: qa } = await sb().from('quiz_assignments').select('*').in('class_id', classIds);
+    const { data: pa } = await sb().from('program_assignments').select('*').in('class_id', classIds);
     const lessonIds = [...new Set((la || []).map(x => x.lesson_id).filter(Boolean))];
     const seriesIds = [...new Set((la || []).map(x => x.series_id).filter(Boolean))];
     const quizIds = [...new Set((qa || []).map(x => x.quiz_id).filter(Boolean))];
-    let lessons = [], series = [], quizzes = [];
+    const programIds = [...new Set((pa || []).map(x => x.program_id).filter(Boolean))];
+    let lessons = [], series = [], quizzes = [], programs = [];
     if (lessonIds.length) {
       const { data } = await sb().from('lessons').select('id,title,description,status,series_id,order_index').in('id', lessonIds).eq('status', 'published');
       lessons = data || [];
@@ -271,7 +279,11 @@
       const { data } = await sb().from('quizzes').select('id,title,description,difficulty,durationMinutes,dueAt').in('id', quizIds).eq('status', 'published');
       quizzes = data || [];
     }
-    const result = { classes, profMap, lessons, series, quizzes, lessonLinks: la || [], quizLinks: qa || [] };
+    if (programIds.length) {
+      const { data } = await sb().from('sample_programs').select('id,title,description,difficulty,status,created_by').in('id', programIds).eq('status', 'published');
+      programs = data || [];
+    }
+    const result = { classes, profMap, lessons, series, quizzes, programs, lessonLinks: la || [], quizLinks: qa || [], programLinks: pa || [] };
     if (useCache) writeAssignCache(studentUid, '', result);
     return result;
   }
@@ -289,7 +301,7 @@
     const { data: mem } = await sb().from('class_students').select('class_id, classes(id,title,professor_id,program,year_level)').eq('student_id', studentUid).eq('class_id', classId).maybeSingle();
     const cls = mem && mem.classes ? mem.classes : null;
     if (!cls) {
-      const empty = { classes: [], profMap: {}, lessons: [], series: [], quizzes: [], lessonLinks: [], quizLinks: [] };
+      const empty = { classes: [], profMap: {}, lessons: [], series: [], quizzes: [], programs: [], lessonLinks: [], quizLinks: [], programLinks: [] };
       if (useCache) writeAssignCache(studentUid, classId, empty);
       return empty;
     }
@@ -300,21 +312,24 @@
         if (data) profMap[data.id] = ((data.firstname || '') + ' ' + (data.lastname || '')).trim() || data.email;
       } catch (e) {}
     }
-    const [{ data: la }, { data: qa }] = await Promise.all([
+    const [{ data: la }, { data: qa }, { data: pa }] = await Promise.all([
       sb().from('lesson_assignments').select('*').eq('class_id', classId),
-      sb().from('quiz_assignments').select('*').eq('class_id', classId)
+      sb().from('quiz_assignments').select('*').eq('class_id', classId),
+      sb().from('program_assignments').select('*').eq('class_id', classId)
     ]);
     const lessonIds = [...new Set((la || []).map(x => x.lesson_id).filter(Boolean))];
     const seriesIds = [...new Set((la || []).map(x => x.series_id).filter(Boolean))];
     const quizIds = [...new Set((qa || []).map(x => x.quiz_id).filter(Boolean))];
-    let lessons = [], series = [], quizzes = [];
+    const programIds = [...new Set((pa || []).map(x => x.program_id).filter(Boolean))];
+    let lessons = [], series = [], quizzes = [], programs = [];
     // Parallel fetches for titles only for this class
     const tasks = [];
     if (lessonIds.length) tasks.push(sb().from('lessons').select('id,title,description,status,series_id,order_index').in('id', lessonIds).eq('status', 'published').then(r => { lessons = r.data || []; }));
     if (seriesIds.length) tasks.push(sb().from('lesson_series').select('*').in('id', seriesIds).eq('status', 'published').then(r => { series = r.data || []; }));
     if (quizIds.length) tasks.push(sb().from('quizzes').select('id,title,description,difficulty,durationMinutes,dueAt').in('id', quizIds).eq('status', 'published').then(r => { quizzes = r.data || []; }));
+    if (programIds.length) tasks.push(sb().from('sample_programs').select('id,title,description,difficulty,status,created_by').in('id', programIds).eq('status', 'published').then(r => { programs = r.data || []; }));
     if (tasks.length) await Promise.all(tasks);
-    const result = { classes: [cls], profMap, lessons, series, quizzes, lessonLinks: la || [], quizLinks: qa || [] };
+    const result = { classes: [cls], profMap, lessons, series, quizzes, programs, lessonLinks: la || [], quizLinks: qa || [], programLinks: pa || [] };
     if (useCache) writeAssignCache(studentUid, classId, result);
     return result;
   }
@@ -351,7 +366,7 @@
     } catch (e) { return []; }
   }
   // Invalidate assignment caches on join/leave/assign
-  const _origJoin = joinClassByCode, _origLeave = leaveClass, _origAL = assignLesson, _origAQ = assignQuiz, _origUnassign = unassign;
+  const _origJoin = joinClassByCode, _origLeave = leaveClass, _origAL = assignLesson, _origAQ = assignQuiz, _origAP = assignProgram, _origUnassign = unassign;
   async function joinClassByCodeWrap(code) {
     const attempts = readJoinAttempts();
     if (attempts.length >= JOIN_MAX_ATTEMPTS) {
@@ -378,6 +393,11 @@
     try { invalidateAssignCache(uid); sessionStorage.removeItem('classDetail:'+String(classId)); } catch (e) {}
     return r;
   }
+  async function assignProgramWrap(classId, uid, programId) {
+    const r = await _origAP(classId, uid, programId);
+    try { invalidateAssignCache(uid); sessionStorage.removeItem('classDetail:'+String(classId)); } catch (e) {}
+    return r;
+  }
   async function unassignWrap(table, id) {
     const r = await _origUnassign(table, id);
     try {
@@ -392,6 +412,6 @@
   global.AssemblyLabSections = {
     sessionUser, myClasses, claimClass, createClass, classRoster, enrollByEmail,
     ensureClassCode, mintClassCode, copyClassRoster, joinClassByCode: joinClassByCodeWrap, leaveClass: leaveClassWrap,
-    assignLesson: assignLessonWrap, assignQuiz: assignQuizWrap, unassign: unassignWrap, myMemberships, myAssignments, myAssignmentsForClass, profileNames, invalidateAssignCache
+    assignLesson: assignLessonWrap, assignQuiz: assignQuizWrap, assignProgram: assignProgramWrap, unassign: unassignWrap, myMemberships, myAssignments, myAssignmentsForClass, profileNames, invalidateAssignCache
   };
 })(typeof window !== 'undefined' ? window : globalThis);

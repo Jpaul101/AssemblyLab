@@ -16,5 +16,9 @@ check('RLS references class_students enrollment', /class_students/i.test(mig) &&
 check('sections exposes assignProgram', /assignProgram/.test(read('public/js/sections.js')));
 check('teacher page exists', fs.existsSync(path.join(ROOT, 'public', 'teacherPrograms.html')));
 check('emulator merges class programs', /From your class|program_assignments|myAssignments/i.test(read('public/js/8086-emulator.js')));
+const sec = read('public/js/sections.js');
+check('sections assignProgram upserts class+program', /assignProgram/.test(sec) && /program_assignments/.test(sec) && /onConflict/.test(sec));
+check('myAssignments fetches programs', /sample_programs/.test(sec) && /programLinks/.test(sec));
+check('unassign cache clears program detail', /myAssignments:/.test(sec) && /classDetail:/.test(sec));
 if (failures) { console.log('FAILURES: ' + failures); process.exit(1); }
 console.log('All program-library checks passed.');
