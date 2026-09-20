@@ -28,5 +28,7 @@ const tj = read('public/js/teacher-programs.js');
 check('validates title/code limits', /120/.test(tj) && /20000/.test(tj) && /validateAssemblySyntax/.test(tj));
 check('CRUD uses sample_programs', /from\(['"]sample_programs['"]\)/.test(tj) && /\.insert/.test(tj) && /\.update/.test(tj) && /\.delete/.test(tj));
 check('assign uses assignProgram', /assignProgram/.test(tj));
+check('my-class renders programs', /program/i.test(read('public/js/my-class.js')) && /emulator\.html\?program=/.test(read('public/js/my-class.js')));
+check('class view renders programs', /emulator\.html\?program=/.test(read('public/js/student-class-view.js')));
 if (failures) { console.log('FAILURES: ' + failures); process.exit(1); }
 console.log('All program-library checks passed.');

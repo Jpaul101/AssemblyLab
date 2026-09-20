@@ -40,6 +40,31 @@
     const cls = late ? 'value-danger' : 'value-warning';
     return ` <span class="${cls}" aria-hidden="true">due ${esc(shortDateTime(iso))}</span><span class="sr-only">${late ? 'overdue, due ' : 'due '}${esc(shortDateTime(iso))}</span>`;
   }
+  function programCard(p, teacher) {
+    // Read-only student card: Preview modal + Load in emulator deep-link. No writes.
+    const loadHref = 'emulator.html?program=' + encodeURIComponent(p.id);
+    const preview = p.code
+      ? `<details class="program-preview"><summary>Preview</summary><pre>${esc(p.code)}</pre></details>`
+      : '';
+    return `<div class="program-card-full"><span class="work-copy"><strong>${esc(p.title)}</strong>`
+      + (teacher ? `<small>by ${esc(teacher)}</small>` : '')
+      + (p.difficulty ? `<small>${esc(p.difficulty)}</small>` : '')
+      + (p.description ? `<small class="program-desc">${esc(p.description)}</small>` : '')
+      + `</span>${preview}<a class="btn-hero-primary program-cta" href="${loadHref}">Load in emulator <i class="fa-solid fa-chevron-right" aria-hidden="true"></i></a></div>`;
+  }
+  function renderClassPrograms(cls, teacher) {
+    const box = el('classPrograms');
+    if (!box) return;
+    const byId = {};
+    ((state.data && state.data.programs) || []).forEach(p => { if (p && p.id) byId[p.id] = p; });
+    const items = ((state.data && state.data.programLinks) || [])
+      .filter(l => String(l.class_id) === String(cls.id))
+      .map(l => byId[l.program_id])
+      .filter(Boolean);
+    box.innerHTML = items.length
+      ? items.map(p => programCard(p, teacher)).join('')
+      : '<p class="assign-none">No sample programs yet.</p>';
+  }
   function fb(msg, isErr) {
     const n = el('classViewFeedback');
     if (n) { n.textContent = msg || ''; n.style.color = isErr ? '#b91c1c' : '#0f766e'; }
@@ -118,6 +143,7 @@
         window.location.href = r.dataset.href;
       }));
     }
+    renderClassPrograms(cls, teacher);
     document.title = `${cls.title} | AssemblyLab`;
   }
 

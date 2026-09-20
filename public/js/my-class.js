@@ -17,8 +17,26 @@
   }
 
   const KIND_ICONS = null; /* unused: posted work renders inside the class view only */
-  function classCountChip(nLessons, nQuizzes) {
-    return `${nLessons} lesson${nLessons === 1 ? '' : 's'} • ${nQuizzes} ${nQuizzes === 1 ? 'quiz' : 'quizzes'}`;
+  function classCountChip(nLessons, nQuizzes, nPrograms) {
+    return `${nLessons} lesson${nLessons === 1 ? '' : 's'} • ${nQuizzes} ${nQuizzes === 1 ? 'quiz' : 'quizzes'} • ${nPrograms} program${nPrograms === 1 ? '' : 's'}`;
+  }
+
+  function programRail(classId) {
+    // Read-only rail: groups state.data.programs by class via programLinks (Task 2 shape).
+    const links = ((state.data && state.data.programLinks) || []).filter(l => String(l.class_id) === String(classId));
+    const byId = {};
+    ((state.data && state.data.programs) || []).forEach(p => { if (p && p.id) byId[p.id] = p; });
+    const items = links.map(l => byId[l.program_id]).filter(Boolean);
+    if (!items.length) return '<p class="assign-none">No sample programs yet.</p>';
+    const cards = items.slice(0, 4).map(p =>
+      `<span class="program-card"><strong>${esc(p.title)}</strong>`
+      + (p.difficulty ? `<span class="program-diff">${esc(p.difficulty)}</span>` : '')
+      + `<a class="program-load" href="emulator.html?program=${encodeURIComponent(p.id)}">Load</a></span>`
+    ).join('');
+    const more = items.length > 4
+      ? `<a class="program-more" href="student-class-view.html?classId=${encodeURIComponent(classId)}">+${items.length - 4} more</a>`
+      : '';
+    return `<div class="programs-rail" aria-label="Sample programs">${cards}${more}</div>`;
   }
 
   function render() {
@@ -41,15 +59,17 @@
       const meta = [c.program, c.year_level].filter(Boolean).join(' • ');
       const nL = lessonLinks.filter(l => l.class_id === c.id).length;
       const nQ = quizLinks.filter(l => l.class_id === c.id).length;
+      const nP = ((state.data && state.data.programLinks) || []).filter(l => l.class_id === c.id).length;
       const viewHref = `student-class-view.html?classId=${encodeURIComponent(c.id)}`;
       const openLabel = `Open ${c.title}${teacher ? ', taught by ' + teacher : ''}`;
-      return `<div class="class-row">`
+      return `<div class="class-row" style="flex-wrap:wrap;">`
         + `<button type="button" data-href="${viewHref}" class="class-main" aria-label="${esc(openLabel)}">`
         + `<span class="class-copy"><strong>${esc(c.title)}</strong><small>${esc([teacher, meta].filter(Boolean).join(' • '))}</small></span>`
-        + `<span class="class-count-chip">${classCountChip(nL, nQ)}</span>`
+        + `<span class="class-count-chip">${classCountChip(nL, nQ, nP)}</span>`
         + `<i class="fa-solid fa-chevron-right class-chevron" aria-hidden="true"></i>`
         + `</button>`
         + `<button type="button" class="link-danger" data-leave="${esc(c.id)}" data-name="${esc(c.title)}">Leave</button>`
+        + programRail(c.id)
         + `</div>`;
     }).join('');
     box.querySelectorAll('[data-leave]').forEach(b => b.addEventListener('click', () => openLeaveModal(b.dataset.leave, b.dataset.name)));
