@@ -216,9 +216,15 @@ everything old behaves identically.
 ## Files
 
 New:
+- `public/js/grading-rules.js` — **the rule-based scoring algorithm**, shared by
+  the browser and the server (see "Consolidated scoring" below).
 - `public/js/code-io-judge.js` — client judge (sample testing).
 - `api/judge.js` — server judge (authoritative grading).
 - `scripts/emu-conformance/judge-spec.cjs` — Node scenarios for both modes.
+- `scripts/emu-conformance/grading-rules-spec.cjs` — rule/scorer unit tests plus the
+  scorer-equivalence check against the previous implementation.
+- `scripts/emu-conformance/grading-wiring-spec.cjs` — load order and one-pass-mark checks.
+- `scripts/emu-conformance/judge-runloop-parity-spec.cjs` — browser/VM run-loop parity.
 
 Edited:
 - `public/teacherQuiz-create.html` — grading-mode switch, dynamic cases,
@@ -227,6 +233,39 @@ Edited:
 - `public/quiz-take.html` — CodeMirror + `code-io-judge.js` + sample button.
 - `public/js/student-quiz.js` — render, sample run, submit judge wiring,
   feedback.
+
+## Consolidated scoring (supersedes parts of this document)
+
+The rule-based scoring algorithm now lives in **one file**, `public/js/grading-rules.js`,
+loaded as a `<script>` tag on every page that grades and `require()`d by the server
+(`api/_judge-engine.js`, `api/judge.js`). It holds the objective rule table
+(`exact`, `keyword`), the resolution of a question to its rule, the code-output
+comparison helpers, the per-case point maths, the pass mark, and the code run loop.
+
+Consequences:
+
+- **The rule set is now exactly the authorable set.** The scorer previously carried
+  `regex`, `containsall`, `order` and `partial` branches that no teacher UI could
+  create. They were removed; a question whose stored mode is not `exact`/`keyword`
+  is treated as **ungradable** and left out of the attempt total rather than scored 0.
+  A stored-data audit confirmed no question uses them.
+- **`code-runner.js` (the legacy client-side register grader) is deleted.** The audit
+  found no question relying on it, so `code-output` without a `gradingKind` is now
+  ungradable rather than client-graded. This also removes a tamperable client-side
+  scoring path; every code question is graded by the server.
+- **One run loop.** `grading-rules.js` defines `runLoop` once. The browser calls it
+  directly; `api/_judge-engine.js` instantiates it via `toString()` **inside** its VM
+  context, because `execOne` must see live REP-prefixed instructions in that realm and
+  the emulator's state is `let`-declared, so it is not a property of the sandbox object.
+  `runLoop` must therefore stay self-contained — it may not reference other helpers in
+  the module. This is asserted by a spec.
+- **One pass mark (75).** It was 75 on the student result screen but 70 in the teacher
+  roster, class activity, dashboard and reports — the same attempt could be "Passed" for
+  the student and "not passing" for the teacher. All surfaces now call `isPass()`.
+  Note this is distinct from `gradingRule.passThreshold` (default 70), which is how much
+  keyword coverage earns full marks on one short-answer question.
+- **Load order matters.** Every page and harness must load `js/grading-rules.js` before
+  `student-quiz.js`, `code-io-judge.js` or `dashboard.js`. A spec asserts this.
 - `backend/server.js` — mount `POST /api/judge/quiz`.
 - `docs/` — quiz model doc updated (cases, gradingKind).
 
