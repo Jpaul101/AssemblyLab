@@ -28,9 +28,22 @@ function setCorsHeaders(res) {
   Object.entries(getCorsHeaders()).forEach(([k, v]) => res.setHeader(k, v));
 }
 
+// ─── Security Headers ──────────────────────────────────────────────
+const securityHeaders = {
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "DENY",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+};
+
+function setSecurityHeaders(res) {
+  Object.entries(securityHeaders).forEach(([k, v]) => res.setHeader(k, v));
+}
+
 function handleOptions(req, res) {
   if (req.method === "OPTIONS") {
     setCorsHeaders(res);
+    setSecurityHeaders(res);
     res.statusCode = 200;
     res.end();
     return true; // indicates preflight was handled
@@ -41,6 +54,7 @@ function handleOptions(req, res) {
 // ─── JSON response helper ────────────────────────────────────────
 function sendJson(res, statusCode, data) {
   setCorsHeaders(res);
+  setSecurityHeaders(res);
   res.statusCode = statusCode;
   res.setHeader("Content-Type", "application/json");
   res.end(JSON.stringify(data));
