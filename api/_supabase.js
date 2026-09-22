@@ -15,14 +15,13 @@ if (SUPABASE_URL && SUPABASE_SERVICE_ROLE_KEY) {
 // ─── CORS ────────────────────────────────────────────────────────
 const FRONTEND_ORIGIN = process.env.FRONTEND_ORIGIN || true;
 
-// Debug: log what we're reading (only in development)
-if (process.env.NODE_ENV !== 'production') {
-  console.log('[CORS] FRONTEND_ORIGIN:', FRONTEND_ORIGIN);
-}
+// Debug: log what we're reading
+console.log('[CORS] FRONTEND_ORIGIN:', FRONTEND_ORIGIN, '| NODE_ENV:', process.env.NODE_ENV);
 
 function getCorsHeaders() {
   // Re-read env each request in case of changes (Vercel doesn't hot-reload, but safe)
   const origin = process.env.FRONTEND_ORIGIN || true;
+  console.log('[CORS] getCorsHeaders origin:', origin);
   return {
     "Access-Control-Allow-Origin": origin,
     "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
