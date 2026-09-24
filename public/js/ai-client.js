@@ -136,7 +136,7 @@
     var data = await callAI({ mode: 'questions', content: String(content || ''), code: String(code || ''), count: count });
     return (data.questions || []).map(function (q) {
       if (q.type === 'code') {
-        return { type: 'code', title: '', content: '', code: '', bloom: 'Remember', options: ['', '', ''], correctIndex: 0, quizQuestion: '', codeTask: q.codeTask || '', codeExpected: q.codeExpected || '' };
+        return { type: 'code', title: '', content: '', code: '', bloom: 'Remember', options: ['', '', ''], correctIndex: 0, quizQuestion: '', codeTask: q.codeTask || '', codeExpected: q.codeExpected || '', codeBlank: q.codeBlank || '' };
       }
       var options = (q.options || []).map(function (o) { return String(o || ''); }).slice(0, 3);
       while (options.length < 3) options.push('');

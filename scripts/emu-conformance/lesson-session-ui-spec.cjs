@@ -118,8 +118,10 @@ check('read and do panes are laid out side by side, collapsing to one column',
 
 // ── 3. Start gate on the challenge pane ─────────────────────────────────────
 // The right pane opens on a ready screen (as a quiz does) instead of showing the
-// question immediately. The gate must cover the challenge while armed, never
-// appear when there is no challenge, and re-arm when the step changes.
+// question immediately. The gate covers the challenge while armed and never
+// appears when there is no challenge. It belongs to the FIRST challenge only:
+// js/student-lesson.js clears it when the student presses Start and never
+// re-arms it, so later questions open straight onto the question.
 check('the challenge pane ships gated',
   /<aside class="do-pane is-gated"/.test(html));
 check('the gate has a single, explicit action',
@@ -131,13 +133,13 @@ check('an armed gate is only shown when a challenge exists',
   && /\.do-gate\s*\{\s*\n\s*display:\s*none/.test(html));
 check('the gate is hidden once started',
   /\.do-pane:not\(\.is-gated\)[^{]*\.do-gate|\.do-pane\.is-gated:has\(#challengeBox:not\(\.hidden\)\)\s+\.do-gate/.test(html));
-check('the page wires the start action and re-arms it per step',
-  /startBtn\.addEventListener\('click'/.test(html)
-  && /pane\.classList\.remove\('is-gated'\)/.test(html)
-  && /MutationObserver/.test(html)
-  && /pane\.classList\.add\('is-gated'\)/.test(html));
+check('the controller wires the start action',
+  /doStartBtn\.addEventListener\("click"/.test(js) && /gateDismissed = true/.test(js));
+check('the gate is shown only for the first challenge (no per-step re-arm)',
+  /updateStartGate/.test(js) && /classList\.toggle\("is-gated"/.test(js)
+  && !/startBtn\.addEventListener/.test(html) && !/pane\.classList\.add\('is-gated'\)/.test(html));
 check('starting moves focus into the revealed question',
-  /target\.focus\(\)/.test(html));
+  /target\.focus\(\{\s*preventScroll:\s*true\s*\}\)/.test(js));
 
 // The lesson (read) pane is never gated: only the challenge is.
 check('the read pane is always visible, not behind the gate',

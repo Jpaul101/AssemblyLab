@@ -560,7 +560,7 @@ const state = {
     container.querySelectorAll(".quiz-edit-btn").forEach(function (button) {
       button.addEventListener("click", function () {
         var quizId = button.getAttribute("data-id") || "";
-        window.location.href = "teacherQuiz-create.html?quizId=" + encodeURIComponent(quizId);
+        window.location.href = "teacherQuiz-create.html?quizId=" + encodeURIComponent(quizId) + "&v=20260923f";
       });
     });
     container.querySelectorAll(".quiz-archive-btn").forEach(function (button) {
@@ -1000,6 +1000,14 @@ const state = {
       btn.title = archived ? pair[1] : "";
       btn.style.opacity = archived ? "0.55" : "";
     });
+    var statusLower = String((quiz && quiz.status) || "draft").toLowerCase();
+    var isDraft = statusLower !== "published" && !archived;
+    if (d.assign && !archived) {
+      d.assign.disabled = isDraft;
+      d.assign.setAttribute("aria-disabled", isDraft ? "true" : "false");
+      d.assign.title = isDraft ? "Publish before assigning to class" : "";
+      d.assign.style.opacity = isDraft ? "0.55" : "";
+    }
   }
 
   function openQuizDrawer(id) {
@@ -1229,10 +1237,12 @@ const state = {
     if (d.edit) d.edit.addEventListener("click", function () {
       if (!state.drawerQuizId) return;
       if (isQuizArchived(currentDrawerQuiz())) { setActionFeedback("Restore to edit this.", "error"); return; }
-      window.location.href = "teacherQuiz-create.html?quizId=" + encodeURIComponent(state.drawerQuizId);
+      window.location.href = "teacherQuiz-create.html?quizId=" + encodeURIComponent(state.drawerQuizId) + "&v=20260923f";
     });
     if (d.assign) d.assign.addEventListener("click", function () {
-      if (isQuizArchived(currentDrawerQuiz())) { setActionFeedback("Restore to post this.", "error"); return; }
+      var q = currentDrawerQuiz();
+      if (isQuizArchived(q)) { setActionFeedback("Restore to post this.", "error"); return; }
+      if (q && String(q.status || "draft").toLowerCase() !== "published") { setActionFeedback("Publish this before assigning to class.", "error"); return; }
       window.location.href = "professor-sections.html";
     });
     if (d.publish) d.publish.addEventListener("click", async function () {
@@ -1447,6 +1457,18 @@ const state = {
     // parallel fetch (was serial)
     await Promise.all([loadQuizzes(), loadAssignments()]);
     renderHome();
+    openQuizDeepLink();
+  }
+
+  // Deep link (?quiz=<id>, e.g. from a notification): open the matching quiz
+  // drawer once the teacher's quizzes have loaded. Unknown ids are ignored
+  // so a plain visit behaves exactly as before.
+  function openQuizDeepLink() {
+    var qid = "";
+    try { qid = new URLSearchParams(window.location.search).get("quiz") || ""; } catch (e) {}
+    if (!qid) return;
+    var known = (state.quizzes || []).some(function (q) { return String(q.id) === String(qid); });
+    if (known) openQuizDrawer(qid);
   }
 
   (async function initializeWithSupabase() {

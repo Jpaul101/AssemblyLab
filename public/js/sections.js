@@ -18,13 +18,12 @@
 
   // ---- Professor ----
    async function myClasses(profUid) {
-     // Teachers (profUid matches current user) see ALL their classes
-     // including archived ones so they can restore them, plus
-     // unclaimed classes (professor_id is null) so they can claim them.
+     // Manual-only classes: teachers see ONLY their own classes
+     // (including archived ones so they can restore them).
      // Students only see non-archived classes they are a member of.
      const { data, error } = await sb().from('classes')
        .select('*')
-       .or(`professor_id.eq.${profUid},professor_id.is.null`)
+       .eq('professor_id', profUid)
        .order('title');
      if (error) throw error;
      const { data: { session } } = await sb().auth.getSession();
@@ -34,27 +33,19 @@
      }
      return data || [];
    }
-   async function claimClass(classId, profUid) {
-     const { data, error } = await sb().rpc('claim_class', { p_class_id: classId });
-     if (error) throw error;
-     return data;
-   }
-   async function archiveClass(classId) {
-     const { data, error } = await sb().rpc('archive_class', { p_class_id: classId });
-     if (error) throw error;
-     return data;
-   }
+    async function archiveClass(classId) {
+      var classTitle = await fetchClassTitle(classId);
+      const { data, error } = await sb().rpc('archive_class', { p_class_id: classId });
+      if (error) throw error;
+      try { await notifyAssign(classId, 'class_archived', 'Class archived: ' + classTitle, 'This class has been archived by your teacher.', 'my-class.html'); } catch (e) {}
+      return data;
+    }
    async function restoreClass(classId) {
      const { data, error } = await sb().rpc('restore_class', { p_class_id: classId });
      if (error) throw error;
      return data;
    }
-   async function unclaimClass(classId) {
-     const { data, error } = await sb().rpc('unclaim_class', { p_class_id: classId });
-     if (error) throw error;
-     return data;
-   }
-  async function createClass(profUid, fields) {
+   async function createClass(profUid, fields) {
     const payload = {
       professor_id: profUid,
       title: String(fields.title || '').trim(),
@@ -210,22 +201,86 @@
       throw error;
     }
   }
-  async function assignLesson(classId, uid, opts) {
+  // Once-only guard: lesson_assignments has no unique constraint (unlike
+  // quiz/program assignments), so check for a live row before inserting.
+  // Archived rows are ignored so re-posting after Remove still works.
+  // Limit() reads (never maybeSingle): pairs duplicated before this guard
+  // existed match 2+ rows, and maybeSingle errors on those instead of
+  // finding them — which re-inserted forever.
+  async function findActiveLessonAssign(classId, opts) {
+    const key = opts && opts.series_id ? ['series_id', opts.series_id]
+      : opts && opts.lesson_id ? ['lesson_id', opts.lesson_id] : null;
+    if (!key) return null;
+    const base = (cols) => sb().from('lesson_assignments').select(cols).eq('class_id', classId).eq(key[0], key[1]);
+    const pickActive = (rows) => (rows || []).filter(r => !r || r.is_archived === false || r.is_archived == null);
+    // content_hash arrives with migration 042 and is_archived with 023: a DB
+    // without either errors on that column, and mistaking a structural error for
+    // "no row" would re-insert a duplicate. Probe richest-first and fall back.
+    const load = async (cols, archived) => {
+      let q = base(cols);
+      if (archived) q = q.eq('is_archived', false);
+      const r = await q.order('created_at', { ascending: true }).limit(10);
+      if (r && r.error) throw r.error;
+      return (r && r.data) || [];
+    };
+    const attempts = [
+      ['id,created_at,content_hash', true],
+      ['id,created_at', true],
+      ['id,created_at,content_hash', false],
+      ['id,created_at', false]
+    ];
+    let rows = [];
+    for (let i = 0; i < attempts.length; i++) {
+      try { rows = await load(attempts[i][0], attempts[i][1]); break; }
+      catch (e) {
+        if (!/content_hash|is_archived|column|schema cache/i.test(String((e && e.message) || ''))) throw e;
+      }
+    }
+    try {
+      const active = pickActive(rows);
+      if (!active.length) return null;
+      // Collapse pre-existing duplicate pairs back to one (keep earliest).
+      if (active.length > 1) collapseDuplicateLessonAssigns(active.slice(1));
+      return active[0];
+    } catch (e) { /* treat as none — insert proceeds */ }
+    return null;
+  }
+  // Best-effort cleanup of duplicate rows. Fire-and-forget: cleanup must
+  // never block (or fail) the assignment itself.
+  function collapseDuplicateLessonAssigns(extras) {
+    try {
+      const ids = (extras || []).map(r => r && r.id).filter(Boolean);
+      if (!ids.length) return;
+      sb().from('lesson_assignments').delete().in('id', ids).then(
+        () => { try { console.info('Collapsed ' + ids.length + ' duplicate lesson assignment(s).'); } catch (e) {} },
+        () => {}
+      );
+    } catch (e) {}
+  }
+  async function assignLesson(classId, uid, opts, contentHash) {
+    const existing = await findActiveLessonAssign(classId, opts);
+    if (existing) return { ...(existing || {}), duplicate: true };
     const payload = { class_id: classId, created_by: uid };
     if (opts.series_id) payload.series_id = opts.series_id;
     if (opts.lesson_id) payload.lesson_id = opts.lesson_id;
+    if (contentHash) { payload.content_hash = contentHash; payload.content_updated_at = new Date().toISOString(); }
     const { error } = await sb().from('lesson_assignments').insert(payload);
     if (error) throw error;
+    return { duplicate: false };
   }
-  async function assignQuiz(classId, uid, quizId) {
+  async function assignQuiz(classId, uid, quizId, contentHash) {
+    const payload = { class_id: classId, quiz_id: quizId, created_by: uid };
+    if (contentHash) { payload.content_hash = contentHash; payload.content_updated_at = new Date().toISOString(); }
     const { error } = await sb().from('quiz_assignments').upsert(
-      { class_id: classId, quiz_id: quizId, created_by: uid },
+      payload,
       { onConflict: 'class_id,quiz_id' });
     if (error) throw error;
   }
-  async function assignProgram(classId, uid, programId) {
+  async function assignProgram(classId, uid, programId, contentHash) {
+    const payload = { class_id: classId, program_id: programId, created_by: uid };
+    if (contentHash) { payload.content_hash = contentHash; payload.content_updated_at = new Date().toISOString(); }
     const { error } = await sb().from('program_assignments').upsert(
-      { class_id: classId, program_id: programId, created_by: uid },
+      payload,
       { onConflict: 'class_id,program_id' });
     if (error) throw error;
   }
@@ -271,7 +326,7 @@
       const cached = readAssignCache(studentUid, '');
       if (cached) {
         // background refresh without blocking
-        setTimeout(() => myAssignments(studentUid, { noCache: true }).then(d => writeAssignCache(studentUid, '', d)).catch(()=>{}), 0);
+        setTimeout(() => myAssignments(studentUid, { noCache: true }).then(d => { writeAssignCache(studentUid, '', d); notifyAssignmentsRefreshed('', d); }).catch(()=>{}), 0);
         return cached;
       }
     }
@@ -299,7 +354,7 @@
     const programIds = [...new Set((pa || []).map(x => x.program_id).filter(Boolean))];
     let lessons = [], series = [], quizzes = [], programs = [];
     if (lessonIds.length) {
-      const { data } = await sb().from('lessons').select('id,title,description,status,series_id,order_index').in('id', lessonIds).eq('status', 'published');
+      const { data } = await sb().from('lessons').select('id,title,description,status,series_id,order_index,content_hash,updated_at,created_by_name,created_by_email').in('id', lessonIds).eq('status', 'published');
       lessons = data || [];
     }
     if (seriesIds.length) {
@@ -307,15 +362,104 @@
       series = data || [];
     }
     if (quizIds.length) {
-      const { data } = await sb().from('quizzes').select('id,title,description,difficulty,durationMinutes,dueAt').in('id', quizIds).eq('status', 'published');
+      const { data } = await sb().from('quizzes').select('id,title,description,difficulty,durationMinutes,dueAt,content_hash,updated_at').in('id', quizIds).eq('status', 'published');
       quizzes = data || [];
     }
     if (programIds.length) {
-      const { data } = await sb().from('sample_programs').select('id,title,description,difficulty,status,created_by').in('id', programIds).eq('status', 'published');
+      const { data } = await sb().from('sample_programs').select('id,title,description,difficulty,status,created_by,content_hash,updated_at').in('id', programIds).eq('status', 'published');
       programs = data || [];
     }
     const result = { classes, profMap, lessons, series, quizzes, programs, lessonLinks: la || [], quizLinks: qa || [], programLinks: pa || [] };
+    attachStaleFlags(result);
+    await attachLockedSummaries(result, classIds);
     if (useCache) writeAssignCache(studentUid, '', result);
+    return result;
+  }
+
+  // Items that are assigned but no longer published are hidden twice: RLS keeps
+  // the row from students (029_scope_published_content.sql) and the queries above
+  // filter status = 'published'. The product rule is that the student should
+  // still SEE the assigned work but not be able to open it, so fill the gap with
+  // metadata only.
+  //
+  // Titles come from public.my_assigned_summaries() (migration 041), which is
+  // SECURITY DEFINER and returns title/description/status/client-safe due date
+  // for items assigned to the caller's own classes — no lesson content, no quiz
+  // questions, which is what keeps a locked item unopenable. If that migration
+  // has not been applied the RPC errors and we still emit the locked entries,
+  // just without titles, so the list degrades to a generic label instead of
+  // silently dropping the work again.
+  const LOCKED_KINDS = { lesson: 'lockedLessons', series: 'lockedSeries', quiz: 'lockedQuizzes', program: 'lockedPrograms' };
+
+  async function fetchAssignedSummaries(classIds) {
+    const out = { lesson: {}, series: {}, quiz: {}, program: {} };
+    try {
+      const arg = (classIds && classIds.length === 1) ? classIds[0] : null;
+      const { data, error } = await sb().rpc('my_assigned_summaries', { p_class_id: arg });
+      if (error) throw error;
+      (data || []).forEach(function (row) {
+        if (!row || !row.kind) return;
+        const bucket = out[String(row.kind)];
+        if (!bucket) return;
+        bucket[String(row.item_id)] = {
+          id: row.item_id,
+          title: row.title || '',
+          description: row.description || '',
+          status: row.status || '',
+          dueAt: row.due_at || null
+        };
+      });
+    } catch (e) {
+      // migration 041 not applied, or offline: locked rows still render.
+    }
+    return out;
+  }
+
+  async function attachLockedSummaries(result, classIds) {
+    const published = function (key, id) {
+      return (result[key] || []).some(function (x) { return String(x.id) === String(id); });
+    };
+    const want = { lesson: new Set(), series: new Set(), quiz: new Set(), program: new Set() };
+    (result.lessonLinks || []).forEach(function (l) {
+      if (l.lesson_id && !published('lessons', l.lesson_id)) want.lesson.add(String(l.lesson_id));
+      if (l.series_id && !published('series', l.series_id)) want.series.add(String(l.series_id));
+    });
+    (result.quizLinks || []).forEach(function (q) {
+      if (q.quiz_id && !published('quizzes', q.quiz_id)) want.quiz.add(String(q.quiz_id));
+    });
+    (result.programLinks || []).forEach(function (p) {
+      if (p.program_id && !published('programs', p.program_id)) want.program.add(String(p.program_id));
+    });
+    const missing = ['lesson', 'series', 'quiz', 'program'].filter(function (k) { return want[k].size; });
+    if (!missing.length) return result;
+    const summaries = await fetchAssignedSummaries(classIds);
+    missing.forEach(function (kind) {
+      result[LOCKED_KINDS[kind]] = [...want[kind]].map(function (id) {
+        return summaries[kind][id] || { id: id, title: '', description: '', status: '', dueAt: null };
+      });
+    });
+    return result;
+  }
+
+  // Which posted items the class holds an older copy of: the assignment carries
+  // the revision it was posted with (migration 042) and the live content row has
+  // moved on, so the student is looking at an older version. Stamped on the
+  // payload as `updated['kind:id']` so the class view and the feed can say
+  // "Updated — review again". Progress is kept either way.
+  function attachStaleFlags(result) {
+    const stale = {};
+    const check = function (kind, id, linkHash, items) {
+      if (!id || !linkHash) return;
+      const row = (items || []).find(function (x) { return String(x.id) === String(id); });
+      if (row && row.content_hash && String(linkHash) !== String(row.content_hash)) stale[kind + ':' + id] = true;
+    };
+    (result.lessonLinks || []).forEach(function (l) {
+      if (l.series_id) check('series', l.series_id, l.content_hash, result.series);
+      else if (l.lesson_id) check('lesson', l.lesson_id, l.content_hash, result.lessons);
+    });
+    (result.quizLinks || []).forEach(function (l) { check('quiz', l.quiz_id, l.content_hash, result.quizzes); });
+    (result.programLinks || []).forEach(function (l) { check('program', l.program_id, l.content_hash, result.programs); });
+    result.updated = stale;
     return result;
   }
 
@@ -324,7 +468,7 @@
     if (useCache) {
       const cached = readAssignCache(studentUid, classId);
       if (cached) {
-        setTimeout(() => myAssignmentsForClass(studentUid, classId, { noCache: true }).then(d => writeAssignCache(studentUid, classId, d)).catch(()=>{}), 0);
+        setTimeout(() => myAssignmentsForClass(studentUid, classId, { noCache: true }).then(d => { writeAssignCache(studentUid, classId, d); notifyAssignmentsRefreshed(classId, d); }).catch(()=>{}), 0);
         return cached;
       }
     }
@@ -355,12 +499,14 @@
     let lessons = [], series = [], quizzes = [], programs = [];
     // Parallel fetches for titles only for this class
     const tasks = [];
-    if (lessonIds.length) tasks.push(sb().from('lessons').select('id,title,description,status,series_id,order_index').in('id', lessonIds).eq('status', 'published').then(r => { lessons = r.data || []; }));
+    if (lessonIds.length) tasks.push(sb().from('lessons').select('id,title,description,status,series_id,order_index,content_hash,updated_at,created_by_name,created_by_email').in('id', lessonIds).eq('status', 'published').then(r => { lessons = r.data || []; }));
     if (seriesIds.length) tasks.push(sb().from('lesson_series').select('*').in('id', seriesIds).eq('status', 'published').then(r => { series = r.data || []; }));
-    if (quizIds.length) tasks.push(sb().from('quizzes').select('id,title,description,difficulty,durationMinutes,dueAt').in('id', quizIds).eq('status', 'published').then(r => { quizzes = r.data || []; }));
-    if (programIds.length) tasks.push(sb().from('sample_programs').select('id,title,description,difficulty,status,created_by').in('id', programIds).eq('status', 'published').then(r => { programs = r.data || []; }));
+    if (quizIds.length) tasks.push(sb().from('quizzes').select('id,title,description,difficulty,durationMinutes,dueAt,content_hash,updated_at').in('id', quizIds).eq('status', 'published').then(r => { quizzes = r.data || []; }));
+    if (programIds.length) tasks.push(sb().from('sample_programs').select('id,title,description,difficulty,status,created_by,content_hash,updated_at').in('id', programIds).eq('status', 'published').then(r => { programs = r.data || []; }));
     if (tasks.length) await Promise.all(tasks);
     const result = { classes: [cls], profMap, lessons, series, quizzes, programs, lessonLinks: la || [], quizLinks: qa || [], programLinks: pa || [] };
+    attachStaleFlags(result);
+    await attachLockedSummaries(result, [classId]);
     if (useCache) writeAssignCache(studentUid, classId, result);
     return result;
   }
@@ -397,7 +543,7 @@
     } catch (e) { return []; }
   }
   // Invalidate assignment caches on join/leave/assign
-  const _origJoin = joinClassByCode, _origLeave = leaveClass, _origAL = assignLesson, _origAQ = assignQuiz, _origAP = assignProgram, _origUnassign = unassign;
+  const _origJoin = joinClassByCode, _origLeave = leaveClass, _origUnassign = unassign;
   async function joinClassByCodeWrap(code) {
     const attempts = readJoinAttempts();
     if (attempts.length >= JOIN_MAX_ATTEMPTS) {
@@ -407,6 +553,22 @@
     try { localStorage.setItem(JOIN_ATTEMPT_KEY, JSON.stringify(attempts)); } catch (e) {}
     const r = await _origJoin(code);
     try { invalidateAssignCache((await sessionUser()).id); } catch (e) { try { sessionStorage.clear(); } catch(x){} }
+    try {
+      // One-shot flag: student entry pages (my-class, class view, feed)
+      // consume this to bypass the 60s assign cache once, so material posted
+      // before the join is visible immediately instead of stale-empty.
+      sessionStorage.setItem('al_just_joined', '1');
+      var joinedCid = r && (r.class_id || r.classId || r.id);
+      if (joinedCid) sessionStorage.removeItem('classDetail:' + String(joinedCid));
+    } catch (e) {}
+    // Teacher inbox: notify the class professor of the self-join (never blocks joining).
+    try {
+      var _n = window.AssemblyLabNotifications;
+      if (r && r.class_id && _n && typeof _n.notifyProfessorOfJoin === 'function') {
+        var _me = await sessionUser();
+        if (_me && _me.id) _n.notifyProfessorOfJoin(r.class_id, _me.id);
+      }
+    } catch (e) { /* notifications must not break joining */ }
     return r;
   }
   async function leaveClassWrap(classId) {
@@ -423,43 +585,230 @@
       if (e && /Restore this class/.test(e.message || '')) throw e;
     }
   }
-  async function assertWorkPostable(opts, quizId) {
+  async function assertWorkPostable(opts, quizId, programId) {
     try {
       if (opts && opts.series_id) {
         const s = await sb().from('lesson_series').select('id,status').eq('id', opts.series_id).maybeSingle();
-        if (s && s.data && String(s.data.status || '').toLowerCase() === 'archived') throw new Error('Restore this topic before posting.');
+        if (s && s.data) {
+          const st = String(s.data.status || '').toLowerCase();
+          if (st === 'archived') throw new Error('Restore this topic before posting.');
+          if (st !== 'published') throw new Error('Publish this topic before posting.');
+        }
       }
       if (opts && opts.lesson_id) {
         const l = await sb().from('lessons').select('id,status').eq('id', opts.lesson_id).maybeSingle();
-        if (l && l.data && String(l.data.status || '').toLowerCase() === 'archived') throw new Error('Restore this lesson before posting.');
+        if (l && l.data) {
+          const st = String(l.data.status || '').toLowerCase();
+          if (st === 'archived') throw new Error('Restore this lesson before posting.');
+          if (st !== 'published') throw new Error('Publish this lesson before posting.');
+        }
       }
       if (quizId) {
         const q = await sb().from('quizzes').select('id,status').eq('id', quizId).maybeSingle();
-        if (q && q.data && String(q.data.status || '').toLowerCase() === 'archived') throw new Error('Restore this quiz before posting.');
+        if (q && q.data) {
+          const st = String(q.data.status || '').toLowerCase();
+          if (st === 'archived') throw new Error('Restore this quiz before posting.');
+          if (st !== 'published') throw new Error('Publish this quiz before posting.');
+        }
+      }
+      if (programId) {
+        const pr = await sb().from('sample_programs').select('id,status').eq('id', programId).maybeSingle();
+        if (pr && pr.data) {
+          const st = String(pr.data.status || '').toLowerCase();
+          if (st === 'archived') throw new Error('Restore this program before posting.');
+          if (st !== 'published') throw new Error('Publish this program before posting.');
+        }
       }
     } catch (e) {
-      if (e && /Restore this (topic|lesson|quiz)/.test(e.message || '')) throw e;
+      if (e && /(Restore|Publish) this (topic|lesson|quiz|program)/.test(e.message || '')) throw e;
     }
   }
+  // ---- One posting path -------------------------------------------------
+  // A posted assignment references the live content row, so a teacher's edit
+  // reaches the class in place. What was missing was telling "already posted"
+  // apart from "already posted, and the copy the class holds has changed":
+  // migration 042 puts a server-computed content_hash on every content row and
+  // the hash it was posted with on every assignment. Every posting surface goes
+  // through postWork() so all four report the same posted | updated | unchanged.
+  //
+  //   posted    no live assignment  -> insert, notify new_*, drop caches
+  //   updated   hash differs        -> same row, refresh hash, notify updated_*
+  //   unchanged hash equal          -> nothing written, nothing notified
+  //
+  // Before 042 is applied the revision is unknown, so an existing assignment is
+  // 'unchanged' (today's block) and no row is ever duplicated.
+  const POST_KINDS = {
+    lesson:  { kind: 'lesson',  label: 'lesson',  table: 'lesson_assignments',  contentTable: 'lessons',         idCol: 'lesson_id',  newType: 'new_lesson',  updType: 'updated_lesson',  link: 'my-class.html' },
+    series:  { kind: 'series',  label: 'topic',   table: 'lesson_assignments',  contentTable: 'lesson_series',   idCol: 'series_id',  newType: 'new_lesson',  updType: 'updated_lesson',  link: 'my-class.html' },
+    quiz:    { kind: 'quiz',    label: 'quiz',    table: 'quiz_assignments',    contentTable: 'quizzes',         idCol: 'quiz_id',    newType: 'new_quiz',    updType: 'updated_quiz',    link: 'studentQuiz.html' },
+    program: { kind: 'program', label: 'program', table: 'program_assignments', contentTable: 'sample_programs', idCol: 'program_id', newType: 'new_program', updType: 'updated_program', link: 'my-class.html' }
+  };
+
+  async function fetchContentRevision(kind, id) {
+    const cfg = POST_KINDS[kind];
+    const read = async (cols) => {
+      const { data, error } = await sb().from(cfg.contentTable).select(cols).eq('id', id).maybeSingle();
+      if (error) throw error;
+      return data || null;
+    };
+    try { return await read('id,title,content_hash'); }
+    catch (e) {
+      if (!/content_hash|column|schema cache/i.test(String((e && e.message) || ''))) throw e;
+      // Migration 042 not applied: no revision to compare.
+      try { return await read('id,title'); } catch (e2) { return null; }
+    }
+  }
+
+  async function findActiveAssignment(kind, classId, id) {
+    const cfg = POST_KINDS[kind];
+    if (kind === 'lesson' || kind === 'series') {
+      const opts = kind === 'series' ? { series_id: id } : { lesson_id: id };
+      return findActiveLessonAssign(classId, opts);
+    }
+    // quiz_assignments / program_assignments carry a unique (class_id, id) key,
+    // so a single row is the whole story — but the same 042/023 column fallback
+    // applies: never let a missing column read as "no row".
+    const build = (hash, archived) => {
+      let q = sb().from(cfg.table).select(hash ? 'id,content_hash' : 'id').eq('class_id', classId).eq(cfg.idCol, id);
+      if (archived && kind === 'quiz') q = q.eq('is_archived', false);
+      return q.limit(1);
+    };
+    const attempts = [[true, true], [false, true], [true, false], [false, false]];
+    for (let i = 0; i < attempts.length; i++) {
+      try {
+        const r = await build(attempts[i][0], attempts[i][1]);
+        if (r && r.error) throw r.error;
+        return (r && r.data && r.data[0]) || null;
+      } catch (e) {
+        if (!/content_hash|is_archived|column|schema cache/i.test(String((e && e.message) || ''))) throw e;
+      }
+    }
+    return null;
+  }
+
+  function dropPostedCaches(uid, classId) {
+    try {
+      invalidateAssignCache(uid);
+      sessionStorage.removeItem('classDetail:' + String(classId));
+    } catch (e) {}
+  }
+
+  async function notifyPost(classId, cfg, rev, status) {
+    try {
+      const classTitle = await fetchClassTitle(classId);
+      const name = (rev && rev.title) || '';
+      let title, message;
+      if (status === 'updated') {
+        title = 'Updated ' + cfg.label + ' in ' + classTitle + (name ? ': ' + name : '');
+        message = 'Your teacher updated this ' + cfg.label + '. Your progress is kept.';
+      } else if (cfg.kind === 'lesson' || cfg.kind === 'series') {
+        title = (cfg.kind === 'series' ? 'New topic assigned in ' : 'New lesson assigned in ') + classTitle;
+        message = 'Check your class for the new assignment.';
+      } else {
+        title = 'New ' + cfg.label + ' in ' + classTitle + (name ? ': ' + name : '');
+        message = cfg.kind === 'quiz'
+          ? 'A new quiz has been assigned to your class.'
+          : 'A new sample program has been shared with your class.';
+      }
+      await notifyAssign(classId, status === 'updated' ? cfg.updType : cfg.newType, title, message, cfg.link);
+      // The owning teacher gets a distinct confirmation, not the student notice.
+      try {
+        const { data: cls } = await sb().from('classes').select('professor_id').eq('id', classId).maybeSingle();
+        const profId = cls && cls.professor_id;
+        if (profId) {
+          const tTitle = status === 'updated'
+            ? ('Updated ' + cfg.label + ' in ' + classTitle + (name ? ': ' + name : ''))
+            : ('Posted ' + cfg.label + ' to ' + classTitle + (name ? ': ' + name : ''));
+          const tMessage = status === 'updated'
+            ? ('You updated this ' + cfg.label + ' for ' + classTitle + '. Your class has been notified.')
+            : ('You posted this ' + cfg.label + ' to ' + classTitle + '. Your class has been notified.');
+          await notifyStudentById(profId, classId, status === 'updated' ? cfg.updType : cfg.newType, tTitle, tMessage, cfg.link);
+        }
+      } catch (e) {}
+    } catch (e) {}
+  }
+
+  async function notifyContentUpdated(classId, kind, id) {
+    // Fire the same "Updated <kind> in <class>" notice postWork sends, without
+    // requiring a revision change. Used when a content row was edited but the
+    // server-computed hash did not move (so postWork reported "unchanged").
+    const cfg = POST_KINDS[kind];
+    if (!cfg || !classId || !id) return;
+    try {
+      const rev = await fetchContentRevision(kind, id);
+      await notifyPost(classId, cfg, rev, 'updated');
+    } catch (e) {}
+  }
+
+  async function postWork(opts) {
+    const o = opts || {};
+    const cfg = POST_KINDS[o.kind];
+    if (!cfg || !o.classId || !o.id) throw new Error('postWork requires { classId, kind, id }');
+
+    const rev = await fetchContentRevision(o.kind, o.id);
+    const contentHash = rev && rev.content_hash ? String(rev.content_hash) : null;
+    const existing = await findActiveAssignment(o.kind, o.classId, o.id);
+    const postedHash = existing && existing.content_hash ? String(existing.content_hash) : null;
+
+    // Update whenever we know the current revision and it is not the one the
+    // assignment recorded. A missing posted hash (null) counts as different: a
+    // row whose revision was never stored would otherwise be stuck forever as
+    // "unchanged", so its content_updated_at could never advance. Both hashes
+    // null (pre-042 DB) still falls through to the unchanged branch below.
+    if (existing && contentHash && postedHash !== contentHash) {
+      if (o.allowUpdate === false) {
+        throw new Error('Already posted to this class, and it has changed since. Use Update on the class page to refresh it.');
+      }
+      const { error } = await sb().from(cfg.table)
+        .update({ content_hash: contentHash, content_updated_at: new Date().toISOString() })
+        .eq('id', existing.id);
+      if (error) throw error;
+      dropPostedCaches(o.uid, o.classId);
+      await notifyPost(o.classId, cfg, rev, 'updated');
+      return { status: 'updated', assignmentId: existing.id, duplicate: false };
+    }
+
+    if (existing) {
+      // Either the copy is identical, or a pre-042 DB cannot tell: block exactly
+      // as before and change nothing (no write, no notification, no cache drop).
+      return { status: 'unchanged', assignmentId: existing.id, duplicate: true };
+    }
+
+    if (o.kind === 'lesson' || o.kind === 'series') {
+      await assignLesson(o.classId, o.uid, o.kind === 'series' ? { series_id: o.id } : { lesson_id: o.id }, contentHash);
+    } else if (o.kind === 'quiz') {
+      await assignQuiz(o.classId, o.uid, o.id, contentHash);
+    } else {
+      await assignProgram(o.classId, o.uid, o.id, contentHash);
+    }
+    dropPostedCaches(o.uid, o.classId);
+    await notifyPost(o.classId, cfg, rev, 'posted');
+    return { status: 'posted', assignmentId: null, duplicate: false };
+  }
+
   async function assignLessonWrap(classId, uid, opts) {
     await assertClassPostable(classId);
     await assertWorkPostable(opts, null);
-    const r = await _origAL(classId, uid, opts);
-    try { invalidateAssignCache(uid); sessionStorage.removeItem('classDetail:'+String(classId)); } catch (e) {}
-    return r;
+    const series = !!(opts && opts.series_id);
+    const r = await postWork({
+      classId, uid,
+      kind: series ? 'series' : 'lesson',
+      id: series ? opts.series_id : (opts && opts.lesson_id),
+      allowUpdate: !(opts && opts.allowUpdate === false)
+    });
+    return { ...(r || {}), duplicate: !!(r && r.status === 'unchanged') };
   }
   async function assignQuizWrap(classId, uid, quizId) {
     await assertClassPostable(classId);
     await assertWorkPostable(null, quizId);
-    const r = await _origAQ(classId, uid, quizId);
-    try { invalidateAssignCache(uid); sessionStorage.removeItem('classDetail:'+String(classId)); } catch (e) {}
-    return r;
+    const r = await postWork({ classId, uid, kind: 'quiz', id: quizId });
+    return { ...(r || {}), duplicate: !!(r && r.status === 'unchanged') };
   }
   async function assignProgramWrap(classId, uid, programId) {
     await assertClassPostable(classId);
-    const r = await _origAP(classId, uid, programId);
-    try { invalidateAssignCache(uid); sessionStorage.removeItem('classDetail:'+String(classId)); } catch (e) {}
-    return r;
+    await assertWorkPostable(null, null, programId);
+    const r = await postWork({ classId, uid, kind: 'program', id: programId });
+    return { ...(r || {}), duplicate: !!(r && r.status === 'unchanged') };
   }
   async function unassignWrap(table, id) {
     const r = await _origUnassign(table, id);
@@ -472,10 +821,65 @@
     return r;
   }
 
-   global.AssemblyLabSections = {
-     sessionUser, myClasses, claimClass, createClass, classRoster, enrollByEmail,
+  // ── Notifications ────────────────────────────────────────────────────
+  async function fetchClassTitle(classId) {
+    try {
+      const { data } = await sb().from('classes').select('title').eq('id', classId).maybeSingle();
+      return (data && data.title) || 'Unknown class';
+    } catch (e) { return 'Unknown class'; }
+  }
+
+  function notif() {
+    return (global.AssemblyLabNotifications && typeof global.AssemblyLabNotifications.notifyStudents === 'function')
+      ? global.AssemblyLabNotifications.notifyStudents : null;
+  }
+
+  async function notifyAssign(classId, type, title, message, link) {
+    // Students only: the class's own teacher must not receive the student-worded
+    // line ("Your teacher updated ..."). notifyPost sends them their own note.
+    var fn = notif();
+    if (!fn) return;
+    var excludeUserId = null;
+    try {
+      const { data } = await sb().from('classes').select('professor_id').eq('id', classId).maybeSingle();
+      if (data) excludeUserId = data.professor_id || null;
+    } catch (e) {}
+    try { await fn(classId, type, title, message, link, { excludeUserId: excludeUserId }); } catch (e) {}
+  }
+
+  async function notifyStudentRemoved(classId, studentName) {
+    var fn = notif();
+    if (!fn) return;
+    var classTitle = await fetchClassTitle(classId);
+  }
+
+  async function notifyStudentById(userId, classId, type, title, message, link) {
+    var s = sb();
+    if (!s || !userId) return;
+    try {
+      await s.from('notifications').insert({
+        user_id: userId, type: type, title: title,
+        message: message || '', link: link || '', class_id: classId || null
+      });
+    } catch (e) {}
+  }
+
+     // The cached payload is served first for speed and revalidated in the
+  // background. Subscribers are told when the fresh payload differs, so a
+  // teacher's just-published edit (or an unpublished item) shows up without
+  // waiting out the 60s TTL or reloading by hand.
+  function notifyAssignmentsRefreshed(classId, data) {
+    try {
+      const hook = global.AssemblyLabSections && global.AssemblyLabSections.onAssignmentsRefreshed;
+      if (typeof hook === 'function') hook(String(classId || ''), data);
+    } catch (e) {}
+  }
+
+  global.AssemblyLabSections = {
+     sessionUser, myClasses, createClass, classRoster, enrollByEmail,
      ensureClassCode, mintClassCode, copyClassRoster, joinClassByCode: joinClassByCodeWrap, leaveClass: leaveClassWrap,
-     assignLesson: assignLessonWrap, assignQuiz: assignQuizWrap, assignProgram: assignProgramWrap, unassign: unassignWrap, myMemberships, myAssignments, myAssignmentsForClass, profileNames, invalidateAssignCache,
-     archiveClass, restoreClass, unclaimClass
+     assignLesson: assignLessonWrap, assignQuiz: assignQuizWrap, assignProgram: assignProgramWrap, postWork, notifyContentUpdated, unassign: unassignWrap, myMemberships, myAssignments, myAssignmentsForClass, profileNames, invalidateAssignCache,
+     archiveClass, restoreClass,
+     notifyStudentById, fetchClassTitle
    };
 })(typeof window !== 'undefined' ? window : globalThis);

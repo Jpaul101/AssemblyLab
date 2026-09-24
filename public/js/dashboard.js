@@ -661,6 +661,35 @@ function dashboardShortDate(value) {
   return new Date(ms).toLocaleDateString([], { month: "short", day: "numeric" });
 }
 
+// A stored lesson_progress row carries a progress_percent that older sessions
+// wrote as the cursor's position, not work done (opening a lesson stored 33%).
+// Recompute from the lesson's real steps when we have the content; fall back to
+// the stored value only when the content is unavailable.
+function dashboardLessonPercent(row, content) {
+  const stored = Math.max(0, Math.min(100, Number(row && row.progress_percent) || 0));
+  const sections = Array.isArray(content) ? content : [];
+  if (!sections.length) return stored;
+  const checks = (row && row.progress_data && row.progress_data.section_checks) || {};
+  function idAt(section, index) { return String((section && section.content_id) || ("section_" + (index + 1))); }
+  function isChallenge(section) { return Boolean(section && section.interaction && String(section.interaction.type || "none") !== "none"); }
+  function isSolved(section, index) {
+    const entry = checks[idAt(section, index)];
+    return Boolean(entry && entry.solved);
+  }
+  var challengeCount = 0, challengeSolved = 0, stepDone = 0;
+  sections.forEach(function (section, index) {
+    const challenge = isChallenge(section);
+    const solved = isSolved(section, index);
+    if (challenge) {
+      challengeCount += 1;
+      if (solved) challengeSolved += 1;
+    }
+    if (!challenge || solved) stepDone += 1;
+  });
+  if (challengeCount) return Math.round((challengeSolved / challengeCount) * 100);
+  return Math.round((stepDone / sections.length) * 100);
+}
+
 function dashboardAttemptQuizId(attempt) {
   return String((attempt && (attempt.quizId || attempt.quiz_id)) || "");
 }
@@ -1021,6 +1050,58 @@ function renderStudentDashboard(data) {
   const graded = attempts.map(dashboardPercent).filter(function (v) { return v !== null; });
   const avg = graded.length ? Math.round(graded.reduce(function (s, v) { return s + v; }, 0) / graded.length) : null;
 
+  // Posted work carries where it came from: the section(s), the teacher, and
+  // when it was posted or last updated. Resolve it once from the assignment
+  // links so the Continue card and the rails can name the origin, the way the
+  // lesson hub cards do.
+  var assigned = (data.assignments && typeof data.assignments === "object") ? data.assignments : null;
+  var assignedQuizzes = assigned && Array.isArray(assigned.quizzes) ? assigned.quizzes : [];
+  var assignedLessons = assigned && Array.isArray(assigned.lessons) ? assigned.lessons : [];
+  var dashClassById = {};
+  if (assigned && Array.isArray(assigned.classes)) {
+    assigned.classes.forEach(function (c) { if (c && c.id) dashClassById[String(c.id)] = c; });
+  }
+  var dashProfMap = (assigned && assigned.profMap) || {};
+  var dashLessonSeries = (data.lessonSeries && typeof data.lessonSeries === "object") ? data.lessonSeries : {};
+  function railLinks(kind) {
+    if (!assigned) return [];
+    if (kind === "quiz") return Array.isArray(assigned.quizLinks) ? assigned.quizLinks : [];
+    return Array.isArray(assigned.lessonLinks) ? assigned.lessonLinks : [];
+  }
+  function railOrigin(kind, id) {
+    var key = kind === "quiz" ? "quiz_id" : "lesson_id";
+    // A lesson inside a posted topic has no lesson link of its own; fall back to
+    // the topic's link so the card can still name the section and the teacher.
+    var seriesId = (kind !== "quiz") ? String(dashLessonSeries[String(id)] || "") : "";
+    var out = { section: "", author: "", at: 0, word: "posted" };
+    railLinks(kind).forEach(function (link) {
+      if (!link) return;
+      var matches = String(link[key] || "") === String(id)
+        || (seriesId && String(link.series_id || "") === seriesId);
+      if (!matches) return;
+      var cls = dashClassById[String(link.class_id || "")];
+      if (cls) {
+        var title = String(cls.title || "").trim();
+        if (title && out.section.indexOf(title) === -1) out.section = out.section ? out.section + ", " + title : title;
+        var name = dashProfMap[cls.professor_id];
+        if (name && out.author.indexOf(name) === -1) out.author = out.author ? out.author + ", " + name : name;
+      }
+      var posted = getSubmittedMs(link.created_at);
+      var updated = getSubmittedMs(link.content_updated_at);
+      var best = Math.max(posted, updated);
+      if (best > out.at) { out.at = best; out.word = updated > posted ? "updated" : "posted"; }
+    });
+    return out;
+  }
+  function railAuthorLine(origin) {
+    return (origin && origin.author) ? "<small>By " + escDashHtml(origin.author) + "</small>" : "";
+  }
+  function railPostedLine(origin) {
+    return (origin && origin.at)
+      ? "<small>" + (origin.word === "updated" ? "Updated " : "Posted ") + dashboardTimestamp(origin.at) + "</small>"
+      : "";
+  }
+
   // Hero pill
   const heroPill = document.getElementById("heroPill");
   if (heroPill) {
@@ -1045,18 +1126,38 @@ function renderStudentDashboard(data) {
   }).find(function (item) { return !item.completed; }) || progress[0];
 
   if (nextLesson) {
-    const progressPercent = Math.max(0, Math.min(100, Number(nextLesson.progress_percent) || 0));
+    const nextLessonId = String(nextLesson.lesson_id || "");
+    const computedPercent = (data.lessonProgress && Object.prototype.hasOwnProperty.call(data.lessonProgress, nextLessonId))
+      ? Number(data.lessonProgress[nextLessonId])
+      : null;
+    const progressPercent = (computedPercent === null || !isFinite(computedPercent))
+      ? Math.max(0, Math.min(100, Number(nextLesson.progress_percent) || 0))
+      : Math.max(0, Math.min(100, computedPercent));
     // Render the SAME unified lesson card used by the Lessons hub and the
     // teacher Lessons page (pastel cover band, title, progress, Continue).
     // Same deterministic cover hash so the art matches everywhere.
     const lessonCover = "cover-" + dashboardCoverIndex(nextLesson.lesson_id || nextLesson.lesson_title);
     const lessonHref = "lesson-take.html?lessonId=" + encodeURIComponent(nextLesson.lesson_id || "");
+    const lessonOrigin = railOrigin("lesson", nextLesson.lesson_id);
+    // "Complete" means the lesson is finished. An opened-but-unfinished lesson
+    // reads as in progress so a partial section count is not mistaken for a
+    // finished lesson.
+    const lessonDesc = nextLesson.completed
+      ? "Completed. Review the lesson anytime."
+      : (progressPercent > 0
+        ? progressPercent + "% done \u00b7 Last opened " + dashboardTimestamp(nextLesson.last_accessed_at)
+        : "In progress \u00b7 Last opened " + dashboardTimestamp(nextLesson.last_accessed_at));
+    var lessonMeta = [];
+    if (lessonOrigin.author) lessonMeta.push("By " + escDashHtml(lessonOrigin.author));
+    if (lessonOrigin.section) lessonMeta.push("Class: " + escDashHtml(lessonOrigin.section));
+    if (lessonOrigin.at) lessonMeta.push((lessonOrigin.word === "updated" ? "Updated " : "Posted ") + dashboardTimestamp(lessonOrigin.at));
     setContinueCard(
       "<a class='dashboard-lesson-card' href='" + lessonHref + "' aria-label='" + (nextLesson.completed ? "Review lesson: " : "Continue lesson: ") + escDashHtml(nextLesson.lesson_title || "Untitled Lesson") + "'>"
       + "<div class='lesson-card-cover " + lessonCover + "' aria-hidden='true'><i class='fa-solid fa-book-open'></i></div>"
       + "<div class='lesson-card-main'>"
       + "<h4 class='library-title'>" + escDashHtml(nextLesson.lesson_title || "Untitled Lesson") + "</h4>"
-      + "<p class='library-desc'>" + (nextLesson.completed ? "Completed. Review the lesson anytime." : progressPercent + "% complete \u00b7 Last opened " + dashboardTimestamp(nextLesson.last_accessed_at)) + "</p>"
+      + "<p class='library-desc'>" + lessonDesc + "</p>"
+      + (lessonMeta.length ? "<p class='card-meta'>" + lessonMeta.join(" \u00b7 ") + "</p>" : "")
       + "</div></a>", true);
   } else {
     setContinueCard("<div class='continue-card-icon' aria-hidden='true'>" + dashboardFeatherSvg("<circle cx=\"12\" cy=\"12\" r=\"10\"></circle><polygon points=\"16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76\"></polygon>", 21) + "</div><div class='continue-card-copy'><strong>Start your first lesson</strong><span>Join a lesson from the Lessons hub to begin building your learning history.</span></div><a class='dashboard-btn dashboard-btn-primary dashboard-btn-small' href='studentLesson.html'>Browse lessons " + dashboardFeatherSvg("<line x1=\"5\" y1=\"12\" x2=\"19\" y2=\"12\"></line><polyline points=\"12 5 19 12 12 19\"></polyline>", 14) + "</a>", false);
@@ -1065,9 +1166,6 @@ function renderStudentDashboard(data) {
   // Deadlines pool: assigned quizzes that carry a due date and have no attempt
   // yet. Lessons have no due dates in the data model, so they never qualify.
   // Shared by the Ongoing panel (cards) and the Recent activity rail.
-  var assigned = (data.assignments && typeof data.assignments === "object") ? data.assignments : null;
-  var assignedQuizzes = assigned && Array.isArray(assigned.quizzes) ? assigned.quizzes : [];
-  var assignedLessons = assigned && Array.isArray(assigned.lessons) ? assigned.lessons : [];
   var attemptedQuizIds = {};
   attempts.forEach(function (a) {
     var qid = dashboardAttemptQuizId(a);
@@ -1097,20 +1195,9 @@ function renderStudentDashboard(data) {
 
   // Recent activity rail: cover cards, Wayground-style. Unattempted assigned
   // work first (actionable), then latest graded attempts with accuracy bars.
-  var railClassById = {};
-  if (assigned && Array.isArray(assigned.classes)) {
-    assigned.classes.forEach(function (c) { if (c && c.id) railClassById[String(c.id)] = c.title || "Class"; });
-  }
-  var railQuizLinks = assigned && Array.isArray(assigned.quizLinks) ? assigned.quizLinks : [];
-  function railClassForQuiz(qid) {
-    for (var i = 0; i < railQuizLinks.length; i++) {
-      if (String(railQuizLinks[i].quiz_id) === String(qid)) return railClassById[String(railQuizLinks[i].class_id)] || "";
-    }
-    return "";
-  }
   var coverIdx = 0;
   function nextStudentCover() { var c = coverIdx; coverIdx = (coverIdx + 1) % 4; return c; }
-  function railAssignedCard(kind, href, title, sub, dueMs) {
+  function railAssignedCard(kind, href, title, sub, dueMs, origin) {
     var dueBadge = "";
     if (kind === "quiz") {
       dueBadge = !dueMs ? "Assigned quiz"
@@ -1128,28 +1215,34 @@ function renderStudentDashboard(data) {
       + "<div class='home-card-body'>"
       + "<strong>" + escDashHtml(title) + "</strong>"
       + "<small>" + escDashHtml(sub) + "</small>"
+      + railAuthorLine(origin)
+      + railPostedLine(origin)
       + "</div>"
       + "</a>";
   }
   var railCards = [];
   datedDue.slice(0, 4).forEach(function (entry) {
     var q = entry.ref;
-    railCards.push(railAssignedCard("quiz", "quiz-take.html?quiz=" + encodeURIComponent(q.id), q.title || "Quiz", railClassForQuiz(q.id) ? "Class: " + railClassForQuiz(q.id) : "Assigned quiz", getSubmittedMs(q.dueAt)));
+    var qOrigin = railOrigin("quiz", q.id);
+    railCards.push(railAssignedCard("quiz", "quiz-take.html?quiz=" + encodeURIComponent(q.id), q.title || "Quiz", qOrigin.section ? "Class: " + qOrigin.section : "Assigned quiz", getSubmittedMs(q.dueAt), qOrigin));
   });
   var railUndated = assignedQuizzes.filter(function (q) { return q && q.id && !attemptedQuizIds[String(q.id)] && !getSubmittedMs(q.dueAt); }).slice(0, 2)
     .concat(assignedLessons.filter(function (l) { return l && l.id && !doneLessonIds[String(l.id)]; }).slice(0, 2));
   railUndated.forEach(function (item) {
     var isQuiz = attemptedQuizIds !== null && assignedQuizzes.indexOf(item) !== -1;
-    railCards.push(isQuiz
-      ? railAssignedCard("quiz", "quiz-take.html?quiz=" + encodeURIComponent(item.id), item.title || "Quiz", railClassForQuiz(item.id) ? "Class: " + railClassForQuiz(item.id) : "Assigned quiz", 0)
-      : railAssignedCard("lesson", "lesson-take.html?lessonId=" + encodeURIComponent(item.id), item.title || "Lesson", "Assigned lesson", 0));
+    if (isQuiz) {
+      var iOrigin = railOrigin("quiz", item.id);
+      railCards.push(railAssignedCard("quiz", "quiz-take.html?quiz=" + encodeURIComponent(item.id), item.title || "Quiz", iOrigin.section ? "Class: " + iOrigin.section : "Assigned quiz", 0, iOrigin));
+    } else {
+      railCards.push(railAssignedCard("lesson", "lesson-take.html?lessonId=" + encodeURIComponent(item.id), item.title || "Lesson", "Assigned lesson", 0, railOrigin("lesson", item.id)));
+    }
   });
   attempts.slice().sort(function (a, b) { return getSubmittedMs(b.submittedAt || b.finished_at || b.created_at) - getSubmittedMs(a.submittedAt || a.finished_at || a.created_at); }).slice(0, 6).forEach(function (attempt) {
     var pct = dashboardPercent(attempt);
     var gradePill = pct === null ? "Graded" : (pct + "% accuracy");
     var attemptQuizId = dashboardAttemptQuizId(attempt);
-    var acls = railClassForQuiz(attemptQuizId);
-    var subText = (acls ? acls + " · " : "") + dashboardTimestamp(attempt.submittedAt || attempt.finished_at || attempt.created_at);
+    var aOrigin = railOrigin("quiz", attemptQuizId);
+    var subText = (aOrigin.section ? aOrigin.section + " \u00b7 " : "") + dashboardTimestamp(attempt.submittedAt || attempt.finished_at || attempt.created_at);
     // Open the quiz itself — its attempt strip carries this score — rather than
     // the standalone records page, so every rail card lands on a quiz.
     var attemptHref = attemptQuizId ? "quiz-take.html?quiz=" + encodeURIComponent(attemptQuizId) : "studentQuiz.html";
@@ -1161,6 +1254,7 @@ function renderStudentDashboard(data) {
       + "<div class='home-card-body'>"
       + "<strong>" + escDashHtml(attempt.quizTitle || attempt.quiz_title || "Quiz attempt") + "</strong>"
       + "<small>" + escDashHtml(subText) + "</small>"
+      + railAuthorLine(aOrigin)
       + "</div>"
       + "</a>");
   });
@@ -1180,8 +1274,8 @@ function renderStudentDashboard(data) {
   var ongoingDue = datedDue.filter(function (entry) { return entry.dueMs > nowMs; });
   var ongoingHtml = ongoingDue.slice(0, 6).map(function (entry) {
     var q = entry.ref;
-    var ongoingClass = railClassForQuiz(q.id);
-    return railAssignedCard("quiz", "quiz-take.html?quiz=" + encodeURIComponent(q.id), q.title || "Quiz", ongoingClass ? "Class: " + ongoingClass : "Assigned quiz", entry.dueMs);
+    var ongoingOrigin = railOrigin("quiz", q.id);
+    return railAssignedCard("quiz", "quiz-take.html?quiz=" + encodeURIComponent(q.id), q.title || "Quiz", ongoingOrigin.section ? "Class: " + ongoingOrigin.section : "Assigned quiz", entry.dueMs, ongoingOrigin);
   }).join("");
   if (ongoingHtml) {
     ongoingHtml = "<div class='home-lib-rail' id='studentDueRail'>" + ongoingHtml + "</div>";
@@ -1231,13 +1325,37 @@ async function loadStudentStats(userId, supabaseClient) {
   }
   const attempts = (results[1].error ? [] : (results[1].data || [])).concat(results[2].error ? [] : (results[2].data || []));
   const attemptRows = dashboardRows(attempts);
+  // Progress rows name a lesson, not the topic it belongs to. Look the topics
+  // up so a lesson posted inside a topic can still resolve its section origin
+  // from the topic's assignment link.
+  const progressRows = results[0].error ? [] : (results[0].data || []);
+  var lessonSeries = {};
+  var lessonProgress = {};
+  try {
+    var progressLessonIds = progressRows.map(function (row) { return String((row && row.lesson_id) || ""); }).filter(Boolean);
+    if (progressLessonIds.length) {
+      const lessonRes = await supabaseClient.from("lessons").select("id,series_id,lesson_content").in("id", progressLessonIds);
+      var lessonContentById = {};
+      (lessonRes && lessonRes.data ? lessonRes.data : []).forEach(function (l) {
+        if (!l || !l.id) return;
+        if (l.series_id) lessonSeries[String(l.id)] = String(l.series_id);
+        lessonContentById[String(l.id)] = l.lesson_content;
+      });
+      // Stored percentages were written as the cursor position, so recompute
+      // each from the lesson's real solved steps before showing it.
+      progressRows.forEach(function (row) {
+        var id = String((row && row.lesson_id) || "");
+        if (id) lessonProgress[id] = dashboardLessonPercent(row, lessonContentById[id]);
+      });
+    }
+  } catch (e) { lessonSeries = {}; lessonProgress = {}; }
   var assignments = null;
   try {
     if (window.AssemblyLabSections && typeof window.AssemblyLabSections.myAssignments === "function") {
       assignments = await window.AssemblyLabSections.myAssignments(userId);
     }
   } catch (e) { assignments = null; }
-  renderStudentDashboard({ progress: results[0].error ? [] : (results[0].data || []), attempts: attemptRows, assignments: assignments });
+  renderStudentDashboard({ progress: progressRows, attempts: attemptRows, assignments: assignments, lessonSeries: lessonSeries, lessonProgress: lessonProgress });
   if (attemptsError) {
     var aerr = dashboardFailureCopy("Grades", results[1].error || results[2].error);
     renderDashboardListError("studentGradesList", "Could not load recent grades", "Check your connection and try again.", aerr.details);

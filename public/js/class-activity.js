@@ -85,8 +85,8 @@
   async function loadAssignmentById(assignId) {
     // Parallel try both tables (was serial, saves ~150ms)
     const [l, q] = await Promise.allSettled([
-      window.supabase.from('lesson_assignments').select('id,lesson_id,series_id,class_id,created_by,created_at').eq('id', assignId).maybeSingle(),
-      window.supabase.from('quiz_assignments').select('id,quiz_id,class_id,created_by,created_at').eq('id', assignId).maybeSingle()
+      window.supabase.from('lesson_assignments').select('id,lesson_id,series_id,class_id,created_by,created_at,content_updated_at').eq('id', assignId).maybeSingle(),
+      window.supabase.from('quiz_assignments').select('id,quiz_id,class_id,created_by,created_at,content_updated_at').eq('id', assignId).maybeSingle()
     ]);
     if (l.status === 'fulfilled' && l.value && !l.value.error && l.value.data) return { table: 'lesson_assignments', row: l.value.data };
     if (q.status === 'fulfilled' && q.value && !q.value.error && q.value.data) return { table: 'quiz_assignments', row: q.value.data };
@@ -185,7 +185,12 @@
       const kindIconEl = el('activityKindIcon');
       if (kindIconEl) kindIconEl.innerHTML = kindIconHtml(kind);
       el('activityTitleText').textContent = title;
-      el('activityMeta').textContent = (kind === 'quiz' ? 'Quiz' : 'Lesson') + ' • posted ' + (shortDate(assign.row.created_at) || 'recently');
+      // Same rule as the class lists: when the post was re-published after its
+      // first assignment, the update time wins.
+      const created = (assign.row && assign.row.created_at) || '';
+      const updated = (assign.row && assign.row.content_updated_at) || '';
+      const wasUpdated = !!(updated && Date.parse(updated) - Date.parse(created || 0) > 1000);
+      el('activityMeta').textContent = (kind === 'quiz' ? 'Quiz' : 'Lesson') + ' • ' + (wasUpdated ? 'updated ' : 'posted ') + (shortDate(wasUpdated ? updated : created) || 'recently');
 
       // Load roster (use cached if fresh from class-detail)
       let roster = cachedRoster;
@@ -247,11 +252,12 @@
         };
         ((au && au.data) || []).forEach(a => consider(a, a.user_id));
         ((aU && aU.data) || []).forEach(a => consider(a, a.userId));
-        // Students recorded as having attempted, even without a usable score, so
-        // a submitted-but-ungraded attempt is never labelled Missed.
+        // Students recorded as having attempted this quiz, even without a usable
+        // score, so a submitted-but-ungraded attempt is never labelled Missed. An
+        // attempt on any other quiz must not count.
         const attempted = {};
-        ((au && au.data) || []).forEach(a => { if (a.user_id) attempted[a.user_id] = true; });
-        ((aU && aU.data) || []).forEach(a => { if (a.userId) attempted[a.userId] = true; });
+        ((au && au.data) || []).forEach(a => { if (a.user_id && String(a.quiz_id || a.quizId || '') === String(qid)) attempted[a.user_id] = true; });
+        ((aU && aU.data) || []).forEach(a => { if (a.userId && String(a.quiz_id || a.quizId || '') === String(qid)) attempted[a.userId] = true; });
         let passed = 0;
         let missed = 0;
         ids.forEach(id => {

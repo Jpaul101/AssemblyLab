@@ -3,10 +3,10 @@
 <head>
     <script>try{if(localStorage.getItem('dashboardTheme')==='dark')document.documentElement.classList.add('dark-mode')}catch(e){}</script>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Build Lesson Series | AssemblyLab</title>
-  <link rel="stylesheet" href="css/dashboard.css?v=20260915c">
-  <link rel="stylesheet" href="css/shared-sidebar.css?v=20260915c">
+  <link rel="stylesheet" href="css/dashboard.css?v=20260923e">
+  <link rel="stylesheet" href="css/shared-sidebar.css?v=20260922a">
   <!-- Sidebar preload: restore cached sidebar before first paint to prevent FOUC/CLS -->
   <script>
   (function(){
@@ -356,6 +356,7 @@
       *, *::before, *::after { transition: none !important; animation: none !important; }
     }
   </style>
+  <link rel="stylesheet" href="css/mobile.css?v=20260922a">
 </head>
 <body class="dashboard student-theme professor-theme" data-role="professor">
   <div class="student-app emulator-app sidebar-collapsed professor-app">
@@ -367,7 +368,7 @@
           <a href="teacherLesson.html" class="back-link" id="studioBackLink"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>Back to Lesson Home</a>
           <div class="topic-title-header">
             <input id="topicTitleInput" class="topic-title-input" maxlength="200" placeholder="e.g. Assembly Introduction" aria-label="Topic title" autocomplete="off">
-            <span class="topic-status draft" id="topicStatusChip">Draft<span id="dirtyDot" class="hidden" aria-hidden="true"> •</span></span>
+            <span class="topic-status draft" id="topicStatusChip">Draft<span id="dirtyDot" class="hidden" aria-hidden="true"> &bull;</span></span>
           </div>
         </div>
         <div class="header-actions">
@@ -383,7 +384,7 @@
               <div class="cs-section">
                 <p class="cs-label">Lesson overview</p>
                 <strong class="cs-title" id="overviewTitle">Untitled</strong>
-                <p class="cs-meta" id="overviewMeta" aria-live="polite">0 Lessons • 0 Questions • 0% Published</p>
+                <p class="cs-meta" id="overviewMeta" aria-live="polite">0 Lessons &bull; 0 Questions &bull; 0% Published</p>
                 <div class="readiness-track" role="progressbar" aria-label="Publish readiness" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="readinessTrack"><span class="readiness-fill" id="readinessFill"></span></div>
                 <ul class="readiness-list" id="readinessList" aria-live="polite">
                   <li data-check="lessons"><i class="fa-solid fa-check" aria-hidden="true"></i><span>At least one lesson</span></li>
@@ -408,7 +409,7 @@
             <div class="canvas-head">
               <div>
                 <h2>Learning path</h2>
-                <p id="canvasHint">Select a node to inspect · drag the grip or use ↑ ↓ to reorder</p>
+                <p id="canvasHint">Select a node to inspect &middot; drag the grip or use &#8593; &#8595; to reorder</p>
               </div>
               <span class="canvas-tools">
                 <button id="reorderModeBtn" class="btn-tertiary btn-small" type="button" aria-pressed="false"><i class="fa-solid fa-arrows-up-down" aria-hidden="true"></i>Reorder</button>
@@ -420,7 +421,7 @@
               <div class="map-step map-skel" style="--ox:60px" aria-hidden="true"><span class="skel-circle"></span><span class="skel-caption"></span></div>
               <div class="map-step map-skel" style="--ox:79px" aria-hidden="true"><span class="skel-circle"></span><span class="skel-caption"></span></div>
               <div class="map-step map-skel" style="--ox:45px" aria-hidden="true"><span class="skel-circle"></span><span class="skel-caption"></span></div>
-              <span class="visually-hidden">Loading lessons…</span>
+              <span class="visually-hidden">Loading lessons&hellip;</span>
             </div></div>
             <div class="reorder-bar" id="reorderBar" hidden>
               <span class="reorder-count" id="reorderCount" role="status" aria-live="polite">No changes yet</span>
@@ -439,7 +440,7 @@
       <div class="modal-head">
         <div>
           <h2 id="aiModalTitle">Upload file</h2>
-          <p>PDF / TXT / DOCX · AI drafts editable lessons from it.</p>
+          <p>PDF / TXT / DOCX &middot; AI drafts editable lessons from it.</p>
         </div>
         <button class="pop-x" id="aiModalClose" type="button" aria-label="Close upload dialog"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
       </div>
@@ -455,8 +456,8 @@
       <div class="ai-busy" id="aiBusy" aria-live="polite">
         <div class="ai-busy-card">
           <div class="ai-spinner" aria-hidden="true"></div>
-          <div class="ai-busy-title">Generating lessons with AI…</div>
-          <div class="ai-busy-note">Reading your file and drafting short lessons — keep this window open.</div>
+          <div class="ai-busy-title">Generating lessons with AI&hellip;</div>
+          <div class="ai-busy-note">Reading your file and drafting short lessons &mdash; keep this window open.</div>
         </div>
       </div>
     </div>
@@ -498,10 +499,11 @@
   <script src="js/lesson-import.js"></script>
   <script src="js/ai-client.js?v=20260913v"></script>
   <script src="js/quiz-plan.js?v=20260913u"></script>
-  <script src="js/sections.js"></script>
-  <script src="js/series.js"></script>
+  <script src="js/sections.js?v=20260924e"></script>
+  <script src="js/series.js?v=20260923g"></script>
   <script src="js/assign-class-modal.js?v=20260914a"></script>
-  <script src="js/shared-sidebar.js"></script>
+  <script src="js/notifications.js?v=20260924b"></script>
+  <script src="js/shared-sidebar.js?v=20260922a"></script>
   <script src="js/grading-rules.js?v=20260915a"></script>
   <script src="js/dashboard.js?v=20260915c"></script>
   <script>
@@ -545,8 +547,8 @@
         n.classList.toggle('ok', !!m && !e);
         n.classList.toggle('err', !!e);
       }
-      // Publish is only meaningful with unpublished changes: draft → Publish,
-      // published+edited → Publish changes, published+clean → hidden (chip shows status).
+      // Publish is only meaningful with unpublished changes: draft \u2192 Publish,
+      // published+edited \u2192 Publish changes, published+clean \u2192 hidden (chip shows status).
       function refreshTopicButtons() {
         const btn = el('publishTopicBtn');
         if (!btn) return;
@@ -554,7 +556,7 @@
         const published = state.series && String(state.series.status || '').toLowerCase() === 'published';
         if (!published) { btn.disabled = false; btn.style.display = ''; label.textContent = 'Publish'; }
         else if (state.dirty) { btn.disabled = false; btn.style.display = ''; label.textContent = 'Publish changes'; }
-        else { btn.disabled = true; btn.style.display = 'none'; label.textContent = '✓ Published'; }
+        else { btn.disabled = true; btn.style.display = 'none'; label.textContent = '\u2713 Published'; }
       }
       function markDirty() {
         state.dirty = true;
@@ -747,7 +749,7 @@
           if (!suppressUnloadWarn && hasUnsavedWork()) { e.preventDefault(); e.returnValue = ''; }
         });
         el('addBiteBtn').addEventListener('click', () => {
-          window.location.href = 'teacherLesson-create.html?seriesId=' + encodeURIComponent(state.seriesId) + '&lessonId=new';
+          window.location.href = 'teacherLesson-create.html?seriesId=' + encodeURIComponent(state.seriesId) + '&lessonId=new&v=20260924g';
         });
         el('genQuizSeriesBtn').addEventListener('click', genQuiz);
         // "Assign to Class" was removed from the bar: publishing now asks
@@ -974,12 +976,20 @@
         if (!label) return;
         const total = (lessons || []).length;
         let questions = 0, published = 0;
+        const unpublished = [];
         (lessons || []).forEach(l => {
           questions += Number((counts || {})[l.id] || 0);
           if (String(l.status || '').toLowerCase() === 'published') published++;
+          else unpublished.push(l.title || 'Untitled lesson');
         });
         const pct = total ? Math.round((published / total) * 100) : 0;
-        label.textContent = `${total} Lesson${total === 1 ? '' : 's'} • ${questions} Question${questions === 1 ? '' : 's'} • ${pct}% Published`;
+        label.textContent = `${total} Lesson${total === 1 ? '' : 's'} \u2022 ${questions} Question${questions === 1 ? '' : 's'} \u2022 ${pct}% Published`;
+        // The readiness rail reads these numbers instead of re-parsing the
+        // sentence, so "All lessons published" and the meta % cannot disagree.
+        label.dataset.total = String(total);
+        label.dataset.publishedCount = String(published);
+        label.dataset.unpublished = unpublished.join('; ');
+        if (typeof window.__alReadinessSync === 'function') { try { window.__alReadinessSync(); } catch (e) {} }
       }
       // ---- Reorder mode: staged drag-to-sequence with Save / Discard ----
       // (IIFE level so reload() can enter/exit the mode around refetches.)
@@ -1007,8 +1017,8 @@
         bar.hidden = !state.reordering;
         if (btn) btn.setAttribute('aria-pressed', String(!!state.reordering));
           if (hint) hint.textContent = state.reordering
-            ? 'Drag circles to reorder · Save or Discard'
-            : 'Select a node to inspect · drag the grip or use ↑ ↓ to reorder';
+            ? 'Drag circles to reorder \u00B7 Save or Discard'
+            : 'Select a node to inspect \u00B7 drag the grip or use \u2191 \u2193 to reorder';
         if (!state.reordering) return;
         const moved = stagedMoved();
         if (count) count.textContent = moved ? `${moved} lesson${moved === 1 ? '' : 's'} moved ;  unsaved` : 'No changes yet ;  drag a circle';
@@ -1035,7 +1045,7 @@
           if (!stagedMoved()) { exitReorderMode(); renderMap(state.lessons, false); return; }
         const ids = state.staged.map((l) => l.id);
         exitReorderMode();
-        fb('Saving new order…');
+        fb('Saving new order\u2026');
         try {
           for (let k = 0; k < ids.length; k++) await window.AssemblyLabSeries.setLessonSeries(ids[k], state.seriesId, k + 1);
           await reload();
@@ -1259,14 +1269,14 @@
           const isFinal = i === ordered.length - 1;
           const kind = isFinal ? 'final' : (kinds[l.id] || 'read');
           const kindIcon = kind === 'final' ? 'fa-star' : (kind === 'code' ? 'fa-code' : (kind === 'quiz' ? 'fa-circle-question' : 'fa-book-open'));
-          const tip = 'Lesson ' + (i + 1) + ': ' + (l.title || 'Untitled') + ' • ' + nq + ' question' + (nq === 1 ? '' : 's') + ' • ' + statusWord;
-          const editHref = 'teacherLesson-create.html?seriesId=' + encodeURIComponent(state.seriesId) + '&lessonId=' + encodeURIComponent(l.id);
+          const tip = 'Lesson ' + (i + 1) + ': ' + (l.title || 'Untitled') + ' \u2022 ' + nq + ' question' + (nq === 1 ? '' : 's') + ' \u2022 ' + statusWord;
+          const editHref = 'teacherLesson-create.html?seriesId=' + encodeURIComponent(state.seriesId) + '&lessonId=' + encodeURIComponent(l.id) + '&v=20260924g';
           return `<div class="map-step" style="--ox:${ox}px">`
           + `<button class="duo-circle ${statusCls}" data-id="${esc(l.id)}" data-tip="${escA(tip)}" aria-label="Lesson ${i + 1}: ${esc(l.title)} (${statusWord.toLowerCase()})" aria-expanded="false" aria-controls="${popId}"><i class="fa-solid ${kindIcon} node-ico" aria-hidden="true"></i><span class="node-num" aria-hidden="true">${i + 1}</span></button>`
           + `<span class="node-caption" aria-hidden="true">${esc(l.title || 'Untitled')}</span>`
           + `<div class="duo-pop${below}" id="${popId}" role="dialog" aria-labelledby="${popId}-t" hidden>`
           + `<div class="pop-head"><button class="pop-grip" data-drag="${esc(l.id)}" title="Drag circle to reorder" aria-label="Reorder lesson ${i + 1}: drag circle, or use arrow buttons"><i class="fa-solid fa-grip-vertical" aria-hidden="true"></i></button>`
-          + `<strong id="${popId}-t">Lesson ${i + 1} · ${esc(l.title)}</strong>`
+          + `<strong id="${popId}-t">Lesson ${i + 1} \u00B7 ${esc(l.title)}</strong>`
           + `<button class="pop-x" data-close aria-label="Close lesson ${i + 1} details"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></div>`
           + `<div class="pop-sub"><span class="mini-chip ${published ? 'published' : 'draft'}">${published ? 'Published' : 'Draft'}</span>`
           + `<span>${nq} question${nq === 1 ? '' : 's'}</span>${ok ? '' : `<span>needs ${5 - nq} more</span>`}</div>`
@@ -1322,7 +1332,7 @@
           const t = ordered[idx]; ordered[idx] = ordered[j]; ordered[j] = t;
           await commitOrder(ordered);
         }
-        // Popup toggle: click a circle to open, click again / × / outside / Esc to close.
+        // Popup toggle: click a circle to open, click again / \u00D7 / outside / Esc to close.
         box.querySelectorAll('.duo-circle[data-id]').forEach((c) => {
           c.addEventListener('click', (e) => {
             e.stopPropagation();
@@ -1389,7 +1399,7 @@
             box.querySelectorAll('.drag-over').forEach(x => x.classList.remove('drag-over'));
           });
         });
-        // Grip in the popup arms its circle for dragging (touch uses ↑ / ↓).
+        // Grip in the popup arms its circle for dragging (touch uses \u2191 / \u2193).
         box.querySelectorAll('button[data-drag]').forEach(h => {
           h.addEventListener('pointerdown', () => {
             const st = h.closest('.map-step');
@@ -1411,7 +1421,7 @@
           e.stopPropagation();
           const idx = state.lessons.findIndex(x => x.id === b.dataset.rm);
           const lesson = idx >= 0 ? state.lessons[idx] : null;
-          const label = lesson ? `Lesson ${idx + 1} (“${lesson.title || 'Untitled'}”)` : 'this lesson';
+          const label = lesson ? `Lesson ${idx + 1} (\u201C${lesson.title || 'Untitled'}\u201D)` : 'this lesson';
           if (!window.confirm(`Remove ${label} from this topic? It becomes ungrouped, not deleted.`)) return;
           await window.AssemblyLabSeries.setLessonSeries(b.dataset.rm, null, 0);
           await reload();
@@ -1491,14 +1501,12 @@
       async function saveTopic(status, opts) {
         // The exit guard saves before navigating; that path must not redirect.
         const stayHere = !!(opts && opts.stay);
+        const wasDirty = !!state.dirty;
         try {
           // Save preserves the live status; Publish pushes (or re-pushes) edits live.
           const next = status || (state.series ? state.series.status : 'draft') || 'draft';
-          if (String(next).toLowerCase() === 'published') {
-            const short = (state.lessons || []).filter(l => Number((state.counts || {})[l.id] || 0) < 5);
-            if (!state.lessons.length) { fb('Add at least one lesson before publishing.', true); return; }
-            if (short.length) { fb(`These lessons need 5 questions first: ${short.map(l => l.title || 'Untitled').slice(0, 3).join('; ')}${short.length > 3 ? ` (+${short.length - 3} more)` : ''}.`, true); return; }
-          }
+          const willPublish = String(next).toLowerCase() === 'published';
+          if (willPublish && !state.lessons.length) { fb('Add at least one lesson before publishing.', true); return; }
           const payload = { title: el('topicTitleInput').value, description: '', status: next, is_active: String(next).toLowerCase() === 'published' };
           const { error } = await window.supabase.from('lesson_series').update(payload).eq('id', state.seriesId);
           if (error) throw error;
@@ -1506,12 +1514,34 @@
           markClean();
           syncTopicChip();
           refreshTopicButtons();
-          fb(next === 'published' ? 'Topic published.' : 'Topic saved.');
+
+          // Publish cascade: the topic's lessons that pass the readiness bar go
+          // live with it. Without this a lesson added to a published topic stayed
+          // draft (029 hides drafts from students), so it looked like the lesson
+          // had not reached the class. Lessons that are not ready are named in
+          // the summary rather than silently left draft or refusing the topic.
+          let cascade = null;
+          if (willPublish && window.AssemblyLabSeries && typeof window.AssemblyLabSeries.publishTopicWithLessons === 'function') {
+            try {
+              cascade = await window.AssemblyLabSeries.publishTopicWithLessons(state.seriesId);
+              const liveIds = {};
+              (cascade.published || []).forEach(p => { liveIds[String(p.id)] = true; });
+              (state.lessons || []).forEach(l => { if (liveIds[String(l.id)]) l.status = 'published'; });
+              renderJourneyStats(state.lessons, state.counts || {});
+            } catch (e) { console.error(e); cascade = null; }
+          }
+          if (cascade) {
+            fb(window.AssemblyLabSeries.publishSummaryText
+              ? window.AssemblyLabSeries.publishSummaryText(cascade)
+              : 'Topic published.', !!(cascade.skipped && cascade.skipped.length));
+          } else {
+            fb(willPublish ? 'Topic published.' : 'Topic saved.');
+          }
 
           if (stayHere) return;
           // Publishing asks where it should go and assigns it directly, so the
           // teacher never has to walk over to the Sections page and re-find it.
-          const published = String(next).toLowerCase() === 'published';
+          const published = willPublish;
           if (published) {
             let classIds = null;
             try {
@@ -1526,22 +1556,85 @@
             if (classIds && classIds.length) {
               const uid = state.user && state.user.id;
               let failures = 0;
+              let dupes = 0;
+              let firstAssignError = '';
               for (const cid of classIds) {
                 try {
-                  await window.AssemblyLabSections.assignLesson(cid, uid, { series_id: state.seriesId });
-                } catch (e) { failures += 1; }
+                  const res = await window.AssemblyLabSections.assignLesson(cid, uid, { series_id: state.seriesId });
+                  if (res && res.duplicate) dupes += 1;
+                } catch (e) {
+                  failures += 1;
+                  // Keep the reason: "some failed" alone told the teacher nothing.
+                  if (!firstAssignError) firstAssignError = (e && e.message) ? String(e.message) : '';
+                }
               }
+              const done = classIds.length - failures - dupes;
               if (failures) {
-                fb('Assigned to ' + (classIds.length - failures) + ' of ' + classIds.length + ' classes; some failed.', true);
-                return;
-              }
-              if (window.AssemblyLabNotify) {
-                window.AssemblyLabNotify.show('Assigned to ' + classIds.length + ' class' + (classIds.length === 1 ? '' : 'es') + '.');
+                fb(done === 0
+                  ? ('Could not assign to ' + classIds.length + ' class' + (classIds.length === 1 ? '' : 'es') + ': ' + (firstAssignError || 'the assignment was rejected.'))
+                  : ('Assigned to ' + done + ' of ' + classIds.length + ' classes. ' + (firstAssignError || 'The rest failed.')), true);
+              } else if (done === 0 && dupes > 0) {
+                fb('Already posted to this class. Your latest edits are live for it — no need to post it again.', false);
+              } else if (window.AssemblyLabNotify) {
+                window.AssemblyLabNotify.show('Assigned to ' + done + ' class' + (done === 1 ? '' : 'es') + (dupes ? ' (' + dupes + ' already posted).' : '') + '.');
               }
             }
           }
-          try { sessionStorage.setItem('al_lesson_tab', published ? 'published' : 'draft'); } catch (e) {}
-          window.location.href = 'teacherLesson.html';
+          // A save that leaves the topic live must refresh the class copies that
+          // already hold it, like the lesson and quiz editors: cancelling the
+          // assign picker above used to leave the class page on the old date. And
+          // when the server revision did not move (no trigger), the class must
+          // still be told the topic changed — otherwise an edit reaches students
+          // with no notification at all.
+          if (willPublish && state.seriesId) {
+            try {
+              const syncUid = (state.user && (state.user.id || state.user.uid)) || '';
+              const { data: seriesAssigns } = await window.supabase.from('lesson_assignments').select('class_id').eq('series_id', state.seriesId);
+              const syncClassIds = [];
+              (seriesAssigns || []).forEach(function (row) {
+                if (row && row.class_id && syncClassIds.indexOf(row.class_id) === -1) syncClassIds.push(row.class_id);
+              });
+              let syncUpdated = 0;
+              if (window.AssemblyLabSections && typeof window.AssemblyLabSections.postWork === 'function') {
+                for (const cid of syncClassIds) {
+                  try {
+                    const res = await window.AssemblyLabSections.postWork({ classId: cid, uid: syncUid, kind: 'series', id: state.seriesId });
+                    if (res && res.status === 'updated') syncUpdated += 1;
+                  } catch (e) {}
+                }
+              }
+              if (wasDirty && syncUpdated === 0 && syncClassIds.length) {
+                const notifyFn = (window.AssemblyLabNotifications && typeof window.AssemblyLabNotifications.notifyStudents === 'function')
+                  ? window.AssemblyLabNotifications.notifyStudents : null;
+                const topicTitle = String((el('topicTitleInput') && el('topicTitleInput').value) || (state.series && state.series.title) || '').trim();
+                const classTitles = {};
+                if (notifyFn) {
+                  try {
+                    const { data: cRows } = await window.supabase.from('classes').select('id,title').in('id', syncClassIds);
+                    (cRows || []).forEach(function (c) { classTitles[c.id] = c.title || 'your class'; });
+                  } catch (e) {}
+                }
+                for (const cid of syncClassIds) {
+                  let sent = false;
+                  if (window.AssemblyLabSections && typeof window.AssemblyLabSections.notifyContentUpdated === 'function') {
+                    try { await window.AssemblyLabSections.notifyContentUpdated(cid, 'series', state.seriesId); sent = true; } catch (e) {}
+                  }
+                  if (!sent && notifyFn) {
+                    try {
+                      const cTitle = classTitles[cid] || 'your class';
+                      const nTitle = 'Updated topic in ' + cTitle + (topicTitle ? ': ' + topicTitle : '');
+                      await notifyFn(cid, 'updated_lesson', nTitle, 'Your teacher updated this topic. Your progress is kept.', 'my-class.html');
+                      sent = true;
+                    } catch (e) {}
+                  }
+                }
+              }
+            } catch (e) { /* auto-sync is best-effort */ }
+          }
+          // Stay on the topic builder. This page is the topic's working surface,
+          // and the teacher just told us to assign from here — bouncing to the
+          // lesson library would also wipe the assignment confirmation above.
+          // "Back to Lesson Home" is the deliberate way out.
         } catch (e) { fb(e.message, true); }
       }
       function quizMaterial(content) {
@@ -1596,7 +1689,7 @@
         if (types.code) gaps.push('coding');
         return {
           questions: out,
-          notice: 'AI not configured — added ' + (bits.join(' and ') || '0') + ' item' + ((mcAdded + saAdded) === 1 ? '' : 's')
+          notice: 'AI not configured \u2014 added ' + (bits.join(' and ') || '0') + ' item' + ((mcAdded + saAdded) === 1 ? '' : 's')
             + (gaps.length ? '. ' + gaps.join(' and ') + ' items still need the AI key.' : '.')
         };
       }
@@ -1612,7 +1705,7 @@
           if (!content.length) return fb('No quiz-able content in this topic yet.', true);
           const label = (state.series && state.series.title) || 'Topic';
           if (window.AssemblyLabQuizPlan && window.AssemblyLabQuizPlan.openModal({
-            title: 'Generate quiz — ' + label,
+            title: 'Generate quiz \u2014 ' + label,
             subtitle: content.length + ' lesson slide' + (content.length === 1 ? '' : 's') + ' from all lessons will be used as source material.',
             quizTitle: label + ' Quiz',
             material: quizMaterial(content),
@@ -1643,6 +1736,18 @@
         m = /(\d+)\s*%\s*Published/i.exec(text || ''); if (m) pct = Math.max(0, Math.min(100, Number(m[1]) || 0));
         return { lessons: lessons, questions: questions, pct: pct };
       }
+      // Prefer the counts the core script publishes on #overviewMeta; fall back
+      // to the sentence so an older cached core script still serves the rail.
+      function readNumbers(meta, s) {
+        var total = meta.dataset && meta.dataset.total !== undefined ? Number(meta.dataset.total) : NaN;
+        var pub = meta.dataset && meta.dataset.publishedCount !== undefined ? Number(meta.dataset.publishedCount) : NaN;
+        var unpublished = (meta.dataset && meta.dataset.unpublished ? meta.dataset.unpublished.split(';') : [])
+          .map(function (x) { return x.trim(); }).filter(Boolean);
+        if (isFinite(total) && isFinite(pub)) {
+          return { lessons: total, questions: s.questions, published: pub, pct: total ? Math.round((pub / total) * 100) : 0, unpublished: unpublished };
+        }
+        return { lessons: s.lessons, questions: s.questions, published: null, pct: s.pct, unpublished: [] };
+      }
       function sync() {
         var meta = document.getElementById('overviewMeta');
         var fill = document.getElementById('readinessFill');
@@ -1650,21 +1755,38 @@
         var list = document.getElementById('readinessList');
         var count = document.getElementById('canvasCount');
         if (!meta) return;
-        var s = parseMeta(meta.textContent);
+        var s = readNumbers(meta, parseMeta(meta.textContent));
         if (fill) fill.style.width = s.pct + '%';
         if (track) track.setAttribute('aria-valuenow', String(s.pct));
         if (count) count.textContent = s.lessons + (s.lessons === 1 ? ' lesson' : ' lessons');
         if (list) {
           var hasLessons = s.lessons > 0;
           var enoughQ = hasLessons && s.questions >= s.lessons * 5;
-          var allPub = hasLessons && s.pct >= 100;
+          // Same published count as the "% Published" meta, never a re-parse:
+          // the rail and the sentence cannot disagree.
+          var allPub = hasLessons && (s.published !== null ? s.published >= s.lessons : s.pct >= 100);
           list.querySelectorAll('li[data-check]').forEach(function (li) {
             var k = li.getAttribute('data-check');
             var done = k === 'lessons' ? hasLessons : (k === 'questions' ? enoughQ : allPub);
             li.classList.toggle('done', !!done);
+            if (k === 'published') {
+              var span = li.querySelector('span');
+              if (span) {
+                if (done) {
+                  span.textContent = 'All lessons published';
+                } else if (s.unpublished.length) {
+                  span.textContent = s.unpublished.length + ' lesson' + (s.unpublished.length === 1 ? '' : 's')
+                    + ' not published: ' + s.unpublished.slice(0, 3).join('; ')
+                    + (s.unpublished.length > 3 ? ' (+' + (s.unpublished.length - 3) + ' more)' : '');
+                } else {
+                  span.textContent = hasLessons ? 'Not all lessons published' : 'All lessons published';
+                }
+              }
+            }
           });
         }
       }
+      window.__alReadinessSync = sync;
       function markNav(idx) {
         var nav = document.getElementById('quickNav');
         if (!nav) return;
@@ -1688,7 +1810,10 @@
         var meta = document.getElementById('overviewMeta');
         sync();
         if (meta && 'MutationObserver' in window) {
-          new MutationObserver(sync).observe(meta, { childList: true, characterData: true, subtree: true });
+          new MutationObserver(sync).observe(meta, {
+            childList: true, characterData: true, subtree: true,
+            attributes: true, attributeFilter: ['data-total', 'data-published-count', 'data-unpublished']
+          });
         }
       });
     })();

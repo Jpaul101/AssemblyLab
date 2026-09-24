@@ -3,10 +3,10 @@
 <head>
     <script>try{if(localStorage.getItem('dashboardTheme')==='dark')document.documentElement.classList.add('dark-mode')}catch(e){}</script>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Create Lesson | AssemblyLab</title>
-  <link rel="stylesheet" href="css/dashboard.css?v=20260915c">
-  <link rel="stylesheet" href="css/shared-sidebar.css?v=20260915c">
+  <link rel="stylesheet" href="css/dashboard.css?v=20260923e">
+  <link rel="stylesheet" href="css/shared-sidebar.css?v=20260922a">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
   <!-- Sidebar preload: restore cached sidebar before first paint to prevent FOUC/CLS -->
   <script>
@@ -551,6 +551,7 @@
       .bite-actions { justify-content: center; }
     }
   </style>
+  <link rel="stylesheet" href="css/mobile.css?v=20260922a">
 </head>
 
 <body class="dashboard student-theme professor-theme" data-role="professor">
@@ -604,7 +605,7 @@
           <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; margin:0 0 4px; flex-wrap:wrap;">
             <h3 style="margin:0; font-size:16px; font-weight:800;">Questions <span id="questionCountLabel" class="status-note" style="font-weight:700;"></span></h3>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
-              <button id="autoGenBtn" type="button" class="btn-wg btn-wg-secondary" title="Draft questions from the content above">✦ Auto-generate</button>
+              <button id="autoGenBtn" type="button" class="btn-wg btn-wg-secondary" title="Draft questions from the content above">&#10022; Auto-generate</button>
               <button id="addQuestionBtn" type="button" class="btn-wg btn-wg-primary">+ Add question</button>
             </div>
           </div>
@@ -617,7 +618,7 @@
               <i class="fa-solid fa-plus"></i> Add question
             </button>
           </section>
-          <p class="status-note" style="margin:0 0 8px;">Students must answer every question to unlock the next part of the map. Minimum 5 to publish.</p>
+          <p class="status-note" style="margin:0 0 8px;">Students must answer every question to unlock the next part of the map. Minimum 5 complete questions to save.</p>
           <div id="questionList" style="display:grid; gap:12px;"></div>
 
           <!-- Bloom removed per series-only spec (kept hidden for compat, defaults to remember) -->
@@ -665,8 +666,8 @@
             </div>
 
             <div class="preview-nav-row">
-              <button id="previewPrevBtn" type="button" class="btn-wg btn-wg-secondary">‹ Prev</button>
-              <button id="previewNextBtn" type="button" class="btn-wg btn-wg-secondary">Next ›</button>
+              <button id="previewPrevBtn" type="button" class="btn-wg btn-wg-secondary">&lsaquo; Prev</button>
+              <button id="previewNextBtn" type="button" class="btn-wg btn-wg-secondary">Next &rsaquo;</button>
             </div>
             <button class="btn-wg btn-wg-success" style="width:100%; justify-content:center; margin-top:12px;">
               CONTINUE
@@ -690,11 +691,13 @@
   <!-- Supabase Client -->
   <script src="vendor/supabase-2.110.3.min.js"></script>
   <script src="supabase-config.min.js"></script>
-  <script src="js/generator.js"></script>
-  <script src="js/lesson-import.js"></script>
-  <script src="js/ai-client.js?v=20260913v"></script>
+  <script src="js/sections.js?v=20260924e"></script>
+  <script src="js/generator.js?v=20260924a"></script>
+  <script src="js/lesson-import.js?v=20260924a"></script>
+  <script src="js/ai-client.js?v=20260924a"></script>
   <script src="js/assign-class-modal.js?v=20260914a"></script>
-  <script src="js/shared-sidebar.js"></script>
+  <script src="js/notifications.js?v=20260924b"></script>
+  <script src="js/shared-sidebar.js?v=20260922a"></script>
   <script src="js/grading-rules.js?v=20260915a"></script>
   <script src="js/dashboard.js?v=20260915c"></script>
 
@@ -713,7 +716,8 @@
           correctIndex: 0,
           quizQuestion: '',
           codeTask: '',
-          codeExpected: ''
+          codeExpected: '',
+          codeBlank: ''
         }
       ];
 
@@ -745,7 +749,7 @@
       // Question kinds: 'quiz' (multiple choice) and 'code' (short answer).
       function ensureContentSlide(){
         if(!slides.length || slides[0].type !== 'concept'){
-          slides.unshift({ type:'concept', title:'', content:'', code:'', bloom:'Remember', options:['','',''], correctIndex:0, quizQuestion:'', codeTask:'', codeExpected:'' });
+          slides.unshift({ type:'concept', title:'', content:'', code:'', bloom:'Remember', options:['','',''], correctIndex:0, quizQuestion:'', codeTask:'', codeExpected:'', codeBlank:'' });
         }
         return slides[0];
       }
@@ -779,7 +783,7 @@
         return list;
       }
       function newQuestion(){
-        return { type:'quiz', title:'', content:'', code:'', bloom:'Remember', options:['','',''], correctIndex:0, quizQuestion:'', codeTask:'', codeExpected:'' };
+        return { type:'quiz', title:'', content:'', code:'', bloom:'Remember', options:['','',''], correctIndex:0, quizQuestion:'', codeTask:'', codeExpected:'', codeBlank:'' };
       }
       function questionValid(s){
         if(!isQuestion(s)) return false;
@@ -787,7 +791,9 @@
           const opts = (s.options || []).map(o => String(o || '').trim()).filter(Boolean);
           return Boolean(String(s.quizQuestion || '').trim()) && opts.length >= 2;
         }
-        return Boolean(String(s.codeTask || '').trim()) && Boolean(String(s.codeExpected || '').trim());
+        return Boolean(String(s.codeTask || '').trim())
+          && Boolean(String(s.codeBlank || '').trim())
+          && Boolean(String(s.codeExpected || '').trim());
       }
 
       // 1. Render Rail: Q1..Qn tabs in the Questions panel (the Lesson
@@ -806,16 +812,18 @@
         });
 
         const total = qs.length;
+        const validTotal = slides.filter(questionValid).length;
         const activeQ = activeIndex > 0 && isQuestion(slides[activeIndex]) ? questionNumber(activeIndex) : (total ? 1 : 0);
         previewSlideCounter.innerText = total ? `Question ${activeQ} of ${total}` : 'No questions yet';
         previewProgressBar.style.width = total ? `${(activeQ / total) * 100}%` : '0%';
-        if(questionCountLabel) questionCountLabel.textContent = total ? `(${total}/5 minimum)` : '(0/5 minimum)';
+        if(questionCountLabel) questionCountLabel.textContent = `(${validTotal}/5 minimum)`;
         const headerCount = document.getElementById('headerQuestionCount');
         if(headerCount) headerCount.innerHTML = `<i class="fa-solid fa-list-check" aria-hidden="true"></i> ${total} Question${total === 1 ? '' : 's'}`;
         syncPreviewNav();
       }
 
       function syncLessonStatusChip(published){
+        currentLessonStatus = published ? 'published' : 'draft';
         const chip = document.getElementById('lessonStatusChip');
         if(!chip) return;
         chip.textContent = published ? 'Published' : 'Draft';
@@ -901,9 +909,14 @@
                 <textarea class="form-input" data-q="${q.idx}" data-field="option" data-opt="${oi}" rows="1" maxlength="1000" placeholder="Option ${oi + 1}" aria-label="Option ${oi + 1} of question ${n}">${escAttr(o)}</textarea>
               </div>`).join('');
           } else {
-            body = `<div class="form-group" style="margin-bottom:0;">
-              <label>Expected answer</label>
-              <input type="text" class="form-input" style="font-family:'JetBrains Mono', ui-monospace, monospace;" data-q="${q.idx}" data-field="expected" maxlength="200" value="${escAttr(q.s.codeExpected || '')}" placeholder="e.g. AX" aria-label="Expected answer of question ${n}">
+            body = `<div class="form-group" style="margin-bottom:8px;">
+              <label>Code with a blank</label>
+              <input type="text" class="form-input" style="font-family:'JetBrains Mono', ui-monospace, monospace;" data-q="${q.idx}" data-field="blank" maxlength="2000" value="${escAttr(q.s.codeBlank || '')}" placeholder="e.g. MOV __, 5" aria-label="Code with a blank for question ${n}">
+              <p class="status-note" style="margin:4px 0 0;">Students see this with <code>__</code> as the gap, then type only the missing part.</p>
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <label>Missing part (answer)</label>
+              <input type="text" class="form-input" style="font-family:'JetBrains Mono', ui-monospace, monospace;" data-q="${q.idx}" data-field="expected" maxlength="200" value="${escAttr(q.s.codeExpected || '')}" placeholder="e.g. AX" aria-label="Missing answer of question ${n}">
             </div>`;
           }
           return `<div class="question-card" data-card="${q.idx}" style="border:1px solid var(--border-color); border-radius:12px; padding:12px; background:#fff;">
@@ -957,6 +970,9 @@
             prevOpt0.innerText = (selQ.options || [])[0] || 'Option 1';
             prevOpt1.innerText = (selQ.options || [])[1] || 'Option 2';
             prevOpt2.innerText = (selQ.options || [])[2] || 'Option 3';
+          } else if(selQ.type === 'code'){
+            prevCodeBox.innerText = selQ.codeBlank || 'Add the code with a __ blank…';
+            prevCodeBox.classList.remove('hidden');
           }
         } else {
           prevContent.classList.remove('hidden');
@@ -991,6 +1007,8 @@
           s.options[oi] = t.value;
         } else if(field === 'expected'){
           s.codeExpected = t.value;
+        } else if(field === 'blank'){
+          s.codeBlank = t.value;
         }
         syncSlidesToWindow();
         updateLivePreview();
@@ -1012,6 +1030,7 @@
             s.type = 'code';
             s.codeTask = s.quizQuestion || '';
             s.codeExpected = (s.options || [])[Number(s.correctIndex || 0)] || '';
+            s.codeBlank = s.codeBlank || '';
           } else if(t.value === 'quiz' && s.type !== 'quiz'){
             s.type = 'quiz';
             s.quizQuestion = s.codeTask || '';
@@ -1133,6 +1152,10 @@
       // level). Fires 2.5s after the last edit; skips silently until the
       // lesson is savable, and never schedules before the baseline is set.
       let lastSavedSig = null;
+      // Live status of the lesson being edited, tracked by syncLessonStatusChip.
+      // saveLesson() consults it so a plain content save cannot silently demote a
+      // lesson that is already published (and therefore already assigned).
+      let currentLessonStatus = 'draft';
       function lessonSignature(){
         try{
           const t = String((document.getElementById('lessonTitleInput')||{}).value || '');
@@ -1152,7 +1175,7 @@
             ind.setAttribute('aria-live', 'polite');
             st.appendChild(ind);
           }
-          ind.textContent = on ? '● Unsaved changes' : '';
+          ind.textContent = on ? '\u25CF Unsaved changes' : '';
         }catch(e){}
       }
       function isLessonDirty(){
@@ -1232,7 +1255,7 @@
             base._rawOptions = opts;
           } else if(s.type==='code'){
             base.content = String(s.codeTask||s.content||base.title);
-            base.interaction = { type:'fill_blank', prompt:String(s.codeTask||''), codeTemplate:String(s.codeExpected||''), answer:String(s.codeExpected||'') };
+            base.interaction = { type:'fill_blank', prompt:String(s.codeTask||''), codeTemplate:String(s.codeBlank||''), answer:String(s.codeExpected||'') };
           } else {
             base.content = String(s.content||'');
             if(s.code){ base.content += '\n\nExample:\n'+s.code; }
@@ -1252,11 +1275,16 @@
           const inter=it.interaction||{type:'none'};
           const itype=String(inter.type||'none');
           if(itype==='mcq'){
-            out.push({ type:'quiz', title:String(it.title||('Q'+(out.length+1))), content:'', code:'', bloom:'Remember', options:Array.isArray(inter.options)?inter.options.slice(0,3).concat(['','','']).slice(0,3):['','',''], correctIndex:Number(inter.correctIndex||0)||0, quizQuestion:String(inter.prompt||it.content||''), codeTask:'', codeExpected:'' });
+            out.push({ type:'quiz', title:String(it.title||('Q'+(out.length+1))), content:'', code:'', bloom:'Remember', options:Array.isArray(inter.options)?inter.options.slice(0,3).concat(['','','']).slice(0,3):['','',''], correctIndex:Number(inter.correctIndex||0)||0, quizQuestion:String(inter.prompt||it.content||''), codeTask:'', codeExpected:'', codeBlank:'' });
             return;
           }
           if(itype==='fill_blank'){
-            out.push({ type:'code', title:String(it.title||('Q'+(out.length+1))), content:'', code:'', bloom:'Remember', options:['','',''], correctIndex:0, quizQuestion:'', codeTask:String(inter.prompt||it.content||''), codeExpected:String(inter.answer||inter.codeTemplate||'') });
+            // Older lessons stored the whole code as both template and answer.
+            // Treat that as "no blank yet" so the teacher adds the gap instead
+            // of the student being shown the full solution.
+            const tpl = String(inter.codeTemplate || '');
+            const ans = String(inter.answer || inter.codeTemplate || '');
+            out.push({ type:'code', title:String(it.title||('Q'+(out.length+1))), content:'', code:'', bloom:'Remember', options:['','',''], correctIndex:0, quizQuestion:'', codeTask:String(inter.prompt||it.content||''), codeExpected:ans, codeBlank: (tpl && tpl !== ans) ? tpl : '' });
             return;
           }
           if(itype==='flag_toggle'){
@@ -1264,7 +1292,7 @@
             const label = 'ZF=' + (exp.zf?1:0) + ',CF=' + (exp.cf?1:0) + ',SF=' + (exp.sf?1:0);
             const defaults = ['ZF=0,CF=0,SF=0', 'ZF=1,CF=0,SF=0', 'ZF=0,CF=1,SF=1'];
             const opts = [label].concat(defaults.filter(o => o !== label)).slice(0, 3);
-            out.push({ type:'quiz', title:String(it.title||('Q'+(out.length+1))), content:'', code:'', bloom:'Remember', options:opts.concat(['','','']).slice(0,3), correctIndex:0, quizQuestion:String(inter.prompt||it.content||''), codeTask:'', codeExpected:'' });
+            out.push({ type:'quiz', title:String(it.title||('Q'+(out.length+1))), content:'', code:'', bloom:'Remember', options:opts.concat(['','','']).slice(0,3), correctIndex:0, quizQuestion:String(inter.prompt||it.content||''), codeTask:'', codeExpected:'', codeBlank:'' });
             return;
           }
           // concept / unknown: fold into the single content block
@@ -1274,7 +1302,7 @@
           if(m.length > 1){ text = m[0].trim(); xcode = m.slice(1).join('\n\nExample:\n').trim(); }
           else text = text.trim();
           if(!firstConcept){
-            firstConcept = { type:'concept', title:String(it.title||''), content:text, code:xcode, bloom:'Remember', options:['','',''], correctIndex:0, quizQuestion:'', codeTask:'', codeExpected:'' };
+            firstConcept = { type:'concept', title:String(it.title||''), content:text, code:xcode, bloom:'Remember', options:['','',''], correctIndex:0, quizQuestion:'', codeTask:'', codeExpected:'', codeBlank:'' };
             out.push(firstConcept);
           } else {
             if(text) firstConcept.content = (String(firstConcept.content || '').trim() + '\n\n' + text).trim();
@@ -1282,7 +1310,7 @@
           }
         });
         if(!out.length) return null;
-        if(out[0].type !== 'concept') out.unshift({ type:'concept', title:'', content:'', code:'', bloom:'Remember', options:['','',''], correctIndex:0, quizQuestion:'', codeTask:'', codeExpected:'' });
+        if(out[0].type !== 'concept') out.unshift({ type:'concept', title:'', content:'', code:'', bloom:'Remember', options:['','',''], correctIndex:0, quizQuestion:'', codeTask:'', codeExpected:'', codeBlank:'' });
         return out;
       }
       async function getUser(){
@@ -1292,8 +1320,7 @@
         if(!session||!session.user){ window.location.href='login.html'; throw new Error('redirect'); }
         return { uid:session.user.id, email:session.user.email||'', name:session.user.user_metadata?.full_name||'' };
       }
-      function seriesIdFromUrl(){
-        try { return (new URLSearchParams(window.location.search).get('seriesId')||'').trim() || null; }
+      function seriesIdFromUrl(){        try { return (new URLSearchParams(window.location.search).get('seriesId')||'').trim() || null; }
         catch (e) { return null; }
       }
       function lessonIdFromUrl(){
@@ -1333,14 +1360,48 @@
           const hasContent=Boolean(String(slides[0].content||'').trim());
           const description=String(slides[0].content||'').trim().slice(0,140);
           if(!content.length || (!hasContent && !validCount)){ setFb('Write the lesson content or add at least one question.', true); return false; }
-          if(status==='published'){
-            if(!hasContent){ setFb('Write the lesson content before publishing.', true); return false; }
-            if(validCount < 5){ setFb(`This lesson has ${validCount} complete question${validCount===1?'':'s'} ,  5 or more are required to publish.`, true); return false; }
-          }
+          // Every save (draft or publish) needs 5 complete questions: a question
+          // counts only when its prompt + answers are filled in.
+          const incomplete = questionSlides().filter(q => !questionValid(q.s));
+          if(incomplete.length > 0){ const n = questionNumber(incomplete[0].idx); setFb(`Question ${n} is incomplete. Fill in the question and at least 2 options (or the coding answer) before saving.`, true); if(window.selectSlide) window.selectSlide(incomplete[0].idx); return false; }
+          if(validCount < 5){ setFb(`This lesson has ${validCount} complete question${validCount===1?'':'s'} ,  5 or more are required to save.`, true); return false; }
           const q=new URLSearchParams(window.location.search);
           const lessonId=lessonIdFromUrl();
           const seriesId=seriesIdFromUrl();
-          const payload={ title, description, status, is_active:status==='published', bloom_taxonomy:{primaryLevel:'apply',outcomes:[]}, lesson_content:content, created_by:user.uid, created_by_email:user.email, created_by_name:user.name, updated_at:new Date().toISOString() };
+          // A save must never un-publish work that is already live. The class
+          // assignment points at this row, so demoting it to draft made the class
+          // keep showing the previous version (or lose access to it entirely) and
+          // re-posting it was then refused as "already posted". Saving content of a
+          // published lesson keeps it published; only the library's explicit
+          // Unpublish action demotes it.
+          // An assigned lesson must never sit as a draft: the class holds it, so a
+          // plain content save has to keep it live even if an earlier bug already
+          // demoted the row. Without this, keepsPublished stayed false, the sync
+          // below was skipped, and no student ever heard about the edit.
+          let hasLiveAssignment = false;
+          if (lessonId) {
+            try {
+              const { data: laRows } = await window.supabase.from('lesson_assignments').select('id').eq('lesson_id', lessonId).limit(1);
+              hasLiveAssignment = !!(laRows && laRows.length);
+              if (!hasLiveAssignment) {
+                const { data: lRow } = await window.supabase.from('lessons').select('series_id').eq('id', lessonId).maybeSingle();
+                const sid = lRow && lRow.series_id;
+                if (sid) {
+                  const { data: srRows } = await window.supabase.from('lesson_assignments').select('id').eq('series_id', sid).limit(1);
+                  hasLiveAssignment = !!(srRows && srRows.length);
+                }
+              }
+            } catch (e) { /* treat as unassigned; the sync below is still best-effort */ }
+          }
+          const keepsPublished = status==='published' || (!!lessonId && currentLessonStatus==='published') || hasLiveAssignment;
+          const effectiveStatus = keepsPublished ? 'published' : 'draft';
+          // Publishing guards apply whenever the lesson will remain live, so a
+          // content save cannot leave a published lesson below the publish bar.
+          if(keepsPublished){
+            if(!hasContent){ setFb('Write the lesson content before publishing.', true); return false; }
+            if(validCount < 5){ setFb(`This lesson has ${validCount} complete question${validCount===1?'':'s'} ,  5 or more are required to publish.`, true); return false; }
+          }
+          const payload={ title, description, status:effectiveStatus, is_active:keepsPublished, bloom_taxonomy:{primaryLevel:'apply',outcomes:[]}, lesson_content:content, created_by:user.uid, created_by_email:user.email, created_by_name:user.name, updated_at:new Date().toISOString() };
           if(seriesId) payload.series_id=seriesId;
         let finalId=lessonId;
         if(lessonId){
@@ -1365,7 +1426,7 @@
               window.history.replaceState({},'', 'teacherLesson-create.html?lessonId='+encodeURIComponent(finalId)+keepSid);
             }
           }
-          if(status==='published'){
+          if(keepsPublished){
             // No join code to show: the lesson is live for the sections it is
             // assigned to, so the confirmation is just that.
             const box=document.getElementById('lessonCodeBox');
@@ -1373,15 +1434,18 @@
             document.getElementById('lessonStatusText').textContent='Lesson published and ready.';
             syncLessonStatusChip(true);
             setFb('Lesson published successfully.', false);
-            try { document.getElementById('autosaveIndicator').textContent='● Saved just now'; } catch (e) {}
+            try { document.getElementById('autosaveIndicator').textContent='\u25CF Saved just now'; } catch (e) {}
           } else {
             document.getElementById('lessonStatusText').textContent='Draft saved.';
             syncLessonStatusChip(false);
             setFb('Draft saved successfully.', false);
-            try { document.getElementById('autosaveIndicator').textContent='● Draft saved'; } catch (e) {}
+            try { document.getElementById('autosaveIndicator').textContent='\u25CF Draft saved'; } catch (e) {}
           }
           // Publishing asks where it should go and assigns it directly, so the
           // teacher never has to walk over to the Sections page and re-find it.
+          // Set by the publish/assign step below; only used to choose the
+          // outcome wording that is carried over to the lesson library.
+          var onlyAlreadyPosted = false;
           if (status === 'published') {
             var classIds = null;
             try {
@@ -1394,28 +1458,159 @@
               }
             } catch (e) { classIds = null; }
             if (classIds && classIds.length) {
-              var failures = 0;
+              var failures = 0, dupes = 0, firstAssignError = '';
+              var updatedCount = 0;
               for (var ci = 0; ci < classIds.length; ci += 1) {
                 try {
-                  var ins = await window.supabase.from('lesson_assignments')
-                    .insert({ class_id: classIds[ci], created_by: user.uid, lesson_id: finalId });
-                  if (ins && ins.error) throw ins.error;
-                } catch (e) { failures += 1; }
+                  // Wrapper only — it owns the once-only duplicate guard for
+                  // lesson_assignments (no unique constraint in the DB). A raw
+                  // insert fallback here would silently bypass that guard.
+                  if (!window.AssemblyLabSections || typeof window.AssemblyLabSections.assignLesson !== 'function') {
+                    throw new Error('Assign helper unavailable.');
+                  }
+                  var assigned = await window.AssemblyLabSections.assignLesson(classIds[ci], user.uid, { lesson_id: finalId });
+                  // 'updated' means the class already held an older copy and now
+                  // holds this one; only an identical copy is a true duplicate.
+                  if (assigned && assigned.status === 'updated') updatedCount += 1;
+                  else if (assigned && assigned.duplicate) dupes += 1;
+                } catch (e) {
+                  failures += 1;
+                  // Keep the reason: "some failed" alone told the teacher
+                  // nothing about what to fix.
+                  if (!firstAssignError) firstAssignError = (e && e.message) ? String(e.message) : '';
+                }
               }
-              if (failures) { setFb('Assigned to ' + (classIds.length - failures) + ' of ' + classIds.length + ' classes; some failed.', true); }
-              else if (window.AssemblyLabNotify) {
-                window.AssemblyLabNotify.show('Assigned to ' + classIds.length + ' class' + (classIds.length === 1 ? '' : 'es') + '.');
+              var done = classIds.length - failures - dupes;
+              onlyAlreadyPosted = !failures && done === 0 && dupes > 0;
+              // Every assignment outcome is reported twice: as the usual
+              // top-middle toast, and stashed for the lesson library. A
+              // standalone save navigates straight to the library, so the toast
+              // would be on screen for a few milliseconds and then wiped by the
+              // unload — stashing is what lets the teacher still read whether the
+              // posting succeeded, and why it did not when it failed.
+              var outcome = null;
+              if (failures) {
+                var failMsg = done === 0
+                  ? ('Could not assign to ' + classIds.length + ' class' + (classIds.length === 1 ? '' : 'es') + ': ' + (firstAssignError || 'the assignment was rejected.'))
+                  : ('Assigned to ' + done + ' of ' + classIds.length + ' classes. ' + (firstAssignError || 'The rest failed.'));
+                setFb(failMsg, true);
+                outcome = { message: failMsg, error: true };
+              } else if (onlyAlreadyPosted) {
+                setFb('Already posted to this class. Your latest edits are live for it — no need to post it again.', false);
+                outcome = { message: 'Already posted to this class. Your latest edits are live for it — no need to post it again.', error: false };
+              } else {
+                var okMsg = 'Assigned to ' + done + ' class' + (done === 1 ? '' : 'es') + (updatedCount ? ' (' + updatedCount + ' updated)' : '') + (dupes ? ' (' + dupes + ' already posted)' : '') + '.';
+                if (window.AssemblyLabNotify) window.AssemblyLabNotify.show(okMsg);
+                outcome = { message: okMsg, error: false };
               }
+              if (outcome && !seriesId) { try { sessionStorage.setItem('al_assign_feedback', JSON.stringify(outcome)); } catch (e) {} }
             }
           }
+          // Editing a lesson that is already live must refresh the class copies,
+          // like the quiz editor: a plain Save rewrote only the lessons row, so the
+          // class page kept the old "updated" date (and stale-copy chip) even
+          // though students already saw the new content. Re-post every class that
+          // already holds this lesson, or the topic it belongs to. postWork treats
+          // an identical copy as unchanged, so a no-op save sends nothing.
+          if (keepsPublished && finalId) {
+            try {
+              var syncTargets = [];
+              var syncSeen = {};
+              var syncOk = 0, syncUpdated = 0, syncFailed = 0, syncNotified = 0;
+              var addTarget = function (kind, id, classId) {
+                if (!classId || !id) return;
+                var key = kind + ':' + id + ':' + classId;
+                if (syncSeen[key]) return;
+                syncSeen[key] = true;
+                syncTargets.push({ kind: kind, id: id, classId: classId });
+              };
+              var ownSeriesId = seriesId || null;
+              try {
+                var { data: lessonRow } = await window.supabase.from('lessons').select('id,series_id').eq('id', finalId).maybeSingle();
+                if (lessonRow && lessonRow.series_id) ownSeriesId = lessonRow.series_id;
+              } catch (e) {}
+              var { data: directAssigns } = await window.supabase.from('lesson_assignments').select('class_id').eq('lesson_id', finalId);
+              (directAssigns || []).forEach(function (r) { addTarget('lesson', finalId, r && r.class_id); });
+              if (ownSeriesId) {
+                var { data: seriesAssigns } = await window.supabase.from('lesson_assignments').select('class_id').eq('series_id', ownSeriesId);
+                (seriesAssigns || []).forEach(function (r) { addTarget('series', ownSeriesId, r && r.class_id); });
+              }
+              for (var ti = 0; ti < syncTargets.length; ti += 1) {
+                try {
+                  var syncRes = await window.AssemblyLabSections.postWork({ classId: syncTargets[ti].classId, uid: user.uid, kind: syncTargets[ti].kind, id: syncTargets[ti].id });
+                  if (syncRes && syncRes.status === 'updated') syncUpdated += 1;
+                  syncOk += 1;
+                } catch (e) { syncFailed += 1; }
+              }
+              // postWork only notifies when the revision it compares actually moved.
+              // When it reports "unchanged" (or its helper is missing), send the same
+              // class notice directly through the notifications module so an edited
+              // lesson always reaches the class — no trigger and no sections.js
+              // version can suppress it.
+              if (syncUpdated === 0 && syncTargets.length) {
+                var notifyFn = (window.AssemblyLabNotifications && typeof window.AssemblyLabNotifications.notifyStudents === 'function')
+                  ? window.AssemblyLabNotifications.notifyStudents : null;
+                var lessonTitleText = '';
+                var classTitles = {};
+                try { lessonTitleText = String(document.getElementById('lessonTitleInput').value || '').trim(); } catch (e) {}
+                if (notifyFn) {
+                  try {
+                    var noticeClassIds = [];
+                    syncTargets.forEach(function (t) { if (noticeClassIds.indexOf(t.classId) === -1) noticeClassIds.push(t.classId); });
+                    var { data: cRows } = await window.supabase.from('classes').select('id,title').in('id', noticeClassIds);
+                    (cRows || []).forEach(function (c) { classTitles[c.id] = c.title || 'your class'; });
+                  } catch (e) {}
+                }
+                for (var ni = 0; ni < syncTargets.length; ni += 1) {
+                  var tg = syncTargets[ni];
+                  var sent = false;
+                  if (window.AssemblyLabSections && typeof window.AssemblyLabSections.notifyContentUpdated === 'function') {
+                    try { await window.AssemblyLabSections.notifyContentUpdated(tg.classId, tg.kind, tg.id); sent = true; } catch (e) {}
+                  }
+                  if (!sent && notifyFn) {
+                    try {
+                      var label = tg.kind === 'series' ? 'topic' : 'lesson';
+                      var cTitle = classTitles[tg.classId] || 'your class';
+                      var nTitle = 'Updated ' + label + ' in ' + cTitle + (lessonTitleText ? ': ' + lessonTitleText : '');
+                      var nMsg = 'Your teacher updated this ' + label + '. Your progress is kept.';
+                      await notifyFn(tg.classId, 'updated_lesson', nTitle, nMsg, 'my-class.html');
+                      sent = true;
+                    } catch (e) {}
+                  }
+                  if (sent) syncNotified += 1;
+                }
+              }
+              try { console.log('[lesson-save-sync]', { lessonId: finalId, seriesId: ownSeriesId, targets: syncTargets, ok: syncOk, updated: syncUpdated, notified: syncNotified, failed: syncFailed }); } catch (e) {}
+              // Carry the sync outcome to the library, which is where a standalone
+              // save lands. It doubles as a diagnostic: it distinguishes "no class
+              // copy found" (lookup problem) from "copy already matches" (the
+              // revision never changed) from a real refresh.
+              if (status !== 'published') {
+                var syncMsg = syncTargets.length
+                  ? (syncUpdated
+                      ? ('Changes saved. Refreshed ' + syncUpdated + ' class copy' + (syncUpdated === 1 ? '' : 'ies') + '.')
+                      : (syncNotified
+                          ? ('Changes saved. Your class' + (syncNotified === 1 ? '' : 'es') + ' were notified of the update.')
+                          : 'Changes saved. The class copy already matches, so no update was sent.'))
+                  : 'Changes saved. No class copy found to refresh.';
+                setFb(syncMsg, !!syncFailed);
+                try { sessionStorage.setItem('al_assign_feedback', JSON.stringify({ message: syncMsg, error: !!syncFailed })); } catch (e) {}
+              }
+            } catch (e) { /* auto-sync is best-effort */ }
+          }
           // Opened from a topic builder: stay put, so adding several lessons to
-          // one topic is not interrupted. Opened standalone: go to the lesson
-          // list on the tab matching what was just saved.
+          // one topic is not interrupted — that flow reads the toast inline.
+          // Opened standalone: go to the lesson list on the tab matching what was
+          // just saved; the outcome travels with the navigation via
+          // al_assign_feedback, which the library shows on arrival.
           try {
             if (seriesId) { /* stay in the topic flow */ }
             else {
-              sessionStorage.setItem('al_lesson_tab', status === 'published' ? 'published' : 'draft');
-              window.location.href = 'teacherLesson.html';
+              sessionStorage.setItem('al_lesson_tab', effectiveStatus === 'published' ? 'published' : 'draft');
+              // Version-stamped so the library HTML is fetched fresh: a cached
+              // copy would not carry the note reader and would silently swallow
+              // the outcome message.
+              window.location.href = 'teacherLesson.html?v=20260923g';
             }
           } catch (e) {}
           return true;
@@ -1469,8 +1664,8 @@
       var lessonSaveBtn = document.getElementById('saveLessonBtn');
       if(lessonSaveBtn) lessonSaveBtn.addEventListener('click', function(){
         if(!isLessonDirty()){ setFb('No changes to save.', false); return; }
-        openLessonConfirm({ title:'Save changes?', body:'Save this lesson draft?', confirmText:'Save changes', onConfirm: function(){
-          setFb('Saving…', false);
+        openLessonConfirm({ title:'Save changes?', body:'Save this lesson? A published lesson stays published.', confirmText:'Save changes', onConfirm: function(){
+          setFb('Saving\u2026', false);
           saveLesson('draft').then(function(ok){
             if(ok){ lastSavedSig = lessonSignature(); setDirtyMarker(false); }
           });

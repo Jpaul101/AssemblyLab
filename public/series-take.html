@@ -3,10 +3,10 @@
 <head>
     <script>try{if(localStorage.getItem('dashboardTheme')==='dark')document.documentElement.classList.add('dark-mode')}catch(e){}</script>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Topic Path | AssemblyLab</title>
-  <link rel="stylesheet" href="css/dashboard.css?v=20260915c">
-  <link rel="stylesheet" href="css/shared-sidebar.css?v=20260915c">
+  <link rel="stylesheet" href="css/dashboard.css?v=20260923e">
+  <link rel="stylesheet" href="css/shared-sidebar.css?v=20260922a">
   <!-- Sidebar preload: restore cached sidebar before first paint to prevent FOUC/CLS -->
   <script>
   (function(){
@@ -60,7 +60,7 @@
     .back-link:hover { color: var(--accent); }
     .back-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-    /* ── Header ─────────────────────────────────────────────────────────── */
+    /* —— Header ——————————————————————————————————————————————————————————— */
     .series-head {
       display: flex; align-items: flex-end; justify-content: space-between;
       gap: 20px; flex-wrap: wrap;
@@ -94,7 +94,7 @@
       color: #f87171;
     }
 
-    /* ── Path panel ─────────────────────────────────────────────────────── */
+    /* —— Path panel ——————————————————————————————————————————————————————— */
     .series-panel {
       background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
       box-shadow: var(--lift); padding: 26px 22px 30px;
@@ -155,7 +155,7 @@
       box-shadow: 0 4px 0 var(--surface);
     }
 
-    /* ── Node label ─────────────────────────────────────────────────────── */
+    /* —— Node label ——————————————————————————————————————————————————————— */
     .duo-meta {
       position: absolute; left: calc(100% + 14px); top: 50%; transform: translateY(-50%);
       width: 170px; text-align: left;
@@ -219,6 +219,7 @@
       .series-head h1 { font-size: 20px; }
     }
   </style>
+  <link rel="stylesheet" href="css/mobile.css?v=20260922a">
 </head>
 <body class="dashboard student-theme" data-role="student">
   <div class="student-app sidebar-collapsed">
@@ -228,8 +229,8 @@
 
       <header class="series-head">
         <div>
-          <h1 id="seriesTitle">Loading…</h1>
-          <p class="series-sub" id="journeyStats">Loading lessons…</p>
+          <h1 id="seriesTitle">Loading&hellip;</h1>
+          <p class="series-sub" id="journeyStats">Loading lessons&hellip;</p>
         </div>
         <div class="series-progress">
           <div class="bar-label"><span>Progress</span><span id="journeyPct">0%</span></div>
@@ -246,16 +247,17 @@
   </div>
   <script src="vendor/supabase-2.110.3.min.js"></script>
   <script src="supabase-config.min.js"></script>
-  <script src="js/sections.js"></script>
-  <script src="js/series.js"></script>
-  <script src="js/shared-sidebar.js"></script>
+  <script src="js/sections.js?v=20260924e"></script>
+  <script src="js/series.js?v=20260923g"></script>
+  <script src="js/notifications.js?v=20260924b"></script>
+  <script src="js/shared-sidebar.js?v=20260922a"></script>
   <script src="js/grading-rules.js?v=20260915a"></script>
   <script src="js/dashboard.js?v=20260915c"></script>
   <script>
     (function () {
       'use strict';
 
-      // ── Geometry ─────────────────────────────────────────────────────────
+      // \u2014\u2014 Geometry \u2014\u2014\u2014\u2014\u2014\u2014\u2014\u2014\u2014\u2014\u2014\u2014\u2014\u2014\u2014\u2014\u2014\u2014\u2014\u2014\u2014\u2014\u2014\u2014\u2014\u2014\u2014\u2014\u2014\u2014\u2014\u2014\u2014\u2014\u2014\u2014\u2014\u2014\u2014\u2014\u2014\u2014\u2014\u2014\u2014\u2014\u2014\u2014\u2014\u2014\u2014\u2014\u2014\u2014\u2014\u2014\u2014
       // One coordinate system for the route and the nodes. X is a percentage of
       // the path container (0-100, matching the SVG viewBox), Y is a pixel
       // offset inside it. The SVG uses preserveAspectRatio="none" so viewBox
@@ -390,7 +392,7 @@
 
           var popId = 'bite-pop-' + i;
           var below = i === 0 ? ' below' : '';
-          var pop = "<strong id='" + popId + "-t'>Lesson " + (i + 1) + ' · ' + esc(l.title || 'Untitled') + '</strong>';
+          var pop = "<strong id='" + popId + "-t'>Lesson " + (i + 1) + ' \u00B7 ' + esc(l.title || 'Untitled') + '</strong>';
           if ((done || isCurrent) && desc) pop += '<small>' + esc(desc) + '</small>';
           if (done) {
             pop += "<button type='button' class='duo-cta review' data-goto='" + esc(l.id) + "'>Review lesson</button>";

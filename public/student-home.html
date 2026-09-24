@@ -4,11 +4,11 @@
 <head>
     <script>try{if(localStorage.getItem('dashboardTheme')==='dark')document.documentElement.classList.add('dark-mode')}catch(e){}</script>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Student Home | AssemblyLab</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-  <link rel="stylesheet" href="css/dashboard.css?v=20260916d">
-  <link rel="stylesheet" href="css/shared-sidebar.css?v=20260915c">
+  <link rel="stylesheet" href="css/dashboard.css?v=20260923e">
+  <link rel="stylesheet" href="css/shared-sidebar.css?v=20260922a">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
@@ -35,6 +35,7 @@
     }catch(e){}
   })();
   </script>
+  <link rel="stylesheet" href="css/mobile.css?v=20260922a">
 </head>
 
 <body class="dashboard student-theme" data-role="student">
@@ -101,17 +102,18 @@
   </div>
 
   <!-- Floating popup notification (already-enrolled / success). Fixed-position,
-       auto-dismisses — never rendered inside the hero panel. -->
+       auto-dismisses &mdash; never rendered inside the hero panel. -->
   <div id="joinToast" class="join-toast hidden" role="status" aria-live="polite"></div>
 
   <!-- Supabase Client -->
   <script src="vendor/supabase-2.110.3.min.js"></script>
   <script src="supabase-config.min.js"></script>
-  <script src="js/sections.js"></script>
-<script src="js/shared-sidebar.js"></script>
+  <script src="js/sections.js?v=20260924e"></script>
+  <script src="js/notifications.js?v=20260924b"></script>
+<script src="js/shared-sidebar.js?v=20260922a"></script>
   <script src="js/grading-rules.js?v=20260915a"></script>
   <script src="js/dashboard.js?v=20260916a"></script>
-  <script src="js/section-feed.js?v=20260913q"></script>
+  <script src="js/section-feed.js?v=20260924a"></script>
 </body>
 
 </html>

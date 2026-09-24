@@ -3,10 +3,10 @@
 <head>
     <script>try{if(localStorage.getItem('dashboardTheme')==='dark')document.documentElement.classList.add('dark-mode')}catch(e){}</script>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Quiz Library | AssemblyLab</title>
-  <link rel="stylesheet" href="css/dashboard.css?v=20260915c">
-  <link rel="stylesheet" href="css/shared-sidebar.css?v=20260915c">
+  <link rel="stylesheet" href="css/dashboard.css?v=20260923e">
+  <link rel="stylesheet" href="css/shared-sidebar.css?v=20260922a">
   <link rel="stylesheet" href="css/dropdown.css?v=20260921a">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -982,6 +982,7 @@
     html.dark-mode button.submission-row:hover { background: #2b2f33; }
     html.dark-mode .submission-name { color: #e5e6e8; }
   </style>
+  <link rel="stylesheet" href="css/mobile.css?v=20260922a">
 </head>
 
 <body class="dashboard student-theme professor-theme quiz-home-page" data-role="professor">
@@ -1114,7 +1115,7 @@
       <div class="manual-review-head">
         <div>
           <h3 id="retakeModalTitle" style="margin:0; font-size:18px; font-weight:800;">Grant Retake</h3>
-          <p id="retakeModalMeta" class="status-note" style="margin-top:4px;">Student • Quiz</p>
+          <p id="retakeModalMeta" class="status-note" style="margin-top:4px;">Student &bull; Quiz</p>
         </div>
         <button id="retakeModalCloseBtn" class="ghost-btn" type="button">Close</button>
       </div>
@@ -1134,10 +1135,11 @@
   <!-- Supabase Client -->
   <script src="vendor/supabase-2.110.3.min.js"></script>
   <script src="supabase-config.min.js"></script>
-<script src="js/shared-sidebar.js"></script>
+  <script src="js/notifications.js?v=20260924b"></script>
+  <script src="js/shared-sidebar.js?v=20260922a"></script>
   <script src="js/grading-rules.js?v=20260915a"></script>
   <script src="js/dashboard.js?v=20260915c"></script>
-  <script src="js/teacher-quiz-home.js"></script>
+  <script src="js/teacher-quiz-home.js?v=20260923d"></script>
   <script src="js/dropdown.js?v=20260921a"></script>
 
   <!-- Client-side Search & Status Filtering -->
@@ -1203,10 +1205,37 @@
         if (saved && document.querySelector('.quiz-tab-btn[data-tab="' + saved + '"]')) setQuizTab(saved);
       }
 
+      // The quiz editor assigns on save and then navigates here, so the
+      // confirmation it raised (posted, or failed with a reason) was stashed in
+      // sessionStorage — a toast raised before the unload would be gone before
+      // the teacher could read it. Show it on arrival, long enough to read, and
+      // let a click dismiss it. Shares the key with the lesson editor: only one
+      // library consumes it per navigation.
+      function initAssignmentFeedback() {
+        var raw = null;
+        try {
+          raw = sessionStorage.getItem('al_assign_feedback');
+          sessionStorage.removeItem('al_assign_feedback');
+        } catch (e) { return; }
+        if (!raw) return;
+        var note = null;
+        try { note = JSON.parse(raw); } catch (e) { return; }
+        if (!note || !note.message) return;
+        var box = document.getElementById('homeActionFeedback');
+        if (!box) return;
+        box.textContent = note.message;
+        box.classList.toggle('is-err', !!note.error);
+        box.classList.toggle('error', !!note.error);
+        box.classList.add('is-visible');
+        var hide = function () { box.classList.remove('is-visible'); box.removeEventListener('click', hide); };
+        box.addEventListener('click', hide);
+        window.setTimeout(hide, 14000);
+      }
+
       if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', function () { initQuickFilter(); initQuizTabs(); });
+        document.addEventListener('DOMContentLoaded', function () { initQuickFilter(); initQuizTabs(); initAssignmentFeedback(); });
       } else {
-        initQuickFilter(); initQuizTabs();
+        initQuickFilter(); initQuizTabs(); initAssignmentFeedback();
       }
 })();
 </script>

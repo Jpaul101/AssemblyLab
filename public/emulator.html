@@ -3,7 +3,7 @@
 <head>
     <script>try{if((localStorage.getItem('dashboardTheme')||localStorage.getItem('emulator_theme'))==='dark')document.documentElement.classList.add('dark-mode')}catch(e){}</script>
 <meta charset="UTF-8"/>
-<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
 <title>8086 Assembly Emulator</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -13,8 +13,8 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/theme/eclipse.min.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/addon/edit/matchbrackets.min.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/addon/lint/lint.min.css">
-<link rel="stylesheet" href="css/dashboard.css?v=20260915c">
-<link rel="stylesheet" href="css/shared-sidebar.css?v=20260915c">
+<link rel="stylesheet" href="css/dashboard.css?v=20260923e">
+<link rel="stylesheet" href="css/shared-sidebar.css?v=20260922a">
 <!-- Sidebar preload: restore cached sidebar before first paint to prevent FOUC/CLS -->
 <script>
 (function(){
@@ -2158,6 +2158,50 @@
       font-size: 11px;
     }
 
+    .example-group-label {
+      font-family: 'Inter', 'Segoe UI', sans-serif;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin: 2px 0 0;
+    }
+
+    .example-class-filter {
+      flex: none;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--panel-border);
+      background: var(--bg-surface);
+    }
+    .example-class-filter label {
+      font-family: 'Inter', 'Segoe UI', sans-serif;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+      flex: none;
+    }
+    .example-class-filter select {
+      flex: 1 1 auto;
+      min-width: 0;
+      min-height: 44px;
+      padding: 10px 12px;
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      background: var(--bg-surface);
+      color: var(--text-main);
+      font-family: 'Inter', 'Segoe UI', sans-serif;
+      font-size: 13px;
+    }
+    .example-class-filter select:focus-visible {
+      outline: 2px solid #93c5fd;
+      outline-offset: 2px;
+      border-color: #93c5fd;
+    }
+    /* Author display:flex beats the UA [hidden] rule, so restore hiding. */
+    .example-class-filter[hidden] { display: none !important; }
+
     /* Examples quick-ref (Operate onboard): compact mnemonics reference
        pinned above the example list. Flat workspace tokens only; 12px bold
        label / 12px copy in normal case so the 40-char Core-12 scope line
@@ -2586,6 +2630,7 @@
       .tour-dim, .tour-spot, .tour-card { transition: none !important; animation: none !important; }
     }
 </style>
+  <link rel="stylesheet" href="css/mobile.css?v=20260922a">
 </head>
 <body class="dashboard student-theme" data-mview="code">
 <script>
@@ -2617,7 +2662,7 @@
     <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 12px;" id="input-prompt">enter a number:</div>
     <div id="input-line-state" style="font-size: 12px; font-weight: 600; color: var(--text-dark); margin-bottom: 12px; font-family: var(--mono);"></div>
     <label for="input-field" id="input-field-label" style="display:block;font-size:12px;font-weight:600;color:var(--text-dark);margin-bottom:6px;">Program input value</label>
-    <input type="text" id="input-field" maxlength="2000" value="" autocomplete="off" spellcheck="false" aria-describedby="input-prompt" style="width: 100%; padding: 8px 12px; border: 1px solid var(--panel-border); border-radius: 4px; font-size: 12px; margin-bottom: 12px;"/>
+    <input type="text" id="input-field" maxlength="2000" value="" autocomplete="off" spellcheck="false" aria-describedby="input-prompt" style="width: 100%; padding: 8px 12px; border: 1px solid var(--panel-border); border-radius: 4px; margin-bottom: 12px;"/>
     <div style="display: flex; gap: 8px; justify-content: flex-end;">
       <button id="input-ok" onclick="resolveInput()" class="btn primary" style="flex: 0 1 auto; padding: 8px 16px;" title="Send the Enter key">Enter</button>
     </div>
@@ -2792,6 +2837,10 @@
       <div class="qr-item"><code>HLT</code><span>stop program</span></div>
     </div>
   </div>
+  <div class="example-class-filter" id="class-example-filter-wrap" hidden>
+    <label for="class-example-filter">Show</label>
+    <select id="class-example-filter" aria-label="Choose built-in samples or a class" onchange="filterClassExamples(this.value)"></select>
+  </div>
   <div class="example-list" id="class-example-list"></div>
   <div class="example-list" id="example-list"></div>
 </section>
@@ -2808,7 +2857,8 @@
 <!-- Rule-based tutor diagnosis: pure shared module, must exist before the
      emulator core calls runTutorDiagnosis() at run/step time. -->
 <script src="js/tutor-rules.js?v=20260915a"></script>
-<script src="js/8086-emulator.js?v=20260916a"></script>
+<script src="js/sections.js?v=20260924e"></script>
+<script src="js/8086-emulator.js?v=20260924a"></script>
 <script src="js/emulator-tour.js?v=20260912-1"></script>
 
 <script>
@@ -2885,7 +2935,7 @@
         return;
       }
 
-      // EXE-template structure lines are structural, not instructions — but
+      // EXE-template structure lines are structural, not instructions \u2014 but
       // the segment NAME is a legal symbol value (`mov ax, data` in EXE
       // skeletons), so register it like any other definition.
       const segMatch = trimmed.match(/^([a-zA-Z_]\w*)\s+(?:SEGMENT|ENDS)\b/i);
@@ -3446,7 +3496,7 @@
     try {
       var code = (typeof getEditorValue === 'function') ? getEditorValue() : '';
       if (!code || !code.trim()) {
-        try { logLine('nothing to export — the editor is empty.', 'info'); } catch (e) {}
+        try { logLine('nothing to export \u2014 the editor is empty.', 'info'); } catch (e) {}
         return;
       }
       var blob = new Blob([code.replace(/\r\n/g, '\n')], { type: 'text/plain;charset=utf-8' });
@@ -3602,7 +3652,7 @@
   }
 </script>
 <script>
-  // VS Code-like resizable gutters — horizontal output + vertical side panels
+  // VS Code-like resizable gutters \u2014 horizontal output + vertical side panels
   (function() {
     const root = document.documentElement;
     const layout = document.getElementById('emuLayout');
@@ -3755,7 +3805,8 @@
   <!-- Supabase Client -->
   <script src="vendor/supabase-2.110.3.min.js"></script>
   <script src="supabase-config.min.js"></script>
-  <script src="js/shared-sidebar.js"></script>
+  <script src="js/notifications.js?v=20260924b"></script>
+  <script src="js/shared-sidebar.js?v=20260922a"></script>
   <script src="js/grading-rules.js?v=20260915a"></script>
   <script src="js/dashboard.js?v=20260915c"></script>
 </body>

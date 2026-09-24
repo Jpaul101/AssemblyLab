@@ -1698,10 +1698,12 @@ a.dashboard-metric:focus-visible { outline: 3px solid color-mix(in srgb, var(--a
 
 /* Panel carousel (professor home): Library + Activity become a swipeable
    one-panel-per-view rail on phones, with page dots underneath. On desktop
-   the wrapper is display:contents so the grid layout is unchanged. */
+   the wrapper is display:contents so the grid layout is unchanged.
+   2026-09-22: mobile rail temporarily reverted to stacked (display:contents)
+   as a diagnostic for the 579px viewport-overflow issue. */
 .panel-carousel { display: contents; }
 .panel-carousel-dots { display: none; }
-@media (max-width: 620px) {
+@media (max-width: 768px) {
   /* One column below the carousel — and minmax(0,1fr), NOT plain 1fr:
      plain 1fr = minmax(auto,1fr), whose auto minimum lets the carousel's
      intrinsic width (two 100% panels + gap) inflate the track past the
@@ -1710,31 +1712,21 @@ a.dashboard-metric:focus-visible { outline: 3px solid color-mix(in srgb, var(--a
      whose auto minimum blows the document wider than the phone. */
   .professor-dashboard-content { grid-template-columns: minmax(0, 1fr); }
   .panel-carousel {
-    grid-column: 1 / -1;
-    width: 100%;
-    min-width: 0;
-    max-width: 100%;
-    display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(0, 100%);
-    gap: 12px;
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    overscroll-behavior-x: contain;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-    margin: 0 -2px;
-    padding: 2px 2px 6px;
+    /* 2026-09-22 diagnostic revert: swipe carousel disabled on mobile —
+       panels stack full-width like .class-preview-panel. The flex rail
+       below is kept (commented by display) so restoring the carousel is
+       a one-rule change if this revert proves it innocent. */
+    display: contents;
   }
   .panel-carousel::-webkit-scrollbar { display: none; }
-  .panel-carousel > .dashboard-panel { scroll-snap-align: center; min-width: 0; }
+  .panel-carousel > .dashboard-panel {
+    flex: 0 0 100%;
+    scroll-snap-align: center;
+    min-width: 0;
+  }
   .panel-carousel-dots {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    gap: 8px;
-    padding: 10px 0 4px;
-    grid-column: 1 / -1;
+    /* Carousel reverted 2026-09-22: no dots while panels stack. */
+    display: none;
   }
   .panel-carousel-dots[hidden] { display: none !important; }
   .panel-carousel-dot {
@@ -1867,6 +1859,11 @@ main.dashboard-main.professor-dashboard-main > section:last-child { flex: 1 0 au
 .section-feed-kind { color: var(--accent); display: inline-flex; align-items: center; }
 .section-feed-kind svg { display: block; }
 .section-feed-open { font-size: 12px; padding: 9px 14px; min-height: 44px; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
+/* Assigned but unpublished: the card stays in the feed so the student can see
+   the work exists, with the open action replaced by a lock note (no link). */
+.section-feed-card.is-locked { border-style: dashed; background: var(--surface-muted, var(--surface)); }
+.section-feed-locked { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; margin: 0; }
+.section-feed-updated { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; margin: 0; color: #b45309; }
 /* Section origin chips (student side): where a posted quiz/lesson came from.
    Shared by the quiz-card renderer (js/quiz-cards.js) and the section feed
    (js/section-feed.js); every student page loads this stylesheet. */
@@ -2119,6 +2116,7 @@ html.dark-mode body.dashboard .wg-card, html.dark-mode body.dashboard .wg-type {
 .dashboard-lesson-card .lesson-card-main { padding: 12px 14px 14px; display: grid; gap: 6px; }
 .dashboard-lesson-card .library-title { margin: 0; font-size: 14px; font-weight: 700; color: var(--ink); line-height: 1.4; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; min-height: calc(1.4em * 2); }
 .dashboard-lesson-card .library-desc { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.45; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.dashboard-lesson-card .card-meta { margin: 0; font-size: 11.5px; font-weight: 600; color: var(--muted); line-height: 1.45; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 html.dark-mode body.dashboard .dashboard-lesson-card { background: #2b3038; border-color: #454e59; }
 
 /* Student home layout: Ongoing (main) and Continue learning (aside) sit side by
@@ -2356,4 +2354,288 @@ html.dark-mode .list-row-avatar-initials { background: color-mix(in srgb, var(--
   html.dark-mode .student-hero-side .wg-join-label { color: #e5e6e8; }
   html.dark-mode .student-hero-side .wg-join-input { background: #1a1c1f; }
 }
+
+/* ── Notification Bell & Panel ────────────────────────────────────── */
+.notif-mount { position: relative; display: inline-flex; align-items: center; }
+
+/* Bell button */
+.notif-bell-wrap { position: relative; }
+.notif-bell-btn {
+  position: relative;
+  width: 40px; height: 40px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ink);
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, transform 0.15s;
+}
+.notif-bell-btn:hover { background: var(--accent-light, #eef2ff); border-color: var(--accent, #3b82f6); transform: scale(1.05); }
+.notif-bell-btn:active { transform: scale(0.95); }
+.notif-bell-btn[aria-expanded="true"] { background: var(--accent-light, #eef2ff); border-color: var(--accent, #3b82f6); }
+.notif-bell-btn i { font-size: 16px; transition: transform 0.2s; }
+.notif-bell-btn[aria-expanded="true"] i { transform: rotate(15deg); }
+
+/* Unread count badge */
+.notif-badge {
+  position: absolute;
+  top: -4px; right: -4px;
+  min-width: 18px; height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: #ef4444;
+  color: #fff;
+  font-size: 11px; font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+  box-shadow: 0 2px 6px rgba(239,68,68,0.35);
+  animation: notif-badge-pop 0.25s ease;
+}
+.notif-badge[hidden] { display: none; }
+@keyframes notif-badge-pop {
+  0% { transform: scale(0.5); }
+  60% { transform: scale(1.2); }
+  100% { transform: scale(1); }
+}
+
+/* Panel */
+.notif-panel {
+  position: fixed;
+  width: 380px;
+  max-width: calc(100vw - 32px);
+  max-height: min(480px, calc(100vh - 100px));
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 20px 60px -12px rgba(15,23,42,0.25), 0 0 0 1px rgba(15,23,42,0.05);
+  z-index: 9998;
+  opacity: 0;
+  transform: translateY(-8px) scale(0.98);
+  transition: opacity 0.18s ease, transform 0.18s ease;
+  pointer-events: none;
+}
+.notif-panel[hidden] { display: none; }
+.notif-panel.notif-panel--open {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+
+/* Small screen adjustments */
+@media (max-width: 480px) {
+  .notif-panel {
+    width: auto;
+    left: 16px;
+    right: 16px;
+    max-width: none;
+    border-radius: 14px;
+  }
+}
+
+/* Panel header */
+.notif-panel-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 16px 18px 12px;
+  border-bottom: 1px solid var(--border);
+}
+.notif-panel-head-left {
+  display: flex; align-items: baseline; gap: 6px;
+}
+.notif-panel-head h3 { margin: 0; font-size: 15px; font-weight: 700; color: var(--ink); }
+.notif-panel-count { font-size: 12px; font-weight: 500; color: var(--muted, #94a3b8); }
+.notif-mark-all {
+  background: none; border: none; cursor: pointer;
+  font-size: 12px; font-weight: 600; color: var(--accent, #3b82f6);
+  padding: 4px 8px; border-radius: 6px;
+  transition: background 0.12s;
+}
+.notif-mark-all:hover { background: var(--accent-light, #eef2ff); }
+
+/* Items list */
+.notif-list {
+  max-height: 400px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Notification item */
+.notif-item {
+  display: flex; gap: 12px; align-items: flex-start;
+  padding: 14px 18px;
+  border-bottom: 1px solid #f1f5f9;
+  cursor: pointer;
+  transition: background 0.12s;
+  text-decoration: none;
+  color: inherit;
+  animation: notif-item-in 0.2s ease both;
+}
+@keyframes notif-item-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.notif-item:last-child { border-bottom: none; }
+.notif-item:hover { background: #f8fafc; }
+.notif-item.is-unread { background: #f0f7ff; border-left: 3px solid var(--accent, #3b82f6); padding-left: 15px; }
+.notif-item.is-unread:hover { background: #e6f0ff; }
+.notif-item.is-deadline { background: #fffbeb; border-left: 3px solid #f59e0b; padding-left: 15px; }
+.notif-item.is-deadline:hover { background: #fef3c7; }
+.notif-item.is-overdue { background: #fef2f2; border-left: 3px solid #ef4444; padding-left: 15px; }
+.notif-item.is-overdue:hover { background: #fee2e2; }
+
+/* Icon */
+.notif-icon {
+  flex: 0 0 36px; height: 36px;
+  display: grid; place-items: center;
+  border-radius: 10px;
+  font-size: 15px;
+}
+
+/* Body */
+.notif-body { flex: 1; min-width: 0; }
+.notif-title { font-size: 13px; font-weight: 600; color: var(--ink); line-height: 1.4; }
+.notif-msg { font-size: 12px; color: var(--muted, #64748b); line-height: 1.4; margin-top: 3px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* Meta (time + dot) */
+.notif-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex: 0 0 auto; }
+.notif-time { font-size: 11px; color: var(--muted, #94a3b8); white-space: nowrap; }
+.notif-unread-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: var(--accent, #3b82f6);
+  flex-shrink: 0;
+}
+
+/* Empty state */
+.notif-empty {
+  padding: 48px 24px;
+  text-align: center;
+}
+.notif-empty-icon {
+  width: 56px; height: 56px;
+  margin: 0 auto 16px;
+  display: grid; place-items: center;
+  border-radius: 50%;
+  background: #f0fdf4;
+  color: #22c55e;
+  font-size: 22px;
+}
+.notif-empty-title { margin: 0 0 4px; font-size: 14px; font-weight: 600; color: var(--ink); }
+.notif-empty-sub { margin: 0; font-size: 12px; color: var(--muted, #94a3b8); }
+
+/* Loading skeleton */
+.notif-skeleton {
+  display: flex; gap: 12px; align-items: center;
+  padding: 14px 18px;
+  border-bottom: 1px solid #f1f5f9;
+}
+.notif-skeleton-icon {
+  flex: 0 0 36px; height: 36px;
+  border-radius: 10px;
+  background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%);
+  background-size: 200% 100%;
+  animation: notif-shimmer 1.5s infinite;
+}
+.notif-skeleton-body { flex: 1; display: flex; flex-direction: column; gap: 8px; }
+.notif-skeleton-line {
+  height: 12px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%);
+  background-size: 200% 100%;
+  animation: notif-shimmer 1.5s infinite;
+}
+.notif-skeleton-line--title { width: 70%; }
+.notif-skeleton-line--msg { width: 90%; height: 10px; }
+@keyframes notif-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* ── Dark mode ────────────────────────────────────────────────────── */
+html.dark-mode .notif-bell-btn { background: #232629; border-color: #36393e; color: #e5e6e8; }
+html.dark-mode .notif-bell-btn:hover { background: #2a2d31; border-color: var(--accent, #3b82f6); }
+html.dark-mode .notif-bell-btn[aria-expanded="true"] { background: #2a2d31; border-color: var(--accent, #3b82f6); }
+html.dark-mode .notif-panel { background: #1a1c1f; border-color: #36393e; box-shadow: 0 20px 60px -12px rgba(0,0,0,0.5); }
+html.dark-mode .notif-panel-head { border-bottom-color: #36393e; }
+html.dark-mode .notif-panel-head h3 { color: #e5e6e8; }
+html.dark-mode .notif-panel-count { color: #6b7280; }
+html.dark-mode .notif-item { border-bottom-color: #2a2d31; }
+html.dark-mode .notif-item:hover { background: #232629; }
+html.dark-mode .notif-item.is-unread { background: #1a2744; border-left-color: var(--accent, #3b82f6); }
+html.dark-mode .notif-item.is-unread:hover { background: #1e3050; }
+html.dark-mode .notif-item.is-deadline { background: #422006; border-left-color: #f59e0b; }
+html.dark-mode .notif-item.is-deadline:hover { background: #4a2508; }
+html.dark-mode .notif-item.is-overdue { background: #450a0a; border-left-color: #ef4444; }
+html.dark-mode .notif-item.is-overdue:hover { background: #520b0b; }
+html.dark-mode .notif-title { color: #e5e6e8; }
+html.dark-mode .notif-msg { color: #9ca3af; }
+html.dark-mode .notif-time { color: #6b7280; }
+html.dark-mode .notif-empty-icon { background: #052e16; color: #22c55e; }
+html.dark-mode .notif-empty-title { color: #e5e6e8; }
+html.dark-mode .notif-mark-all:hover { background: rgba(59,130,246,0.15); }
+html.dark-mode .notif-skeleton-icon,
+html.dark-mode .notif-skeleton-line { background: linear-gradient(90deg, #2a2d31 25%, #36393e 50%, #2a2d31 75%); background-size: 200% 100%; }
+
+/* ── Reduced motion ───────────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .notif-bell-btn, .notif-item, .notif-panel { transition: none; animation: none; }
+  .notif-skeleton-icon, .notif-skeleton-line { animation: none; }
+  .notif-badge { animation: none; }
+}
+
+/* ── Sidebar notification mount ───────────────────────────────────── */
+.sidebar-notif { width: 100%; }
+.sidebar-notif .notif-bell-btn {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 10px !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+  min-height: 44px !important;
+  padding: 10px !important;
+  border: none !important;
+  border-radius: 12px !important;
+  background: transparent !important;
+  color: var(--muted) !important;
+  cursor: pointer !important;
+  font-size: 15px !important;
+  transition: background 0.15s ease, color 0.15s ease !important;
+}
+.sidebar-notif .notif-bell-btn:hover {
+  background: color-mix(in srgb, var(--accent) 10%, transparent) !important;
+  color: var(--accent) !important;
+  transform: none !important;
+}
+.sidebar-notif .notif-bell-btn:active { transform: none !important; }
+.sidebar-notif .notif-bell-btn i { font-size: 15px !important; width: 20px !important; text-align: center !important; }
+.sidebar-notif .notif-badge { top: 4px; left: 22px; right: auto; }
+/* Adjust panel width for sidebar context */
+@media (min-width: 769px) {
+  .sidebar-notif ~ .notif-panel { width: 360px; }
+}
+
+/* ── Mobile topbar notification ───────────────────────────────────── */
+.mobile-topbar-notif { display: flex; align-items: center; }
+.mobile-topbar-notif .notif-bell-btn {
+  width: 44px; height: 44px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface, #fff);
+  color: var(--ink, #0f172a);
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+  transition: color 0.15s, background 0.15s, border-color 0.15s, transform 0.15s;
+}
+.mobile-topbar-notif .notif-bell-btn:hover { color: var(--accent); border-color: var(--accent); }
+.mobile-topbar-notif .notif-bell-btn i { font-size: 18px; }
+.mobile-topbar-notif .notif-badge { position: absolute; top: 4px; right: 4px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: #ef4444; color: #fff; font-size: 10px; font-weight: 700; line-height: 16px; text-align: center; }
+.mobile-topbar-notif .notif-badge[hidden] { display: none; }
+html.dark-mode .mobile-topbar-notif .notif-bell-btn { background: #232629; border-color: #36393e; color: #e5e6e8; }
+html.dark-mode .mobile-topbar-notif .notif-bell-btn:hover { background: #2a2d31; border-color: var(--accent); }
+
+/* ── Mobile bottom bar notification (unused, kept for reference) ──── */
+.mobile-notif-item { position: relative; }
 

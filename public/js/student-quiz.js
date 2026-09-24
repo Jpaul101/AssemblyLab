@@ -191,6 +191,15 @@
     }
   }
 
+  // Public alias used by the take page when a Start click is blocked. Unlike
+  // notifyJoinFailure this must NOT arm the hub exit: a Start denial happens
+  // on an already-loaded page, so the student stays on the briefing screen with
+  // the Start button intact and can retry once a retake is granted.
+  function joinFailed(reasonText) {
+    var reason = String(reasonText || "You cannot start this quiz right now.");
+    showJoinErrorModal(reason, { keepOnPage: true });
+  }
+
   function ensureJoinLoadingOverlay() {
     let overlay = document.getElementById("joinLoadingOverlay");
     if (overlay) {
@@ -260,6 +269,13 @@
   function ensureJoinErrorModal() {
     let modal = document.getElementById("joinErrorModal");
     if (modal) {
+      // Start-click denials stay on the briefing screen: clear any stale
+      // hub-exit target so dismissing only closes the modal (?quiz= intact).
+      if (modal._keepOnPage) {
+        try { window.__QUIZ_TAKE_EXIT_TO = ""; } catch (e) {}
+      } else if (window.__QUIZ_TAKE_MODE && !window.__QUIZ_TAKE_EXIT_TO) {
+        try { window.__QUIZ_TAKE_EXIT_TO = "studentQuiz.html"; } catch (e) {}
+      }
       return modal;
     }
 
@@ -297,11 +313,15 @@
 
     document.body.appendChild(modal);
 
-    // Leave the take page after a failed join. The hub is the right destination
-    // because the reason (attempt limit, unavailable, not found) is not
-    // fixable here. Safe to call when no exit is armed.
-    const exitTakeModeIfJoinFailed = function () {
+    // Leave the take page after a failed *load-time* join. The hub is the
+    // right destination because the reason (not found, unavailable) is not
+    // fixable here. Start-click denials (deadline/attempts) must NOT leave:
+    // the student is parked on the briefing screen and may retry after a
+    // teacher grant, so only close the modal. Safe to call when no exit is
+    // armed.
+    const exitTakeModeIfJoinFailed = function (opts) {
       if (!window.__QUIZ_TAKE_MODE) return;
+      if (opts && opts.keepOnPage) return;
       const target = window.__QUIZ_TAKE_EXIT_TO;
       if (!target) return;
       window.__QUIZ_TAKE_EXIT_TO = "";
@@ -312,7 +332,7 @@
       modal.style.display = "none";
       modal.setAttribute("aria-hidden", "true");
       modal.classList.add("hidden");
-      exitTakeModeIfJoinFailed();
+      exitTakeModeIfJoinFailed(modal._keepOnPage ? { keepOnPage: true } : undefined);
     };
 
     const closeBtn = modal.querySelector("#joinErrorModalCloseBtn");
@@ -335,8 +355,15 @@
     return modal;
   }
 
-  function showJoinErrorModal(reasonText) {
+  function showJoinErrorModal(reasonText, opts) {
+    const keepOnPage = !!(opts && opts.keepOnPage);
     const modal = ensureJoinErrorModal();
+    modal._keepOnPage = keepOnPage;
+    if (keepOnPage) {
+      try { window.__QUIZ_TAKE_EXIT_TO = ""; } catch (e) {}
+    } else if (window.__QUIZ_TAKE_MODE && !window.__QUIZ_TAKE_EXIT_TO) {
+      try { window.__QUIZ_TAKE_EXIT_TO = "studentQuiz.html"; } catch (e) {}
+    }
     if (!modal) {
       return;
     }
@@ -357,7 +384,7 @@
         const invisible = computed.display === "none" || computed.visibility === "hidden";
         if (invisible) {
           window.alert("Joining quiz failed\n\n" + String(reasonText || "Unable to join this quiz right now."));
-          exitTakeModeIfJoinFailed();
+          exitTakeModeIfJoinFailed(opts);
         }
       } catch (error) {
         // Ignore fallback failures.
@@ -1005,6 +1032,35 @@
       return "This attempt timed out and was finalized. Ask your teacher to grant a retake.";
     }
     return "You have used your " + what + " for this quiz. Ask your teacher to grant a retake.";
+  }
+
+  // Ready-screen briefing: how many attempts this student has left. Pairs
+  // checkStartPermission's verdict with the raw counts so the attempts line
+  // and the Start gate can never disagree (grants, legacy rows, an in-flight
+  // resume all flow through the same gate). Returns null on failure — the
+  // ready line then stays empty instead of showing a possibly wrong number.
+  async function getAttemptInfo(quiz) {
+    try {
+      if (!quiz) return null;
+      var allowedCount = normalizeAttemptsAllowed(quiz.settings);
+      var sessions = await fetchUserSessions(quiz.id);
+      var used = sessions.length;
+      var latest = sessions.length ? sessions[0] : null;
+      var resumable = !!(latest && latest.status === "in_progress" && !isSessionExpired(latest, quiz));
+      var perm = await checkStartPermission(quiz);
+      var unlimited = allowedCount === 0;
+      return {
+        allowedCount: allowedCount,
+        used: used,
+        remaining: unlimited ? null : Math.max(0, allowedCount - used),
+        unlimited: unlimited,
+        resumable: resumable,
+        allowed: !!perm.allowed,
+        reason: perm.reason || ""
+      };
+    } catch (e) {
+      return null;
+    }
   }
 
   // All own in_progress sessions (any quiz) + local drafts, merged newest-first.
@@ -2565,13 +2621,19 @@
     setElementText(elements.quizSubtitle, (quiz.description || sourceInfo) + " • " + quiz.questions.length + " questions • " + deadlineInfo);
   }
 
-  function beginQuizSession(quiz) {
+  function beginQuizSession(quiz, gateResult) {
     state.currentQuiz = quiz;
     state.currentQuestionIndex = 0;
     state.answers = {};
     state.startedAtMs = Date.now();
     state.submitting = false;
     state.sessionRowId = null;
+
+    // The start gate (deadline + attempts) re-checked on Start click may
+    // carry a resume row; honor it so a resumable run keeps its session.
+    if (gateResult && gateResult.resumeRow && gateResult.resumeRow.id) {
+      state.pendingResumeRowId = gateResult.resumeRow.id;
+    }
 
     const hasDraft = loadDraftFromStorage();
     if (!hasDraft) {
@@ -2611,12 +2673,12 @@
     setView("quiz");
   }
 
-  function applyQuiz(quiz) {
+  function applyQuiz(quiz, opts) {
     try {
       if (window.__QUIZ_TAKE_MODE && window.__QUIZ_TAKE_HOOKS && typeof window.__QUIZ_TAKE_HOOKS.prepareStart === "function") {
-        window.__QUIZ_TAKE_HOOKS.prepareStart(quiz, function () {
-          beginQuizSession(quiz);
-        });
+        window.__QUIZ_TAKE_HOOKS.prepareStart(quiz, function (gateResult) {
+          beginQuizSession(quiz, gateResult);
+        }, opts || {});
       } else {
         beginQuizSession(quiz);
       }
@@ -2660,34 +2722,26 @@
         return;
       }
 
-      const availability = evaluateQuizAvailability(quiz, quiz.source || {});
-      if (!availability.ok) {
-        notifyJoinFailure(availability.reason);
+      // Take page (?quiz=<id>): show the ready screen FIRST with availability
+      // + attempts info. Deadline/attempts are enforced only when the student
+      // clicks Start there — no popup on page open.
+      if (window.__QUIZ_TAKE_MODE) {
+        state.pendingTakeQuiz = quiz;
+        applyQuiz(quiz);
+        showJoinFeedback("Quiz loaded. Review the details, then click Start quiz when you are ready.", "success");
         return;
       }
 
-      const idGate = await checkStartPermission(quiz);
-      if (!idGate.allowed) {
-        notifyJoinFailure(idGate.reason || "You cannot start this quiz right now.");
-        return;
-      }
-      if (idGate.resumeRow) {
-        state.pendingResumeRowId = idGate.resumeRow.id;
-      }
-
-      if (!window.__QUIZ_TAKE_MODE) {
+      // Hub deep link (studentQuiz.html?quiz=<id>): never gate here either.
+      // Hand off to the take page, which shows the ready screen and only then
+      // decides on a Start click — so a used-up quiz is never a dead modal on
+      // the hub, and one code path owns the attempt rule.
+      {
         const params = new URLSearchParams();
         params.set("quiz", String(quizId));
         window.location.href = "quiz-take.html?" + params.toString();
         return;
       }
-
-      const joinedDueMs = getQuizDueAtMs(quiz, quiz.source || {});
-      const joinedDueText = joinedDueMs != null
-        ? ("Joined successfully. Deadline: " + formatDueLabelFromMs(joinedDueMs) + ".")
-        : "Joined successfully. No deadline for this quiz.";
-      showJoinFeedback(joinedDueText, "success");
-      applyQuiz(quiz);
     } catch (error) {
       console.error("Error joining with quiz id:", error);
       notifyJoinFailure("Unable to open invite link.");
@@ -2995,6 +3049,30 @@
   // Expose a minimal API so a separate focus-mode page can integrate
   // without duplicating the quiz logic. This intentionally exposes
   // readonly accessors and a few actions used by the focus page.
+  // resolveStartGate: the single deadline + attempts check used by the
+  // quiz-take Start button (kept beside checkStartPermission so both stay
+  // in sync). notifyStartBlocked: modal-only failure for Start clicks —
+  // no toast, no hub writes, safe to call from the take page.
+  function resolveStartGate(quiz) {
+    const live = (quiz && quiz.id && state.pendingTakeQuiz && state.pendingTakeQuiz.id === quiz.id)
+      ? state.pendingTakeQuiz
+      : (quiz || state.pendingTakeQuiz || state.currentQuiz);
+    const gate = evaluateQuizAvailability(live, (live && live.source) || {});
+    if (!gate.ok) return Promise.resolve({ allowed: false, reason: gate.reason });
+    return checkStartPermission(live).then(function (perm) {
+      if (!perm.allowed) return { allowed: false, reason: perm.reason, resumeRow: perm.resumeRow, resume: perm.resume };
+      return { allowed: true, resumeRow: perm.resumeRow, resume: perm.resume };
+    });
+  }
+  function notifyStartBlocked(reason) {
+    const msg = String(reason || "You cannot start this quiz right now.");
+    // Re-enable the take-page Start button if it was disabled for the check.
+    try {
+      const btn = document.getElementById("takeStartBtn");
+      if (btn) btn.disabled = false;
+    } catch (e) {}
+    showJoinErrorModal(msg, { keepOnPage: true });
+  }
   window.StudentQuiz = {
     getState: function () { return state; },
     submit: submitQuiz,
@@ -3004,6 +3082,10 @@
     joinUsingLink: joinUsingLink,
     requestExitQuiz: requestExitQuiz,
     checkStartPermission: checkStartPermission,
+    resolveStartGate: resolveStartGate,
+    getAttemptInfo: getAttemptInfo,
+    notifyStartBlocked: notifyStartBlocked,
+    joinFailed: joinFailed,
     finalizeSession: finalizeSessionRow,
     listActiveSessions: listActiveSessions,
     goToQuestion: function (index) {

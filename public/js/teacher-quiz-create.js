@@ -13,6 +13,12 @@
     editSettings: null
   };
 
+  // Live status of the quiz being edited. saveQuiz() consults it so a plain Save
+  // cannot silently un-publish a quiz that is already live in a class — the class
+  // assignment points at this row, so demoting it to draft made the class show the
+  // previous version (or lose it) and re-posting looked like the only option.
+  var currentQuizStatus = "draft";
+
   const confirmModalState = {
     open: false,
     busy: false,
@@ -418,9 +424,18 @@
       } catch (e) {}
     }
 
+    // A save must never un-publish a quiz that is already live. The class
+    // assignment points at this row, so a plain Save used to demote it to draft,
+    // leaving the class showing the previous version (or locked) while re-posting
+    // looked like the only fix and was refused as already posted. Only the
+    // library's explicit Unpublish demotes a live quiz.
+    var keepsPublished = status === "published" || (!!state.editQuizId && currentQuizStatus === "published");
+    var effectiveStatus = keepsPublished ? "published" : "draft";
+
     setButtonsDisabled(true);
     setConfirmBusy(status);
-    var payload = buildPayload(status);
+    var payload = buildPayload(effectiveStatus);
+    currentQuizStatus = effectiveStatus;
 
     try {
       var quizId = state.editQuizId;
@@ -447,6 +462,12 @@
         try {
           sessionStorage.setItem("teacherQuizPublishNotice", "Quiz published. It is now available to your classes.");
         } catch (e) { /* ignore */ }
+      } else if (effectiveStatus === "published") {
+        // Saving a quiz that is already live keeps it live. Reporting "Draft
+        // saved" made the Save button look like it had demoted a published quiz.
+        try {
+          sessionStorage.setItem("teacherQuizPublishNotice", "Changes saved. Your classes now see the update.");
+        } catch (e) { /* ignore */ }
       } else {
         try {
           sessionStorage.setItem("teacherQuizDraftNotice", "Draft saved successfully.");
@@ -454,6 +475,10 @@
       }
       // Publishing asks where it should go and assigns it directly, so the
       // teacher never has to walk over to the Sections page and re-find it.
+      // Every outcome is stashed for the quiz library: this flow navigates away
+      // immediately, and setFeedback() surfaces messages only as the top-middle
+      // toast, so a toast raised here would be gone before the teacher could read
+      // whether the posting succeeded — or why it did not.
       if (status === "published") {
         var classIds = null;
         try {
@@ -467,29 +492,96 @@
         } catch (e) { classIds = null; }
         if (classIds && classIds.length) {
           var failures = 0;
+          var posted = 0, updated = 0, unchanged = 0;
+          var firstAssignError = "";
           for (var ci = 0; ci < classIds.length; ci += 1) {
             try {
-              var up = await window.supabase.from("quiz_assignments").upsert(
-                { class_id: classIds[ci], quiz_id: quizId, created_by: state.user.uid },
-                { onConflict: "class_id,quiz_id" });
-              if (up && up.error) throw up.error;
-            } catch (e) { failures += 1; }
+              if (!window.AssemblyLabSections || typeof window.AssemblyLabSections.assignQuiz !== "function") {
+                throw new Error("Assign helper unavailable.");
+              }
+              // Shared posting path: it owns the posted | updated | unchanged
+              // decision and the content-revision comparison (migration 042), so
+              // a changed quiz is updated in place instead of refused.
+              var res = await window.AssemblyLabSections.assignQuiz(classIds[ci], state.user.uid, quizId);
+              if (res && res.status === "updated") updated += 1;
+              else if (res && res.status === "unchanged") unchanged += 1;
+              else posted += 1;
+            } catch (e) {
+              failures += 1;
+              // Keep the reason: "some failed" alone gave the teacher nothing to act on.
+              if (!firstAssignError) firstAssignError = (e && e.message) ? String(e.message) : "";
+            }
           }
-          if (failures) setFeedback("Assigned to " + (classIds.length - failures) + " of " + classIds.length + " classes; some failed.", true);
-          else if (window.AssemblyLabNotify) window.AssemblyLabNotify.show("Assigned to " + classIds.length + " class" + (classIds.length === 1 ? "" : "es") + ".");
+          var assignedCount = classIds.length - failures;
+          var outcome;
+          if (failures) {
+            outcome = {
+              message: assignedCount === 0
+                ? ("Could not assign to " + classIds.length + " class" + (classIds.length === 1 ? "" : "es") + ": " + (firstAssignError || "the assignment was rejected."))
+                : ("Assigned to " + assignedCount + " of " + classIds.length + " classes. " + (firstAssignError || "The rest failed.")),
+              error: true
+            };
+            setFeedback(outcome.message, true);
+          } else if (!posted && !updated && unchanged) {
+            // Already live and the copy has not changed: nothing to do, nothing sent.
+            outcome = { message: "Already posted to this class, and nothing changed since.", error: false };
+            setFeedback(outcome.message, false);
+          } else if (updated || unchanged) {
+            var bits = [];
+            if (posted) bits.push("assigned to " + posted + " class" + (posted === 1 ? "" : "es"));
+            if (updated) bits.push("updated in " + updated + " class" + (updated === 1 ? "" : "es"));
+            if (unchanged) bits.push(unchanged + " already posted");
+            outcome = { message: bits.join("; ") + ".", error: false };
+            if (window.AssemblyLabNotify) window.AssemblyLabNotify.show(outcome.message);
+          } else {
+            outcome = { message: "Assigned to " + classIds.length + " class" + (classIds.length === 1 ? "" : "es") + ".", error: false };
+            if (window.AssemblyLabNotify) window.AssemblyLabNotify.show(outcome.message);
+          }
+          try { sessionStorage.setItem("al_assign_feedback", JSON.stringify(outcome)); } catch (e) { /* ignore */ }
         }
+      }
+
+      // Editing an already-published quiz must refresh the copies already posted
+      // to classes. A plain Save only rewrote the quizzes row, so the class page
+      // kept the old "updated" date (and the stale-copy chip) even though students
+      // already saw the new settings. Re-post each class that holds this quiz;
+      // postWork reports "unchanged" for an identical copy, so a no-op save sends
+      // no notification and moves no date.
+      if (effectiveStatus === "published" && quizId) {
+        try {
+          var { data: assignedRows } = await window.supabase
+            .from("quiz_assignments")
+            .select("class_id")
+            .eq("quiz_id", quizId);
+          var assignedClassIds = [];
+          (assignedRows || []).forEach(function (row) {
+            if (row && row.class_id && assignedClassIds.indexOf(row.class_id) === -1) assignedClassIds.push(row.class_id);
+          });
+          for (var ai = 0; ai < assignedClassIds.length; ai += 1) {
+            try {
+              await window.AssemblyLabSections.postWork({
+                classId: assignedClassIds[ai],
+                uid: state.user.uid,
+                kind: "quiz",
+                id: quizId
+              });
+            } catch (e) { /* one class failing must not block the save */ }
+          }
+        } catch (e) { /* auto-sync is best-effort */ }
       }
 
       // Land on the tab that matches what was just saved, so the teacher sees
       // the quiz they were working on rather than the default tab.
       try {
-        sessionStorage.setItem("al_quiz_tab", status === "published" ? "ongoing" : "draft");
+        sessionStorage.setItem("al_quiz_tab", effectiveStatus === "published" ? "ongoing" : "draft");
       } catch (e) { /* ignore */ }
       // The working copy is safely stored now: drop the recovery draft and let
       // the navigation through without the unsaved-changes guard firing.
       if (typeof window.clearQuizDraft === "function") window.clearQuizDraft();
       window.__quizNavigatingAway = true;
-      window.location.href = "teacherQuiz.html";
+      // Version-stamped so the library HTML is fetched fresh: a cached copy would
+      // not carry the note reader and would swallow the outcome message.
+      window.location.href = "teacherQuiz.html?v=20260923d";
     } catch (error) {
       console.error("Unable to save quiz:", error);
       // Show the actual error message from Supabase for debugging
@@ -589,6 +681,7 @@
     var statusChip = document.getElementById("quizStatusChip");
     if (statusChip) {
       var isPub = String(data.status || "").toLowerCase() === "published";
+      currentQuizStatus = isPub ? "published" : "draft";
       statusChip.textContent = isPub ? "Published" : "Draft";
       statusChip.classList.toggle("published", isPub);
       statusChip.classList.toggle("draft", !isPub);

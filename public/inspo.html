@@ -3,10 +3,10 @@
 <head>
     <script>try{if(localStorage.getItem('dashboardTheme')==='dark')document.documentElement.classList.add('dark-mode')}catch(e){}</script>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Quiz Home | AssemblyLab</title>
-  <link rel="stylesheet" href="css/dashboard.css?v=20260915c">
-  <link rel="stylesheet" href="css/shared-sidebar.css?v=20260915c">
+  <link rel="stylesheet" href="css/dashboard.css?v=20260923e">
+  <link rel="stylesheet" href="css/shared-sidebar.css?v=20260922a">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
   <!-- Sidebar preload: restore cached sidebar before first paint to prevent FOUC/CLS -->
   <script>
@@ -328,6 +328,7 @@
       border-radius: 10px; padding: 8px 14px; font-weight: 700; color: var(--ink, var(--text-dark)); cursor: pointer;
     }
   </style>
+  <link rel="stylesheet" href="css/mobile.css?v=20260922a">
 </head>
 
 <body class="dashboard student-theme professor-theme" data-role="professor">
@@ -453,10 +454,11 @@
 
   <script src="vendor/supabase-2.110.3.min.js"></script>
   <script src="supabase-config.min.js"></script>
-  <script src="js/shared-sidebar.js"></script>
+  <script src="js/notifications.js?v=20260924b"></script>
+  <script src="js/shared-sidebar.js?v=20260922a"></script>
   <script src="js/grading-rules.js?v=20260915a"></script>
   <script src="js/dashboard.js?v=20260915c"></script>
-  <script src="js/teacher-quiz-home.js"></script>
+  <script src="js/teacher-quiz-home.js?v=20260923d"></script>
 
   <script>
     (function () {

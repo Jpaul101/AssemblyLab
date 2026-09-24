@@ -1,21 +1,18 @@
 (function () {
   const el = (id) => document.getElementById(id);
-  const state = { user: null, classes: [], activeClass: null, lessons: [], quizzes: [], roster: null, la: [], qa: [], posted: { lessons: 0, quizzes: 0 }, postStats: {}, classFilter: '', activeTab: 'mine' };
-  const CLASS_LIST_TABS = ['mine', 'archived', 'unclaimed'];
+  const state = { user: null, classes: [], activeClass: null, lessons: [], series: [], quizzes: [], roster: null, la: [], qa: [], posted: { lessons: 0, quizzes: 0 }, postStats: {}, classFilter: '', activeTab: 'mine' };
+  const CLASS_LIST_TABS = ['mine', 'archived'];
   function isArchivedClass(c) { return !!(c && c.is_archived); }
-  function isUnclaimedClass(c) { return !!c && !c.is_archived && (!c.professor_id || (state.user && c.professor_id !== state.user.id)); }
   function isMineClass(c) { return !!c && !c.is_archived && !!state.user && c.professor_id === state.user.id; }
   function classesInTab(tab) {
     const list = Array.isArray(state.classes) ? state.classes : [];
     if (tab === 'archived') return list.filter(isArchivedClass);
-    if (tab === 'unclaimed') return list.filter(isUnclaimedClass);
     return list.filter(isMineClass);
   }
   function updateTabCounts() {
     const set = (id, n) => { const nEl = el(id); if (nEl) nEl.textContent = String(n); };
     set('tabCountMine', classesInTab('mine').length);
     set('tabCountArchived', classesInTab('archived').length);
-    set('tabCountUnclaimed', classesInTab('unclaimed').length);
     const legacy = el('tabCountAll');
     if (legacy) legacy.textContent = String(classesInTab(state.activeTab).length);
   }
@@ -53,6 +50,24 @@
 
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function fb(msg, tone) { const n = el('secFeedback'); if (n) { n.textContent = msg || ''; const isErr = (tone === true || tone === 'error') && !!msg; const isInfo = tone === 'info' && !!msg; n.classList.toggle('is-err', isErr); n.classList.toggle('is-info', isInfo); n.classList.toggle('is-ok', !!msg && !isErr && !isInfo); } }
+
+  function placePostMenu(menu, btn) {
+    menu.style.position = 'fixed';
+    menu.style.top = 'auto';
+    menu.style.right = 'auto';
+    menu.style.bottom = 'auto';
+    menu.style.left = 'auto';
+    const b = btn.getBoundingClientRect();
+    const m = menu.getBoundingClientRect();
+    const gap = 4;
+    let top = b.bottom + gap;
+    if (top + m.height > window.innerHeight - 8 && b.top - m.height - gap >= 8) {
+      top = b.top - m.height - gap;
+    }
+    menu.style.top = Math.round(Math.max(8, top)) + 'px';
+    menu.style.right = Math.round(Math.max(8, window.innerWidth - b.right)) + 'px';
+  }
+  window.alPlacePostMenu = placePostMenu;
 
   // . — Cache + skeleton for fast Posted paint (60s stale-while-revalidate) ——
   const DETAIL_CACHE_TTL = 60000;
@@ -167,9 +182,6 @@
               roster: state.roster,
               la: state.la,
               qa: state.qa,
-              lessons: state.lessons.slice(0, 30),
-              series: (state.series||[]).slice(0, 20),
-              quizzes: state.quizzes.slice(0, 30),
               posted: { ...state.posted },
               authorNames: state.authorNames,
               share_code: state.activeClass.share_code
@@ -192,6 +204,18 @@
         el('removeStudentConfirmBtn').disabled = true;
         try {
           await window.AssemblyLabSections.unassign('class_students', r.id);
+          // Notify the removed student
+          if (r.studentId && state.activeClass) {
+            try {
+              var classTitle = await window.AssemblyLabSections.fetchClassTitle(state.activeClass.id);
+              await window.AssemblyLabSections.notifyStudentById(
+                r.studentId, state.activeClass.id, 'student_removed',
+                'Removed from class: ' + classTitle,
+                'You have been removed from this class by your teacher.',
+                'my-class.html'
+              );
+            } catch (e) {}
+          }
           closeRemoveStudentModal(false);
           fb('Student removed.');
           if (state.activeClass) invalidateDetailCache(state.activeClass.id);
@@ -219,16 +243,15 @@
           return;
         }
          if (cached && cached.roster && String(cached.classId) === String(want)) {
-          // Hydrate from cache for instant Posted/Roster
+          // Hydrate assignments instantly; titles always load fresh (single
+          // authority) before first paint so rows never show fallbacks.
           state.roster = cached.roster;
           state.la = cached.la || [];
           state.qa = cached.qa || [];
-          state.lessons = cached.lessons || [];
-          state.series = cached.series || [];
-          state.quizzes = cached.quizzes || [];
           state.posted = cached.posted || { lessons: 0, quizzes: 0 };
           state.authorNames = cached.authorNames || {};
           if (cached.share_code) state.activeClass.share_code = cached.share_code;
+          await fetchTitlesForPosted().catch(()=>{});
           renderDetail();
           // Background revalidation without blocking UI
           loadActiveDetail({ revalidate: true, silent: true }).catch(()=>{});
@@ -286,12 +309,12 @@
     if (_allContentPromise) return _allContentPromise;
     _allContentPromise = (async () => {
       const [l, q] = await Promise.all([
-        window.supabase.from('lessons').select('id,title,status,series_id,updated_at,created_at').eq('created_by', state.user.id).eq('status', 'published').order('updated_at', { ascending: false }).limit(50),
-        window.supabase.from('quizzes').select('id,title,status,dueAt,updated_at,created_at').eq('created_by', state.user.id).eq('status', 'published').limit(50)
+        window.supabase.from('lessons').select('id,title,status,series_id,updated_at,created_at,content_hash').eq('created_by', state.user.id).eq('status', 'published').order('updated_at', { ascending: false }).limit(50),
+        window.supabase.from('quizzes').select('id,title,status,dueAt,updated_at,created_at,content_hash').eq('createdBy', state.user.id).eq('status', 'published').limit(50)
       ]);
       let extra = [];
       try {
-        const r = await window.supabase.from('quizzes').select('id,title,status,dueAt,updated_at,created_at').eq('createdBy', state.user.id).eq('status', 'published').limit(50);
+        const r = await window.supabase.from('quizzes').select('id,title,status,dueAt,updated_at,created_at,content_hash').eq('createdBy', state.user.id).eq('status', 'published').limit(50);
         extra = r.data || [];
       } catch (e) {}
       const seen = new Set();
@@ -305,7 +328,7 @@
       combinedQuizzes.forEach(x => { if (!existingQuizzes.has(x.id)) existingQuizzes.set(x.id, x); else Object.assign(existingQuizzes.get(x.id), x); });
       state.quizzes = Array.from(existingQuizzes.values());
       try {
-        const s = await window.supabase.from('lesson_series').select('id,title,updated_at,created_at').eq('created_by', state.user.id).eq('status', 'published').limit(30);
+        const s = await window.supabase.from('lesson_series').select('id,title,updated_at,created_at,content_hash').eq('created_by', state.user.id).eq('status', 'published').limit(30);
         const existingSeries = new Map((state.series||[]).map(x=>[x.id,x]));
         (s.data||[]).forEach(x => existingSeries.set(x.id, x));
         state.series = Array.from(existingSeries.values());
@@ -444,9 +467,10 @@
         const isSeries = s.kind === 'series';
         const key = postedKey(isSeries ? 'series' : 'lesson', s.id);
         if (keys[key]) return fb('Already posted to this class.', true);
-          await window.AssemblyLabSections.assignLesson(state.activeClass.id, state.user.id,
+          const lessonRes = await window.AssemblyLabSections.assignLesson(state.activeClass.id, state.user.id,
             isSeries ? { series_id: s.id } : { lesson_id: s.id });
-          fb('Posted to ' + state.activeClass.title);
+          if (lessonRes && lessonRes.duplicate) fb('Already posted to this class.', true);
+          else fb('Posted to ' + state.activeClass.title);
       }
       closePicker(false);
       invalidateDetailCache(state.activeClass.id);
@@ -454,7 +478,8 @@
       // also refresh titles for new posted item
       await fetchTitlesForPosted().catch(()=>{});
       renderDetail();
-      // update cache with fresh posted
+      // update cache with fresh posted (assignments only; titles always
+      // load fresh so the fast-path render can never show stale fallbacks)
       try {
         const cid = state.activeClass.id;
         writeDetailCache(cid, {
@@ -462,15 +487,102 @@
           roster: state.roster,
           la: state.la,
           qa: state.qa,
-          lessons: state.lessons.slice(0, 30),
-          series: (state.series||[]).slice(0, 20),
-          quizzes: state.quizzes.slice(0, 30),
           posted: { ...state.posted },
           authorNames: state.authorNames,
           share_code: state.activeClass.share_code
         });
       } catch (e) {}
     } catch (e) { fb(e.message, true); }
+  }
+  // Inline "Update available" action: re-posts a changed item through the shared
+  // path (sections.js postWork), which updates the same assignment row, refreshes
+  // its revision and notifies the class as an update — never a duplicate post.
+  async function updatePostedRow(kind, id, title) {
+    try {
+      if (!window.AssemblyLabSections || typeof window.AssemblyLabSections.postWork !== 'function') {
+        return fb('Update is unavailable right now. Please reload.', true);
+      }
+      const res = await window.AssemblyLabSections.postWork({ classId: state.activeClass.id, uid: state.user.id, kind, id });
+      const name = title || 'this item';
+      if (res && res.status === 'updated') fb('Updated ' + name + ' for this class. Student progress is kept.');
+      else if (res && res.status === 'unchanged') fb('Nothing has changed since ' + name + ' was posted.');
+      else fb('Posted ' + name + ' to this class.');
+      invalidateDetailCache(state.activeClass.id);
+      await refreshPosted();
+      await fetchTitlesForPosted().catch(() => {});
+      renderDetail();
+    } catch (e) { fb(e.message, true); }
+  }
+  function confirmAction(msg) {
+    try { return typeof window.confirm === 'function' ? window.confirm(msg) : true; } catch (e) { return true; }
+  }
+  // Opt-in reset (migration 043): clears completion ONLY for students who
+  // finished a revision other than the current one, records the reset in
+  // progress_resets, and never deletes a row or touches attempt history. This is
+  // the only client path that clears `completed`; posting/editing never do.
+  async function resetProgressForUpdate(raw, id, title) {
+    try {
+      if (!window.supabase || typeof window.supabase.rpc !== 'function') return fb('Reset is unavailable right now.', true);
+      if (!confirmAction('Reset progress for "' + (title || 'this item') + '"? Students who finished the older version will need to redo it. Their attempt history is kept.')) return;
+      let lessonIds = [];
+      if (raw === 'series' && window.AssemblyLabSeries && typeof window.AssemblyLabSeries.seriesLessons === 'function') {
+        const parts = await window.AssemblyLabSeries.seriesLessons(id, false);
+        lessonIds = (parts || []).map(l => l.id).filter(Boolean);
+      } else {
+        lessonIds = [id];
+      }
+      if (!lessonIds.length) return fb('Nothing to reset for this topic yet.');
+      const { data, error } = await window.supabase.rpc('reset_class_lesson_progress', { p_class_id: state.activeClass.id, p_lesson_ids: lessonIds });
+      if (error) throw error;
+      const n = Number(data || 0) || 0;
+      fb(n
+        ? ('Reset progress for ' + n + ' student' + (n === 1 ? '' : 's') + ' who finished the older version.')
+        : 'Everyone is already on the current version — nothing to reset.');
+      invalidateDetailCache(state.activeClass.id);
+      renderDetail();
+    } catch (e) {
+      const m = String((e && e.message) || '');
+      fb(/NOT_CLASS_TEACHER/.test(m) ? "Only this class's teacher can reset progress." : (m || 'Unable to reset progress right now.'), true);
+    }
+  }
+  // Opt-in retake (reuses quiz_retakes, migration 019): grants one more run to
+  // the students whose best attempt predates this update, and only to them.
+  async function grantRetakeForUpdate(quizId, title) {
+    try {
+      const ids = ((state.roster && state.roster.profiles) || []).map(p => p.id).filter(Boolean);
+      if (!ids.length) return fb('No students enrolled in this class.', true);
+      const a = (state.qa || []).find(x => String(x.quiz_id) === String(quizId));
+      const cutoff = (a && (a.content_updated_at || a.created_at)) || null;
+      let attempts = [];
+      const shapes = ['user_id,quiz_id,finished_at', 'user_id,quiz_id,"submittedAt"', '"userId","quizId","submittedAt"'];
+      for (let i = 0; i < shapes.length; i++) {
+        try {
+          const { data, error } = await window.supabase.from('quiz_attempts').select(shapes[i]).eq('quiz_id', quizId).in('user_id', ids).limit(2000);
+          if (error) throw error;
+          attempts = data || []; break;
+        } catch (e) { /* try the next column shape */ }
+      }
+      const before = {};
+      attempts.forEach(t => {
+        const u = t.user_id || t.userId;
+        const at = t.finished_at || t.submittedAt;
+        if (u && at && cutoff && Date.parse(at) < Date.parse(cutoff)) before[u] = true;
+      });
+      let need = Object.keys(before);
+      if (!need.length) return fb('No student has an attempt from before this update.');
+      try {
+        const { data } = await window.supabase.from('quiz_retakes').select('user_id').eq('quiz_id', quizId).limit(2000);
+        const seen = new Set((data || []).map(r => r.user_id));
+        need = need.filter(u => !seen.has(u));
+      } catch (e) {}
+      if (!need.length) return fb('Everyone who needs a retake already has one.');
+      const { error } = await window.supabase.from('quiz_retakes').insert(need.map(u => ({
+        quiz_id: quizId, user_id: u, granted_by: state.user.id,
+        granted_by_email: state.user.email || '', note: 'Updated quiz — retake to see the new version'
+      })));
+      if (error) throw error;
+      fb('Granted a retake to ' + need.length + ' student' + (need.length === 1 ? '' : 's') + ' for "' + (title || 'this quiz') + '".');
+    } catch (e) { fb((e && e.message) || 'Unable to grant retakes right now.', true); }
   }
   async function preselectSeries() {
     // Deep link from the series builder (?seriesId=): open the picker on lessons with that card selected.
@@ -542,8 +654,8 @@
       // refreshPosted needs activeClass set but not roster; we can start it in parallel
       // To avoid race where refreshPosted clears authorNames before roster, just fetch assigns
       const laqa = await Promise.all([
-        fetchAssign('lesson_assignments', 'id,lesson_id,series_id,created_by,created_at', cid),
-        fetchAssign('quiz_assignments', 'id,quiz_id,created_by,created_at', cid)
+        fetchAssign('lesson_assignments', 'id,lesson_id,series_id,created_by,created_at,content_hash,content_updated_at', cid),
+        fetchAssign('quiz_assignments', 'id,quiz_id,created_by,created_at,content_hash,content_updated_at', cid)
       ]);
       state.la = laqa[0]; state.qa = laqa[1];
       state.posted.lessons = state.la.length; state.posted.quizzes = state.qa.length;
@@ -565,16 +677,13 @@
     // Fire in background if someone ever needs it (kept hidden per user request)
     // loadClassProgress().catch(()=>{});
     renderDetail();
-    // Cache for next refresh (include titles for instant Posted)
+    // Cache assignments for next fast paint (titles always load fresh).
     try {
       writeDetailCache(cid, {
         classId: cid,
         roster: state.roster,
         la: state.la,
         qa: state.qa,
-        lessons: state.lessons.slice(0, 30),
-        series: (state.series||[]).slice(0, 20),
-        quizzes: state.quizzes.slice(0, 30),
         posted: { ...state.posted },
         authorNames: state.authorNames,
         share_code: state.activeClass.share_code
@@ -604,25 +713,33 @@
     return ` <span class="roster-stat ${late ? 'value-danger' : 'value-warning'}" aria-hidden="true">due ${esc(shortDateTime(iso))}</span><span class="sr-only">${late ? 'overdue, due ' : 'due '}${esc(shortDateTime(iso))}</span>`;
   }
   async function fetchAssign(table, cols, cid) {
-    // is_archived may not exist pre-migration-023: fall back to unfiltered
-    // rows flagged _noArchive so archive writes warn instead of failing blind.
-    try {
-      const r = await window.supabase.from(table).select(cols + ',is_archived').eq('class_id', cid);
-      if (r.error) throw r.error;
-      return (r.data || []).map(x => ({ ...x, _noArchive: false }));
-    } catch (e) {
+    // Optional columns arrive with later migrations (023 is_archived; 042
+    // content_hash/content_updated_at). Probe richest-first and drop only the
+    // column that is missing, so a not-yet-migrated DB still lists its posted
+    // work instead of silently showing an empty class.
+    let want = cols + ',is_archived';
+    const optional = ['content_updated_at', 'content_hash', 'is_archived'];
+    for (let i = 0; i <= optional.length; i++) {
       try {
-        const r2 = await window.supabase.from(table).select(cols).eq('class_id', cid);
-        return ((r2.data) || []).map(x => ({ ...x, is_archived: false, _noArchive: true }));
-      } catch (e2) { return []; }
+        const r = await window.supabase.from(table).select(want).eq('class_id', cid);
+        if (r.error) throw r.error;
+        return (r.data || []).map(x => ({ ...x, _noArchive: want.split(',').indexOf('is_archived') === -1 }));
+      } catch (e) {
+        const msg = String((e && e.message) || '');
+        if (!/content_hash|content_updated_at|is_archived|column|schema cache/i.test(msg)) throw e;
+        const dropped = optional.find(c => want.split(',').indexOf(c) !== -1);
+        if (!dropped) return [];
+        want = want.split(',').filter(c => c !== dropped).join(',');
+      }
     }
+    return [];
   }
   async function refreshPosted() {
     const cid = state.activeClass.id;
     state.postStats = {};
     const [la, qa] = await Promise.all([
-      fetchAssign('lesson_assignments', 'id,lesson_id,series_id,created_by,created_at', cid),
-      fetchAssign('quiz_assignments', 'id,quiz_id,created_by,created_at', cid)
+      fetchAssign('lesson_assignments', 'id,lesson_id,series_id,created_by,created_at,content_hash,content_updated_at', cid),
+      fetchAssign('quiz_assignments', 'id,quiz_id,created_by,created_at,content_hash,content_updated_at', cid)
     ]);
     state.la = la;
     state.qa = qa;
@@ -638,21 +755,47 @@
   }
 
   async function fetchTitlesForPosted() {
+    // state.series is not initialized by default. A topic (series) assignment hits
+    // state.series.find below, threw, and the throw was swallowed by the .catch,
+    // so the topic title never landed and the row stuck on the bare "Lesson"
+    // fallback until a reload. Seed every list first.
+    state.lessons = state.lessons || [];
+    state.series = state.series || [];
+    state.quizzes = state.quizzes || [];
     const lessonIds = [...new Set((state.la || []).map(a => a.lesson_id).filter(Boolean))];
     const seriesIds = [...new Set((state.la || []).map(a => a.series_id).filter(Boolean))];
     const quizIds = [...new Set((state.qa || []).map(a => a.quiz_id).filter(Boolean))];
     const tasks = [];
-    if (lessonIds.length) tasks.push(window.supabase.from('lessons').select('id,title').in('id', lessonIds).then(r => { if (!r.error && r.data) r.data.forEach(l => { if (!state.lessons.find(x=>x.id===l.id)) state.lessons.push(l); }); }).catch(()=>{}));
-    if (seriesIds.length) tasks.push(window.supabase.from('lesson_series').select('id,title').in('id', seriesIds).then(r => { if (!r.error && r.data) r.data.forEach(s => { if (!state.series.find(x=>x.id===s.id)) state.series.push(s); }); }).catch(()=>{}));
+    // Fresh rows always overwrite the in-memory copy. Skipping ids that are
+    // already present let a title-less or stale entry win, which is how a posted
+    // row could stick on the "Lesson" fallback until a manual reload rebuilt the
+    // list from scratch.
+    if (lessonIds.length) tasks.push(window.supabase.from('lessons').select('id,title,updated_at').in('id', lessonIds).then(r => { if (r.error) { try { console.warn('Posted title fetch failed (lessons):', r.error.message); } catch (e) {} return; } if (r.data) r.data.forEach(l => { const ex = state.lessons.find(x=>x.id===l.id); if (ex) { if (l.title) ex.title = l.title; if (l.updated_at) ex.updated_at = l.updated_at; } else state.lessons.push(l); }); }).catch(()=>{}));
+    if (seriesIds.length) tasks.push(window.supabase.from('lesson_series').select('id,title,updated_at').in('id', seriesIds).then(r => { if (r.error) { try { console.warn('Posted title fetch failed (series):', r.error.message); } catch (e) {} return; } if (r.data) r.data.forEach(s => { const ex = state.series.find(x=>x.id===s.id); if (ex) { if (s.title) ex.title = s.title; if (s.updated_at) ex.updated_at = s.updated_at; } else state.series.push(s); }); }).catch(()=>{}));
     if (quizIds.length) {
-      tasks.push(window.supabase.from('quizzes').select('id,title,dueAt').in('id', quizIds).then(r => { if (!r.error && r.data) r.data.forEach(q => { const ex = state.quizzes.find(x=>x.id===q.id); if (ex) Object.assign(ex,q); else state.quizzes.push(q); }); }).catch(()=>{}));
-      // legacy createdBy fallback for older quizzes
-      tasks.push(window.supabase.from('quizzes').select('id,title,dueAt').in('id', quizIds).then(()=>{}).catch(()=>{}));
+      tasks.push(window.supabase.from('quizzes').select('id,title,dueAt,updated_at').in('id', quizIds).then(r => { if (r.error) { try { console.warn('Posted title fetch failed (quizzes):', r.error.message); } catch (e) {} return; } if (r.data) r.data.forEach(q => { const ex = state.quizzes.find(x=>x.id===q.id); if (ex) Object.assign(ex,q); else state.quizzes.push(q); }); }).catch(()=>{}));
     }
     if (tasks.length) await Promise.all(tasks);
   }
 
   function postedKey(kind, id) { return kind + ':' + id; }
+
+  // Self-heal for posted titles. A row must never sit on the bare kind fallback
+  // ("Lesson"/"Quiz") merely because the targeted title fetch that runs before
+  // paint was skipped or failed — which is what left teachers staring at
+  // "Lesson" until a manual reload. Retry the unresolved ids once, then repaint.
+  // _titleHealKey makes each id single-flight, so a genuinely unreadable row
+  // cannot spin this in a loop.
+  function healMissingPostedTitles() {
+    const gaps = (state._postedTitleGaps || []).filter(u => u && u.key);
+    state._postedTitleGaps = [];
+    if (!gaps.length) return;
+    const healed = state._titleHealKey || (state._titleHealKey = {});
+    const todo = gaps.filter(u => !healed[u.key]);
+    if (!todo.length) return;
+    todo.forEach(u => { healed[u.key] = true; });
+    fetchTitlesForPosted().then(() => renderAssigned()).catch(() => {});
+  }
   const KIND_ICONS = {
     lesson: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path>',
     quiz: '<polyline points="9 11 12 14 22 4"></polyline><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>'
@@ -681,21 +824,72 @@
     const displayKind = (k) => (k === 'series' ? 'lesson' : k);
     const quizDue = {};
     state.quizzes.forEach(q => { if (q.dueAt) quizDue[q.id] = q.dueAt; });
+    // Ids we painted without a real title. If the targeted title fetch that runs
+    // before this render was skipped or failed, the row must not sit on the bare
+    // "Lesson"/"Quiz" fallback until the teacher reloads: retry each id once more
+    // and repaint. The set makes the retry once-per-page-load, so a genuinely
+    // missing row cannot loop.
+    const unresolved = [];
+    // "Update available": the assignment carries the revision it was posted with
+    // (migration 042); a content row whose hash has moved on means the class is
+    // holding an older copy. Same comparison postWork() makes before it updates.
+    const contentHash = {};
+    state.lessons.forEach(l => { if (l.content_hash) contentHash[postedKey('lesson', l.id)] = l.content_hash; });
+    (state.series || []).forEach(s => { if (s.content_hash) contentHash[postedKey('series', s.id)] = s.content_hash; });
+    state.quizzes.forEach(q => { if (q.content_hash) contentHash[postedKey('quiz', q.id)] = q.content_hash; });
+    const isStale = (kind, id, postedHash) => {
+      const ch = contentHash[postedKey(kind, id)];
+      return !!(postedHash && ch && String(postedHash) !== String(ch));
+    };
+    state.la = state.la || [];
+    state.qa = state.qa || [];
+    // After an in-place update the row should read the update time, not the
+    // original post time. content_updated_at is written by postWork on update;
+    // 042 backfills it to created_at, so a >1s gap means a real update.
+    // A row should read when the material was last touched: either the
+    // assignment was refreshed (postWork writes content_updated_at) or the
+    // content row itself was edited (every editor stamps updated_at). Take the
+    // later of the two, so an edited lesson shows its edit time even if it has
+    // not been re-posted to the class yet.
+    const contentEditedAt = {};
+    state.lessons.forEach(l => { if (l.updated_at) contentEditedAt[postedKey('lesson', l.id)] = l.updated_at; });
+    (state.series || []).forEach(s => { if (s.updated_at) contentEditedAt[postedKey('series', s.id)] = s.updated_at; });
+    state.quizzes.forEach(q => { if (q.updated_at) contentEditedAt[postedKey('quiz', q.id)] = q.updated_at; });
+    const when = (a, kind, id) => {
+      const createdAt = a.created_at || '';
+      const base = Date.parse(createdAt) || 0;
+      const stamps = [a.content_updated_at || '', contentEditedAt[postedKey(kind, id)] || ''];
+      let at = createdAt;
+      let best = base;
+      stamps.forEach(t => { const ts = Date.parse(t) || 0; if (ts > best) { best = ts; at = t; } });
+      const wasUpdated = best - base > 1000;
+      return { at: wasUpdated ? at : createdAt, atWord: wasUpdated ? 'updated' : 'posted' };
+    };
     (state.la || []).forEach(a => {
       const kind = a.series_id ? 'series' : 'lesson';
       const id = a.series_id || a.lesson_id;
-      rows.push({ table: 'lesson_assignments', assignId: a.id, kind: displayKind(kind), raw: kind, cid: id, title: names[postedKey(kind, id)] || 'Lesson', by: (state.authorNames || {})[a.created_by] || '', at: a.created_at || '', due: '' });
+      if (id && !names[postedKey(kind, id)]) unresolved.push({ key: postedKey(kind, id) });
+      const w = when(a, kind, id);
+      rows.push({ table: 'lesson_assignments', assignId: a.id, kind: displayKind(kind), raw: kind, cid: id, title: names[postedKey(kind, id)] || 'Lesson', by: (state.authorNames || {})[a.created_by] || '', at: w.at, atWord: w.atWord, due: '', stale: isStale(kind, id, a.content_hash) });
     });
     (state.qa || []).forEach(a => {
-      rows.push({ table: 'quiz_assignments', assignId: a.id, kind: 'quiz', raw: 'quiz', cid: a.quiz_id, title: names[postedKey('quiz', a.quiz_id)] || 'Quiz', by: (state.authorNames || {})[a.created_by] || '', at: a.created_at || '', due: quizDue[a.quiz_id] || '' });
+      if (a.quiz_id && !names[postedKey('quiz', a.quiz_id)]) unresolved.push({ key: postedKey('quiz', a.quiz_id) });
+      const w = when(a, 'quiz', a.quiz_id);
+      rows.push({ table: 'quiz_assignments', assignId: a.id, kind: 'quiz', raw: 'quiz', cid: a.quiz_id, title: names[postedKey('quiz', a.quiz_id)] || 'Quiz', by: (state.authorNames || {})[a.created_by] || '', at: w.at, atWord: w.atWord, due: quizDue[a.quiz_id] || '', stale: isStale('quiz', a.quiz_id, a.content_hash) });
     });
+    // Newest posted/updated first, oldest last (Google Classroom order). Rows
+    // arrive in raw table order, so sort on the same timestamp the row displays.
+    rows.sort((a, b) => (Date.parse(b.at || '') || 0) - (Date.parse(a.at || '') || 0));
+    const retried = state._titleHealKey || (state._titleHealKey = {});
+    state._postedTitleGaps = unresolved;
+    healMissingPostedTitles();
     const editHref = (r) =>
       r.raw === 'quiz' ? 'teacherQuiz-create.html?quizId=' + encodeURIComponent(r.cid || '')
       : r.raw === 'series' ? 'teacherSeries-build.html?seriesId=' + encodeURIComponent(r.cid || '')
-      : 'teacherLesson-create.html?lessonId=' + encodeURIComponent(r.cid || '');
+      : 'teacherLesson-create.html?lessonId=' + encodeURIComponent(r.cid || '') + '&v=20260924g';
     list.innerHTML = rows.length ? rows.map(r => {
       const byLine = r.by ? `<small class="posted-by">by ${esc(r.by)}</small>` : '';
-      const atText = shortDate(r.at) ? `posted ${esc(shortDate(r.at))}` : '';
+      const atText = shortDateTime(r.at) ? `${esc(r.atWord || 'posted')} ${esc(shortDateTime(r.at))}` : '';
       const due = r.due ? dueChip(r.due) : '';
       return `<li class="posted-row">`
         + `<div class="posted-head">${kindIcon(r.kind, r.kind === 'quiz' ? 'quiz' : 'lesson')}`
@@ -705,6 +899,9 @@
         + `<div class="post-menu-wrap">`
         + `<button type="button" data-menu="${esc(r.assignId)}" class="icon-btn" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for ${esc(r.title)}"><i class="fa-solid fa-ellipsis" aria-hidden="true"></i></button>`
         + `<div class="post-menu" role="menu" hidden>`
+        + (r.stale ? `<button type="button" role="menuitem" data-update="${esc(r.assignId)}" data-kind="${esc(r.raw)}" data-id="${esc(r.cid)}" data-title="${esc(r.title)}">Update</button>` : '')
+        + (r.stale && r.table === 'lesson_assignments' ? `<button type="button" role="menuitem" data-reset="${esc(r.assignId)}" data-raw="${esc(r.raw)}" data-id="${esc(r.cid)}" data-title="${esc(r.title)}">Reset progress for this update</button>` : '')
+        + (r.stale && r.table === 'quiz_assignments' ? `<button type="button" role="menuitem" data-retake="${esc(r.assignId)}" data-id="${esc(r.cid)}" data-title="${esc(r.title)}">Grant retake for this update</button>` : '')
         + `<a role="menuitem" href="${editHref(r)}">Edit</a>`
         + `<button type="button" role="menuitem" data-t="${r.table === 'lesson_assignments' ? 'la' : 'qa'}" data-id="${esc(r.assignId)}" data-title="${esc(r.title)}" class="menu-danger">Remove</button>`
         + `</div></div></div>`
@@ -727,7 +924,7 @@
       closeAllPostMenus(menu);
       menu.hidden = !willOpen;
       b.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
-      if (willOpen) { const first = menu.querySelector('[role="menuitem"]'); if (first) first.focus(); }
+      if (willOpen) { placePostMenu(menu, b); const first = menu.querySelector('[role="menuitem"]'); if (first) first.focus(); }
     }));
     list.querySelectorAll('.post-menu [data-t]').forEach(b =>
       b.addEventListener('click', (e) => {
@@ -735,6 +932,24 @@
         closeAllPostMenus(null);
         openArchiveModal(b.dataset.t, b.dataset.id, b.dataset.title || 'this post');
       }));
+    list.querySelectorAll('[data-update]').forEach(b => b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      closeAllPostMenus(null);
+      // Explicit Update action: the only path (besides the editors) that is
+      // allowed to re-post a changed item, and it updates the same row in place.
+      updatePostedRow(b.dataset.kind, b.dataset.id, b.dataset.title).catch(() => {});
+    }));
+    list.querySelectorAll('[data-reset]').forEach(b => b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      closeAllPostMenus(null);
+      // Opt-in only: progress is never reset by posting or editing, just here.
+      resetProgressForUpdate(b.dataset.raw, b.dataset.id, b.dataset.title).catch(() => {});
+    }));
+    list.querySelectorAll('[data-retake]').forEach(b => b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      closeAllPostMenus(null);
+      grantRetakeForUpdate(b.dataset.id, b.dataset.title).catch(() => {});
+    }));
     if (!window.__postMenuGlobalBound) {
       window.__postMenuGlobalBound = true;
       document.addEventListener('click', () => {
@@ -855,15 +1070,23 @@
       lessonIds = [row.lesson_id];
     }
     const doneBy = {};
+    const lessonHash = {};
     if (lessonIds.length) {
-      const { data } = await window.supabase.from('lesson_progress').select('student_id,lesson_id,completed').in('student_id', ids).in('lesson_id', lessonIds).limit(1000);
+      // content_hash on both sides lets the roster tell "finished" from "finished
+      // an older version": the progress row records the revision it was earned
+      // against (migration 042) and the lesson row holds the current one.
+      const { data } = await window.supabase.from('lesson_progress').select('student_id,lesson_id,completed,content_hash').in('student_id', ids).in('lesson_id', lessonIds).limit(1000);
       ((data) || []).forEach(r => {
         if (!r.completed) return;
         doneBy[r.student_id] = doneBy[r.student_id] || {};
-        doneBy[r.student_id][r.lesson_id] = true;
+        doneBy[r.student_id][r.lesson_id] = { hash: r.content_hash || '' };
       });
+      try {
+        const { data: rows } = await window.supabase.from('lessons').select('id,content_hash').in('id', lessonIds);
+        ((rows) || []).forEach(l => { if (l.content_hash) lessonHash[l.id] = l.content_hash; });
+      } catch (e) {}
     }
-    return { kind: 'lesson', profiles, ids, names, doneBy, lessonIds };
+    return { kind: 'lesson', profiles, ids, names, doneBy, lessonIds, lessonHash };
   }
   async function computePostCounts(assignId) {
     const d = await fetchPostDetail(assignId);
@@ -905,7 +1128,14 @@
       }
       const n = d.lessonIds.filter(lid => d.doneBy[id] && d.doneBy[id][lid]).length;
       if (!d.lessonIds.length || n >= d.lessonIds.length) {
-        return statStudentRow(p, name, `<span class="roster-stat value-positive" aria-hidden="true">✓</span><span class="sr-only">finished</span>`);
+        // Finished — but was it finished against the copy the class holds now?
+        const older = d.lessonIds.some(lid => {
+          const ph = d.doneBy[id] && d.doneBy[id][lid] && d.doneBy[id][lid].hash;
+          return d.lessonHash[lid] && ph && String(ph) !== String(d.lessonHash[lid]);
+        });
+        return older
+          ? statStudentRow(p, name, `<span class="roster-stat value-warning" aria-hidden="true" title="Finished an older version">✓ <small>older version</small></span><span class="sr-only">finished an older version</span>`)
+          : statStudentRow(p, name, `<span class="roster-stat value-positive" aria-hidden="true">✓</span><span class="sr-only">finished</span>`);
       }
       return statStudentRow(p, name, `<span class="roster-stat">${n}/${d.lessonIds.length}<span class="sr-only">in progress</span></span>`);
     });
@@ -1257,8 +1487,6 @@
       }
       const emptyCopy = tab === 'archived'
         ? { title: 'No archived classes', text: 'Archived classes land here. Archive a class from its menu to hide it from My Classes without deleting work.' }
-        : tab === 'unclaimed'
-        ? { title: 'No unclaimed classes', text: 'Classes without a teacher land here. Press Claim to take ownership.' }
         : { title: 'No classes yet', text: 'Create a class to get an invite code students use to join.' };
       const ctaBtn = tab === 'mine' ? '<button type="button" class="solid-btn primary sec-empty-cta" data-create-class><i class="fa-solid fa-plus" aria-hidden="true"></i>Create class</button>' : '';
       box.innerHTML = '<div class="sec-empty" role="status"><span class="sec-empty-icon" aria-hidden="true"><i class="fa-solid fa-users"></i></span><p class="sec-empty-title">' + emptyCopy.title + '</p><p class="sec-empty-text">' + emptyCopy.text + '</p>' + ctaBtn + '</div>';
@@ -1267,7 +1495,6 @@
       return;
     }
     box.innerHTML = filtered.map(c => {
-      const unclaimed = !c.professor_id || c.professor_id !== state.user.id;
       const meta = [c.program, c.year_level].filter(Boolean).join(' • ');
       const code = String(c.share_code || '').trim().toUpperCase();
       const chip = code
@@ -1277,11 +1504,10 @@
        const archivedBadge = c.is_archived ? ' <span class="class-code-chip is-empty" title="Archived" style="background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;">Archived</span>' : '';
        return `<div class="class-row">`
          + `<button type="button" data-id="${esc(c.id)}" class="class-main" aria-label="${esc(openLabel)}">`
-         + `<span class="class-copy"><strong>${esc(c.title)}</strong><small>${esc(meta)}${unclaimed ? ' <span class="unclaimed-flag">(unclaimed)</span>' : ''}${archivedBadge}</small></span>`
+         + `<span class="class-copy"><strong>${esc(c.title)}</strong><small>${esc(meta)}${archivedBadge}</small></span>`
          + chip
          + `<i class="fa-solid fa-chevron-right class-chevron" aria-hidden="true"></i>`
          + `</button>`
-         + (unclaimed ? `<button type="button" data-claim="${esc(c.id)}" class="sec-claim-btn" aria-label="Claim ${esc(c.title)}">Claim</button>` : '')
          + `<div class="class-menu-wrap">`
          + `<button type="button" class="class-menu-btn" data-menu="${esc(c.id)}" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for ${esc(c.title)}"><i class="fa-solid fa-ellipsis" aria-hidden="true"></i></button>`
          + `<div class="class-menu" role="menu" hidden>`
@@ -1289,18 +1515,12 @@
          + `<button type="button" role="menuitem" data-act="copylink" data-id="${esc(c.id)}"><i class="fa-solid fa-link" aria-hidden="true" style="margin-right:6px;"></i>Copy invite link</button>`
          + `<button type="button" role="menuitem" data-act="newcode" data-id="${esc(c.id)}">Get new code</button>`
          + `<button type="button" role="menuitem" data-act="rename" data-id="${esc(c.id)}">Rename</button>`
-         + (!unclaimed && !c.is_archived
+         + (!c.is_archived
             ? `<button type="button" role="menuitem" data-act="archive" data-id="${esc(c.id)}"><i class="fa-solid fa-archive" aria-hidden="true" style="margin-right:6px;"></i>Archive class</button>`
-            : c.is_archived
-            ? `<button type="button" role="menuitem" data-act="restore" data-id="${esc(c.id)}"><i class="fa-solid fa-box-open" aria-hidden="true" style="margin-right:6px;"></i>Restore class</button>`
-            : '')
-         + (!unclaimed && !c.is_archived
-           ? `<button type="button" role="menuitem" data-act="unclaim" data-id="${esc(c.id)}"><i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true" style="margin-right:6px;"></i>Unclaim</button>`
-           : '')
+            : `<button type="button" role="menuitem" data-act="restore" data-id="${esc(c.id)}"><i class="fa-solid fa-box-open" aria-hidden="true" style="margin-right:6px;"></i>Restore class</button>`)
          + `</div></div></div>`;
     }).join('');
     bindClassRows(box);
-    bindClaimButtons(box);
   }
 
   function positionFloatingMenu(anchorBtn, menu) {
@@ -1482,16 +1702,6 @@
               fb('Class restored. Students can join again.');
             } catch (err) { showRowError(id, (err && err.message) || 'Could not restore the class.'); }
             finally { b.disabled = false; }
-          } else if (b.dataset.act === 'unclaim') {
-            if (!confirm('Unclaim "' + cls.title + '"? Another teacher can then claim it.')) return;
-            try {
-              b.disabled = true;
-              await window.AssemblyLabSections.unclaimClass(cls.id);
-              await loadClasses();
-              renderClasses();
-              fb('Class unclaimed. Another teacher can now claim it.');
-            } catch (err) { showRowError(id, (err && err.message) || 'Could not unclaim the class.'); }
-            finally { b.disabled = false; }
           }
       } catch (err) { showRowError(id, (err && err.message) || 'Action failed.'); }
     }));
@@ -1590,31 +1800,6 @@
     });
     input.addEventListener('blur', () => cancel(false));
   }
-  function bindClaimButtons(box) {
-    box.querySelectorAll('button[data-claim]').forEach(b => b.addEventListener('click', async (e) => {
-      e.stopPropagation();
-      if (b.disabled) return;
-      const id = b.dataset.claim;
-      const label = b.textContent;
-      b.disabled = true;
-      b.setAttribute('aria-busy', 'true');
-      b.textContent = 'Claiming…';
-      clearRowError(id);
-      try {
-        await window.AssemblyLabSections.claimClass(id, state.user.id);
-        fb('Class claimed.'); invalidateListCache(); await loadClasses(); renderClasses();
-        try { sessionStorage.setItem('sections:list', JSON.stringify({ ts: Date.now(), classes: state.classes })); } catch (ex) {}
-        const row = rowElFor(id);
-        const main = row ? row.querySelector('.class-main') : null;
-        if (main) main.focus();
-      } catch (err) {
-        b.disabled = false;
-        b.removeAttribute('aria-busy');
-        b.textContent = label || 'Claim';
-        showRowError(id, (err && err.message) || 'Could not claim this class. Try again.');
-      }
-    }));
-  }
   function renderDetail() {
     if (!el('secDetailTitle')) return;
     const c = state.activeClass;
@@ -1654,7 +1839,7 @@
       const avatar = avatarHtml(p, name);
       const member = ((state.roster && state.roster.members) || []).find(m => m.student_id === p.id);
       const rm = member
-        ? ` <button type="button" class="link-danger" data-remove="${esc(member.id)}" data-name="${esc(name)}" aria-label="Remove ${esc(name)} from class">Remove</button>`
+        ? ` <button type="button" class="link-danger" data-remove="${esc(member.id)}" data-student-id="${esc(member.student_id || '')}" data-name="${esc(name)}" aria-label="Remove ${esc(name)} from class">Remove</button>`
         : '';
       const mail = p.email
         ? ` <a class="icon-btn" href="https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(p.email)}" target="_blank" rel="noopener" aria-label="Email ${esc(name)} in Gmail" title="${esc(p.email)}"><i class="fa-solid fa-envelope" aria-hidden="true"></i></a>`
@@ -1674,18 +1859,16 @@
     }
     document.querySelectorAll('#secRoster [data-remove]').forEach(b =>
       b.addEventListener('click', () => {
-        openRemoveStudentModal(b.dataset.remove, b.dataset.name || 'this student');
+        openRemoveStudentModal(b.dataset.remove, b.dataset.name || 'this student', b.dataset.studentId || '');
       }));
      renderAssigned();
      applyRosterFilter();
-      // Archive/restore/unclaim buttons
+      // Archive/restore buttons (manual-only classes: teacher owns the class)
       const archiveBtn = el('archiveRestoreBtn');
-      const unclaimBtn = el('unclaimBtn');
       if (archiveBtn && c) {
-        const isUnclaimed = !c.professor_id;
         const isArchived = c.is_archived;
-        // Only show archive/restore for claimed classes the teacher owns
-        archiveBtn.style.display = (isUnclaimed || !c.professor_id || c.professor_id !== state.user.id) ? 'none' : '';
+        // Only show archive/restore for classes the teacher owns
+        archiveBtn.style.display = (!c.professor_id || c.professor_id !== state.user.id) ? 'none' : '';
         if (archiveBtn.style.display !== 'none') {
           const label = el('archiveRestoreLabel');
           if (label) label.textContent = isArchived ? 'Restore' : 'Archive';
@@ -1716,28 +1899,9 @@
           };
         }
       }
-      if (unclaimBtn && c) {
-        const isOwner = c.professor_id === state.user.id;
-        const isArchived = c.is_archived;
-        unclaimBtn.style.display = (isOwner && !isArchived) ? '' : 'none';
-        if (isOwner && !isArchived) {
-          unclaimBtn.onclick = async () => {
-            if (!confirm('Unclaim "' + c.title + '"? Another teacher can then claim it.')) return;
-            try {
-              unclaimBtn.disabled = true;
-              await window.AssemblyLabSections.unclaimClass(c.id);
-              await loadClasses();
-              state.activeClass = state.classes.find(x => x.id === c.id) || state.activeClass;
-              renderDetail();
-              fb('Class unclaimed. Another teacher can now claim it.');
-            } catch (err) { fb((err && err.message) || 'Could not unclaim the class.', true); }
-            finally { unclaimBtn.disabled = false; }
-          };
-        }
-      }
    }
 
-  function openRemoveStudentModal(memberId, name) {    state.removingStudent = { id: memberId };
+  function openRemoveStudentModal(memberId, name, studentId) {    state.removingStudent = { id: memberId, studentId: studentId };
     el('removeStudentBody').textContent = `Remove ${name} from this class? They will lose access to its lessons and quizzes.`;
     el('removeStudentModal').classList.remove('hidden');
     el('removeStudentCancelBtn').focus();

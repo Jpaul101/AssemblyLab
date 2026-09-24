@@ -175,7 +175,7 @@
         base.interaction = { type: 'mcq', prompt: String(s.quizQuestion || ''), options: (s.options || []).slice(), correctIndex: Number(s.correctIndex || 0) || 0 };
       } else if (s.type === 'code') {
         base.content = String(s.codeTask || s.content || base.title);
-        base.interaction = { type: 'fill_blank', prompt: String(s.codeTask || ''), codeTemplate: String(s.codeExpected || ''), answer: String(s.codeExpected || '') };
+        base.interaction = { type: 'fill_blank', prompt: String(s.codeTask || ''), codeTemplate: String(s.codeBlank || ''), answer: String(s.codeExpected || '') };
       } else {
         base.content = String(s.content || '');
         base.interaction = { type: 'none' };

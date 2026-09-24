@@ -3,10 +3,10 @@
 <head>
     <script>try{if(localStorage.getItem('dashboardTheme')==='dark')document.documentElement.classList.add('dark-mode')}catch(e){}</script>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Take Lesson | AssemblyLab</title>
-  <link rel="stylesheet" href="css/dashboard.css?v=20260915c">
-  <link rel="stylesheet" href="css/shared-sidebar.css?v=20260915c">
+  <link rel="stylesheet" href="css/dashboard.css?v=20260923e">
+  <link rel="stylesheet" href="css/shared-sidebar.css?v=20260922a">
   <!-- Sidebar preload: restore cached sidebar before first paint to prevent FOUC/CLS -->
   <script>
   (function(){
@@ -54,7 +54,7 @@
       min-height: 100vh; min-height: 100dvh;
     }
 
-    /* ── 1. Session bar (flat; replaces the old hero + toolbar card) ─────── */
+    /* —— 1. Session bar (flat; replaces the old hero + toolbar card) ——————— */
     .session-bar {
       position: sticky; top: 0; z-index: 40;
       background: var(--surface);
@@ -91,7 +91,7 @@
     .status-note.error { color: #b91c1c; font-weight: 700; }
     .status-note.success { color: color-mix(in srgb, #16a34a 80%, var(--ink)); font-weight: 700; }
 
-    /* ── 2. Buttons: 8px radius, 1px hairline, Signal Blue primary ───────── */
+    /* —— 2. Buttons: 8px radius, 1px hairline, Signal Blue primary ————————— */
     .ghost-btn {
       display: inline-flex; align-items: center; justify-content: center; gap: 7px;
       border: 1px solid var(--border); background: var(--surface);
@@ -119,13 +119,15 @@
       outline: 2px solid var(--accent); outline-offset: 2px;
     }
 
-    /* ── 3. Read / do split ─────────────────────────────────────────────── */
+    /* —— 3. Read / do split ——————————————————————————————————————————————— */
 
+    .session-workspace { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
     .session-split {
-      display: grid; gap: 20px; align-items: start;
+      display: grid; gap: 20px; align-items: stretch;
       grid-template-columns: minmax(0, 1fr) minmax(0, 400px);
-      padding: 20px clamp(16px, 3vw, 28px) 48px;
+      padding: 20px clamp(16px, 3vw, 28px) 24px;
       width: 100%; box-sizing: border-box;
+      flex: 1 1 auto; min-height: 0;
     }
     .read-pane, .do-pane {
       min-width: 0; /* grid items default to min-width:auto, which lets
@@ -152,20 +154,6 @@
     .chip.bloom { border-color: #bfdbfe; background: #eff6ff; color: #1d4ed8; }
     html.dark-mode body.dashboard .chip.bloom { border-color: transparent; background: #25345f; color: #93c5fd; }
 
-    /* Lesson meta + outcomes live behind a disclosure: available, not shouting. */
-    .read-outcomes { margin-top: 16px; border: 1px solid var(--border); border-radius: 12px; background: color-mix(in srgb, var(--surface) 94%, var(--accent)); }
-    .read-outcomes > summary {
-      cursor: pointer; padding: 10px 14px; font-size: 12px; font-weight: 700;
-      letter-spacing: .12em; text-transform: uppercase; color: color-mix(in srgb, var(--muted) 62%, var(--ink));
-      list-style: none;
-    }
-    .read-outcomes > summary::-webkit-details-marker { display: none; }
-    .read-outcomes > summary::after { content: ' ▸'; }
-    .read-outcomes[open] > summary::after { content: ' ▾'; }
-    .read-outcomes > div { padding: 0 14px 14px; }
-    .read-outcomes .status-note { color: color-mix(in srgb, var(--muted) 62%, var(--ink)); }
-    #lessonOutcomeList { margin: 8px 0 0; padding-left: 18px; color: color-mix(in srgb, var(--muted) 62%, var(--ink)); font-size: 16px; line-height: 1.6; }
-
     /* Body copy: 16px/1.65 with a real reading measure (DESIGN.md Body). */
     .reading-from {
       margin: 18px 0 0; font-size: 12px; font-weight: 700; letter-spacing: .12em;
@@ -178,10 +166,11 @@
       max-width: 68ch; white-space: pre-wrap;
     }
     .read-body p { margin: 0 0 1em; }    .read-body pre { background: #0f172a; color: #e2e8f0; padding: 12px 14px; border-radius: 10px; overflow-x: auto; font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace; font-size: 12.5px; line-height: 1.6; }
-    .do-nav { display: flex; gap: 8px; flex-wrap: wrap; margin: 18px 20px 20px; padding-top: 16px; border-top: 1px solid var(--border); }
+    .do-nav { display: flex; flex-direction: column; gap: 8px; margin: auto 20px 20px; padding-top: 16px; border-top: 1px solid var(--border); }
+    .do-nav .ghost-btn, .do-nav .solid-btn { width: 100%; justify-content: center; }
 
-    /* ── 5. Do pane: the one action per step ────────────────────────────── */
-    .do-pane { position: sticky; top: 104px; padding: 0; overflow: hidden; }
+    /* —— 5. Do pane: the one action per step —————————————————————————————— */
+    .do-pane { position: sticky; top: 104px; padding: 0; overflow: hidden; display: flex; flex-direction: column; }
     .do-head {
       padding: 14px 20px; border-bottom: 1px solid var(--border);
       background: color-mix(in srgb, var(--accent) 5%, var(--surface));
@@ -257,7 +246,7 @@
     #doStartBtn { width: 100%; max-width: 260px; margin-top: 6px; }
     #challengePrompt:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
 
-    /* ── 6. Skeleton, completion modal, toast ───────────────────────────── */
+    /* —— 6. Skeleton, completion modal, toast ————————————————————————————— */
     .lesson-skeleton-overlay { position: fixed; inset: 0; z-index: 12000; display: flex; align-items: center; justify-content: center; background: rgba(15,23,42,0.55); padding: 18px; }
     .lesson-skeleton-card { width: min(980px, 96%); border-radius: 16px; padding: 20px; background: var(--surface); box-shadow: 0 30px 60px rgba(2,6,23,0.45); display: grid; gap: 12px; }
     .skeleton-row { height: 12px; background: linear-gradient(90deg, color-mix(in srgb, var(--border) 70%, var(--surface)) 0%, var(--surface) 50%, color-mix(in srgb, var(--border) 70%, var(--surface)) 100%); border-radius: 8px; }
@@ -270,16 +259,6 @@
     .lesson-complete-modal { width: min(520px, 100%); border: 1px solid var(--border); border-radius: 16px; background: var(--surface); box-shadow: 0 30px 60px rgba(15, 23, 42, .2); padding: 22px; display: grid; gap: 12px; }
     .lesson-complete-title { margin: 0; font-size: clamp(26px, 3.2vw, 36px); font-weight: 800; line-height: 1.15; letter-spacing: -0.02em; color: var(--ink); }
     .lesson-complete-copy { margin: 0; color: var(--muted); font-size: 16px; line-height: 1.6; }
-    .lesson-complete-feedback {
-      width: 100%; min-height: 88px; box-sizing: border-box;
-      border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px;
-      background: var(--surface); color: var(--ink); font: inherit; font-size: 16px; resize: vertical;
-    }
-    .lesson-complete-feedback:focus { border-color: var(--accent); outline: none; }
-    .modal-feedback-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-    .modal-feedback-status { font-size: 12px; color: var(--muted); margin: 0; }
-    .modal-feedback-status.success { color: color-mix(in srgb, #16a34a 80%, var(--ink)); font-weight: 700; }
-    .modal-feedback-status.error { color: #b91c1c; font-weight: 700; }
     .lesson-complete-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
 
     .save-toast {
@@ -318,6 +297,7 @@
       .session-bar { padding-bottom: max(8px, env(safe-area-inset-bottom)); }
     }
   </style>
+  <link rel="stylesheet" href="css/mobile.css?v=20260922a">
 </head>
 <body class="dashboard student-theme" data-role="student">
   <div class="student-app emulator-app sidebar-collapsed">
@@ -342,7 +322,7 @@
       </header>
 
       <div id="lessonSkeletonOverlay" class="lesson-skeleton-overlay hidden" role="status" aria-live="polite">
-        <span class="visually-hidden">Loading lesson…</span>
+        <span class="visually-hidden">Loading lesson&hellip;</span>
         <div class="lesson-skeleton-card" aria-hidden="true">
           <div class="skeleton-row skeleton-title"></div>
           <div style="display:flex;gap:10px;align-items:center;"><div class="skeleton-row skeleton-sub"></div><div class="skeleton-row" style="width:18%;height:12px;border-radius:8px;"></div></div>
@@ -356,13 +336,7 @@
         <div class="session-split">
           <article class="read-pane">
             <h2 id="lessonTitleSide" tabindex="-1">Lesson</h2>
-            <p id="lessonMeta" class="status-note">Bloom level and outcomes</p>
-            <details class="read-outcomes">
-              <summary>Lesson details</summary>
-              <div>
-                <ul id="lessonOutcomeList"></ul>
-              </div>
-            </details>
+            <p id="lessonMeta" class="status-note">Author</p>
 
             <p id="readingFromLabel" class="reading-from" hidden></p>
             <div id="sectionBody" class="read-body">Lesson content</div>
@@ -379,9 +353,9 @@
                 <span id="sectionBloom" class="chip bloom">Remember</span>
               </div>
             </div>
-            <!-- Start gate: the challenge stays covered until the student commits
-                 to it. Removed once they press Start, and re-armed per step (the
-                 page re-adds .is-gated when the section changes). -->
+            <!-- Start gate: the challenge stays covered only until the student
+                 commits to their first question. student-lesson.js removes
+                 .is-gated on Start and never re-arms it for later steps. -->
             <div class="do-gate" id="doGate">
               <span class="do-gate-icon" aria-hidden="true"><i class="fa-solid fa-bolt"></i></span>
               <p class="do-gate-title">Ready to start?</p>
@@ -406,10 +380,10 @@
               <button id="checkChallengeBtn" class="solid-btn primary" type="button">Check Answer</button>
               <p id="challengeFeedback" class="challenge-feedback" role="status" aria-live="polite"></p>
             </div>
-            <p class="do-idle">No challenge on this step — read on, then continue to the next one.</p>
+            <p class="do-idle">No challenge on this step &mdash; read on, then continue to the next one.</p>
             <div class="do-nav">
-              <button id="prevSectionBtn" class="ghost-btn" type="button"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Previous</button>
               <button id="nextSectionBtn" class="ghost-btn" type="button">Next <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button>
+              <button id="prevSectionBtn" class="ghost-btn" type="button"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Previous</button>
             </div>
           </aside>
         </div>
@@ -420,12 +394,6 @@
           <p class="session-eyebrow" style="margin:0;">Lesson milestone</p>
           <h2 id="lessonCompleteTitle" class="lesson-complete-title">Lesson Complete</h2>
           <p id="lessonCompleteCopy" class="lesson-complete-copy">You finished this lesson. Choose your next move.</p>
-          <label class="visually-hidden" for="modalReflectionInput">Optional reflection on what you learned</label>
-          <textarea id="modalReflectionInput" maxlength="2000" class="lesson-complete-feedback" aria-label="Optional reflection on what you learned" placeholder="Optional: What did you learn from this lesson?"></textarea>
-          <div class="modal-feedback-row">
-            <button id="saveModalFeedbackBtn" class="ghost-btn" type="button">Save Feedback</button>
-            <p id="modalReflectionFeedback" class="modal-feedback-status" role="status" aria-live="polite"></p>
-          </div>
           <div class="lesson-complete-actions">
             <button id="completeBackToHubBtn" class="solid-btn primary" type="button">Back to Lesson Hub</button>
             <button id="completeRetakeBtn" class="solid-btn tertiary" type="button">Retake This Lesson</button>
@@ -440,47 +408,11 @@
   <!-- Supabase Client -->
   <script src="vendor/supabase-2.110.3.min.js"></script>
   <script src="supabase-config.min.js"></script>
-  <script src="js/shared-sidebar.js"></script>
+  <script src="js/notifications.js?v=20260924b"></script>
+  <script src="js/shared-sidebar.js?v=20260922a"></script>
   <script src="js/grading-rules.js?v=20260915a"></script>
   <script src="js/dashboard.js?v=20260915c"></script>
-  <script src="js/student-lesson.js"></script>
-  <script>
-    /* Start gate for the challenge pane, in the spirit of a quiz's ready screen:
-       the question stays covered until the student commits. This is additive —
-       it only adds/removes a class on the pane, so the lesson controller's own
-       show/hide of #challengeBox keeps working untouched.
-
-       The gate re-arms whenever the step changes, so every challenge is entered
-       deliberately rather than appearing already answered. */
-    (function () {
-      var pane = document.querySelector('.do-pane');
-      var startBtn = document.getElementById('doStartBtn');
-      var positionEl = document.getElementById('sectionPosition');
-      if (!pane || !startBtn) return;
-
-      startBtn.addEventListener('click', function () {
-        pane.classList.remove('is-gated');
-        // Move focus to the question so keyboard and screen-reader users land
-        // where the reveal happened.
-        var box = document.getElementById('challengeBox');
-        var target = box && box.querySelector('#challengePrompt');
-        if (target) {
-          target.setAttribute('tabindex', '-1');
-          try { target.focus(); } catch (e) {}
-        }
-      });
-
-      // Re-arm on step change. renderSection() rewrites #sectionPosition, which
-      // is the cheapest reliable signal that a different step is showing.
-      if (positionEl && window.MutationObserver) {
-        var last = positionEl.textContent;
-        new MutationObserver(function () {
-          if (positionEl.textContent === last) return;
-          last = positionEl.textContent;
-          pane.classList.add('is-gated');
-        }).observe(positionEl, { childList: true, characterData: true, subtree: true });
-      }
-    })();
-  </script>
+  <script src="js/sections.js?v=20260924a"></script>
+  <script src="js/student-lesson.js?v=20260924c"></script>
 </body>
 </html>

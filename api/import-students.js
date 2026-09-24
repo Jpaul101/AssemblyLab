@@ -8,6 +8,7 @@ const { makeTemporaryPassword, validateStudentInput } = require("./_import-valid
 const { writeAudit } = require("./_admin-governance");
 
 module.exports = async (req, res) => {
+  // NOTE 5: Server got the paper. First check: are you really an admin? If not, stop here.
   // Handle CORS preflight
   if (handleOptions(req, res)) return;
 
@@ -53,6 +54,7 @@ module.exports = async (req, res) => {
       return sendJson(res, 409, { error: emailConflict ? "Email already exists" : "Student ID already exists" });
     }
 
+    // NOTE 6: Now save. Step 1: make login. Step 2: save name and section. Step 3: send email. Done.
     // Create Supabase Auth user (auto-confirm so student can sign in immediately)
     const { data: authData, error: authError } = await supabase.auth.admin.createUser({
       email: normalizedEmail,
@@ -103,25 +105,8 @@ module.exports = async (req, res) => {
       throw profileError;
     }
 
-    // Auto-enroll to section (reuse classes): upsert class by title, enroll student.
-    // professor_id stays null until a professor claims the section in professor-sections.
-    try {
-      const sectionTitle = String(values.section || '').trim();
-      if (sectionTitle) {
-        let classId = null;
-        const { data: existing } = await supabase.from('classes').select('id').ilike('title', sectionTitle).limit(1).maybeSingle();
-        if (existing && existing.id) classId = existing.id;
-        else {
-          const { data: created, error: cErr } = await supabase.from('classes')
-            .insert({ title: sectionTitle, program: values.program || '', year_level: values.year_level || '' })
-            .select('id').single();
-          if (!cErr && created) classId = created.id;
-        }
-        if (classId) {
-          await supabase.from('class_students').upsert({ class_id: classId, student_id: userId }, { onConflict: 'class_id,student_id' });
-        }
-      }
-    } catch (enrollErr) { console.warn('auto-enroll failed (non-blocking):', enrollErr.message); }
+    // Manual-only classes: import saves program/section/year on the profile.
+    // Teachers create classes manually; students join later via invite code.
 
     try {
       await writeAudit(auth, {

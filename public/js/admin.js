@@ -1188,6 +1188,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     cancelImportBtn.addEventListener('click', resetFileInput);
   }
 
+  // NOTE 3: Button was clicked. Now we take only the good rows and send them one by one. Next: see importStudent below.
   // === Confirm Import ===
   if (confirmImportBtn) {
     confirmImportBtn.addEventListener('click', async () => {
@@ -1303,6 +1304,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
 
+  // NOTE 4: This sends one student to the server. Like passing a paper. Next: go to api/import-students.js.
   // Import single student
   async function importStudent(supabase, student, sendEmail) {
     const email = (student.email || '').toLowerCase().trim();

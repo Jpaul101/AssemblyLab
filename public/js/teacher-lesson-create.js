@@ -686,6 +686,14 @@
       return;
     }
 
+    // The lesson row's created_by_name feeds the student byline. Supabase
+    // sign-ups have no user_metadata name, so fall back to the profile's real
+    // name instead of leaving it empty (which surfaced the email).
+    const profileName = [userData.firstname, userData.lastname].filter(Boolean).join(" ").trim();
+    if (!state.user.displayName && profileName) {
+      state.user.displayName = profileName;
+    }
+
     attachEvents();
     state.sections = [createSection()];
     renderSections();

@@ -3,10 +3,10 @@
 <head>
 <script>try{if(localStorage.getItem('dashboardTheme')==='dark')document.documentElement.classList.add('dark-mode')}catch(e){}</script>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Reports | AssemblyLab</title>
-<link rel="stylesheet" href="css/dashboard.css?v=20260915c">
-<link rel="stylesheet" href="css/shared-sidebar.css?v=20260915c">
+<link rel="stylesheet" href="css/dashboard.css?v=20260923e">
+<link rel="stylesheet" href="css/shared-sidebar.css?v=20260922a">
 <link rel="stylesheet" href="css/dropdown.css?v=20260921a">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -90,6 +90,7 @@ html.dark-mode{--ink-2:#cbd3da;}
 @media (max-width:1100px){.kpi-row{grid-template-columns:repeat(2,minmax(0,1fr));}}
 @media (max-width:900px){body.dashboard main.student-main{padding:20px 16px 40px !important;}}
 </style>
+  <link rel="stylesheet" href="css/mobile.css?v=20260922a">
 </head>
 <body class="dashboard student-theme professor-theme" data-role="professor">
 <div class="student-app emulator-app sidebar-collapsed professor-app">
@@ -106,10 +107,10 @@ html.dark-mode{--ink-2:#cbd3da;}
 </div>
 </section>
 <section id="reportKpis" class="kpi-row" aria-label="Class summary">
-<div class="kpi"><strong id="kpiClass">—</strong><span>Class</span></div>
-<div class="kpi"><strong id="kpiCompletion">—</strong><span>Total lessons assigned</span></div>
-<div class="kpi"><strong id="kpiQuiz">—</strong><span>Total quizzes assigned</span></div>
-<div class="kpi"><strong id="kpiStudents">—</strong><span>Students</span></div>
+<div class="kpi"><strong id="kpiClass">&mdash;</strong><span>Class</span></div>
+<div class="kpi"><strong id="kpiCompletion">&mdash;</strong><span>Total lessons assigned</span></div>
+<div class="kpi"><strong id="kpiQuiz">&mdash;</strong><span>Total quizzes assigned</span></div>
+<div class="kpi"><strong id="kpiStudents">&mdash;</strong><span>Students</span></div>
 </section>
 <section class="lesson-toolbar reveal delay-1" aria-label="Report filters">
 <label class="toolbar-search" for="reportSearch"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input id="reportSearch" type="search" maxlength="120" placeholder="Search students" autocomplete="off"></label>
@@ -155,9 +156,10 @@ html.dark-mode{--ink-2:#cbd3da;}
 </div>
 <script src="vendor/supabase-2.110.3.min.js"></script>
 <script src="supabase-config.min.js"></script>
-<script src="js/sections.js"></script>
-<script src="js/series.js"></script>
-<script src="js/shared-sidebar.js"></script>
+<script src="js/sections.js?v=20260924e"></script>
+<script src="js/series.js?v=20260923g"></script>
+  <script src="js/notifications.js?v=20260924b"></script>
+  <script src="js/shared-sidebar.js?v=20260922a"></script>
 <script src="js/grading-rules.js?v=20260915a"></script>
 <script src="js/dashboard.js?v=20260915c"></script>
 <script src="js/teacher-reports.js?v=20260915a"></script>

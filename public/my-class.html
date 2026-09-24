@@ -3,10 +3,10 @@
 <head>
     <script>try{if(localStorage.getItem('dashboardTheme')==='dark')document.documentElement.classList.add('dark-mode')}catch(e){}</script>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>My class | AssemblyLab</title>
-  <link rel="stylesheet" href="css/dashboard.css?v=20260915c">
-  <link rel="stylesheet" href="css/shared-sidebar.css?v=20260915c">
+  <link rel="stylesheet" href="css/dashboard.css?v=20260923e">
+  <link rel="stylesheet" href="css/shared-sidebar.css?v=20260922a">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
@@ -283,7 +283,6 @@
     .program-load:hover { text-decoration: underline; }
     .program-more { font-size: 12px; font-weight: 700; color: var(--muted); text-decoration: none; white-space: nowrap; }
     .program-more:hover { color: var(--blue-deep); }
-    .assign-none { flex: 1 1 100%; color: var(--muted); font-size: 12px; margin: 0; padding: 0 4px 2px; }
     .link-danger {
       color: #ef4444; border: none; background: none; cursor: pointer;
       font: inherit; font-size: 12px; font-weight: 700; padding: 4px 2px;
@@ -382,6 +381,7 @@
     html.dark-mode body.dashboard .program-card { background: #1a1c1f; border-color: #36393e; }
     html.dark-mode body.dashboard .program-diff { background: rgba(96, 165, 250, 0.14); border-color: rgba(96, 165, 250, 0.4); color: #93c5fd; }
   </style>
+  <link rel="stylesheet" href="css/mobile.css?v=20260922a">
 </head>
 <body class="dashboard student-theme" data-role="student">
   <div class="student-app emulator-app sidebar-collapsed">
@@ -410,7 +410,7 @@
         </div>
         <div class="tab-panels">
           <div class="tab-panel is-active" role="tabpanel" aria-label="Classes">
-            <div id="myClassList" class="class-list" aria-live="polite"><div class="skel-row" aria-hidden="true"><span class="skel skel-ic"></span><span class="skel skel-ln"></span></div><div class="skel-row" aria-hidden="true"><span class="skel skel-ic"></span><span class="skel skel-ln"></span></div><span class="sr-only">Loading your classes…</span></div>
+            <div id="myClassList" class="class-list" aria-live="polite"><div class="skel-row" aria-hidden="true"><span class="skel skel-ic"></span><span class="skel skel-ln"></span></div><div class="skel-row" aria-hidden="true"><span class="skel skel-ic"></span><span class="skel skel-ln"></span></div><span class="sr-only">Loading your classes&hellip;</span></div>
           </div>
         </div>
       </section>
@@ -429,11 +429,12 @@
   </div>
   <script src="vendor/supabase-2.110.3.min.js"></script>
   <script src="supabase-config.min.js"></script>
-  <script src="js/sections.js"></script>
-  <script src="js/shared-sidebar.js"></script>
+  <script src="js/sections.js?v=20260924e"></script>
+  <script src="js/notifications.js?v=20260924b"></script>
+  <script src="js/shared-sidebar.js?v=20260922a"></script>
   <script src="js/grading-rules.js?v=20260915a"></script>
   <script src="js/dashboard.js?v=20260915c"></script>
-  <script src="js/my-class.js"></script>
+  <script src="js/my-class.js?v=20260923a"></script>
   <script>
     (function () {
       // Invite links (?code=...) now join via the dedicated join page.

@@ -176,6 +176,18 @@ const report = [
 ].join('\n');
 
 let harness = html.replace('<head>', '<head>\n<script>window.__pageErrors=[];window.addEventListener("error",function(e){window.__pageErrors.push(String(e.message||e.error));});</script>');
+// The stub must load before any page script talks to Supabase. The sidebar tag
+// is cache-busted, so match it with a pattern instead of a literal string; a
+// literal replace silently does nothing once a version query is added and the
+// probe then never initializes (it reports "no probe produced").
+const sidebarTag = html.match(/<script\s+src="js\/shared-sidebar\.js[^"]*"><\/script>/);
+if (!sidebarTag) {
+  console.log('FAIL  the hub no longer loads js/shared-sidebar.js; this spec cannot inject its stub');
+  failures++;
+} else {
+  harness = harness.replace(sidebarTag[0], stub + '\n  ' + sidebarTag[0]);
+}
+
 harness = harness.replace('<script src="js/shared-sidebar.js"></script>', stub + '\n  <script src="js/shared-sidebar.js"></script>');
 harness = harness.replace('</body>', report + '\n</body>');
 

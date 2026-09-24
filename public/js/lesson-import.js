@@ -1,6 +1,6 @@
 /* AssemblyLab lesson-import.js — PDF/text -> bite-size slides with 5+ auto questions
  * Client-only (pdf.js CDN optional, paste fallback). Teacher reviews all drafts.
- * Slides shape matches teacherLesson-create inline: {type,title,content,code,bloom,options,correctIndex,quizQuestion,codeTask,codeExpected}
+ * Slides shape matches teacherLesson-create inline: {type,title,content,code,bloom,options,correctIndex,quizQuestion,codeTask,codeBlank,codeExpected}
  */
 (function (global) {
   'use strict';
@@ -63,7 +63,7 @@
     let qCount = 0;
     sections.forEach((s, si) => {
       // concept slide with the content
-      slides.push({ type: 'concept', title: s.title || ('Part ' + (si + 1)), content: s.content, code: '', bloom: 'Remember', options: ['', '', ''], correctIndex: 0, quizQuestion: '', codeTask: '', codeExpected: '' });
+      slides.push({ type: 'concept', title: s.title || ('Part ' + (si + 1)), content: s.content, code: '', bloom: 'Remember', options: ['', '', ''], correctIndex: 0, quizQuestion: '', codeTask: '', codeExpected: '', codeBlank: '' });
       // 1-2 quiz slides per section
       const terms = keyTerms(s.content, 3);
       const nq = si === 0 ? 2 : 1;
@@ -71,7 +71,7 @@
         const term = terms[k % Math.max(1, terms.length)] || ('Concept ' + (si + 1));
         const opts = [term].concat(distractors(term, pool)).slice(0, 3);
         // shuffleish: keep correct at 0 for teacher to verify (they must review anyway)
-        slides.push({ type: 'quiz', title: 'Check: ' + (s.title || ('Part ' + (si + 1))), content: '', code: '', bloom: 'Remember', options: opts.concat(['', '', '']).slice(0, 3), correctIndex: 0, quizQuestion: 'Which term best completes the idea: "' + String(s.content).split(/(?<=[.!?])\s+/)[0].slice(0, 90) + '" → ' + term + '?', codeTask: '', codeExpected: '' });
+        slides.push({ type: 'quiz', title: 'Check: ' + (s.title || ('Part ' + (si + 1))), content: '', code: '', bloom: 'Remember', options: opts.concat(['', '', '']).slice(0, 3), correctIndex: 0, quizQuestion: 'Which term best completes the idea: "' + String(s.content).split(/(?<=[.!?])\s+/)[0].slice(0, 90) + '" → ' + term + '?', codeTask: '', codeExpected: '', codeBlank: '' });
         qCount++;
       }
     });
@@ -79,7 +79,7 @@
     let gi = 0;
     while (qCount < minQuestions) {
       const term = pool[gi % Math.max(1, pool.length)] || 'AX';
-      slides.push({ type: 'quiz', title: 'Quick check ' + (qCount + 1), content: '', code: '', bloom: 'Remember', options: [term].concat(distractors(term, pool)).concat(['', '', '']).slice(0, 3), correctIndex: 0, quizQuestion: 'Select the correct term: ' + term, codeTask: '', codeExpected: '' });
+      slides.push({ type: 'quiz', title: 'Quick check ' + (qCount + 1), content: '', code: '', bloom: 'Remember', options: [term].concat(distractors(term, pool)).concat(['', '', '']).slice(0, 3), correctIndex: 0, quizQuestion: 'Select the correct term: ' + term, codeTask: '', codeExpected: '', codeBlank: '' });
       qCount++; gi++;
     }
     return { slides, questionCount: qCount };
@@ -118,7 +118,7 @@
 
   function mcqSlide(prompt, correct, pool) {
     var opts = [correct].concat(distractors(correct, pool || [])).concat(['', '', '']).slice(0, 3);
-    return { type: 'quiz', title: '', content: '', code: '', bloom: 'Remember', options: opts, correctIndex: 0, quizQuestion: prompt, codeTask: '', codeExpected: '' };
+    return { type: 'quiz', title: '', content: '', code: '', bloom: 'Remember', options: opts, correctIndex: 0, quizQuestion: prompt, codeTask: '', codeExpected: '', codeBlank: '' };
   }
 
   // expandQuestions(contentText, codeText, minCount, offset) -> [slides]
@@ -148,7 +148,12 @@
     if (code && out.length < minCount) {
       var firstLine = code.split('\n').map(function (l) { return l.trim(); }).filter(Boolean)[0] || '';
       if (firstLine) {
-        out.push({ type: 'code', title: '', content: '', code: '', bloom: 'Remember', options: ['', '', ''], correctIndex: 0, quizQuestion: '', codeTask: 'Type the example instruction shown in this lesson.', codeExpected: firstLine });
+        // Draft it as fill-in-the-blank: blank out the first operand so the
+        // student completes the instruction instead of retyping the whole line.
+        var parts = firstLine.match(/^(\s*[A-Za-z][A-Za-z0-9]*\s+)([A-Za-z0-9]+)([\s\S]*)$/);
+        var blankLine = parts ? (parts[1] + '__' + parts[3]) : '';
+        var blankAnswer = parts ? parts[2] : '';
+        out.push({ type: 'code', title: '', content: '', code: '', bloom: 'Remember', options: ['', '', ''], correctIndex: 0, quizQuestion: '', codeTask: 'Complete the example instruction from this lesson.', codeBlank: blankLine, codeExpected: blankAnswer || firstLine });
       }
     }
     var gi = offset;

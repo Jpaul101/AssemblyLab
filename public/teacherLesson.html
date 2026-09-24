@@ -3,10 +3,10 @@
 <head>
     <script>try{if(localStorage.getItem('dashboardTheme')==='dark')document.documentElement.classList.add('dark-mode')}catch(e){}</script>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Lesson Management | AssemblyLab</title>
-  <link rel="stylesheet" href="css/dashboard.css?v=20260915c">
-  <link rel="stylesheet" href="css/shared-sidebar.css?v=20260915c">
+  <link rel="stylesheet" href="css/dashboard.css?v=20260923e">
+  <link rel="stylesheet" href="css/shared-sidebar.css?v=20260922a">
   <link rel="stylesheet" href="css/dropdown.css?v=20260921a">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1167,6 +1167,7 @@
       .live-dot { animation: none; }
     }
   </style>
+  <link rel="stylesheet" href="css/mobile.css?v=20260922a">
 </head>
 <body class="dashboard student-theme professor-theme" data-role="professor">
   <div class="student-app emulator-app sidebar-collapsed professor-app">
@@ -1257,7 +1258,7 @@
           <div id="drawerPillRow" style="margin-bottom:6px;"></div>
           <h2 id="drawerTitle">Lesson</h2>
         </div>
-        <button class="drawer-close" id="drawerCloseBtn" type="button" aria-label="Close details">✕</button>
+        <button class="drawer-close" id="drawerCloseBtn" type="button" aria-label="Close details">&times;</button>
       </div>
       <div class="drawer-actions">
         <button class="drawer-btn primary" id="drawerEditBtn" type="button"><i class="fa-solid fa-pen" aria-hidden="true"></i>Edit Topic &amp; Lessons</button>
@@ -1320,12 +1321,13 @@
   <script src="js/generator.js"></script>
   <script src="js/ai-client.js?v=20260913v"></script>
   <script src="js/quiz-plan.js?v=20260913u"></script>
-  <script src="js/sections.js"></script>
-  <script src="js/series.js"></script>
-  <script src="js/shared-sidebar.js"></script>
+  <script src="js/sections.js?v=20260924e"></script>
+  <script src="js/series.js?v=20260923g"></script>
+  <script src="js/notifications.js?v=20260924b"></script>
+  <script src="js/shared-sidebar.js?v=20260922a"></script>
   <script src="js/grading-rules.js?v=20260915a"></script>
   <script src="js/dashboard.js?v=20260915c"></script>
-  <script src="js/teacher-lesson-home.js?v=20260913t"></script>
+  <script src="js/teacher-lesson-home.js?v=20260924h"></script>
   <script src="js/dropdown.js?v=20260921a"></script>
   <script>
     (function () {
@@ -1378,6 +1380,32 @@
         try { saved = sessionStorage.getItem('al_lesson_tab'); } catch (e) {}
         if (saved && document.querySelector('.tab-btn[data-tab="' + saved + '"]')) setTab(saved);
         else setTab('published');
+      }
+
+      // The lesson editor assigns on save and then navigates here, so the
+      // confirmation it raised (posted, already posted, or failed with a reason)
+      // was stashed in sessionStorage — a toast raised before the unload would be
+      // gone before the teacher could read it. Show it on arrival, keep it up
+      // long enough to actually read, and let a click dismiss it.
+      function initAssignmentFeedback() {
+        var raw = null;
+        try {
+          raw = sessionStorage.getItem('al_assign_feedback');
+          sessionStorage.removeItem('al_assign_feedback');
+          if (!raw) { raw = sessionStorage.getItem('al_lesson_feedback'); sessionStorage.removeItem('al_lesson_feedback'); }
+        } catch (e) { return; }
+        if (!raw) return;
+        var note = null;
+        try { note = JSON.parse(raw); } catch (e) { return; }
+        if (!note || !note.message) return;
+        var box = document.getElementById('homeActionFeedback');
+        if (!box) return;
+        box.textContent = note.message;
+        box.classList.toggle('error', !!note.error);
+        box.classList.add('is-visible');
+        var hide = function () { box.classList.remove('is-visible'); box.removeEventListener('click', hide); };
+        box.addEventListener('click', hide);
+        window.setTimeout(hide, 14000);
       }
 
       function initCollapse() {
@@ -1461,9 +1489,9 @@
       });
 
       if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', function () { initTabs(); initCollapse(); initViewToggle(); initQuickFilter(); });
+        document.addEventListener('DOMContentLoaded', function () { initTabs(); initCollapse(); initViewToggle(); initQuickFilter(); initAssignmentFeedback(); });
       } else {
-        initTabs(); initCollapse(); initViewToggle(); initQuickFilter();
+        initTabs(); initCollapse(); initViewToggle(); initQuickFilter(); initAssignmentFeedback();
       }
       window.__alApplyLessonFilter = applyFilter;
     })();

@@ -48,7 +48,16 @@
     }
 
     let data;
-    try { data = await window.AssemblyLabSections.myAssignments(session.user.id); }
+    try {
+      var feedFresh = false;
+      try {
+        if (sessionStorage.getItem('al_just_joined') === '1') {
+          sessionStorage.removeItem('al_just_joined');
+          feedFresh = true;
+        }
+      } catch (e) {}
+      data = await window.AssemblyLabSections.myAssignments(session.user.id, feedFresh ? { noCache: true } : undefined);
+    }
     catch (e) { console.warn('section feed unavailable', e); return; }
 
     const cls = data.classes || [];
@@ -81,28 +90,80 @@
           + (list.length > 2 ? '<span class="origin-chip origin-more">+' + (list.length - 2) + '</span>' : '') + '</p>'
         : '';
     }
+    // Assigned/updated time for a feed item, from its assignment link(s).
+    // Mirrors the teacher class-detail: when the assignment was updated after
+    // posting (content_updated_at > created_at + 1s, backfilled to created_at
+    // by migration 042), the update time wins. Latest wins when an item is
+    // posted to several of the student's classes.
+    // Content rows stamp updated_at on every save; the row should read the later
+    // of the assignment refresh and the content's own last edit, matching the
+    // teacher class-detail and the student class view.
+    const contentUpdatedAt = {};
+    (data.lessons || []).forEach(l => { if (l.updated_at) contentUpdatedAt['lesson:' + l.id] = l.updated_at; });
+    (data.series || []).forEach(s => { if (s.updated_at) contentUpdatedAt['series:' + s.id] = s.updated_at; });
+    (data.quizzes || []).forEach(q => { if (q.updated_at) contentUpdatedAt['quiz:' + q.id] = q.updated_at; });
+    function whenFor(links, key, id, contentAt) {
+      var latest = 0, raw = '', word = 'posted';
+      (links || []).forEach(function (l) {
+        if (String(l[key] || '') !== String(id)) return;
+        var createdAt = l.created_at || '';
+        var bestT = Date.parse(createdAt) || 0, bestRaw = createdAt, bestWord = 'posted';
+        [l.content_updated_at || '', contentAt || ''].forEach(function (t) {
+          var ts = Date.parse(t) || 0;
+          if (ts > bestT) { bestT = ts; bestRaw = t; bestWord = 'updated'; }
+        });
+        if (bestT && bestT > latest) { latest = bestT; raw = bestRaw; word = bestWord; }
+      });
+      return { at: raw, word: word };
+    }
+    function postedHtml(when) {
+      var t = Date.parse((when && when.at) || '');
+      if (!t) return '';
+      var s = '';
+      try { s = new Date(t).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); }
+      catch (e) { return ''; }
+      return '<p class="feed-posted status-note">' + esc((when && when.word) || 'posted') + ' ' + esc(s) + '</p>';
+    }
 
     const lessonBox = document.getElementById('sectionFeedLessons') || document.getElementById('sectionFeed');
     if (lessonBox && data.lessons) {
-      const items = [...(data.series || []).map(s => ({ kind: 'series', id: s.id, title: s.title, desc: s.description })),
-        ...data.lessons.map(l => ({ kind: 'lesson', id: l.id, title: l.title, desc: l.description }))];
+      // Assigned-but-unpublished items stay in the feed, locked: the student
+      // should still see the work exists (see sections.js attachLockedSummaries).
+      // Published items whose live copy changed since posting are flagged Updated
+      // (sections.js attachStaleFlags); progress is kept.
+      const isUpdated = (kind, id) => !!(data.updated && data.updated[kind + ':' + id]);
+      const items = [...(data.series || []).map(s => ({ kind: 'series', id: s.id, title: s.title, desc: s.description, updated: isUpdated('series', s.id) })),
+        ...(data.lockedSeries || []).map(s => ({ kind: 'series', id: s.id, title: s.title, desc: s.description, locked: true })),
+        ...data.lessons.map(l => ({ kind: 'lesson', id: l.id, title: l.title, desc: l.description, updated: isUpdated('lesson', l.id) })),
+        ...(data.lockedLessons || []).map(l => ({ kind: 'lesson', id: l.id, title: l.title, desc: l.description, locked: true }))];
       lessonBox.innerHTML = items.length ? items.map(it =>
-        `<article class="library-card section-feed-card">
-          <strong>${esc(it.title)}</strong> <span class="section-feed-kind" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg></span><span class="sr-only">lesson</span>
+        `<article class="library-card section-feed-card${it.locked ? ' is-locked' : ''}">
+          <strong>${esc(it.title || 'Unpublished lesson')}</strong> <span class="section-feed-kind" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg></span><span class="sr-only">lesson</span>
           <p class="status-note">${esc(it.desc || '')}</p>
           ${originHtml(originsFor(data.lessonLinks, it.kind === 'series' ? 'series_id' : 'lesson_id', it.id))}
-          <a href="${it.kind === 'series' ? 'series-take.html?seriesId' : 'lesson-take.html?lessonId'}=${encodeURIComponent(it.id)}" class="panel-link section-feed-open">Open <i class="fa-solid fa-chevron-right" aria-hidden="true"></i></a>
+          ${postedHtml(whenFor(data.lessonLinks, it.kind === 'series' ? 'series_id' : 'lesson_id', it.id, contentUpdatedAt[it.kind + ':' + it.id]))}
+          ${it.updated && !it.locked ? '<p class="status-note section-feed-updated"><i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i> Updated by your teacher — your progress is kept. Have another look.</p>' : ''}
+          ${it.locked
+            ? '<p class="status-note section-feed-locked"><i class="fa-solid fa-lock" aria-hidden="true"></i> Not available yet — ask your teacher to publish it</p>'
+            : `<a href="${it.kind === 'series' ? 'series-take.html?seriesId' : 'lesson-take.html?lessonId'}=${encodeURIComponent(it.id)}" class="panel-link section-feed-open">Open <i class="fa-solid fa-chevron-right" aria-hidden="true"></i></a>`}
         </article>`).join('')
         : '<p class="status-note">No lessons posted to your section yet.</p>';
     }
     const quizBox = document.getElementById('sectionFeedQuizzes');
     if (quizBox && data.quizzes) {
-      quizBox.innerHTML = data.quizzes.length ? data.quizzes.map(q =>
-        `<article class="library-card section-feed-card">
-          <strong>${esc(q.title)}</strong>
-          <p class="status-note">${esc(q.description || '')}</p>
+      const isUpdatedQ = (id) => !!(data.updated && data.updated['quiz:' + id]);
+      const quizzes = [...data.quizzes.map(q => ({ id: q.id, title: q.title, desc: q.description, updated: isUpdatedQ(q.id) })),
+        ...(data.lockedQuizzes || []).map(q => ({ id: q.id, title: q.title, desc: q.description, locked: true }))];
+      quizBox.innerHTML = quizzes.length ? quizzes.map(q =>
+        `<article class="library-card section-feed-card${q.locked ? ' is-locked' : ''}">
+          <strong>${esc(q.title || 'Unpublished quiz')}</strong>
+          <p class="status-note">${esc(q.desc || '')}</p>
           ${originHtml(originsFor(data.quizLinks, 'quiz_id', q.id))}
-          <a href="quiz-take.html?quiz=${encodeURIComponent(q.id)}" class="panel-link section-feed-open">Take quiz <i class="fa-solid fa-chevron-right" aria-hidden="true"></i></a>
+          ${postedHtml(whenFor(data.quizLinks, 'quiz_id', q.id, contentUpdatedAt['quiz:' + q.id]))}
+          ${q.updated && !q.locked ? '<p class="status-note section-feed-updated"><i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i> Updated by your teacher — your progress is kept. Have another look.</p>' : ''}
+          ${q.locked
+            ? '<p class="status-note section-feed-locked"><i class="fa-solid fa-lock" aria-hidden="true"></i> Not available yet — ask your teacher to publish it</p>'
+            : `<a href="quiz-take.html?quiz=${encodeURIComponent(q.id)}" class="panel-link section-feed-open">Take quiz <i class="fa-solid fa-chevron-right" aria-hidden="true"></i></a>`}
         </article>`).join('')
         : '<p class="status-note">No quizzes posted to your section yet.</p>';
     }

@@ -108,6 +108,110 @@
     })();
   }
 
+  /* ---- Photo lightbox --------------------------------------------------- */
+  function initPhotoLightbox() {
+    var avatar = document.getElementById('profileAvatar');
+    var lightbox = document.getElementById('profilePhotoLightbox');
+    var lightboxImg = document.getElementById('profilePhotoLightboxImg');
+    var closeBtn = document.getElementById('profilePhotoLightboxClose');
+    if (!avatar || !lightbox || !lightboxImg) return;
+
+    function getPhotoSrc() {
+      var bg = avatar.style.backgroundImage || '';
+      var match = bg.match(/url\(["']?(.+?)["']?\)/);
+      return match ? match[1] : '';
+    }
+
+    function openLightbox() {
+      if (avatar.dataset.hasPhoto !== 'true') return;
+      var src = getPhotoSrc();
+      if (!src) return;
+      lightboxImg.src = src;
+      lightbox.classList.add('is-open');
+      document.body.style.overflow = 'hidden';
+      closeBtn.focus();
+    }
+
+    function closeLightbox() {
+      lightbox.classList.remove('is-open');
+      document.body.style.overflow = '';
+      avatar.focus();
+    }
+
+    avatar.style.cursor = 'pointer';
+    avatar.addEventListener('click', openLightbox);
+    avatar.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openLightbox(); }
+    });
+    closeBtn.addEventListener('click', closeLightbox);
+    lightbox.addEventListener('click', function (e) {
+      if (e.target === lightbox) closeLightbox();
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && lightbox.classList.contains('is-open')) closeLightbox();
+    });
+  }
+
+  /* ---- Tab switching ---------------------------------------------------- */
+  function initTabs() {
+    var tabs = document.querySelectorAll('.profile-tab');
+    var panels = document.querySelectorAll('.profile-tab-panel');
+    if (!tabs.length || !panels.length) return;
+
+    function switchTab(target) {
+      tabs.forEach(function (t) {
+        var isActive = t.dataset.tab === target;
+        t.classList.toggle('is-active', isActive);
+        t.setAttribute('aria-selected', isActive ? 'true' : 'false');
+      });
+      panels.forEach(function (p) {
+        var id = p.id.replace('panel-', '');
+        var isActive = id === target;
+        p.classList.toggle('is-active', isActive);
+        p.hidden = !isActive;
+      });
+      // Update URL hash without scrolling
+      try { history.replaceState(null, '', '#' + target); } catch (e) {}
+    }
+
+    tabs.forEach(function (tab) {
+      tab.addEventListener('click', function () {
+        switchTab(tab.dataset.tab);
+      });
+      // Keyboard nav: arrow keys between tabs
+      tab.addEventListener('keydown', function (e) {
+        var tabList = Array.from(tabs);
+        var idx = tabList.indexOf(tab);
+        var next = -1;
+        if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = (idx + 1) % tabList.length;
+        else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = (idx - 1 + tabList.length) % tabList.length;
+        if (next >= 0) { e.preventDefault(); tabList[next].focus(); tabList[next].click(); }
+      });
+    });
+
+    // Deep-link from URL hash
+    var hash = (window.location.hash || '').replace('#', '');
+    if (hash && document.getElementById('panel-' + hash)) {
+      switchTab(hash);
+    }
+  }
+
+  /* ---- Show/hide Academic tab based on role ----------------------------- */
+  function syncAcademicTab(role) {
+    var normalizedRole = String(role || '').trim().toLowerCase();
+    var showAcademic = normalizedRole !== 'professor' && normalizedRole !== 'teacher'
+      && normalizedRole !== 'admin' && normalizedRole !== 'administrator';
+    var tab = document.getElementById('tab-academic');
+    if (tab) tab.style.display = showAcademic ? '' : 'none';
+    // If academic tab is hidden but active, switch to profile
+    if (!showAcademic) {
+      var activeTab = document.querySelector('.profile-tab.is-active');
+      if (activeTab && activeTab.dataset.tab === 'academic') {
+        document.getElementById('tab-profile').click();
+      }
+    }
+  }
+
   /* ---- Change password ---------------------------------------------------
      A signed-in user can replace their own password here. The password is
      changed through Supabase Auth; the first-sign-in flag (for accounts that
@@ -223,6 +327,7 @@
           currentDashboardUser = cached;
         } catch (e) { window.currentDashboardUser = cached; }
         syncProfileUI(cached);
+        syncAcademicTab(cached.role);
         try { if (typeof snapshotProfileBaseline === "function") snapshotProfileBaseline(); } catch (e) {}
       }
       client.from('user_profiles').select('*').eq('id', user.id).single().then(function (res) {
@@ -249,6 +354,7 @@
         } catch (e) { window.currentDashboardUser = full; }
         try { if (typeof writeDashboardProfileCache === 'function') writeDashboardProfileCache(full); } catch (e) {}
         syncProfileUI(full);
+        syncAcademicTab(full.role);
         setupPasswordSection(full);
         try { if (typeof snapshotProfileBaseline === "function") snapshotProfileBaseline(); } catch (e) {}
         setStatus('');
@@ -260,6 +366,8 @@
   }
 
   function init() {
+    initTabs();
+    initPhotoLightbox();
     var ret = getReturnTarget();
     var back = document.getElementById("profilePageBack");
     if (back) {
@@ -341,3 +449,4 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();
+

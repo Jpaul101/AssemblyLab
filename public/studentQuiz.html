@@ -3,11 +3,11 @@
 <head>
     <script>try{if(localStorage.getItem('dashboardTheme')==='dark')document.documentElement.classList.add('dark-mode')}catch(e){}</script>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Assembly Lab - Student Quiz</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-    <link rel="stylesheet" href="css/dashboard.css?v=20260915c">
-    <link rel="stylesheet" href="css/shared-sidebar.css?v=20260915c">
+    <link rel="stylesheet" href="css/dashboard.css?v=20260923e">
+    <link rel="stylesheet" href="css/shared-sidebar.css?v=20260922a">
   <!-- Sidebar preload: restore cached sidebar before first paint to prevent FOUC/CLS -->
   <script>
   (function(){
@@ -40,7 +40,7 @@
 
         .student-main { padding: 16px 20px; max-width: 1200px; margin: 0 auto; }
 
-        /* ── Hero Panel ── */
+        /* —— Hero Panel —— */
         .hero-panel {
             background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #1e3a5f 100%);
             border: 1px solid var(--border);
@@ -114,7 +114,7 @@
             max-width: 520px;
         }
 
-        /* ── Stats Mini Row ── */
+        /* —— Stats Mini Row —— */
         .stats-mini {
             display: flex;
             gap: 2rem;
@@ -137,7 +137,7 @@
         .stat-mini-item:nth-child(3) .stat-mini-value { color: #eab308; }
         .stat-mini-item:nth-child(4) .stat-mini-value { color: #1d4ed8; }
 
-        /* ── Join Quiz Section ── */
+        /* —— Join Quiz Section —— */
         .join-section {
             background: var(--surface);
             border: 1px solid var(--border);
@@ -189,7 +189,7 @@
             transform: translateY(-1px);
         }
 
-        /* ── Ghost buttons (modal cancel / quiz refresh) ── */
+        /* —— Ghost buttons (modal cancel / quiz refresh) —— */
         .ghost-btn {
             padding: 12px 16px;
             border-radius: 12px;
@@ -205,7 +205,7 @@
         }
         .ghost-btn:hover { background: color-mix(in srgb, var(--surface) 90%, var(--ink)); color: var(--ink); }
 
-        /* ── Quiz Grid ── */
+        /* —— Quiz Grid —— */
         .quiz-grid {
             display: grid;
             grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
@@ -309,7 +309,7 @@
             color: white;
         }
 
-        /* ── Empty State ── */
+        /* —— Empty State —— */
         .empty-state {
             background: var(--surface);
             border-radius: 1rem;
@@ -352,7 +352,7 @@
         }
         .empty-state .clear-btn:hover { background: color-mix(in srgb, var(--surface) 90%, var(--ink)); color: var(--ink); }
 
-        /* ── Toast ── */
+        /* —— Toast —— */
         #toastContainer {
             position: fixed;
             right: 20px;
@@ -370,7 +370,7 @@
 
         .hidden { display: none !important; }
 
-        /* ── Responsive ── */
+        /* —— Responsive —— */
         @media (max-width: 768px) {
             .student-main { padding: 12px; }
             .hero-panel { padding: 1.5rem; }
@@ -398,7 +398,7 @@
        ========================================================================= */
     main.student-main.quiz-dashboard-main { gap: 16px; padding: 24px clamp(20px, 4vw, 56px) 48px; width: 100%; max-width: none; box-sizing: border-box; }
 
-    /* ── Header ─────────────────────────────────────────────────────────── */
+    /* —— Header ——————————————————————————————————————————————————————————— */
     .quiz-header {
       display: flex; align-items: flex-end; justify-content: space-between;
       gap: 16px; flex-wrap: wrap; padding: 4px 2px 0;
@@ -437,7 +437,7 @@
     .quiz-code .join-btn.active:hover { background: #1d4ed8; }
     .quiz-code .join-btn.inactive { background: color-mix(in srgb, var(--muted) 12%, var(--surface)); color: var(--muted); border-color: var(--border); cursor: not-allowed; }
 
-    /* ── Panels + cards ─────────────────────────────────────────────────── */
+    /* —— Panels + cards ——————————————————————————————————————————————————— */
     /* Shared library-panel spec (lesson + quiz): 20px panel, 24px padding,
        global surface/border/lift tokens, plain-text H2 (no header icon, no
        count pill), 13px sub. Keep in sync with studentLesson.html. */
@@ -476,7 +476,7 @@
 
     @media (max-width: 900px) { .quiz-metric-grid { grid-template-columns: 1fr; } }
 
-    /* ── Library tabs (same spec as the lesson hub: lesson is source of truth) */
+    /* —— Library tabs (same spec as the lesson hub: lesson is source of truth) */
     .library-title-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .rail-controls { display: flex; gap: 8px; flex: none; }
     .library-tabs {
@@ -555,6 +555,7 @@
     </style>
 
     <!-- Quiz styles live in css/student-quiz.css -->
+  <link rel="stylesheet" href="css/mobile.css?v=20260922a">
 </head>
 <body class="dashboard student-theme quiz-page" data-role="student">
     <!-- Logout confirmation modal -->
@@ -587,7 +588,7 @@
             <section class="library-search-row reveal delay-1" aria-label="Find a quiz">
                 <div class="search-wrap quiz-search">
                     <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-                    <input id="quizSearchInput" type="search" maxlength="120" name="quiz-search" placeholder="Search quizzes…" aria-label="Search quizzes" autocomplete="off">
+                    <input id="quizSearchInput" type="search" maxlength="120" name="quiz-search" placeholder="Search quizzes&hellip;" aria-label="Search quizzes" autocomplete="off">
                 </div>
             </section>
 
@@ -626,14 +627,14 @@
                     <!-- Available and Completed share ONE grid: the active tab
                          decides which cards are visible, so no card is ever
                          rendered twice. It wraps into rows rather than sitting
-                         on a horizontal rail — see css/student-quiz.css. -->
+                         on a horizontal rail &mdash; see css/student-quiz.css. -->
                     <div id="panelGrid">
                         <div id="quizGridContainer" class="quiz-grid" tabindex="0" role="region" aria-label="Quizzes">
                             <div class="skeleton-card" aria-hidden="true"><div class="skeleton-cover"></div><div class="skeleton-body"><div class="skeleton-line w-80"></div><div class="skeleton-line"></div><div class="skeleton-line w-55"></div></div></div>
                             <div class="skeleton-card" aria-hidden="true"><div class="skeleton-cover"></div><div class="skeleton-body"><div class="skeleton-line w-80"></div><div class="skeleton-line"></div><div class="skeleton-line w-55"></div></div></div>
                             <div class="skeleton-card" aria-hidden="true"><div class="skeleton-cover"></div><div class="skeleton-body"><div class="skeleton-line w-80"></div><div class="skeleton-line"></div><div class="skeleton-line w-55"></div></div></div>
                         </div>
-                        <p id="availableEmpty" class="tab-empty" hidden>No quizzes waiting — everything published has been attempted or is missing.</p>
+                        <p id="availableEmpty" class="tab-empty" hidden>No quizzes waiting &mdash; everything published has been attempted or is missing.</p>
                         <p id="completedEmpty" class="tab-empty" hidden>Nothing completed yet. Finish a quiz and it will appear here.</p>
                         <p id="endedEmpty" class="tab-empty" hidden>No missing quizzes. A quiz lands here when its deadline passes and you never attempted it.</p>
                     </div>
@@ -679,16 +680,17 @@
     <!-- Supabase Client -->
     <script src="vendor/supabase-2.110.3.min.js"></script>
   <script src="supabase-config.min.js"></script>
-    <script src="js/sections.js"></script>
-    <script src="js/shared-sidebar.js"></script>
+    <script src="js/sections.js?v=20260924e"></script>
+    <script src="js/notifications.js?v=20260924b"></script>
+    <script src="js/shared-sidebar.js?v=20260922a"></script>
     <script src="js/grading-rules.js?v=20260915a"></script>
     <script src="js/dashboard.js?v=20260915c"></script>
     <script src="js/scroll-anim.js"></script>
     <script src="js/quiz-cards.js"></script>
-    <script src="js/student-quiz.js"></script>
-    <script src="js/section-feed.js"></script>
+    <script src="js/student-quiz.js?v=20260924b"></script>
+    <script src="js/section-feed.js?v=20260924a"></script>
     <script>
-        // ── Live published quizzes from Supabase ──
+        // \u2014\u2014 Live published quizzes from Supabase \u2014\u2014
         // Card markup, accuracy bar, and name derivation come from the shared
         // js/quiz-cards.js module (also used by quizzes.html).
         (function() {
@@ -959,7 +961,7 @@
                     return q.title.toLowerCase().includes(search) || q.description.toLowerCase().includes(search);
                 });
 
-                // (Header count pill removed — tab counts carry the numbers.)
+                // (Header count pill removed \u2014 tab counts carry the numbers.)
 
                 if (filtered.length === 0) {
                     container.innerHTML = '';
@@ -1004,7 +1006,7 @@
             }
 
             /* Tabs: Available / In progress / Completed / Missing.
-               Available, Completed and Missing share ONE grid — the active tab
+               Available, Completed and Missing share ONE grid \u2014 the active tab
                decides which cards are visible, so no quiz is rendered twice. */
             var quizTab = 'available';
             function applyQuizTab() {

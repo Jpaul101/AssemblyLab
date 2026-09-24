@@ -279,6 +279,14 @@ function syncProfileUI(userData) {
       setProfileText("requestPendingMeta", when ? "Submitted " + when + "." : "");
     }
   }
+
+  // Init notification bell in sidebar (students + teachers).
+  // Teachers skip the student deadline checker — it would manufacture
+  // meaningless "Quiz missed" rows in the teacher inbox.
+  if (userData.uid && typeof window.AssemblyLabNotifications !== 'undefined' && typeof window.AssemblyLabNotifications.init === 'function') {
+    window.AssemblyLabNotifications.init(userData.uid, 'notifMount', { skipDeadlines: isProfessor });
+    window.AssemblyLabNotifications.init(userData.uid, 'mobileNotifMount', { skipDeadlines: isProfessor });
+  }
 }
 
 function setAcademicValue(id, value) {

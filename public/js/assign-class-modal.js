@@ -193,7 +193,7 @@
     var res = await global.supabase
       .from('classes')
       .select('id,title,program,year_level')
-      .or('professor_id.eq.' + uid + ',professor_id.is.null')
+      .eq('professor_id', uid)
       .order('title');
     if (res && res.error) throw res.error;
     return (res && res.data) || [];
@@ -295,8 +295,12 @@
           setStatus('Loading your classes...', false);
           listEl.innerHTML = '<p class="al-assign-note">Loading your classes...</p>';
           loadClasses(opts.uid).then(function (cs) {
-            modalClasses = (Array.isArray(cs) ? cs : []).filter(function (c) { return c && c.id; });
-            setStatus('', false);
+            var all = (Array.isArray(cs) ? cs : []).filter(function (c) { return c && c.id; });
+            // Assigning only makes sense for active classes: archived ones are
+            // hidden here (a missing flag means active, for pre-migration rows).
+            var hidden = all.filter(function (c) { return !!c.is_archived; }).length;
+            modalClasses = all.filter(function (c) { return !c.is_archived; });
+            setStatus(hidden ? ('Archived classes are hidden (' + hidden + ').') : '', false);
             renderStep();
             var first = listEl.querySelector('input');
             if (first) { try { first.focus(); } catch (e) {} }

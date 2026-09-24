@@ -1,12 +1,20 @@
-// scripts/emu-conformance/quiz-start-denial-exit-spec.cjs — when the take page
-// cannot open a quiz (attempt limit used, unavailable, not found), the student
-// must be able to leave it, not sit on a dead quiz view waiting for a load that
-// will never finish.
+// scripts/emu-conformance/quiz-start-denial-exit-spec.cjs — the take page must
+// show the ready screen first, and must never leave a student stuck on a dead
+// quiz view. Two failure paths, driven as two scenarios:
 //
-// How it proves the redirect: the take-page probe records the armed destination,
-// then points it at a throwaway hub-probe page and clicks Okay. If the exit path
-// really navigates, the dumped DOM is that hub probe reporting ARRIVED. A code
-// path that merely hid the modal would leave the take page in the dump instead.
+//  A. Start-denial (attempt limit already used). The page opens on the READY
+//     screen with an attempts line, and NO modal. Only clicking Start may pop
+//     the modal, and dismissing it must keep the student on the take page: a
+//     teacher retake grant can still unlock the quiz, so bouncing to the hub
+//     would throw away their place. A Start denial must not arm the hub exit.
+//
+//  B. Load-time failure (quiz not found). The reason is not fixable on the
+//     take page, so the modal appears on load and dismissing it returns the
+//     student to the hub. How it proves the redirect: the take-page probe
+//     records the armed destination, then points it at a throwaway hub-probe
+//     page and clicks Okay. If the exit path really navigates, the dumped DOM
+//     is that hub probe reporting ARRIVED. A path that merely hid the modal
+//     would leave the take page in the dump instead.
 //
 // Requires Chrome. Skips with a notice when Chrome is not installed.
 const fs = require('fs');
@@ -126,40 +134,64 @@ const stub = `
 const report = [
   '<script>',
   'window.addEventListener("load", function () {',
-  '  // Poll rather than sleep a fixed time: the denial resolves after the gate.',
-  '  var tries = 0;',
+  '  var L = [];',
+  '  function visible(el) {',
+  '    return !!el && !el.classList.contains("hidden") && getComputedStyle(el).display !== "none";',
+  '  }',
+  '  function modalShown() { return visible(document.getElementById("joinErrorModal")); }',
+  '  function reportState(prefix) {',
+  '    L.push(prefix + "READY_VISIBLE=" + (visible(document.getElementById("takeReadyScreen")) ? "yes" : "no"));',
+  '    L.push(prefix + "MODAL_VISIBLE=" + (modalShown() ? "yes" : "no"));',
+  '    L.push(prefix + "ATTEMPTS_TEXT=" + (function () { var e = document.getElementById("takeReadyAttempts"); return e ? e.textContent.trim() : ""; })());',
+  '    L.push(prefix + "LOADING_HIDDEN=" + (visible(document.getElementById("takeLoadingScreen")) ? "no" : "yes"));',
+  '    L.push(prefix + "WATCHDOG_CLEARED=" + (window.__QUIZ_TAKE_WATCHDOG ? "no" : "yes"));',
+  '    L.push(prefix + "MESSAGE=" + (function () { var e = document.getElementById("joinErrorModalMessage"); return e ? e.textContent.trim() : ""; })());',
+  '    L.push(prefix + "BTN_DISABLED=" + (function () { var b = document.getElementById("takeStartBtn"); return b && b.disabled ? "yes" : "no"; })());',
+  '  }',
+  '  // Poll for the ready screen (attempts line resolved), then assert that the',
+  '  // used-up quiz did NOT pop a modal on page load. This is the regression:',
+  '  // clicking a quiz card used to land the student straight in a dead-end popup',
+  '  // instead of the briefing page.',
+  '  var phase = 0, tries = 0;',
   '  var timer = setInterval(function () {',
   '    tries += 1;',
-  '    var modal = document.getElementById("joinErrorModal");',
-  '    var shown = modal && !modal.classList.contains("hidden") && getComputedStyle(modal).display !== "none";',
-  '    if (!shown && tries < 40) return;',
-  '    clearInterval(timer);',
-  '    var L = [];',
-  '    L.push("MODAL_VISIBLE=" + (shown ? "yes" : "no"));',
-  '    L.push("ARMED_TARGET=" + String(window.__QUIZ_TAKE_EXIT_TO || ""));',
-  '    L.push("LOADING_HIDDEN=" + (function () { var e = document.getElementById("takeLoadingScreen"); return e && e.classList.contains("hidden") ? "yes" : "no"; })());',
-  '    L.push("WATCHDOG_CLEARED=" + (window.__QUIZ_TAKE_WATCHDOG ? "no" : "yes"));',
-  '    L.push("MESSAGE=" + (function () { var e = document.getElementById("joinErrorModalMessage"); return e ? e.textContent.trim() : ""; })());',
-  '    // Point the exit at the hub probe so the destination is observable, then',
-  '    // dismiss. If the exit path navigates, THIS document is replaced, so the',
-  '    // captured state rides along in sessionStorage for the hub probe to read.',
-  '    window.__QUIZ_TAKE_EXIT_TO = "' + hubName + '";',
-  '    try { sessionStorage.setItem("quizDenialProbe", L.join("|")); } catch (e) {}',
-  '    // Also print in this document, so when the exit does NOT navigate the',
-  '    // state is still readable and the failure points at navigation only.',
-  '    var pre = document.createElement("pre"); pre.id = "probe";',
-  '    pre.textContent = "@@ARRIVED=no|" + L.join("|") + "@@";',
-  '    document.body.appendChild(pre);',
-  '    var ok = document.getElementById("joinErrorModalCloseBtn");',
-  '    if (ok) ok.click();',
-  '    // If we are still here after a moment, no navigation happened.',
-  '    setTimeout(function () {',
-  '      if (!document.getElementById("nav-marker")) {',
-  '        var m = document.createElement("pre"); m.id = "nav-marker";',
-  '        m.textContent = "@@STILL_ON_TAKE_PAGE@@";',
-  '        document.body.appendChild(m);',
-  '      }',
-  '    }, 2500);',
+  '    if (phase === 0) {',
+  '      var ready = visible(document.getElementById("takeReadyScreen"));',
+  '      var line = document.getElementById("takeReadyAttempts");',
+  '      var settled = line && line.textContent.trim() && line.textContent.indexOf("Checking") === -1;',
+  '      if ((!ready || !settled) && tries < 60) return;',
+  '      clearInterval(timer);',
+  '      reportState("ONLOAD_");',
+  '      // Now click Start: only this may raise the blocked modal.',
+  '      phase = 1;',
+  '      var start = document.getElementById("takeStartBtn");',
+  '      if (start) start.click();',
+  '      timer = setInterval(function () {',
+  '        tries += 1;',
+  '        if (!modalShown() && tries < 60) return;',
+  '        clearInterval(timer);',
+  '        reportState("ONSTART_");',
+  '        L.push("ARMED_TARGET=" + String(window.__QUIZ_TAKE_EXIT_TO || ""));',
+  '        // Deliberately arm NOTHING: a Start denial is recoverable (the teacher',
+  '        // may grant a retake), so dismissing the reason must leave the student',
+  '        // on this page. If a path still armed an exit, ARRIVED would report the',
+  '        // navigation and the check below would fail.',
+  '        try { sessionStorage.setItem("quizDenialProbe", L.join("|")); } catch (e) {}',
+  '        var pre = document.createElement("pre"); pre.id = "probe";',
+  '        pre.textContent = "@@ARRIVED=no|" + L.join("|") + "@@";',
+  '        document.body.appendChild(pre);',
+  '        var ok = document.getElementById("joinErrorModalCloseBtn");',
+  '        if (ok) ok.click();',
+  '        setTimeout(function () {',
+  '          if (!document.getElementById("nav-marker")) {',
+  '            var m = document.createElement("pre"); m.id = "nav-marker";',
+  '            m.textContent = "@@STILL_ON_TAKE_PAGE@@";',
+  '            document.body.appendChild(m);',
+  '          }',
+  '        }, 2500);',
+  '      }, 150);',
+  '      return;',
+  '    }',
   '  }, 150);',
   '});',
   '</script>'
@@ -223,13 +255,31 @@ try {
 
   check('the take page ran far enough to report', Object.keys(denied).length > 0,
     Object.keys(denied).length ? '' : 'no probe state captured');
-  check('the denial surfaced before dismissal', denied.MODAL_VISIBLE === 'yes', denied.MODAL_VISIBLE || 'not captured');
-  check('the reason names the attempt limit', /one attempt/i.test(denied.MESSAGE || ''), denied.MESSAGE || 'not captured');
-  check('the hub is the armed destination', denied.ARMED_TARGET === 'studentQuiz.html' || denied.ARMED_TARGET === hubName, denied.ARMED_TARGET || 'not captured');
-  check('the loading spinner is stopped', denied.LOADING_HIDDEN === 'yes', denied.LOADING_HIDDEN || 'not captured');
-  check('the load watchdog is cancelled', denied.WATCHDOG_CLEARED === 'yes', denied.WATCHDOG_CLEARED || 'not captured');
-  check('dismissing the reason leaves the dead take page', arrival.arrived && !stillHere,
-    arrival.arrived ? '' : (stillHere ? 'still on the take page after dismissal' : 'no arrival marker'));
+
+  // The reported bug: clicking a used-up quiz popped the blocked modal
+  // immediately, so the student never saw the take-page briefing at all.
+  check('the ready screen opens without a popup', denied.ONLOAD_READY_VISIBLE === 'yes',
+    denied.ONLOAD_READY_VISIBLE || 'not captured');
+  check('no blocked modal on page load', denied.ONLOAD_MODAL_VISIBLE === 'no',
+    denied.ONLOAD_MODAL_VISIBLE || 'not captured');
+  check('the ready screen states the attempts left', /no attempts remaining/i.test(denied.ONLOAD_ATTEMPTS_TEXT || ''),
+    denied.ONLOAD_ATTEMPTS_TEXT || 'not captured');
+
+  // Only the Start click may raise it.
+  check('clicking Start raises the blocked modal', denied.ONSTART_MODAL_VISIBLE === 'yes',
+    denied.ONSTART_MODAL_VISIBLE || 'not captured');
+  check('the reason names the attempt limit', /one attempt/i.test(denied.ONSTART_MESSAGE || ''), denied.ONSTART_MESSAGE || 'not captured');
+  check('a Start denial arms no exit', !denied.ARMED_TARGET, denied.ARMED_TARGET || '(none)');
+  check('the loading spinner is stopped', denied.ONSTART_LOADING_HIDDEN === 'yes', denied.ONSTART_LOADING_HIDDEN || 'not captured');
+  check('the load watchdog is cancelled', denied.ONSTART_WATCHDOG_CLEARED === 'yes', denied.ONSTART_WATCHDOG_CLEARED || 'not captured');
+  // A Start denial is recoverable: the student may be granted a retake, so
+  // dismissing the reason must leave them ON the briefing screen with the
+  // ready screen and its Start button intact, not boot them to the hub.
+  check('dismissing the reason keeps the student on the briefing page',
+    stillHere && !arrival.arrived && denied.ONSTART_READY_VISIBLE === 'yes',
+    arrival.arrived ? 'navigated away' : (stillHere ? '' : 'no still-here marker'));
+  check('Start stays clickable after the denial', denied.ONSTART_BTN_DISABLED === 'no',
+    denied.ONSTART_BTN_DISABLED || 'not captured');
 } finally {
   try { fs.unlinkSync(probePath); } catch (e) {}
   try { fs.unlinkSync(hubPath); } catch (e) {}

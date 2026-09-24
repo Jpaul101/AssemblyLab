@@ -3,10 +3,10 @@
 <head>
     <script>try{if(localStorage.getItem('dashboardTheme')==='dark')document.documentElement.classList.add('dark-mode')}catch(e){}</script>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>My Sections | AssemblyLab</title>
-  <link rel="stylesheet" href="css/dashboard.css?v=20260915c">
-  <link rel="stylesheet" href="css/shared-sidebar.css?v=20260915c">
+  <link rel="stylesheet" href="css/dashboard.css?v=20260923e">
+  <link rel="stylesheet" href="css/shared-sidebar.css?v=20260922a">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
@@ -489,6 +489,7 @@
     html.dark-mode body.dashboard .class-row { background: #232629; border-color: #36393e; }
     html.dark-mode body.dashboard .class-row:hover { background: #2a2d33; }
   </style>
+  <link rel="stylesheet" href="css/mobile.css?v=20260922a">
 </head>
 <body class="dashboard student-theme professor-theme" data-role="professor">
   <div class="student-app emulator-app sidebar-collapsed professor-app">
@@ -519,7 +520,6 @@
         <div class="tab-bar" role="tablist" aria-label="Filter classes by status">
           <button class="tab-btn is-active" type="button" role="tab" aria-selected="true" data-tab="mine">My Classes <span class="tab-count" id="tabCountMine">0</span></button>
           <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="archived">Archived <span class="tab-count" id="tabCountArchived">0</span></button>
-          <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="unclaimed">Unclaimed <span class="tab-count" id="tabCountUnclaimed">0</span></button>
         </div>
         <div class="tab-panels">
           <div class="tab-panel" role="tabpanel" aria-label="Classes" style="display:block;">
@@ -527,7 +527,7 @@
               <div class="skel-row" aria-hidden="true"><span class="skel skel-ic"></span><span class="skel skel-ln"></span></div>
               <div class="skel-row" aria-hidden="true"><span class="skel skel-ic"></span><span class="skel skel-ln"></span></div>
               <div class="skel-row" aria-hidden="true"><span class="skel skel-ic"></span><span class="skel skel-ln"></span></div>
-              <span class="sr-only">Loading classes…</span>
+              <span class="sr-only">Loading classes&hellip;</span>
             </div>
           </div>
         </div>
@@ -556,7 +556,7 @@
     <div class="modal-box">
       <h2 id="newCodeTitle" class="modal-title">Get a new invite code?</h2>
       <p class="modal-body" id="newCodeBody">The current code stops working right away. Students mid-join with the old code will need the new one.</p>
-      <p class="modal-body">Current code: <span id="newCodeCurrent" class="sec-code-current">······</span></p>
+      <p class="modal-body">Current code: <span id="newCodeCurrent" class="sec-code-current">&middot;&middot;&middot;&middot;&middot;&middot;</span></p>
       <p id="newCodeError" class="field-error" role="alert" hidden></p>
       <div class="modal-actions">
         <button id="newCodeCancelBtn" class="ghost-btn" type="button">Keep current code</button>
@@ -566,11 +566,12 @@
   </div>
   <script src="vendor/supabase-2.110.3.min.js"></script>
   <script src="supabase-config.min.js"></script>
-  <script src="js/sections.js"></script>
-  <script src="js/shared-sidebar.js"></script>
+  <script src="js/sections.js?v=20260924e"></script>
+  <script src="js/notifications.js?v=20260924b"></script>
+  <script src="js/shared-sidebar.js?v=20260922a"></script>
   <script src="js/grading-rules.js?v=20260915a"></script>
   <script src="js/dashboard.js?v=20260915c"></script>
-  <script src="js/professor-sections.js"></script>
+  <script src="js/professor-sections.js?v=20260924i"></script>
   <script>
     // Tab counts are rendered by js/professor-sections.js (renderClasses).
     // Kept as a no-op guard for cached pages referencing tabCountAll.

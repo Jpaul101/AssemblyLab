@@ -3,10 +3,10 @@
 <head>
     <script>try{if(localStorage.getItem('dashboardTheme')==='dark')document.documentElement.classList.add('dark-mode')}catch(e){}</script>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>My Lessons | AssemblyLab</title>
-  <link rel="stylesheet" href="css/dashboard.css?v=20260915c">
-  <link rel="stylesheet" href="css/shared-sidebar.css?v=20260915c">
+  <link rel="stylesheet" href="css/dashboard.css?v=20260923e">
+  <link rel="stylesheet" href="css/shared-sidebar.css?v=20260922a">
   <!-- Sidebar preload: restore cached sidebar before first paint to prevent FOUC/CLS -->
   <script>
   (function(){
@@ -99,7 +99,7 @@
       }
     }
 
-    /* ── 1. Page header (flat, same as teacherLesson.html) ─────────────── */
+    /* —— 1. Page header (flat, same as teacherLesson.html) ——————————————— */
     .page-header {
       display: flex; align-items: flex-end; justify-content: space-between;
       gap: 16px; flex-wrap: wrap; padding: 6px 2px 0;
@@ -111,7 +111,7 @@
     .page-sub { margin: 6px 0 0; color: var(--muted); font-size: 13.5px; line-height: 1.5; }
     .page-head-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 
-    /* ── 2. Panels ─────────────────────────────────────────────────────── */
+    /* —— 2. Panels ——————————————————————————————————————————————————————— */
     /* Shared library-panel spec (lesson + quiz): 20px panel, 24px padding,
        global surface/border/lift tokens, plain-text H2 (no header icon, no
        count pill), 13px sub. Keep in sync with studentQuiz.html. */
@@ -130,7 +130,7 @@
     }
     .library-sub { margin: 6px 0 0; font-size: 13px; color: var(--muted); line-height: 1.5; }
 
-    /* ── 2. Toolbar + tabs ─────────────────────────────────────────────── */
+    /* —— 2. Toolbar + tabs ——————————————————————————————————————————————— */
     /* One panel holds everything. The tabs ARE the status filter, so there is
        no separate dropdown that can disagree with the tab you are on. */
     /* Search sits above the panel. No card chrome: the input carries its own
@@ -184,7 +184,7 @@
        icon font, so size it to match. */
     .lesson-rail .dashboard-empty-icon i { font-size: 24px; line-height: 1; color: inherit; }
 
-    /* ── 3. Library ────────────────────────────────────────────────────── */
+    /* —— 3. Library —————————————————————————————————————————————————————— */
     .search-wrap { flex: 1 1 260px; position: relative; min-width: 0; }
     .search-wrap > i {
       position: absolute; left: 14px; top: 50%; transform: translateY(-50%);
@@ -263,7 +263,7 @@
     /* Skeleton */
     .skel-card { border: 1px solid var(--lesson-card-border); border-radius: var(--card-radius-item); padding: 18px; background: var(--surface, #fff); display: grid; gap: 10px; }
 
-    /* ── Empty state ───────────────────────────────────────────────────── */
+    /* —— Empty state ————————————————————————————————————————————————————— */
     .empty-state {
       padding: 52px 28px; text-align: center; border-radius: var(--card-radius-item);
       border: 1px dashed #cbd5e1; background: var(--surface, #fff);
@@ -338,6 +338,7 @@
       *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
     }
   </style>
+  <link rel="stylesheet" href="css/mobile.css?v=20260922a">
 </head>
 <body class="dashboard student-theme" data-role="student">
   <!-- Logout confirmation modal -->
@@ -424,8 +425,9 @@
 
   <script src="vendor/supabase-2.110.3.min.js"></script>
   <script src="supabase-config.min.js"></script>
-  <script src="js/sections.js"></script>
-  <script src="js/shared-sidebar.js"></script>
+  <script src="js/sections.js?v=20260924e"></script>
+  <script src="js/notifications.js?v=20260924b"></script>
+  <script src="js/shared-sidebar.js?v=20260922a"></script>
   <script src="js/grading-rules.js?v=20260915a"></script>
   <script src="js/dashboard.js?v=20260915c"></script>
   <script src="js/scroll-anim.js"></script>

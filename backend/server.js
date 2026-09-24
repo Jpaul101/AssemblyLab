@@ -276,21 +276,8 @@ app.post("/api/import-students", requireAdmin, async (req, res) => {
       throw profileError;
     }
 
-    try {
-      const sectionTitle = String(values.section || '').trim();
-      if (sectionTitle) {
-        let classId = null;
-        const { data: existing } = await supabase.from('classes').select('id').ilike('title', sectionTitle).limit(1).maybeSingle();
-        if (existing && existing.id) classId = existing.id;
-        else {
-          const { data: created } = await supabase.from('classes')
-            .insert({ title: sectionTitle, program: values.program || '', year_level: values.year_level || '' })
-            .select('id').single();
-          if (created) classId = created.id;
-        }
-        if (classId) await supabase.from('class_students').upsert({ class_id: classId, student_id: userId }, { onConflict: 'class_id,student_id' });
-      }
-    } catch (enrollErr) { console.warn('auto-enroll failed (non-blocking):', enrollErr.message); }
+    // Manual-only classes: import saves program/section/year on the profile.
+    // Teachers create classes manually; students join later via invite code.
 
     try {
       await writeAudit({ user: req.adminUser, profile: req.adminProfile, supabase }, {
@@ -481,6 +468,21 @@ app.post("/api/request-reset", async (req, res) => {
   } catch (err) {
     console.error("Request reset error:", err);
     return res.status(500).json({ error: "We could not send the reset email right now. Please try again in a moment." });
+  }
+});
+
+// POST endpoint for banned-login reason lookup (public, light rate limit inside
+// the shared handler). Uses res.status().json() — never the serverless sendJson
+// — so Express's cors() middleware keeps ownership of CORS headers.
+app.options("/api/ban-reason", cors());
+app.post("/api/ban-reason", async (req, res) => {
+  const { handleBanReasonRequest } = require("../api/_ban-reason");
+  try {
+    const result = await handleBanReasonRequest({ body: req.body, ip: req.ip, supabase });
+    return res.status(result.status).json(result.json);
+  } catch (err) {
+    console.error("Ban reason error:", err);
+    return res.status(200).json({ suspended: false });
   }
 });
 

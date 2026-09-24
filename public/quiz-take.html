@@ -3,15 +3,15 @@
 <head>
     <script>try{if(localStorage.getItem('dashboardTheme')==='dark')document.documentElement.classList.add('dark-mode')}catch(e){}</script>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Assembly Lab - Take Quiz</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/dashboard.css?v=20260915c">
-  <link rel="stylesheet" href="css/shared-sidebar.css?v=20260915c">
+  <link rel="stylesheet" href="css/dashboard.css?v=20260923e">
+  <link rel="stylesheet" href="css/shared-sidebar.css?v=20260922a">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/codemirror.min.css">
   <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
   <style>
@@ -62,6 +62,11 @@
     #takeLoadingScreen .bg-white, #takeReadyScreen .bg-white { background: var(--surface, #232629); color: var(--ink, #e6e8ea); }
     #takeLoadingScreen h1, #takeReadyScreen h2, #takeReadyTitle { color: var(--ink, #e6e8ea); }
     #takeLoadingScreen p, #takeReadyScreen p, #takeReadyMeta { color: var(--muted, #64748b); }
+    /* Attempts-remaining line on the ready screen: green while attempts
+       remain, red once they are used up (Start then explains via modal). */
+    #takeReadyAttempts { display: block; font-size: 13px; font-weight: 600; margin-top: 8px; color: var(--muted, #64748b); }
+    #takeReadyAttempts.is-ok { color: #16a34a; }
+    #takeReadyAttempts.is-out { color: #dc2626; }
 
     /* Ensure countdown and progress remain visible in dark-mode */
     html.dark-mode #takeLoadingScreen .bg-white,
@@ -182,6 +187,7 @@
   <!-- (moved to css/student-quiz.css?v=20260915g) -->
 
   <link rel="stylesheet" href="css/student-quiz.css?v=20260915g">
+  <link rel="stylesheet" href="css/mobile.css?v=20260922a">
 </head>
 <body class="dashboard student-theme quiz-take min-h-screen">
   <script>
@@ -321,9 +327,9 @@
   </script>
   <div class="cockpit-topbar max-w-4xl mx-auto">
     <nav class="topbar-card" aria-label="Quiz navigation">
-      <a class="cockpit-back" href="studentQuiz.html" aria-label="Back to quizzes">← <span>Quizzes</span></a>
+      <a class="cockpit-back" href="studentQuiz.html" aria-label="Back to quizzes">&larr; <span>Quizzes</span></a>
       <div class="topbar-center">
-        <div class="mission-text is-idle" id="cockpitMission"><b id="cockpitQuizTitle">Loading quiz…</b></div>
+        <div class="mission-text is-idle" id="cockpitMission"><b id="cockpitQuizTitle">Loading quiz&hellip;</b></div>
       </div>
       <div class="topbar-right">
         <span id="autosaveIndicator" class="autosave-indicator" aria-live="polite"></span>
@@ -358,7 +364,7 @@
 
   <section id="takeLoadingScreen" class="max-w-3xl mx-auto p-6 md:p-10">
     <div class="bg-white border border-slate-200 rounded-2xl p-8 text-center">
-      <h1 class="text-2xl font-bold text-slate-900">Preparing quiz…</h1>
+      <h1 class="text-2xl font-bold text-slate-900">Preparing quiz&hellip;</h1>
       <p class="text-slate-600 mt-2">Loading your questions.</p>
       <div class="mt-6 h-2 bg-slate-200 rounded-full overflow-hidden">
         <div class="h-full bg-indigo-600 w-1/2 animate-pulse"></div>
@@ -370,6 +376,7 @@
     <div class="bg-white border border-slate-200 rounded-2xl p-8 text-center briefing-card">
       <h2 id="takeReadyTitle" class="text-2xl font-bold text-slate-900">Quiz is ready</h2>
       <p id="takeReadyMeta" class="text-slate-600 mt-2">Click Start Quiz when you are ready.</p>
+      <div id="takeReadyAttempts" role="status" aria-live="polite"></div>
       <div class="briefing-meta" id="briefingChips"></div>
       <div><button id="takeStartBtn" type="button" class="mt-6 px-8 py-3 rounded-xl bg-indigo-600 text-white font-semibold hover:bg-indigo-700">Start quiz</button></div>
     </div>
@@ -435,7 +442,7 @@
         <div id="choiceOptions" class="space-y-3"></div>
         <div id="shortAnswerWrap" class="hidden">
           <label class="visually-hidden" for="shortAnswerInput" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);">Your answer</label>
-          <textarea id="shortAnswerInput" name="short-answer" maxlength="5000" aria-label="Your answer" placeholder="Type your answer…" autocomplete="off" class="w-full h-36 bg-slate-50 border border-slate-200 rounded-lg p-3 text-sm"></textarea>
+          <textarea id="shortAnswerInput" name="short-answer" maxlength="5000" aria-label="Your answer" placeholder="Type your answer&hellip;" autocomplete="off" class="w-full h-36 bg-slate-50 border border-slate-200 rounded-lg p-3 text-sm"></textarea>
           <div id="codeRunRow" class="hidden mt-3 flex flex-wrap items-center gap-2">
             <button id="codeTestBtn" type="button" class="px-3 py-1.5 bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold">Test sample</button>
             <span id="codeTestResult" class="text-xs text-slate-500"></span>
@@ -574,7 +581,7 @@
       }
 
       window.__QUIZ_TAKE_HOOKS = {
-        prepareStart: function (quiz, startFn) {
+        prepareStart: function (quiz, startFn, opts) {
           // If a saved draft exists for this quiz, auto-start and resume the timer
           var resumedAutomatically = false;
           try {
@@ -616,39 +623,103 @@
             const duration = overrideDuration > 0 ? overrideDuration : (teacherDuration > 0 ? teacherDuration : 60);
             readyMeta.textContent = 'Click Start Quiz when you are ready.';
           }
+          // Attempts line: show how many attempts remain before the student
+          // clicks Start. The check is advisory — Start itself re-runs the
+          // authoritative gate, so a stale line can never let a denied run in.
+          var attemptsLine = document.getElementById('takeReadyAttempts');
+
+          // Paints the ready screen's attempt status. Re-runnable so a Start
+          // click that the gate refuses can repaint with the fresh counts
+          // (e.g. the last attempt landed on another device while this tab sat
+          // open) instead of leaving yesterday's number above the Start button.
+          function paintAttemptsLine() {
+            if (!attemptsLine) return;
+            attemptsLine.textContent = '';
+            attemptsLine.className = '';
+            if (!(window.StudentQuiz && typeof window.StudentQuiz.getAttemptInfo === 'function')) return;
+            attemptsLine.textContent = 'Checking attempts…';
+            window.StudentQuiz.getAttemptInfo(quiz).then(function (info) {
+              if (!info) { attemptsLine.textContent = ''; return; }
+              var text; var cls;
+              if (info.unlimited) { text = 'Unlimited attempts'; cls = 'is-ok'; }
+              else if (info.resumable) { text = 'Attempt in progress — Start resumes where you left off.'; cls = 'is-ok'; }
+              else if (info.remaining > 0) { text = 'Attempts remaining: ' + info.remaining + ' of ' + info.allowedCount; cls = 'is-ok'; }
+              else if (info.allowed) { text = 'Retake granted — you can start again.'; cls = 'is-ok'; }
+              else { text = 'No attempts remaining (0 of ' + info.allowedCount + '). Click Start for details.'; cls = 'is-out'; }
+              attemptsLine.textContent = text;
+              attemptsLine.className = cls;
+            }).catch(function () { attemptsLine.textContent = ''; });
+          }
+          paintAttemptsLine();
+
           if (startBtn) {
             startBtn.onclick = function () {
-              const params = new URLSearchParams(window.location.search);
-              const overrideDuration = Number(params.get("duration") || 0);
-              const teacherDuration = Number(quiz && quiz.durationMinutes ? quiz.durationMinutes : 0);
-              const duration = overrideDuration > 0 ? overrideDuration : (teacherDuration > 0 ? teacherDuration : 60);
+              var self = this;
+              // Re-check deadline + attempts at Start-click time (not page
+              // load) so the ready screen always shows first and only Start
+              // may pop the blocked modal.
+              self.disabled = true;
+              var gateApi = (window.StudentQuiz && typeof window.StudentQuiz.resolveStartGate === 'function')
+                ? window.StudentQuiz.resolveStartGate(quiz)
+                : Promise.resolve({ allowed: true });
+              gateApi.then(function (gate) {
+                if (!gate || !gate.allowed) {
+                  // Repaint the counts the gate just used, so the ready screen
+                  // matches the reason in the modal.
+                  try { paintAttemptsLine(); } catch (e) {}
+                  var reason = (gate && gate.reason) || 'You cannot start this quiz right now.';
+                  try {
+                    if (window.StudentQuiz && typeof window.StudentQuiz.notifyStartBlocked === 'function') {
+                      window.StudentQuiz.notifyStartBlocked(reason);
+                    } else if (window.StudentQuiz && typeof window.StudentQuiz.joinFailed === 'function') {
+                      window.StudentQuiz.joinFailed(reason);
+                    } else { alert(reason); }
+                  } catch (e) { alert(reason); }
+                  self.disabled = false;
+                  return;
+                }
+                if (gate.resumeRow && gate.resumeRow.id) {
+                  try { localStorage.setItem('__quiz_resume_row', gate.resumeRow.id); } catch (e) {}
+                }
+                var params = new URLSearchParams(window.location.search);
+                var overrideDuration = Number(params.get("duration") || 0);
+                var teacherDuration = Number(quiz && quiz.durationMinutes ? quiz.durationMinutes : 0);
+                var duration = overrideDuration > 0 ? overrideDuration : (teacherDuration > 0 ? teacherDuration : 60);
 
-              if (loadingScreen) loadingScreen.classList.add("hidden");
-              if (readyScreen) readyScreen.classList.add("hidden");
-                    // If there's a saved draft for this quiz, auto-resume so users don't lose time
-                    var resumed = false;
+                if (loadingScreen) loadingScreen.classList.add("hidden");
+                if (readyScreen) readyScreen.classList.add("hidden");
+                // If there's a saved draft for this quiz, auto-resume so users don't lose time
+                var resumed = false;
+                try {
+                  for (var i = 0; i < localStorage.length; i++) {
+                    var key = localStorage.key(i);
                     try {
-                      for (var i = 0; i < localStorage.length; i++) {
-                        var key = localStorage.key(i);
-                        try {
-                          var raw = localStorage.getItem(key);
-                          if (!raw) continue;
-                          var payload = JSON.parse(raw);
-                          if (payload && payload.quizId === quiz.id) {
-                            // resume using saved startedAtMs
-                            startFn();
-                            resumeCountdownFrom(payload.startedAtMs || Date.now(), duration);
-                            resumed = true;
-                            break;
-                          }
-                        } catch (e) { /* ignore parse errors */ }
+                      var raw = localStorage.getItem(key);
+                      if (!raw) continue;
+                      var payload = JSON.parse(raw);
+                      if (payload && payload.quizId === quiz.id) {
+                        // resume using saved startedAtMs
+                        startFn(gate);
+                        resumeCountdownFrom(payload.startedAtMs || Date.now(), duration);
+                        resumed = true;
+                        break;
                       }
-                    } catch (e) { /* ignore localStorage access errors */ }
+                    } catch (e) { /* ignore parse errors */ }
+                  }
+                } catch (e) { /* ignore localStorage access errors */ }
 
-                    if (!resumed) {
-                      startFn();
-                      startCountdown(duration);
-                    }
+                if (!resumed) {
+                  startFn(gate);
+                  startCountdown(duration);
+                }
+              }).catch(function () {
+                try {
+                  if (window.StudentQuiz && typeof window.StudentQuiz.notifyStartBlocked === 'function') {
+                    window.StudentQuiz.notifyStartBlocked('Unable to start right now. Check your connection and try again.');
+                  } else { alert('Unable to start right now. Check your connection and try again.'); }
+                } catch (e) {}
+                self.disabled = false;
+              });
             };
           }
         }
@@ -675,7 +746,7 @@
           panel.style.cssText = "max-width:56rem;margin:0 auto;padding:16px;";
           panel.innerHTML = ""
             + "<div style='background:#fffbeb;border:1px solid #fde68a;border-radius:12px;padding:18px 20px;color:#92400e;'>"
-            + "  <h3 style='margin:0 0 6px;font-size:16px;font-weight:800;'>Still loading this quiz…</h3>"
+            + "  <h3 style='margin:0 0 6px;font-size:16px;font-weight:800;'>Still loading this quiz\u2026</h3>"
             + "  <p style='margin:0 0 14px;font-size:14px;line-height:1.5;'>It is taking longer than expected. Your browser may be running an outdated cached version ;  try a hard refresh (Ctrl+F5), or reload below.</p>"
             + "  <div style='display:flex;gap:10px;flex-wrap:wrap;'>"
             + "    <button id='takeWatchdogReloadBtn' type='button' style='padding:10px 18px;border:none;border-radius:10px;background:#d97706;color:#fff;font-weight:700;cursor:pointer;'>Reload</button>"
@@ -745,7 +816,7 @@
     })();
   </script>
   <script>
-    // ── Cockpit helpers: title sync, briefing chips, urgency, shortcuts ──
+    // \u2014\u2014 Cockpit helpers: title sync, briefing chips, urgency, shortcuts \u2014\u2014
     (function () {
       var cockpitTitle = document.getElementById('cockpitQuizTitle');
       var briefingChips = document.getElementById('briefingChips');
@@ -854,7 +925,7 @@
       setInterval(function () {
         try {
           var readyTitle = document.getElementById('takeReadyTitle');
-          if (cockpitTitle && readyTitle && readyTitle.textContent && cockpitTitle.textContent === 'Loading quiz…') {
+          if (cockpitTitle && readyTitle && readyTitle.textContent && cockpitTitle.textContent === 'Loading quiz\u2026') {
             cockpitTitle.textContent = readyTitle.textContent;
           }
         } catch (e) {}
@@ -943,6 +1014,7 @@
   <script src="js/8086-emulator.js?v=20260916a"></script>
   <script src="js/grading-rules.js?v=20260915a"></script>
   <script src="js/code-io-judge.js?v=20260913q"></script>
-  <script src="js/student-quiz.js"></script>
+  <script src="js/notifications.js?v=20260924b"></script>
+  <script src="js/student-quiz.js?v=20260924b"></script>
 </body>
 </html>

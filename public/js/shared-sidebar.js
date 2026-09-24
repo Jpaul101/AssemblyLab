@@ -3,8 +3,11 @@
   // This avoids editing every HTML file; the CSS will be appended to <head>
   // and the unified sidebar design will apply across pages.
   function ensureSharedSidebarCSS() {
+    // Prefix-match so a versioned <link href="...?v=…"> counts as present —
+    // otherwise we'd append a second, unversioned copy later in cascade order
+    // and a stale HTTP-cached copy could override fresh rules.
     var href = 'css/shared-sidebar.css';
-    if (!document.querySelector('link[href="' + href + '"]')) {
+    if (!document.querySelector('link[href^="css/shared-sidebar.css"]')) {
       var link = document.createElement('link');
       link.rel = 'stylesheet';
       link.href = href;
@@ -22,9 +25,10 @@
   }
   ensureSharedSidebarCSS();
   // Ensure shared profile behavior is available as early as possible.
-  if (!document.querySelector('script[src="js/shared-profile.js"]')) {
+  // Prefix-match so versioned URLs (?v=…) count as present — no duplicates.
+  if (!document.querySelector('script[src^="js/shared-profile.js"]')) {
     var _sp = document.createElement('script');
-    _sp.src = 'js/shared-profile.js';
+    _sp.src = 'js/shared-profile.js?v=20260922a';
     _sp.defer = true;
     document.head.appendChild(_sp);
   }
@@ -169,6 +173,18 @@
     return page === target ? " is-active" : "";
   }
 
+  function getPageTitle(page) {
+    var titles = {
+      dashboard: "Home",
+      emulator: "Emulator",
+      lesson: "Lessons",
+      quiz: "Quiz",
+      class: "Class",
+      reports: "Reports"
+    };
+    return titles[page] || "Home";
+  }
+
   function buildSidebarMarkup() {
     const activePage = getActivePage();
     const role = getCurrentRole();
@@ -205,6 +221,8 @@
     var mobileNavItems = links.map(function (link) {
       return '    <a href="' + link.href + '" aria-label="' + link.label + '" class="mobile-bottom-item' + activeClass(activePage, link.page) + '"><i class="fa-solid ' + link.icon + '" aria-hidden="true"></i><span>' + mobileLabel(link.label) + '</span></a>';
     }).join("\n");
+
+    var mobileNotifItem = '';
 
     // Mobile hamburger dropdown: profile + theme + logout only (nav lives in
     // the bottom bar). Mirrors the desktop profile menu actions so behavior
@@ -256,6 +274,7 @@
       '  </nav>',
       '',
       '  <div class="student-side-actions">',
+      '    <div id="notifMount" class="notif-mount sidebar-notif"></div>',
       '    <button id="sidebarThemeToggle" class="sidebar-theme-toggle" type="button" onclick="toggleSidebarTheme(event)" aria-label="Toggle dark mode" aria-pressed="false" title="Toggle theme">',
       '      <span class="sidebar-theme-svg" aria-hidden="true"><svg class="icon moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg><svg class="icon sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path></svg></span>',
       '    </button>',
@@ -293,8 +312,11 @@
       '</aside>',
       '<nav class="mobile-bottom-nav" aria-label="Primary">',
       mobileNavItems,
+      mobileNotifItem,
       '</nav>',
       '<div class="mobile-topbar">',
+      '  <span class="mobile-topbar-title">' + getPageTitle(activePage) + '</span>',
+      '  <div id="mobileNotifMount" class="mobile-topbar-notif sidebar-notif" aria-label="Notifications"></div>',
       '  <button id="mobileNavToggle" class="mobile-nav-toggle" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="mobileProfileMenu">',
       '    <i class="fa-solid fa-bars" aria-hidden="true"></i>',
       '  </button>',
@@ -349,6 +371,11 @@
       // Invalidate caches rendered before the Wayground-style mobile bottom
       // nav + top-right hamburger (profile/theme/logout) was added.
       if (cachedSidebar && cachedSidebar.indexOf('mobile-bottom-nav') === -1) {
+        localStorage.removeItem(cacheKey);
+        cachedSidebar = null;
+      }
+      // Invalidate caches rendered before the notification bell was added.
+      if (cachedSidebar && cachedSidebar.indexOf('notifMount') === -1) {
         localStorage.removeItem(cacheKey);
         cachedSidebar = null;
       }

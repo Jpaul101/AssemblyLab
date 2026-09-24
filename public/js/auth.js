@@ -114,6 +114,37 @@ async function getUserProfile(userId) {
 }
 
 /* ========================= */
+/* HELPER: BANNED-LOGIN REASON */
+/* ========================= */
+/* Supabase Auth rejects banned users with a generic "User is banned" before
+   the app can read user_profiles, so the stored suspension_reason is fetched
+   through the service-role /api/ban-reason endpoint (same-origin). */
+async function friendlyBanMessage(email) {
+    const fallback = "Your account has been suspended. Please contact your administrator.";
+    try {
+        // Same apiBase pattern as password-recovery.js: local dev serves the
+        // page from Live Server (:5500) while /api/* lives on the backend
+        // (:3000); prod uses same-origin. Hardcoded "/api/..." 404s locally.
+        var endpoint = "/api/ban-reason";
+        try { endpoint = ((window.SUPABASE_CONFIG && window.SUPABASE_CONFIG.apiBase) || "") + "/api/ban-reason"; } catch (e) {}
+        const res = await fetch(endpoint, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email: String(email || "").trim().toLowerCase() })
+        });
+        if (!res || !res.ok) return fallback;
+        const data = await res.json().catch(() => null);
+        if (!data || data.suspended !== true) return fallback;
+        const reason = String((data && data.reason) || "").trim();
+        return reason
+            ? "Your account has been suspended. Reason: " + reason
+            : fallback;
+    } catch (e) {
+        return fallback;
+    }
+}
+
+/* ========================= */
 /* HELPER: FIRST SIGN-IN PASSWORD SETUP */
 /* ========================= */
 /* Accounts an administrator provisions carry a temporary password and are
@@ -363,7 +394,7 @@ async function loginUser() {
             console.log("Login: redirecting to role:", role);
             redirectUser(role, approved);
         })
-        .catch((error) => {
+        .catch(async (error) => {
             console.log('Login error:', error);
             let msg = "An error occurred. Please try again.";
 
@@ -374,6 +405,10 @@ async function loginUser() {
                     msg = "Please confirm your email address.";
                 } else if (/captcha/i.test(error.message)) {
                     msg = "Verification failed. Please complete the verification challenge and try again.";
+                } else if (/banned|suspended/i.test(error.message)) {
+                    // Supabase Auth blocks banned users before the app can read
+                    // the profile, so fetch the stored suspension reason.
+                    msg = await friendlyBanMessage(email);
                 } else {
                     msg = error.message;
                 }

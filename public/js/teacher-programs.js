@@ -31,7 +31,10 @@
     filter: '',
     tab: 'all',
     editingId: null,
-    assignProgramId: null
+    assignProgramId: null,
+    drawerProgramId: null,
+    selecting: false,
+    selected: {}
   };
 
   var cm = null;
@@ -272,31 +275,69 @@
     }
     items.forEach(function (p) {
       var st = statusOf(p);
+      var diff = String(p.difficulty || 'beginner');
       var card = document.createElement('article');
       card.className = 'program-card';
       card.setAttribute('data-id', String(p.id || ''));
 
+      // Select checkbox
+      var selectBox = document.createElement('span');
+      selectBox.className = 'select-box';
+      var selectCb = document.createElement('input');
+      selectCb.type = 'checkbox';
+      selectCb.setAttribute('data-select-program', String(p.id || ''));
+      selectCb.setAttribute('aria-label', 'Select ' + (p.title || 'program'));
+      if (state.selected[String(p.id || '')]) selectCb.checked = true;
+      selectCb.addEventListener('change', function () {
+        if (selectCb.checked) state.selected[String(p.id || '')] = true;
+        else delete state.selected[String(p.id || '')];
+        updateBulkUI();
+      });
+      selectBox.appendChild(selectCb);
+      card.appendChild(selectBox);
+
+      // Cover
+      var cover = document.createElement('div');
+      cover.className = 'program-cover cover-' + diff;
+      var coverIcon = document.createElement('i');
+      coverIcon.className = 'fa-solid fa-code';
+      coverIcon.setAttribute('aria-hidden', 'true');
+      cover.appendChild(coverIcon);
+      var lines = String(p.code || '').split('\n').slice(0, 4);
+      if (lines.length) {
+        var badge = document.createElement('span');
+        badge.className = 'cover-qs';
+        badge.textContent = lines.length + (lines.length === 1 ? ' line' : ' lines');
+        cover.appendChild(badge);
+      }
+      card.appendChild(cover);
+
+      // Body
+      var body = document.createElement('div');
+      body.className = 'program-body';
+
       var title = document.createElement('h3');
       title.textContent = p.title || 'Untitled program';
-      card.appendChild(title);
+      body.appendChild(title);
 
       var meta = document.createElement('p');
-      var diffChip = document.createElement('span');
-      diffChip.className = 'chip difficulty-' + String(p.difficulty || 'beginner');
-      diffChip.textContent = String(p.difficulty || 'beginner');
-      meta.appendChild(diffChip);
-      meta.appendChild(document.createTextNode(' '));
+      meta.className = 'program-meta';
+      var diffSpan = document.createElement('span');
+      diffSpan.className = 'chip difficulty-' + diff;
+      diffSpan.textContent = diff;
+      meta.appendChild(diffSpan);
+      meta.appendChild(document.createTextNode(' \u00b7 '));
       var pill = document.createElement('span');
       pill.className = 'status-pill ' + st;
       pill.textContent = pillLabel(st);
       meta.appendChild(pill);
-      card.appendChild(meta);
+      body.appendChild(meta);
 
       if (p.description) {
         var desc = document.createElement('p');
         desc.className = 'program-desc';
         desc.textContent = String(p.description).slice(0, 280);
-        card.appendChild(desc);
+        body.appendChild(desc);
       }
 
       var tags = assignsFor(p.id);
@@ -309,50 +350,31 @@
           tag.textContent = classTitle(a.class_id || a.classId);
           tagRow.appendChild(tag);
         });
-        card.appendChild(tagRow);
+        // A class holding an older revision (assignment hash != program hash) can
+        // be refreshed from the assign modal; flag it on the card.
+        var stale = tags.some(function (a) {
+          return a.content_hash && p.content_hash && String(a.content_hash) !== String(p.content_hash);
+        });
+        if (stale) {
+          var chip = document.createElement('span');
+          chip.className = 'assign-tag update-chip';
+          chip.textContent = 'Update available';
+          tagRow.appendChild(chip);
+        }
+        body.appendChild(tagRow);
       }
 
-      var code = document.createElement('pre');
-      code.textContent = String(p.code || '').slice(0, 600);
-      card.appendChild(code);
+      card.appendChild(body);
 
-      var actions = document.createElement('div');
-      actions.className = 'card-actions';
-
-      var editBtn = document.createElement('button');
-      editBtn.type = 'button';
-      editBtn.className = 'ghost-btn';
-      editBtn.textContent = 'Edit';
-      editBtn.setAttribute('aria-label', 'Edit ' + (p.title || 'program'));
-      editBtn.addEventListener('click', function () { openModal(p); });
-      actions.appendChild(editBtn);
-
-      var assignBtn = document.createElement('button');
-      assignBtn.type = 'button';
-      assignBtn.className = 'ghost-btn';
-      assignBtn.textContent = 'Assign';
-      assignBtn.setAttribute('aria-label', 'Assign ' + (p.title || 'program') + ' to classes');
-      assignBtn.addEventListener('click', function () { openAssign(p.id); });
-      actions.appendChild(assignBtn);
-
-      var archBtn = document.createElement('button');
-      archBtn.type = 'button';
-      archBtn.className = 'ghost-btn';
-      var archived = st === 'archived';
-      archBtn.textContent = archived ? 'Restore' : 'Archive';
-      archBtn.setAttribute('aria-label', (archived ? 'Restore ' : 'Archive ') + (p.title || 'program'));
-      archBtn.addEventListener('click', function () { setStatus(p.id, archived ? 'draft' : 'archived'); });
-      actions.appendChild(archBtn);
-
-      var delBtn = document.createElement('button');
-      delBtn.type = 'button';
-      delBtn.className = 'ghost-btn danger';
-      delBtn.textContent = 'Delete';
-      delBtn.setAttribute('aria-label', 'Delete ' + (p.title || 'program'));
-      delBtn.addEventListener('click', function () { removeProgram(p.id); });
-      actions.appendChild(delBtn);
-
-      card.appendChild(actions);
+      card.addEventListener('click', function (e) {
+        if (e.target && e.target.closest && e.target.closest('input[type="checkbox"]')) return;
+        if (state.selecting) {
+          var cb = card.querySelector('input[data-select-program]');
+          if (cb) { cb.checked = !cb.checked; cb.dispatchEvent(new Event('change', { bubbles: true })); }
+          return;
+        }
+        openDrawer(p.id);
+      });
       list.appendChild(card);
     });
   }
@@ -501,6 +523,20 @@
   async function openAssign(programId) {
     if (!programId) return;
     state.assignProgramId = String(programId);
+    var target = (state.programs || []).filter(function (p) { return String(p.id) === String(programId); })[0];
+    if (target && statusOf(target) !== 'published') {
+      var draftBox = $('programClassList');
+      if (draftBox) {
+        draftBox.textContent = '';
+        var note = document.createElement('p');
+        note.className = 'al-assign-note';
+        note.textContent = 'Publish before assigning to class. Draft programs cannot be assigned yet.';
+        draftBox.appendChild(note);
+      }
+      var draftModal = $('programAssignModal');
+      if (draftModal) draftModal.classList.remove('hidden');
+      return;
+    }
     if (!state.user) {
       try { await load(); } catch (e) {}
     }
@@ -510,6 +546,9 @@
     if (sec && typeof sec.myClasses === 'function' && uid) {
       try { classes = await sec.myClasses(uid); state.classes = classes; } catch (e) {}
     }
+    // Only active classes can receive programs (missing flag = active).
+    var hiddenArchived = (classes || []).filter(function (c) { return c && c.is_archived; }).length;
+    classes = (classes || []).filter(function (c) { return c && !c.is_archived; });
     var existing = [];
     try {
       var er = await sb().from('program_assignments').select('*').eq('program_id', state.assignProgramId).limit(500);
@@ -527,7 +566,9 @@
       if (!classes.length) {
         var note = document.createElement('p');
         note.className = 'al-assign-note';
-        note.textContent = 'You have no classes yet. Create one on the Sections page, then assign this program from there.';
+        note.textContent = hiddenArchived > 0
+          ? 'All your classes are archived. Restore one on the Sections page to assign this program.'
+          : 'You have no classes yet. Create one on the Sections page, then assign this program from there.';
         box.appendChild(note);
       } else {
         var list = document.createElement('div');
@@ -568,6 +609,18 @@
     state.assignProgramId = null;
   }
 
+  // Inline feedback for an assign/update outcome inside the modal.
+  function assignNote(msg) {
+    var box = $('programClassList');
+    if (!box || !msg) return;
+    var olds = box.querySelectorAll('.modal-note');
+    Array.prototype.forEach.call(olds, function (n) { try { n.remove(); } catch (r) {} });
+    var note = document.createElement('p');
+    note.className = 'modal-note';
+    note.textContent = msg;
+    box.appendChild(note);
+  }
+
   async function toggleAssign(classId, checkbox) {
     var programId = state.assignProgramId;
     var sec = sections();
@@ -580,7 +633,12 @@
     if (checkbox) checkbox.disabled = true;
     try {
       if (wantOn) {
-        await sec.assignProgram(classId, uid, programId);
+        var res = await sec.assignProgram(classId, uid, programId);
+        // The shared posting path reports posted | updated | unchanged; a changed
+        // program is updated in place instead of silently doing nothing.
+        if (res && res.status === 'updated') assignNote('Updated the posted program for this class. Student progress is kept.');
+        else if (res && res.status === 'unchanged') assignNote('Already posted to this class, and nothing changed since.');
+        else if (res && res.status === 'posted') assignNote('Posted to this class.');
       } else {
         var er = await sb().from('program_assignments').select('id').eq('program_id', programId).eq('class_id', classId).maybeSingle();
         var row = er && er.data;
@@ -613,6 +671,165 @@
     } finally {
       if (checkbox) checkbox.disabled = false;
     }
+  }
+
+  // ── Drawer ────────────────────────────────────────────────────────────
+  function drawerEls() {
+    return {
+      drawer: $('programDetailDrawer'),
+      backdrop: $('programDrawerBackdrop'),
+      title: $('programDrawerTitle'),
+      pillRow: $('programDrawerPillRow'),
+      meta: $('programDrawerMeta'),
+      code: $('programDrawerCode'),
+      edit: $('programDrawerEditBtn'),
+      assign: $('programDrawerAssignBtn'),
+      archive: $('programDrawerArchiveBtn'),
+      restore: $('programDrawerRestoreBtn'),
+      close: $('programDrawerCloseBtn')
+    };
+  }
+
+  function showDrawer(open) {
+    var d = drawerEls();
+    if (d.drawer) { d.drawer.classList.toggle('is-open', !!open); d.drawer.setAttribute('aria-hidden', open ? 'false' : 'true'); }
+    if (d.backdrop) d.backdrop.classList.toggle('is-open', !!open);
+    if (open && d.close) d.close.focus();
+  }
+
+  function closeDrawer() {
+    state.drawerProgramId = null;
+    showDrawer(false);
+  }
+
+  function currentDrawerProgram() {
+    if (!state.drawerProgramId) return null;
+    return (state.programs || []).filter(function (p) { return String(p.id) === String(state.drawerProgramId); })[0] || null;
+  }
+
+  function openDrawer(id) {
+    state.drawerProgramId = id;
+    renderDrawer();
+    showDrawer(true);
+  }
+
+  function renderDrawer() {
+    var p = currentDrawerProgram();
+    var d = drawerEls();
+    if (!p) { closeDrawer(); return; }
+    var st = statusOf(p);
+    var diff = String(p.difficulty || 'beginner');
+    if (d.title) d.title.textContent = p.title || 'Untitled program';
+    if (d.pillRow) {
+      d.pillRow.innerHTML = '<span class="chip difficulty-' + esc(diff) + '">' + esc(diff) + '</span> '
+        + '<span class="status-pill ' + esc(st) + '">' + esc(pillLabel(st)) + '</span>';
+    }
+    if (d.meta) {
+      d.meta.innerHTML = '<dt>Description</dt><dd>' + esc(p.description || 'None') + '</dd>'
+        + '<dt>Lines</dt><dd>' + String((p.code || '').split('\n').length) + '</dd>'
+        + '<dt>Assigned</dt><dd>' + assignsFor(p.id).map(function (a) { return esc(classTitle(a.class_id || a.classId)); }).join(', ') + '</dd>';
+    }
+    if (d.code) {
+      d.code.innerHTML = '<pre class="drawer-code">' + esc(p.code || '') + '</pre>';
+    }
+    var archived = st === 'archived';
+    if (d.restore) { d.restore.hidden = !archived; }
+    if (d.archive) {
+      d.archive.innerHTML = '<i class="fa-solid fa-box-archive" aria-hidden="true"></i>' + (archived ? 'Delete permanently' : 'Archive');
+      d.archive.className = 'drawer-btn' + (archived ? ' danger' : '') + ' drawer-btn-block';
+    }
+    var isDraft = st !== 'published' && !archived;
+    if (d.assign) {
+      d.assign.disabled = archived || isDraft;
+      d.assign.setAttribute('aria-disabled', (archived || isDraft) ? 'true' : 'false');
+      d.assign.title = archived ? 'Restore to post' : (isDraft ? 'Publish before assigning to class' : '');
+      d.assign.style.opacity = (archived || isDraft) ? '0.55' : '';
+    }
+  }
+
+  function setDrawerActions() {
+    var d = drawerEls();
+    if (d.close) d.close.addEventListener('click', closeDrawer);
+    if (d.backdrop) d.backdrop.addEventListener('click', closeDrawer);
+    if (d.edit) d.edit.addEventListener('click', function () {
+      var p = currentDrawerProgram();
+      if (p) { closeDrawer(); openModal(p); }
+    });
+    if (d.assign) d.assign.addEventListener('click', function () {
+      var p = currentDrawerProgram();
+      if (!p) return;
+      if (statusOf(p) === 'archived') return;
+      if (statusOf(p) !== 'published') { try { global.alert('Publish this before assigning to class.'); } catch (e) {} return; }
+      closeDrawer(); openAssign(p.id);
+    });
+    if (d.archive) d.archive.addEventListener('click', function () {
+      var p = currentDrawerProgram();
+      if (!p) return;
+      var st = statusOf(p);
+      if (st === 'archived') { closeDrawer(); removeProgram(p.id); }
+      else { closeDrawer(); setStatus(p.id, 'archived'); }
+    });
+    if (d.restore) d.restore.addEventListener('click', function () {
+      var p = currentDrawerProgram();
+      if (p) { closeDrawer(); setStatus(p.id, 'draft'); }
+    });
+  }
+
+  // ── Select mode ───────────────────────────────────────────────────────
+  function setSelectMode(on) {
+    state.selecting = !!on;
+    var grid = $('programList');
+    if (grid) grid.classList.toggle('is-selecting', state.selecting);
+    var bar = $('programBulkBar');
+    if (bar) bar.classList.toggle('hidden', !state.selecting);
+    var btn = $('programSelectModeBtn');
+    if (btn) btn.setAttribute('aria-pressed', state.selecting ? 'true' : 'false');
+    if (!state.selecting) {
+      state.selected = {};
+      document.querySelectorAll('input[data-select-program]').forEach(function (b) { b.checked = false; });
+      var all = $('programSelectAllBox');
+      if (all) { all.checked = false; all.indeterminate = false; }
+    }
+    updateBulkUI();
+  }
+
+  function updateBulkUI() {
+    var boxes = document.querySelectorAll('input[data-select-program]');
+    var checked = 0;
+    boxes.forEach(function (b) { if (b.checked) checked++; });
+    var count = $('programSelectCount');
+    if (count) count.textContent = checked + ' selected';
+    var all = $('programSelectAllBox');
+    if (all) {
+      all.checked = boxes.length > 0 && checked === boxes.length;
+      all.indeterminate = checked > 0 && checked < boxes.length;
+    }
+  }
+
+  function selectedIds() {
+    return Object.keys(state.selected).filter(Boolean);
+  }
+
+  async function bulkArchivePrograms() {
+    var ids = selectedIds();
+    if (!ids.length) return;
+    if (!global.confirm('Archive ' + ids.length + ' selected program' + (ids.length === 1 ? '' : 's') + '?')) return;
+    for (var i = 0; i < ids.length; i++) {
+      try { await sb().from('sample_programs').update({ status: 'archived', is_active: false }).eq('id', ids[i]); } catch (e) {}
+    }
+    setSelectMode(false);
+    await load();
+  }
+
+  async function bulkDeletePrograms() {
+    var ids = selectedIds();
+    if (!ids.length) return;
+    if (!global.confirm('Permanently delete ' + ids.length + ' selected program' + (ids.length === 1 ? '' : 's') + '? This cannot be undone.')) return;
+    for (var i = 0; i < ids.length; i++) {
+      try { await sb().from('sample_programs').delete().eq('id', ids[i]); } catch (e) {}
+    }
+    setSelectMode(false);
+    await load();
   }
 
   function wireChrome() {
@@ -678,9 +895,33 @@
       if (e.key !== 'Escape') return;
       var pm = $('programModal');
       var am = $('programAssignModal');
+      var dd = $('programDetailDrawer');
       if (pm && !pm.classList.contains('hidden')) closeModal();
       else if (am && !am.classList.contains('hidden')) closeAssign();
+      else if (dd && dd.classList.contains('is-open')) closeDrawer();
     });
+
+    // Select mode
+    var selBtn = $('programSelectModeBtn');
+    if (selBtn) selBtn.addEventListener('click', function () { setSelectMode(!state.selecting); });
+    var bulkCancel = $('programBulkCancelBtn');
+    if (bulkCancel) bulkCancel.addEventListener('click', function () { setSelectMode(false); });
+    var selectAll = $('programSelectAllBox');
+    if (selectAll) selectAll.addEventListener('change', function () {
+      document.querySelectorAll('input[data-select-program]').forEach(function (b) {
+        b.checked = selectAll.checked;
+        if (b.checked) state.selected[String(b.getAttribute('data-select-program') || '')] = true;
+        else delete state.selected[String(b.getAttribute('data-select-program') || '')];
+      });
+      updateBulkUI();
+    });
+    var bulkArchive = $('programBulkArchiveBtn');
+    if (bulkArchive) bulkArchive.addEventListener('click', bulkArchivePrograms);
+    var bulkDelete = $('programBulkDeleteBtn');
+    if (bulkDelete) bulkDelete.addEventListener('click', bulkDeletePrograms);
+
+    // Drawer
+    setDrawerActions();
   }
 
   global.TeacherPrograms = {

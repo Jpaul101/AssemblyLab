@@ -3,11 +3,11 @@
 <head>
     <script>try{var s=localStorage.getItem('dashboardTheme');if(s==='dark'||((s===null||s==='system')&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark-mode')}catch(e){}</script>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Assembly Lab - All Quizzes</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-    <link rel="stylesheet" href="css/dashboard.css?v=20260915c">
-    <link rel="stylesheet" href="css/shared-sidebar.css?v=20260915c">
+    <link rel="stylesheet" href="css/dashboard.css?v=20260923e">
+    <link rel="stylesheet" href="css/shared-sidebar.css?v=20260922a">
   <!-- Sidebar preload: restore cached sidebar before first paint to prevent FOUC/CLS -->
   <script>
   (function(){
@@ -42,6 +42,7 @@
     main.student-main.allquizzes-main > #allQuizGrid,
     main.student-main.allquizzes-main > #allQuizEmpty { flex: 1 0 auto; min-height: 0; }
     </style>
+  <link rel="stylesheet" href="css/mobile.css?v=20260922a">
 </head>
 <body class="dashboard student-theme quiz-page" data-role="student">
     <div class="student-app emulator-app sidebar-collapsed">
@@ -58,12 +59,12 @@
             <section class="lib-toolbar reveal delay-2" aria-label="Quiz library controls">
                 <div class="lib-search">
                     <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-                    <input id="libSearch" type="search" maxlength="120" name="all-quiz-search" placeholder="Search quizzes…" aria-label="Search all quizzes" autocomplete="off">
+                    <input id="libSearch" type="search" maxlength="120" name="all-quiz-search" placeholder="Search quizzes&hellip;" aria-label="Search all quizzes" autocomplete="off">
                 </div>
                 <button id="libRefresh" class="ghost-btn" type="button" title="Reload all quizzes" aria-label="Reload all quizzes"><i class="fa-solid fa-rotate" aria-hidden="true"></i><span>Refresh</span></button>
             </section>
 
-            <p class="lib-count" id="allQuizCount" aria-live="polite">Loading quizzes…</p>
+            <p class="lib-count" id="allQuizCount" aria-live="polite">Loading quizzes&hellip;</p>
 
             <div id="allQuizGrid" class="quiz-grid">
                 <div aria-hidden="true"><div class="skel-row"><span class="skel skel-ic"></span><span class="skel skel-ln"></span></div><div class="skel-row"><span class="skel skel-ic"></span><span class="skel skel-ln"></span></div><div class="skel-row"><span class="skel skel-ic"></span><span class="skel skel-ln"></span></div></div>
@@ -82,7 +83,8 @@
 
     <script src="vendor/supabase-2.110.3.min.js"></script>
     <script src="supabase-config.min.js"></script>
-    <script src="js/shared-sidebar.js"></script>
+    <script src="js/notifications.js?v=20260924b"></script>
+    <script src="js/shared-sidebar.js?v=20260922a"></script>
     <script src="js/grading-rules.js?v=20260915a"></script>
     <script src="js/dashboard.js?v=20260915c"></script>
     <script src="js/scroll-anim.js"></script>
@@ -98,7 +100,7 @@
             } catch (e) { /* ignore */ }
         })();
 
-        // ── Full quiz library: same card system as the hub ──
+        // \u2014\u2014 Full quiz library: same card system as the hub \u2014\u2014
         // Card markup, accuracy bar, and name derivation come from the shared
         // js/quiz-cards.js module (also used by studentQuiz.html).
         (function () {

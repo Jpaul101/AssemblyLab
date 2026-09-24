@@ -3,10 +3,10 @@
 <head>
     <script>try{if(localStorage.getItem('dashboardTheme')==='dark')document.documentElement.classList.add('dark-mode')}catch(e){}</script>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Review Student Progress | AssemblyLab</title>
-  <link rel="stylesheet" href="css/dashboard.css?v=20260915c">
-  <link rel="stylesheet" href="css/shared-sidebar.css?v=20260915c">
+  <link rel="stylesheet" href="css/dashboard.css?v=20260923e">
+  <link rel="stylesheet" href="css/shared-sidebar.css?v=20260922a">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
   <!-- Sidebar preload: restore cached sidebar before first paint to prevent FOUC/CLS -->
   <script>
@@ -82,6 +82,7 @@
       border: 1px solid color-mix(in srgb, var(--border) 60%, var(--accent));
     }
   </style>
+  <link rel="stylesheet" href="css/mobile.css?v=20260922a">
 </head>
 <body class="dashboard student-theme professor-theme" data-role="professor">
   <div class="student-app emulator-app sidebar-collapsed professor-app">
@@ -110,7 +111,8 @@
   <!-- Supabase Client -->
   <script src="vendor/supabase-2.110.3.min.js"></script>
   <script src="supabase-config.min.js"></script>
-<script src="js/shared-sidebar.js"></script>
+  <script src="js/notifications.js?v=20260924b"></script>
+  <script src="js/shared-sidebar.js?v=20260922a"></script>
   <script src="js/grading-rules.js?v=20260915a"></script>
   <script src="js/dashboard.js?v=20260915c"></script>
   <script>
@@ -176,7 +178,7 @@
         // Populate meta info
         const metaEl = document.getElementById("progressMeta");
         if (metaEl) {
-          metaEl.textContent = (attemptData.student_name || attemptData.user_email || "Student") + " • Started " + formatDate(attemptData.started_at);
+          metaEl.textContent = (attemptData.student_name || attemptData.user_email || "Student") + " \u2022 Started " + formatDate(attemptData.started_at);
         }
 
         // Update title

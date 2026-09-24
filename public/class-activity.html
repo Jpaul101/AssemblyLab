@@ -3,10 +3,10 @@
 <head>
     <script>try{if(localStorage.getItem('dashboardTheme')==='dark')document.documentElement.classList.add('dark-mode')}catch(e){}</script>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Class activity | AssemblyLab</title>
-  <link rel="stylesheet" href="css/dashboard.css?v=20260915c">
-  <link rel="stylesheet" href="css/shared-sidebar.css?v=20260915c">
+  <link rel="stylesheet" href="css/dashboard.css?v=20260923e">
+  <link rel="stylesheet" href="css/shared-sidebar.css?v=20260922a">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
@@ -231,6 +231,7 @@
       body.dashboard main.student-main { padding: 20px 16px 40px !important; }
     }
   </style>
+  <link rel="stylesheet" href="css/mobile.css?v=20260922a">
 </head>
 <body class="dashboard student-theme professor-theme" data-role="professor">
   <div class="student-app emulator-app sidebar-collapsed professor-app">
@@ -239,7 +240,7 @@
       <a id="backLink" href="professor-sections.html" class="back-link"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span id="backLinkText">Back to class</span></a>
       <section class="page-header" aria-label="Activity detail">
         <div class="page-head-left">
-          <h1 id="activityTitle"><span id="activityTitleText">Loading…</span></h1>
+          <h1 id="activityTitle"><span id="activityTitleText">Loading&hellip;</span></h1>
           <p class="page-sub" id="activityMeta"></p>
           <p class="page-sub" id="activityClassMeta"></p>
         </div>
@@ -264,9 +265,10 @@
   </div>
   <script src="vendor/supabase-2.110.3.min.js"></script>
   <script src="supabase-config.min.js"></script>
-  <script src="js/sections.js"></script>
-  <script src="js/series.js"></script>
-  <script src="js/shared-sidebar.js"></script>
+  <script src="js/sections.js?v=20260924e"></script>
+  <script src="js/series.js?v=20260923g"></script>
+  <script src="js/notifications.js?v=20260924b"></script>
+  <script src="js/shared-sidebar.js?v=20260922a"></script>
   <script src="js/grading-rules.js?v=20260915a"></script>
   <script src="js/dashboard.js?v=20260915c"></script>
   <script src="js/class-activity.js"></script>

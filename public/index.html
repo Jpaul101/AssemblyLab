@@ -3,7 +3,7 @@
 <head>
     <script>try{if(localStorage.getItem('dashboardTheme')==='dark')document.documentElement.classList.add('dark-mode')}catch(e){}</script>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>AssemblyLab ;  Learn 8086 Assembly in the browser</title>
   <meta name="description" content="AssemblyLab is a browser-based 8086 assembly workspace: step through code one instruction at a time, watch registers and flags change, take quizzes, and track your progress.">
   <meta name="theme-color" content="#090d16">
@@ -24,12 +24,13 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" integrity="sha512-SnH5WK+bZxgPHs44uWIX+LLJAJ9/2PkPKZ5QiAj6Ta86w+fsb2TkcmfRyVX3pBnMFcV7oQPJkl9QevSCWr3W6A==" crossorigin="anonymous" referrerpolicy="no-referrer">
   <link rel="stylesheet" href="css/landingpage.css">
-  <!-- Harden: Tailwind CDN removed — landingpage.css is the single source of truth.
+  <!-- Harden: Tailwind CDN removed &mdash; landingpage.css is the single source of truth.
        Brand stays at --brand #1d4ed8 (6.70:1 on white), not Tailwind #3b82f6.
        To revert, restore the cdn.tailwindcss.com script + tailwind.config block. -->
   <script>
     document.documentElement.classList.add('js-anim');
   </script>
+  <link rel="stylesheet" href="css/mobile.css?v=20260922a">
 </head>
 <body>
   <script>
@@ -141,9 +142,9 @@
           </div>
 
           <div class="hero-meta" data-reveal data-reveal-delay="240">
-            <span><i aria-hidden="true">✔</i> No account needed to try the emulator demo</span>
-            <span><i aria-hidden="true">✔</i> emu8086-style syntax (supported subset ;  see Terms)</span>
-            <span><i aria-hidden="true">✔</i> Works in modern mobile and desktop browsers</span>
+            <span><i aria-hidden="true">&#10004;</i> No account needed to try the emulator demo</span>
+            <span><i aria-hidden="true">&#10004;</i> emu8086-style syntax (supported subset ;  see Terms)</span>
+            <span><i aria-hidden="true">&#10004;</i> Works in modern mobile and desktop browsers</span>
           </div>
         </div>
 
@@ -304,19 +305,19 @@
 
         <ul class="checks" data-reveal-group>
           <li data-reveal>
-            <span aria-hidden="true">✔</span>
+            <span aria-hidden="true">&#10004;</span>
             <span>Register, flag and memory state shown for each supported instruction</span>
           </li>
           <li data-reveal>
-            <span aria-hidden="true">✔</span>
+            <span aria-hidden="true">&#10004;</span>
             <span>Assembler errors explained in plain language, line by line</span>
           </li>
           <li data-reveal>
-            <span aria-hidden="true">✔</span>
+            <span aria-hidden="true">&#10004;</span>
             <span>Sample programs to load, break and rebuild: from arithmetic to stack and loops</span>
           </li>
           <li data-reveal>
-            <span aria-hidden="true">✔</span>
+            <span aria-hidden="true">&#10004;</span>
             <span>Nothing to install or configure. It runs in modern desktop and mobile browsers</span>
           </li>
         </ul>
@@ -329,7 +330,7 @@
           <div><span class="k">Syntax</span><span class="v">emu8086-style (subset)</span></div>
           <div><span class="k">Registers</span><span class="v">AX BX CX DX SI DI SP BP</span></div>
           <div><span class="k">Flags</span><span class="v">ZF CF SF OF PF DF</span></div>
-          <div><span class="k">Execution</span><span class="v">Run · Step · Reset</span></div>
+          <div><span class="k">Execution</span><span class="v">Run &middot; Step &middot; Reset</span></div>
         </div>
         <a class="btn secondary sm about-card-btn" href="emulator.html">
           Open the emulator <span class="arrow" aria-hidden="true">&rarr;</span>

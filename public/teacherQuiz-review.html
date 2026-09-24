@@ -3,10 +3,10 @@
 <head>
     <script>try{if(localStorage.getItem('dashboardTheme')==='dark')document.documentElement.classList.add('dark-mode')}catch(e){}</script>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Submission Review | AssemblyLab</title>
-  <link rel="stylesheet" href="css/dashboard.css?v=20260915c">
-  <link rel="stylesheet" href="css/shared-sidebar.css?v=20260915c">
+  <link rel="stylesheet" href="css/dashboard.css?v=20260923e">
+  <link rel="stylesheet" href="css/shared-sidebar.css?v=20260922a">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
   <script>
   (function(){
@@ -79,6 +79,7 @@
     html.dark-mode .review-options li.is-correct { background: rgba(20, 132, 91, .16); border-color: rgba(134, 239, 172, .3); }
     html.dark-mode .review-options li.is-picked { background: rgba(59, 130, 246, .16); border-color: rgba(147, 197, 253, .35); }
   </style>
+  <link rel="stylesheet" href="css/mobile.css?v=20260922a">
 </head>
 <body class="dashboard student-theme professor-theme" data-role="professor">
   <div class="student-app emulator-app sidebar-collapsed professor-app">
@@ -106,7 +107,8 @@
   <!-- Supabase Client -->
   <script src="vendor/supabase-2.110.3.min.js"></script>
   <script src="supabase-config.min.js"></script>
-  <script src="js/shared-sidebar.js"></script>
+  <script src="js/notifications.js?v=20260924b"></script>
+  <script src="js/shared-sidebar.js?v=20260922a"></script>
   <script src="js/grading-rules.js?v=20260915a"></script>
   <script src="js/dashboard.js?v=20260915c"></script>
   <script>
@@ -272,8 +274,8 @@
             : attempt.autoGradablePoints != null ? Number(attempt.autoGradablePoints) : null;
           const percent = attempt.percent != null ? Number(attempt.percent) : null;
           summary.innerHTML = "<div class='score-strip'>"
-            + "<div><strong>" + (percent != null ? escapeHtml(String(percent) + "%") : "—") + "</strong><span>Score</span></div>"
-            + "<div><strong>" + escapeHtml((earned != null ? earned : "—") + (total != null ? " / " + total : "")) + "</strong><span>Points</span></div>"
+            + "<div><strong>" + (percent != null ? escapeHtml(String(percent) + "%") : "\u2014") + "</strong><span>Score</span></div>"
+            + "<div><strong>" + escapeHtml((earned != null ? earned : "\u2014") + (total != null ? " / " + total : "")) + "</strong><span>Points</span></div>"
             + "<div><strong>" + escapeHtml(String(attempt.answeredCount != null ? attempt.answeredCount : questions.length)) + "</strong><span>Answered</span></div>"
             + "</div>";
         }
@@ -290,7 +292,7 @@
           const studentText = studentAnswerText(question, entry);
           const correctText = correctAnswerText(question);
           const max = entry && entry.points != null ? Number(entry.points) || question.points : question.points;
-          const earned = entry && entry.earnedPoints != null ? entry.earnedPoints : "—";
+          const earned = entry && entry.earnedPoints != null ? entry.earnedPoints : "\u2014";
           const pickValue = entry ? entry.answer : null;
           return "<div class='review-item is-" + info.key + "'>"
             + "<div class='review-item-head'><h3>Q" + (index + 1) + ": " + escapeHtml(question.prompt) + "</h3>"
@@ -342,7 +344,7 @@
         if (titleEl) titleEl.textContent = "Submission Review: " + (quizTitle || "Quiz");
         const metaEl = document.getElementById("reviewMeta");
         if (metaEl) {
-          metaEl.textContent = studentName + " • Submitted " + formatDate(attempt.submittedAt || attempt.finished_at || attempt.startedAt || attempt.started_at);
+          metaEl.textContent = studentName + " \u2022 Submitted " + formatDate(attempt.submittedAt || attempt.finished_at || attempt.startedAt || attempt.started_at);
         }
 
         renderReview();

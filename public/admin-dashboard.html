@@ -5,10 +5,11 @@
     <script>try{if(localStorage.getItem('dashboardTheme')==='dark')document.documentElement.classList.add('dark-mode')}catch(e){}</script>
   <meta charset="utf-8" />
   <title>Admin Dashboard | AssemblyLab</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-  <link rel="stylesheet" href="css/dashboard.css?v=20260915c">
+  <link rel="stylesheet" href="css/dashboard.css?v=20260923e">
   <link rel="stylesheet" href="css/admin-dashboard.css?v=20260916f" />
+  <link rel="stylesheet" href="css/mobile.css?v=20260922a">
 </head>
 
 <body class="dashboard admin-theme" data-role="admin">
@@ -23,7 +24,7 @@
         <h3 id="modalTitle" class="modal-title">Confirm Action</h3>
         <p id="modalBody" class="modal-body">Are you sure?</p>
         <div id="modalReasonWrap" class="modal-reason-wrap hidden">
-          <label for="modalReasonInput" class="modal-reason-label">Reason <small>(optional — saved with the
+          <label for="modalReasonInput" class="modal-reason-label">Reason <small>(optional &mdash; saved with the
               decision)</small></label>
           <textarea id="modalReasonInput" class="modal-reason-input" rows="3" maxlength="500"
             placeholder="e.g., Insufficient faculty credentials"></textarea>
@@ -125,7 +126,7 @@
       </div>
     </aside>
 
-    <!-- Main scrollable column (bordered frame — @efferd/app-shell-1 look) -->
+    <!-- Main scrollable column (bordered frame &mdash; @efferd/app-shell-1 look) -->
     <div class="admin-body content-frame">
       <!-- Slim sticky header: breadcrumb + ghost actions -->
       <header class="admin-topbar slim-header">
@@ -178,7 +179,7 @@
       <!-- ============ OVERVIEW TAB ============ -->
       <section id="mainTabOverview" class="main-tab-section reveal delay-1" role="tabpanel" aria-label="Overview">
 
-        <!-- KPI Stats Grid — governance only (3 KPIs) -->
+        <!-- KPI Stats Grid &mdash; governance only (3 KPIs) -->
         <div class="kpi-grid kpi-grid--three">
           <article class="kpi-card highlight-card stat-clickable" data-jump-tab="pending" role="button" tabindex="0"
             aria-label="View pending requests">
@@ -218,7 +219,7 @@
             <p class="kpi-hint"><i class="fas fa-user-graduate"></i> Enrolled learner accounts</p>
           </article>
 
-          <!-- TEMP: Active Users KPI hidden temporarily — to restore, delete
+          <!-- TEMP: Active Users KPI hidden temporarily &mdash; to restore, delete
                the style/hidden attributes on the article below (the matching
                roster card in the Users tab is hidden the same way). -->
           <article class="kpi-card" style="display:none" hidden>
@@ -234,7 +235,7 @@
           </article>
         </div>
 
-          <!-- Recent Requests (invoices analog) — sole secondary panel on overview -->
+          <!-- Recent Requests (invoices analog) &mdash; sole secondary panel on overview -->
           <article class="panel-card chart-card" id="recentRequestsCard">
             <div class="panel-head">
               <h3><i class="fas fa-ticket-simple" aria-hidden="true"></i> Recent Requests</h3>
@@ -331,6 +332,7 @@
       <section id="mainTabUsers" class="main-tab-section hidden" role="tabpanel" aria-label="Users">
         <div class="content-grid">
 
+          <!-- NOTE 1: This is only the screen. No saving here. Pressing the button below starts the work in admin.js. -->
           <!-- Student Import -->
           <article class="panel-card import-panel">
             <div class="panel-head">
@@ -340,7 +342,7 @@
 
             <p class="import-help">Upload an Excel (.xlsx) or CSV file containing student details. Credential emails
               are sent when the email option below is enabled.</p>
-            <p class="import-help" style="margin-top:8px;border:1px solid #fcd34d;background:#fffbeb;border-radius:8px;padding:8px 10px;font-size:12px;line-height:1.55;color:#92400e;" role="note"><strong>Data privacy:</strong> import only the official class list under your school's Data Sharing Agreement. The file contains personal data (email, names, school student ID) — do not share it outside the admin team. Temporary passwords are single-use; students must change them on first login. See <a href="privacy.html" style="font-weight:700;">Privacy Notice</a>.</p>
+            <p class="import-help" style="margin-top:8px;border:1px solid #fcd34d;background:#fffbeb;border-radius:8px;padding:8px 10px;font-size:12px;line-height:1.55;color:#92400e;" role="note"><strong>Data privacy:</strong> import only the official class list under your school's Data Sharing Agreement. The file contains personal data (email, names, school student ID) &mdash; do not share it outside the admin team. Temporary passwords are single-use; students must change them on first login. See <a href="privacy.html" style="font-weight:700;">Privacy Notice</a>.</p>
 
             <div class="import-format-box">
               <small>Required columns:</small>
@@ -379,6 +381,7 @@
                 </table>
               </div>
               <div class="preview-actions">
+                <!-- NOTE 2: This button is called confirmImportBtn. When clicked, go to admin.js to see what happens next. -->
                 <button id="confirmImportBtn" class="solid-btn"><i class="fas fa-upload"></i> Import All
                   Students</button>
                 <button id="cancelImportBtn" class="ghost-btn"><i class="fas fa-ban"></i> Cancel</button>
@@ -387,7 +390,7 @@
 
             <label class="import-check">
               <input type="checkbox" id="sendEmailCheckbox" checked>
-              <span>Send temporary password via email (single-use — student must change on first login)</span>
+              <span>Send temporary password via email (single-use &mdash; student must change on first login)</span>
             </label>
 
             <div id="importProgress" class="import-progress-box hidden">
@@ -460,14 +463,14 @@
             </div>
           </article>
 
-          <!-- TEMP: Active Users roster hidden temporarily — to restore, delete
+          <!-- TEMP: Active Users roster hidden temporarily &mdash; to restore, delete
                the style/hidden attributes on the article below (the matching
                KPI card in the Overview tab is hidden the same way). -->
           <article class="panel-card active-users-panel" id="activeUsersPanel" style="display:none" hidden>
             <div class="panel-head">
               <h3><i class="fas fa-signal"></i> Active Users</h3>
               <div class="panel-head-actions">
-                <span class="tag" id="activeUsersTotal">Connecting…</span>
+                <span class="tag" id="activeUsersTotal">Connecting&hellip;</span>
                 <span class="pill pill--live" id="activeUsersLive"><span class="live-dot" aria-hidden="true"></span>Live</span>
               </div>
             </div>
@@ -481,7 +484,7 @@
               </select>
             </div>
             <div id="activeUsersList" class="queue-list">
-              <div class="queue-item queue-loading">Connecting…</div>
+              <div class="queue-item queue-loading">Connecting&hellip;</div>
             </div>
           </article>
         </div>
@@ -517,12 +520,12 @@
 
   <div class="grain-overlay" aria-hidden="true"></div>
 
-  <!-- Supabase Client — self-hosted at 2.110.3. Two reasons: (1) Edge Tracking
+  <!-- Supabase Client &mdash; self-hosted at 2.110.3. Two reasons: (1) Edge Tracking
        Prevention denies storage access to the jsdelivr copy (the repeated
        "Tracking Prevention blocked access to storage" console warnings pointed
        at exactly this script), and the auth client needs localStorage for the
        session; (2) the 2.42.0 realtime client no longer receives presence sync
-       events from the current Supabase Realtime server — it joins, gets its
+       events from the current Supabase Realtime server &mdash; it joins, gets its
        track acknowledged, yet presenceState() stays empty forever, which was
        the "Connecting..." roster bug. 2.110.3 is proven against this project
        (scripts/tmp-supabase242-presence-parity.cjs). -->

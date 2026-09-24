@@ -3,10 +3,10 @@
 <head>
     <script>try{if(localStorage.getItem('dashboardTheme')==='dark')document.documentElement.classList.add('dark-mode')}catch(e){}</script>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Class detail | AssemblyLab</title>
-  <link rel="stylesheet" href="css/dashboard.css?v=20260915c">
-  <link rel="stylesheet" href="css/shared-sidebar.css?v=20260915c">
+  <link rel="stylesheet" href="css/dashboard.css?v=20260923e">
+  <link rel="stylesheet" href="css/shared-sidebar.css?v=20260922a">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
@@ -560,6 +560,7 @@
     html.dark-mode body.dashboard .toolbar-search { background: #1a1c1f; border-color: #36393e; }
     html.dark-mode body.dashboard .toolbar-search input { color: #e5e6e8; }
   </style>
+  <link rel="stylesheet" href="css/mobile.css?v=20260922a">
 </head>
 <body class="dashboard student-theme professor-theme" data-role="professor">
   <div class="student-app emulator-app sidebar-collapsed professor-app">
@@ -573,7 +574,6 @@
         </div>
         <div class="page-head-actions">
           <button id="archiveRestoreBtn" class="ghost-btn" type="button" style="display:none;" aria-label="Archive or restore this class"><i class="fa-solid fa-archive" aria-hidden="true"></i> <span id="archiveRestoreLabel">Archive</span></button>
-          <button id="unclaimBtn" class="ghost-btn" type="button" style="display:none;" aria-label="Unclaim this class"><i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i> Unclaim</button>
           <button id="addWorkBtn" class="btn-hero-primary" type="button" aria-expanded="false" aria-controls="postPicker"><i class="fa-solid fa-plus" aria-hidden="true"></i>Post work</button>
         </div>
       </section>
@@ -658,12 +658,13 @@
   </div>
   <script src="vendor/supabase-2.110.3.min.js"></script>
   <script src="supabase-config.min.js"></script>
-  <script src="js/sections.js"></script>
-  <script src="js/series.js"></script>
-  <script src="js/shared-sidebar.js"></script>
+  <script src="js/sections.js?v=20260924e"></script>
+  <script src="js/series.js?v=20260923g"></script>
+  <script src="js/notifications.js?v=20260924b"></script>
+  <script src="js/shared-sidebar.js?v=20260922a"></script>
   <script src="js/grading-rules.js?v=20260915a"></script>
   <script src="js/dashboard.js?v=20260915c"></script>
-  <script src="js/professor-sections.js"></script>
+  <script src="js/professor-sections.js?v=20260924i"></script>
   <script>
     (function () {
       var search = document.getElementById('postedSearchInput');
@@ -707,6 +708,7 @@
         document.querySelectorAll('#postedWorkList [data-menu]').forEach(function (b) { b.setAttribute('aria-expanded', 'false'); });
         menu.hidden = !willOpen;
         btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+        if (willOpen && window.alPlacePostMenu) window.alPlacePostMenu(menu, btn);
       });
       menu.addEventListener('click', function (e) {
         if (e.target.closest('[role="menuitem"]')) closeMenu();

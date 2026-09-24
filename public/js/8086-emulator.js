@@ -3679,11 +3679,15 @@ function loadExample(element){
 // Class-assigned sample programs (Program Library): merged above the
 // hardcoded samples. Titles render via textContent; code is fetched on
 // click so it never sits in the DOM. RLS scopes rows to enrollment.
+// Class selector: one option per enrolled class (programLinks carries
+// class_id); picking a class filters the list to that class only.
+var _classExampleCache={programs:[],programLinks:[],classes:[],selectedClassId:'builtin'};
 async function renderClassExampleGroup(){
   const host=document.getElementById('class-example-list');
   if(!host) return;
   host.innerHTML='';
-  let programs=[];
+  hideClassExampleFilter();
+  let programs=[],programLinks=[],classes=[],hasClassMeta=false;
   try{
     if(!(window.supabase&&window.supabase.auth&&typeof window.supabase.auth.getSession==='function'))return;
     const sess=await window.supabase.auth.getSession();
@@ -3692,6 +3696,9 @@ async function renderClassExampleGroup(){
     if(window.AssemblyLabSections&&typeof window.AssemblyLabSections.myAssignments==='function'){
       const data=await window.AssemblyLabSections.myAssignments(sessUser.id);
       programs=(data&&data.programs)||[];
+      programLinks=(data&&data.programLinks)||[];
+      classes=(data&&data.classes)||[];
+      hasClassMeta=true;
     }else{
       const sb=window.supabase;
       const pl=await sb.from('program_assignments').select('program_id');
@@ -3703,17 +3710,145 @@ async function renderClassExampleGroup(){
       programs=pr.data||[];
     }
   }catch(e){return;}
-  if(!programs.length)return;
+  _classExampleCache={programs:programs,programLinks:programLinks,classes:classes,selectedClassId:'builtin'};
+  if(hasClassMeta&&classes.length){
+    buildClassExampleFilter();
+    renderFilteredClassExamples();
+    return;
+  }
+  if(programs.length){
+    // Degraded path (class metadata unavailable): merged list, old behavior.
+    updateBuiltinSamplesVisibility('builtin');
+    const label=document.createElement('div');
+    label.className='example-group-label';
+    label.textContent='From your class ('+programs.length+')';
+    host.appendChild(label);
+    programs.forEach(function(p){
+      if(!p||!p.id)return;
+      const btn=document.createElement('button');
+      btn.className='example-btn';
+      btn.type='button';
+      btn.setAttribute('data-program-id',String(p.id));
+      btn.setAttribute('onclick','loadClassProgram(this)');
+      const t=document.createElement('div');
+      t.className='example-title';
+      t.textContent=p.title||'Untitled program';
+      const d=document.createElement('div');
+      d.className='example-desc';
+      const diff=String(p.difficulty||'beginner');
+      d.textContent=diff.charAt(0).toUpperCase()+diff.slice(1)+' \u2022 from your class';
+      btn.appendChild(t);
+      btn.appendChild(d);
+      host.appendChild(btn);
+    });
+    return;
+  }
+  updateBuiltinSamplesVisibility('builtin');
+}
+function classExampleClassMap(){
+  const map={};
+  (_classExampleCache.classes||[]).forEach(function(c){
+    if(c&&c.id)map[String(c.id)]=c.title||'Class';
+  });
+  return map;
+}
+function classExampleClassesForProgram(pid){
+  const out=[];
+  (_classExampleCache.programLinks||[]).forEach(function(l){
+    if(l&&String(l.program_id)===String(pid)&&l.class_id)out.push(String(l.class_id));
+  });
+  return out;
+}
+function buildClassExampleFilter(){
+  const sel=document.getElementById('class-example-filter');
+  const wrap=document.getElementById('class-example-filter-wrap');
+  if(!sel||!wrap)return;
+  const cls=_classExampleCache.classes||[];
+  const links=_classExampleCache.programLinks||[];
+  // Fallback path (no class metadata): keep merged list, no selector.
+  if(!cls.length||!links.length){
+    wrap.hidden=true;
+    sel.innerHTML='';
+    _classExampleCache.selectedClassId='all';
+    return;
+  }
+  sel.innerHTML='';
+  const addOpt=function(val,label){
+    const o=document.createElement('option');
+    o.value=val;
+    o.textContent=label;
+    sel.appendChild(o);
+  };
+  // Single-view switcher: built-ins by default, one class at a time after.
+  // The two lists are never shown together.
+  let builtinCount=0;
+  try{builtinCount=(generateSamplePrograms()||[]).length;}catch(e){}
+  addOpt('builtin','Built-in samples ('+builtinCount+')');
+  cls.forEach(function(c){
+    if(!c||!c.id)return;
+    const count=_classExampleCache.programs.filter(function(p){
+      return classExampleClassesForProgram(p.id).indexOf(String(c.id))!==-1;
+    }).length;
+    addOpt(String(c.id),String(c.title||'Class')+' ('+count+')');
+  });
+  _classExampleCache.selectedClassId='builtin';
+  sel.value='builtin';
+  wrap.hidden=false;
+}
+function hideClassExampleFilter(){
+  const wrap=document.getElementById('class-example-filter-wrap');
+  if(wrap)wrap.hidden=true;
+}
+function filterClassExamples(value){
+  _classExampleCache.selectedClassId=String(value||'builtin');
+  renderFilteredClassExamples();
+}
+// Single-view rule: exactly one list is visible. A specific class shows
+// only that class's programs; built-in view shows only the hardcodes.
+function updateBuiltinSamplesVisibility(selectedClassId){
+  const builtins=document.getElementById('example-list');
+  if(!builtins)return;
+  builtins.style.display=(selectedClassId&&selectedClassId!=='builtin')?'none':'';
+}
+function renderFilteredClassExamples(){
+  const host=document.getElementById('class-example-list');
+  if(!host)return;
+  host.innerHTML='';
+  const selectedClassId=_classExampleCache.selectedClassId||'builtin';
+  updateBuiltinSamplesVisibility(selectedClassId);
+  if(selectedClassId==='builtin'){
+    host.style.display='none';
+    return;
+  }
+  host.style.display='';
+  const classMap=classExampleClassMap();
+  const list=(_classExampleCache.programs||[]).filter(function(p){
+    return classExampleClassesForProgram(p.id).indexOf(selectedClassId)!==-1;
+  });
   const label=document.createElement('div');
   label.className='example-group-label';
-  label.textContent='From your class ('+programs.length+')';
+  if(classMap[selectedClassId]){
+    label.textContent='From '+classMap[selectedClassId]+' ('+list.length+')';
+  }else{
+    label.textContent='From your class ('+list.length+')';
+  }
   host.appendChild(label);
-  programs.forEach(function(p){
+  if(!list.length){
+    const empty=document.createElement('div');
+    empty.className='example-desc';
+    empty.textContent='No sample programs in this class yet — ask your teacher.';
+    host.appendChild(empty);
+    return;
+  }
+  list.forEach(function(p){
     if(!p||!p.id)return;
+    const cids=classExampleClassesForProgram(p.id);
+    const primaryCid=(cids.indexOf(selectedClassId)!==-1)?selectedClassId:(cids[0]||selectedClassId);
     const btn=document.createElement('button');
     btn.className='example-btn';
     btn.type='button';
     btn.setAttribute('data-program-id',String(p.id));
+    btn.setAttribute('data-class-id',String(primaryCid==='all'?'':primaryCid));
     btn.setAttribute('onclick','loadClassProgram(this)');
     const t=document.createElement('div');
     t.className='example-title';
@@ -3721,7 +3856,8 @@ async function renderClassExampleGroup(){
     const d=document.createElement('div');
     d.className='example-desc';
     const diff=String(p.difficulty||'beginner');
-    d.textContent=diff.charAt(0).toUpperCase()+diff.slice(1)+' \u2022 from your class';
+    const fromName=(primaryCid&&classMap[primaryCid])?classMap[primaryCid]:'your class';
+    d.textContent=diff.charAt(0).toUpperCase()+diff.slice(1)+' \u2022 from '+fromName;
     btn.appendChild(t);
     btn.appendChild(d);
     host.appendChild(btn);

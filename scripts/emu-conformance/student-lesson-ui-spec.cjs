@@ -218,9 +218,18 @@ const buildSrc = [
   check('lessons inside a posted topic are rolled into it, not listed separately',
     !out.some(function (i) { return i.kind === 'lesson' && (i.coverKey === 'L1' || i.coverKey === 'L2'); }));
   const topic = out.filter(function (i) { return i.coverKey === 'series:S1'; })[0];
-  check('the topic aggregates its lessons progress',
-    topic && topic.tracked === true && topic.progressPercent === 75 && topic.completed === false,
+  // A topic counts whole completed lessons, matching series-take.html. L1 (50%,
+  // not complete) does not count; L2 (complete) does. Without a totals map the
+  // denominator falls back to the opened lessons (2), so 1/2 = 50%.
+  check('the topic counts completed lessons against the whole topic',
+    topic && topic.tracked === true && topic.progressPercent === 50 && topic.completed === false,
     topic && { p: topic.progressPercent, c: topic.completed });
+  // With the real topic size, the same completion is a smaller share.
+  const withTotals = build(progress, assignments, { L1: 'S1', L2: 'S1' }, { S1: 4 }).all;
+  const sizedTopic = withTotals.filter(function (i) { return i.coverKey === 'series:S1'; })[0];
+  check('a topic uses its full lesson count when supplied',
+    sizedTopic && sizedTopic.progressPercent === 25 && sizedTopic.completed === false,
+    sizedTopic && { p: sizedTopic.progressPercent, c: sizedTopic.completed });
   check('a lesson outside any posted topic keeps its own card',
     out.some(function (i) { return i.coverKey === 'L9'; }));
   check('no cover key is duplicated',

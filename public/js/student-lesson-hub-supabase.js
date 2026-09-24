@@ -214,6 +214,7 @@
       coverKey: "series:" + String(s.id),
       title: String(s.title || "Untitled topic"),
       description: String(s.description || ""),
+      authorName: String(s.created_by_name || s.created_by_email || ""),
       href: seriesHref(s.id),
       progressPercent: 0,
       completed: false,
@@ -229,7 +230,7 @@
   //
   // lessonSeriesMap (lesson id -> series id) is supplied by the caller, because
   // a lesson_progress row does not record which topic the lesson came from.
-  function buildLibraryItems(progressData, assignments, lessonSeriesMap) {
+  function buildLibraryItems(progressData, assignments, lessonSeriesMap, seriesLessonTotals) {
     var postedSeriesList = ((assignments && assignments.series) || []).filter(function (s) {
       return s && s.id;
     });
@@ -260,14 +261,16 @@
     var trackedSeries = Object.keys(rolledUp).map(function (seriesId) {
       var members = rolledUp[seriesId];
       var item = seriesItem(postedSeriesById[seriesId]);
-      var sum = members.reduce(function (acc, m) { return acc + (Number(m.progressPercent) || 0); }, 0);
       var latest = members.reduce(function (acc, m) { return Math.max(acc, m.lastAccessed || 0); }, 0);
+      // Progress for a topic is completed lessons out of the whole topic — the
+      // same rule series-take.html uses ("N of M lessons done"). Averaging the
+      // opened lessons alone let a card read 33% while the topic page said 0%.
+      var total = (seriesLessonTotals && Number(seriesLessonTotals[seriesId])) || members.length;
+      var doneCount = members.filter(function (m) { return m.completed; }).length;
       item.tracked = true;
-      // Progress for a topic is the average across the lessons inside it that
-      // the student has actually opened.
       item.showProgress = true;
-      item.progressPercent = Math.round(sum / members.length);
-      item.completed = members.every(function (m) { return m.completed; });
+      item.progressPercent = total ? Math.round((Math.min(doneCount, total) / total) * 100) : 0;
+      item.completed = total > 0 && doneCount >= total;
       item.xp = members.reduce(function (acc, m) { return acc + (Number(m.xp) || 0); }, 0);
       item.lastAccessed = latest;
       item.lastAccessedLabel = latest ? formatLastAccessed(latest) : "";
@@ -291,6 +294,7 @@
         coverKey: String(l.id),
         title: String(l.title || "Untitled Lesson"),
         description: String(l.description || ""),
+        authorName: String(l.created_by_name || l.created_by_email || ""),
         href: lessonHref(l.id),
         progressPercent: 0,
         completed: false,
@@ -309,25 +313,58 @@
     // not the lesson library. Only lessons and topics appear on this page.
     var all = trackedStandalone.concat(trackedSeries, postedLessons, postedSeries);
 
-    // Stamp every item with when it was assigned (0 if never posted), so the
-    // Available rail can lead with the newest assignment. The same post to
-    // several sections yields one link per class, so keep the newest stamp.
-    // Series items carry a "series:" coverKey prefix; strip it for the lookup.
-    var assignedAtMap = {};
+    // Stamp every item with where it was posted from (section), when it was
+    // posted or last updated, and which teacher posted it — the details the old
+    // section feed carried ("Section: … • Prof: …"). A row can be posted to
+    // several of the student's classes, so keep the newest stamp and every
+    // distinct section. Series items carry a "series:" coverKey prefix; strip it
+    // for the lookup.
+    var classTitle = {}, classProf = {};
+    ((assignments && assignments.classes) || []).forEach(function (c) {
+      if (!c || !c.id) return;
+      classTitle[String(c.id)] = String(c.title || "").trim();
+      classProf[String(c.id)] = String(c.professor_id || "");
+    });
+    var profMap = (assignments && assignments.profMap) || {};
+    var contentUpdatedAt = {};
+    ((assignments && assignments.lessons) || []).forEach(function (l) { if (l && l.id && l.updated_at) contentUpdatedAt["lesson:" + l.id] = l.updated_at; });
+    ((assignments && assignments.series) || []).forEach(function (s) { if (s && s.id && s.updated_at) contentUpdatedAt["series:" + s.id] = s.updated_at; });
+
+    var linkInfo = {};
     ((assignments && assignments.lessonLinks) || []).forEach(function (link) {
       if (!link) return;
-      var ts = Number(new Date(link.created_at || 0)) || 0;
-      if (!ts) return;
-      ["lesson_id", "series_id"].forEach(function (field) {
-        var id = String(link[field] || "");
-        if (!id) return;
-        if (ts > (Number(assignedAtMap[id]) || 0)) assignedAtMap[id] = ts;
+      var kind = link.series_id ? "series" : (link.lesson_id ? "lesson" : "");
+      var id = String(link.series_id || link.lesson_id || "");
+      if (!id) return;
+      var entry = linkInfo[id] || (linkInfo[id] = { at: 0, raw: "", word: "posted", classIds: [] });
+      var createdAt = link.created_at || "";
+      var best = Number(new Date(createdAt)) || 0;
+      var raw = createdAt, word = "posted";
+      [link.content_updated_at || "", contentUpdatedAt[kind + ":" + id] || ""].forEach(function (t) {
+        var ts = Number(new Date(t)) || 0;
+        if (ts > best) { best = ts; raw = t; word = "updated"; }
       });
+      if (best && best > entry.at) { entry.at = best; entry.raw = raw; entry.word = word; }
+      var cid = String(link.class_id || "");
+      if (cid && entry.classIds.indexOf(cid) === -1) entry.classIds.push(cid);
     });
+
     all.forEach(function (item) {
       var key = String(item.coverKey || "");
       var id = key.indexOf("series:") === 0 ? key.slice("series:".length) : key;
-      item.assignedAt = Number(assignedAtMap[id]) || 0;
+      var info = linkInfo[id];
+      item.assignedAt = info ? (Number(info.at) || 0) : 0;
+      item.postedAt = info ? info.raw : "";
+      item.postedWord = info ? info.word : "posted";
+      var titles = [], authors = [];
+      (info ? info.classIds : []).forEach(function (cid) {
+        var title = classTitle[cid];
+        if (title && titles.indexOf(title) === -1) titles.push(title);
+        var profName = profMap[classProf[cid]];
+        if (profName && authors.indexOf(profName) === -1) authors.push(profName);
+      });
+      item.sectionTitles = titles;
+      if (authors.length) item.authorName = authors.join(", ");
     });
 
     // trackedStandalone is what the old stat strip counted; kept for callers
@@ -359,6 +396,35 @@
     }
   }
 
+  // Total published lessons per topic. The hub card's progress has to be
+  // "completed of the whole topic" to agree with series-take.html, and the
+  // progress rows only name the lessons the student has opened — the untouched
+  // ones have to be counted separately.
+  async function loadSeriesLessonTotals(seriesIds) {
+    var ids = (seriesIds || []).map(function (id) { return String(id || ""); }).filter(Boolean);
+    if (!ids.length) return {};
+    try {
+      const { data, error } = await window.supabase
+        .from("lessons")
+        .select("id,series_id")
+        .in("series_id", ids)
+        .eq("status", "published");
+      if (error) throw error;
+      var totals = {};
+      (data || []).forEach(function (row) {
+        if (!row || !row.series_id) return;
+        var key = String(row.series_id);
+        totals[key] = (totals[key] || 0) + 1;
+      });
+      return totals;
+    } catch (error) {
+      // Not fatal: without the counts the topic falls back to counting only the
+      // lessons the student has opened.
+      console.warn("Could not resolve topic lesson counts:", error);
+      return {};
+    }
+  }
+
   function itemDescription(item) {
     if (item.description) return item.description;
     if (item.kind === "series") return "A series of lessons from your teacher.";
@@ -380,9 +446,21 @@
   function itemProgressHtml(item) {
     if (!item.showProgress) return "";
     var progress = Math.max(0, Math.min(100, Math.round(Number(item.progressPercent || 0) || 0)));
-    var status = item.completed ? "Done" : (progress > 0 ? "In progress" : "Not started");
+    // A topic the student has opened but not finished stays "In progress" even
+    // when no lesson is fully done yet, because the percentage now counts whole
+    // lessons and would otherwise read 0%.
+    var status = item.completed ? "Done" : ((progress > 0 || item.tracked) ? "In progress" : "Not started");
     return "<div class='progress-row'><span>" + progress + "% completed</span><span>" + status + "</span></div>"
       + "<div class='library-progress-track'><span class='library-progress-fill' style='width:" + progress + "%'></span></div>";
+  }
+
+  function formatPostedLabel(value) {
+    if (!value) return "";
+    try {
+      var date = new Date(value);
+      if (Number.isNaN(date.getTime())) return "";
+      return date.toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+    } catch (e) { return ""; }
   }
 
   function itemMetaHtml(item) {
@@ -391,8 +469,17 @@
     if (meta.label) {
       parts.push("<span><i class='" + meta.icon + "' aria-hidden='true'></i> " + meta.label + "</span>");
     }
-    if (item.kind === "lesson" && item.lastAccessedLabel) {
+    if (item.authorName) {
+      parts.push("<span><i class='fa-regular fa-user' aria-hidden='true'></i> " + escHubHtml(item.authorName) + "</span>");
+    }
+    var posted = formatPostedLabel(item.postedAt);
+    if (posted) {
+      parts.push("<span><i class='fa-regular fa-calendar' aria-hidden='true'></i> " + escHubHtml(item.postedWord || "posted") + " " + escHubHtml(posted) + "</span>");
+    } else if (item.kind === "lesson" && item.lastAccessedLabel) {
       parts.push("<span><i class='fa-regular fa-calendar' aria-hidden='true'></i> " + escHubHtml(item.lastAccessedLabel) + "</span>");
+    }
+    if (item.sectionTitles && item.sectionTitles.length) {
+      parts.push("<span><i class='fa-regular fa-users' aria-hidden='true'></i> " + escHubHtml(item.sectionTitles.join(", ")) + "</span>");
     }
     if (item.dueLabel) {
       parts.push("<span><i class='fa-regular fa-calendar' aria-hidden='true'></i> Due " + escHubHtml(item.dueLabel) + "</span>");
@@ -684,7 +771,14 @@
       // rolled up into its topic.
       const lessonSeriesMap = await loadLessonSeriesMap(progressRows);
 
-      const built = buildLibraryItems(progressRows, assignments, lessonSeriesMap);
+      // Topic cards show completed-of-total, so learn how many lessons each
+      // posted topic actually holds before rolling the opened ones up into it.
+      const postedSeriesIds = ((assignments && assignments.series) || []).map(function (s) {
+        return s && s.id;
+      }).filter(Boolean);
+      const seriesLessonTotals = await loadSeriesLessonTotals(postedSeriesIds);
+
+      const built = buildLibraryItems(progressRows, assignments, lessonSeriesMap, seriesLessonTotals);
       state.libraryItems = built.all;
 
       renderSectionContext(assignments);

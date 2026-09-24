@@ -157,7 +157,7 @@
       const s = await window.AssemblyLabSeries.createSeries(session.user.id, {
         title: "Untitled Topic", description: "", status: "draft", email: session.user.email || ""
       });
-      window.location.href = "teacherSeries-build.html?seriesId=" + encodeURIComponent(s.id) + "&new=1";
+      window.location.href = "teacherSeries-build.html?seriesId=" + encodeURIComponent(s.id) + "&new=1&v=20260924h";
     } catch (e) {
       console.error(e);
       setActionFeedback("Unable to create lesson topic right now.", "error");
@@ -228,7 +228,7 @@
       button.addEventListener("click", function () {
         const lessonId = button.getAttribute("data-id") || "";
         const seriesId = button.getAttribute("data-series") || "";
-        window.location.href = "teacherLesson-create.html?lessonId=" + encodeURIComponent(lessonId)
+        window.location.href = "teacherLesson-create.html?lessonId=" + encodeURIComponent(lessonId) + "&v=20260924h"
           + (seriesId ? "&seriesId=" + encodeURIComponent(seriesId) : "");
       });
     });
@@ -314,7 +314,7 @@ title: "Archive lesson?",
     try {
       const d = new Date(value);
       if (Number.isNaN(d.getTime())) return ". ";
-      return d.toLocaleString([], { month: "short", day: "numeric" });
+      return d.toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
     } catch (e) { return ". "; }
   }
 
@@ -960,33 +960,24 @@ title: "Archive lesson?",
       setActionFeedback("Add at least one lesson before publishing this topic.", "error");
       return;
     }
-    var bad = [];
-    found.bites.forEach(function (b, i) {
-      var issues = biteIssues(b);
-      if (issues.length) bad.push((i + 1) + ". " + (b.title || "Untitled lesson") + " (" + issues.join(", ") + ")");
-    });
-    if (bad.length) {
-      setActionFeedback("These lessons are not ready: " + bad.join("; "), "error");
+    if (!window.AssemblyLabSeries || typeof window.AssemblyLabSeries.publishTopicWithLessons !== "function") {
+      setActionFeedback("Publishing is unavailable right now. Please reload.", "error");
       return;
     }
     try {
       setActionFeedback("Publishing topic...", "ok");
-      const { error: sErr } = await window.supabase.from("lesson_series").update({ status: "published", is_active: true }).eq("id", seriesId);
-      if (sErr) throw sErr;
-      const { error: lErr } = await window.supabase.from("lessons")
-        .update({ status: "published", is_active: true })
-        .in("id", found.bites.map(function (b) { return b.id; }));
-      if (lErr) throw lErr;
+      // One shared cascade: publishes the topic and every lesson in it that
+      // passes the readiness bar, and names the ones that do not instead of
+      // refusing the whole topic (which is what left lessons silently draft).
+      var res = await window.AssemblyLabSeries.publishTopicWithLessons(seriesId);
       applySeriesStatusLocal([seriesId], "published");
-      applyLessonStatusLocal(found.bites.map(function (b) { return b.id; }), "published");
+      applyLessonStatusLocal((res.published || []).map(function (p) { return p.id; }), "published");
       renderLessonHome();
-      const pubResults = await Promise.all([
-        window.supabase.from("lesson_series").update({ status: "published", is_active: true }).eq("id", seriesId),
-        window.supabase.from("lessons").update({ status: "published", is_active: true }).in("id", found.bites.map(function (b) { return b.id; }))
-      ]);
-      if (pubResults[0].error) throw pubResults[0].error;
-      if (pubResults[1].error) throw pubResults[1].error;
-      setActionFeedback("Topic published .  post it to a section to make it visible.", "success");
+      var summary = window.AssemblyLabSeries.publishSummaryText
+        ? window.AssemblyLabSeries.publishSummaryText(res)
+        : "Topic published.";
+      setActionFeedback(res.skipped && res.skipped.length ? summary : summary + " Post it to a section to make it visible.",
+        res.skipped && res.skipped.length ? "error" : "success");
     } catch (e) {
       console.error(e);
       await reloadLibrary();
@@ -1121,6 +1112,14 @@ title: "Archive lesson?",
       btn.title = archived ? pair[1] : "";
       btn.style.opacity = archived ? "0.55" : "";
     });
+    var statusLower = String(status || "draft").toLowerCase();
+    var isDraft = statusLower !== "published" && !archived;
+    if (d.assign && !archived) {
+      d.assign.disabled = isDraft;
+      d.assign.setAttribute("aria-disabled", isDraft ? "true" : "false");
+      d.assign.title = isDraft ? "Publish before assigning to class" : "";
+      d.assign.style.opacity = isDraft ? "0.55" : "";
+    }
     // Students class list is the only pane .  load it right away
     d.rosterSummary.innerHTML = "";
     d.roster.innerHTML = "<p class='status-note'>Loading class list...</p>";
@@ -1232,7 +1231,7 @@ title: "Archive lesson?",
         var fbRes = await sb.from("user_profiles").select("id,firstname,lastname,email").in("id", studentIds);
         (fbRes.data || []).forEach(function (p) { profiles[p.id] = p; });
       }
-      var prRes = await sb.from("lesson_progress").select("student_id,lesson_id,completed,progress_percent,last_accessed_at").in("student_id", studentIds).in("lesson_id", biteIds.length ? biteIds : ["00000000-0000-0000-0000-000000000000"]);
+      var prRes = await sb.from("lesson_progress").select("student_id,lesson_id,completed,progress_percent").in("student_id", studentIds).in("lesson_id", biteIds.length ? biteIds : ["00000000-0000-0000-0000-000000000000"]);
       var byStudent = {};
       (prRes.data || []).forEach(function (r) {
         (byStudent[r.student_id] = byStudent[r.student_id] || []).push(r);
@@ -1245,23 +1244,21 @@ title: "Archive lesson?",
         var rowsFor = byStudent[sid] || [];
         var done = rowsFor.filter(function (r) { return r.completed; }).length;
         var pct = Math.round((done / total) * 100);
-        var last = rowsFor.map(function (r) { return r.last_accessed_at; }).filter(Boolean).sort().pop() || null;
         var st = done >= total && total > 0 ? ["done", "Completed"] : (done > 0 ? ["progress", "In Progress"] : ["todo", "Not Started"]);
         if (st[0] === "done") doneCount++;
         var url = photos[sid] || "";
         var avatar = url
           ? "<span class='avatar-circle' aria-hidden='true'><img src='" + escapeHtml(url) + "' alt='' loading='lazy'></span>"
           : "<span class='avatar-circle' aria-hidden='true'>" + escapeHtml(String(name).trim().split(/\s+/).map(function (w) { return w.charAt(0); }).join("").slice(0, 2).toUpperCase() || "?") + "</span>";
-        return { name: name, avatar: avatar, st: st, done: done, pct: pct, last: last ? formatDate(last) : ". " };
+        return { name: name, avatar: avatar, st: st, done: done, pct: pct };
       }).sort(function (a, b) { return b.pct - a.pct; });
       var pctAll = studentIds.length ? Math.round((doneCount / studentIds.length) * 100) : 0;
       d.rosterSummary.innerHTML = "<span class='roster-summary'>" + doneCount + "/" + studentIds.length + " Students Completed (" + pctAll + "%)</span>";
-      d.roster.innerHTML = "<table class='roster-table'><thead><tr><th>Student</th><th>Status</th><th>Progress</th><th>Last active</th></tr></thead><tbody>"
+      d.roster.innerHTML = "<table class='roster-table'><thead><tr><th>Student</th><th>Status</th><th>Progress</th></tr></thead><tbody>"
         + rows.map(function (r) {
           return "<tr><td><span style='display:inline-flex;align-items:center;gap:8px;'>" + r.avatar + escapeHtml(r.name) + "</span></td>"
             + "<td><span class='roster-pill " + r.st[0] + "'>" + r.st[1] + "</span></td>"
-            + "<td>" + r.pct + "% &bull; " + r.done + "/" + total + " lessons</td>"
-            + "<td>" + escapeHtml(r.last) + "</td></tr>";
+            + "<td>" + r.pct + "% &bull; " + r.done + "/" + total + " lessons</td></tr>";
         }).join("") + "</tbody></table>";
     } catch (e) {
       console.error(e);
@@ -1420,8 +1417,8 @@ title: "Archive lesson?",
       var ctx = drawerContext();
       if (!ctx) return;
       if (isCtxArchived(ctx)) { setActionFeedback("Restore to edit this.", "error"); return; }
-      if (ctx.kind === "series") window.location.href = "teacherSeries-build.html?seriesId=" + encodeURIComponent(ctx.series.id);
-      else window.location.href = "teacherLesson-create.html?lessonId=" + encodeURIComponent(ctx.lesson.id) + (ctx.lesson.series_id ? "&seriesId=" + encodeURIComponent(ctx.lesson.series_id) : "");
+      if (ctx.kind === "series") window.location.href = "teacherSeries-build.html?seriesId=" + encodeURIComponent(ctx.series.id) + "&v=20260924h";
+      else window.location.href = "teacherLesson-create.html?lessonId=" + encodeURIComponent(ctx.lesson.id) + "&v=20260924h" + (ctx.lesson.series_id ? "&seriesId=" + encodeURIComponent(ctx.lesson.series_id) : "");
     });
     if (d.publish) d.publish.addEventListener("click", function () {
       var ctx = drawerContext();
@@ -1436,6 +1433,8 @@ title: "Archive lesson?",
       var ctx = drawerContext();
       if (!ctx) return;
       if (isCtxArchived(ctx)) { setActionFeedback("Restore to post this.", "error"); return; }
+      var st = ctx.kind === "series" ? String((ctx.series && ctx.series.status) || "draft") : String((ctx.lesson && ctx.lesson.status) || "draft");
+      if (st.toLowerCase() !== "published") { setActionFeedback("Publish this before assigning to class.", "error"); return; }
       if (ctx.kind === "series") window.location.href = "professor-sections.html?seriesId=" + encodeURIComponent(ctx.series.id);
       else window.location.href = "professor-sections.html?lessonId=" + encodeURIComponent(ctx.lesson.id);
     });

@@ -14,6 +14,9 @@
     justUnlockedIndex: -1,
     lessonCompleted: false,
     completionModalShown: false,
+    // The "Ready to start?" gate belongs to the first challenge only; once the
+    // student commits to it (or already has progress) later steps open directly.
+    gateDismissed: false,
     lastSaveToastAt: 0,
     saveToastTimer: null,
     joinLoading: false
@@ -58,7 +61,6 @@
     lessonProgressFill: document.getElementById("lessonProgressFill"),
     lessonProgressText: document.getElementById("lessonProgressText"),
     lessonPathList: document.getElementById("lessonPathList"),
-    lessonOutcomeList: document.getElementById("lessonOutcomeList"),
     sectionTitle: document.getElementById("sectionTitle"),
     challengeTypeChip: document.getElementById("challengeTypeChip"),
     sectionBloom: document.getElementById("sectionBloom"),
@@ -83,9 +85,7 @@
     lessonCompleteCopy: document.getElementById("lessonCompleteCopy"),
     completeBackToHubBtn: document.getElementById("completeBackToHubBtn"),
     completeRetakeBtn: document.getElementById("completeRetakeBtn"),
-    modalReflectionInput: document.getElementById("modalReflectionInput"),
-    saveModalFeedbackBtn: document.getElementById("saveModalFeedbackBtn"),
-    reflectionFeedback: document.getElementById("modalReflectionFeedback"),
+    doStartBtn: document.getElementById("doStartBtn"),
     saveProgressToast: document.getElementById("saveProgressToast")
   };
 
@@ -277,14 +277,6 @@
     showLessonJoinErrorModal(reason);
   }
 
-  function setReflectionFeedback(message, tone) {
-    if (!elements.reflectionFeedback) return;
-    elements.reflectionFeedback.textContent = message || "";
-    elements.reflectionFeedback.classList.remove("error", "success");
-    if (tone === "error") elements.reflectionFeedback.classList.add("error");
-    if (tone === "success") elements.reflectionFeedback.classList.add("success");
-  }
-
   function showSaveToast() {
     if (!elements.saveProgressToast) return;
     const now = Date.now();
@@ -450,6 +442,93 @@
     });
   }
 
+  // Progress is work DONE, not the cursor's position. The old formula
+  // ((currentIndex + 1) / total) counted the step you were standing on as
+  // finished, so merely opening a 3-step lesson stored 33% before answering
+  // anything. Count the challenges actually solved; a pure reading lesson (no
+  // challenges) falls back to its completed steps.
+  function lessonProgressPercent() {
+    // A finished lesson is 100% regardless of how it was scored, so a completed
+    // card never reads as partial.
+    if (state.lessonCompleted) return 100;
+    const sections = (state.lesson && state.lesson.sections) || [];
+    if (!sections.length) return 0;
+    const challenges = sections.filter(function (section) { return hasInteractiveChallenge(section); });
+    if (challenges.length) {
+      const solved = challenges.filter(function (section) { return isSectionSolved(section); }).length;
+      return Math.round((solved / challenges.length) * 100);
+    }
+    const done = sections.filter(function (section) {
+      return sectionCountsAsCompleteForUnlock(section);
+    }).length;
+    return Math.round((done / sections.length) * 100);
+  }
+
+  function refreshProgressBar() {
+    const progress = lessonProgressPercent();
+    if (elements.lessonProgressFill) elements.lessonProgressFill.style.width = progress + "%";
+    if (elements.lessonProgressText) elements.lessonProgressText.textContent = progress + "% complete";
+    const progressBar = document.getElementById("lessonProgressBar");
+    if (progressBar) progressBar.setAttribute("aria-valuenow", String(progress));
+  }
+
+  function hasSolvedAnyChallenge() {
+    return ((state.lesson && state.lesson.sections) || []).some(function (section) {
+      return isSectionSolved(section);
+    });
+  }
+
+  // Show the start gate only until the student has entered the first challenge
+  // (or already has progress); later questions open straight onto the question.
+  function updateStartGate() {
+    const pane = document.querySelector(".do-pane");
+    if (!pane) return;
+    const gated = !state.gateDismissed && !state.lessonCompleted && !hasSolvedAnyChallenge();
+    pane.classList.toggle("is-gated", gated);
+  }
+
+  // A step is a question. A concept-only section is the reading that a question
+  // tests, not a step of its own, so it is never the current position and never
+  // counted in "Section x of y". A reading-only lesson (no challenges at all)
+  // falls back to every section so it still reads as a sequence.
+  function stepIndices() {
+    const sections = (state.lesson && state.lesson.sections) || [];
+    const indices = [];
+    sections.forEach(function (section, index) {
+      if (hasInteractiveChallenge(section)) indices.push(index);
+    });
+    return indices.length ? indices : sections.map(function (_, index) { return index; });
+  }
+
+  function stepPosition(index) {
+    return stepIndices().indexOf(index) + 1;
+  }
+
+  function clampToStep(index) {
+    const steps = stepIndices();
+    if (!steps.length || steps.indexOf(index) !== -1) return index;
+    for (let i = 0; i < steps.length; i += 1) {
+      if (steps[i] >= index) return steps[i];
+    }
+    return steps[steps.length - 1];
+  }
+
+  function isLastStep() {
+    const steps = stepIndices();
+    if (!steps.length) return true;
+    return state.currentSectionIndex === steps[steps.length - 1];
+  }
+
+  function moveStep(delta) {
+    const steps = stepIndices();
+    if (!steps.length) return;
+    const pos = steps.indexOf(state.currentSectionIndex);
+    const next = Math.max(0, Math.min(steps.length - 1, (pos === -1 ? 0 : pos) + delta));
+    if (steps[next] === state.currentSectionIndex) return;
+    state.currentSectionIndex = steps[next];
+    renderSection();
+  }
+
   function getMaxUnlockedIndex() {
     const sections = (state.lesson && state.lesson.sections) || [];
     if (!sections.length) return -1;
@@ -507,10 +586,16 @@
     elements.nextSectionBtn.disabled = !solved || state.currentSectionIndex >= (state.lesson.sections.length - 1);
 
     if (type === "fill_blank") {
-      if (interaction.codeTemplate) {
-        elements.challengeTemplate.textContent = String(interaction.codeTemplate || "");
+      // The black tab is the code to complete. Never show it when it is just the
+      // expected answer (older lessons stored the whole code as the template) —
+      // that would hand the student the solution.
+      const template = String(interaction.codeTemplate || "").trim();
+      const expected = String(interaction.answer || "").trim();
+      if (template && template.toUpperCase() !== expected.toUpperCase()) {
+        elements.challengeTemplate.textContent = template;
         elements.challengeTemplate.classList.remove("hidden");
       }
+      elements.challengeAnswerInput.placeholder = "Type the missing part";
       elements.challengeAnswerInput.value = "";
       elements.challengeAnswerInput.classList.remove("hidden");
       return;
@@ -625,6 +710,7 @@ function renderLessonPath() {
       bloomTaxonomy: data.bloom_taxonomy || { primaryLevel: "remember", outcomes: [] },
       sections: normalizeSections(data.lesson_content || []),
       authorName: String(data.created_by_name || data.created_by_email || "Teacher"),
+      authorEmail: String(data.created_by_email || ""),
       authorUid: String(data.created_by || "")
     };
   }
@@ -755,7 +841,7 @@ function renderLessonPath() {
     if (!lesson) return;
 
     state.lesson = lesson;
-    state.currentSectionIndex = 0;
+    state.currentSectionIndex = clampToStep(0);
     state.sectionChecks = {};
     state.xp = 0;
     state.streak = 0;
@@ -768,8 +854,10 @@ function renderLessonPath() {
 
     await ensureLessonAttempt();
     await loadSavedProgress();
+    state.currentSectionIndex = clampToStep(state.currentSectionIndex);
     await saveProgress(state.lessonCompleted);
     renderLesson();
+    resolveLessonAuthorName().catch(function () {});
     setJoinFeedback(message || "Lesson joined successfully.", "success");
   }
 
@@ -849,7 +937,7 @@ function renderLessonPath() {
     const sections = state.lesson.sections || [];
     const total = sections.length || 1;
     const current = Math.min(total - 1, Math.max(0, state.currentSectionIndex));
-    const progressPercent = Math.round(((current + 1) / total) * 100);
+    const progressPercent = lessonProgressPercent();
     const currentSection = sections[current] || null;
 
     // Columns the lesson hub reads live on the row; resume state (section
@@ -871,6 +959,10 @@ function renderLessonPath() {
         }
       }
     };
+    // The revision this completion was earned against (migration 042): lets the
+    // teacher roster tell "finished" from "finished an older version". Writing it
+    // never clears or moves progress — only an explicit reset does that.
+    if (state.lesson.content_hash) rowData.content_hash = state.lesson.content_hash;
 
     if (state.progressRowId) {
       const { error } = await window.supabase
@@ -944,16 +1036,48 @@ function renderLessonPath() {
     elements.lessonTitleSide.textContent = state.lesson.title;
     elements.lessonMeta.textContent = "Author: " + state.lesson.authorName;
 
-    const outcomes = Array.isArray(state.lesson.bloomTaxonomy && state.lesson.bloomTaxonomy.outcomes)
-      ? state.lesson.bloomTaxonomy.outcomes
-      : [];
-    elements.lessonOutcomeList.innerHTML = outcomes.length
-      ? outcomes.map(function (item) { return "<li>" + esc(item) + "</li>"; }).join("")
-      : "<li>No outcomes listed.</li>";
-
     updateGamificationChips();
     renderLessonPath();
     renderSection();
+  }
+
+  // The lesson row often stores only the author's email. Prefer the profile's
+  // first/last name so the byline reads as a person, not an address. Uses the
+  // same resolver the class pages use, so a name that shows there shows here.
+  async function resolveLessonAuthorName() {
+    if (!state.lesson) return;
+    const current = String(state.lesson.authorName || "");
+    if (!current || current.indexOf("@") === -1) return;
+    const uid = String(state.lesson.authorUid || "");
+    const email = String(state.lesson.authorEmail || current);
+    let name = "";
+    try {
+      if (uid && window.AssemblyLabSections && typeof window.AssemblyLabSections.profileNames === "function") {
+        const map = await window.AssemblyLabSections.profileNames([uid]);
+        name = String((map && map[uid]) || "");
+      } else if (uid) {
+        const { data } = await window.supabase
+          .from("user_profiles")
+          .select("firstname,lastname")
+          .eq("id", uid)
+          .maybeSingle();
+        name = data ? String(((data.firstname || "") + " " + (data.lastname || "")).trim()) : "";
+      }
+      // Lessons authored before created_by was recorded only carry the email.
+      if ((!name || name.indexOf("@") !== -1) && email) {
+        const { data } = await window.supabase
+          .from("user_profiles")
+          .select("firstname,lastname")
+          .ilike("email", email)
+          .maybeSingle();
+        name = data ? String(((data.firstname || "") + " " + (data.lastname || "")).trim()) : name;
+      }
+    } catch (e) {
+      name = name || "";
+    }
+    if (!name || name.indexOf("@") !== -1) return;
+    state.lesson.authorName = name;
+    if (elements.lessonMeta) elements.lessonMeta.textContent = "Author: " + name;
   }
 
   /* The left pane is the reading pane: it shows lesson material, never the
@@ -1000,22 +1124,22 @@ function renderLessonPath() {
     }
 
     state.currentSectionIndex = Math.max(0, Math.min(state.currentSectionIndex, sections.length - 1));
+    state.currentSectionIndex = clampToStep(state.currentSectionIndex);
     const section = sections[state.currentSectionIndex];
 
     elements.sectionTitle.textContent = section.title;
     if (elements.sectionBloom) elements.sectionBloom.style.display = "none";
-    elements.sectionPosition.textContent = "Section " + (state.currentSectionIndex + 1) + " of " + sections.length;
+    elements.sectionPosition.textContent = "Section " + stepPosition(state.currentSectionIndex) + " of " + stepIndices().length;
     renderLessonMaterial(sections, state.currentSectionIndex);
     updateSessionIndicators(section, sections.length);
 
-    const progress = Math.round(((state.currentSectionIndex + 1) / sections.length) * 100);
-    elements.lessonProgressFill.style.width = progress + "%";
-    elements.lessonProgressText.textContent = progress + "% complete";
-    var progressBar = document.getElementById("lessonProgressBar");
-    if (progressBar) progressBar.setAttribute("aria-valuenow", String(progress));
+    refreshProgressBar();
+    updateStartGate();
 
-    elements.prevSectionBtn.disabled = state.currentSectionIndex === 0;
-    elements.nextSectionBtn.disabled = state.currentSectionIndex >= sections.length - 1;
+    const steps = stepIndices();
+    const stepPos = steps.indexOf(state.currentSectionIndex);
+    elements.prevSectionBtn.disabled = stepPos <= 0;
+    elements.nextSectionBtn.disabled = stepPos === -1 || stepPos >= steps.length - 1;
 
     // make Next the prominent primary CTA when enabled
     if (elements.nextSectionBtn) {
@@ -1033,12 +1157,16 @@ function renderLessonPath() {
       try { elements.sectionTitle.focus({ preventScroll: true }); } catch (e) {}
     }
 
-    saveProgress(false).catch(function () {
+    // Preserve an already-completed lesson: saving with `false` here used to
+    // clobber completion, so reopening a finished lesson marked it unfinished.
+    saveProgress(state.lessonCompleted).catch(function () {
       // Ignore background save failures.
     });
 
-    const isLastSection = state.currentSectionIndex === (sections.length - 1);
-    if (isLastSection && !state.lessonCompleted && isLessonFullyResolved()) {
+    // Resuming a lesson whose challenges are all solved (e.g. a completion that
+    // an earlier visit reset) should settle the lesson back to complete, not
+    // merely when the last step happens to be on screen.
+    if (!state.lessonCompleted && isLessonFullyResolved()) {
       maybeAutoCompleteLesson().catch(function () {
         // Ignore background auto-complete failures.
       });
@@ -1065,20 +1193,18 @@ function renderLessonPath() {
     if (solved && !wasSolved) {
       // Step unlocked - simple state change only
     }
-    await saveProgress(false);
+    refreshProgressBar();
+    await saveProgress(state.lessonCompleted);
 
-    const sections = state.lesson.sections || [];
-    const isLastSection = state.currentSectionIndex === (sections.length - 1);
-    if (isLastSection && solved) {
+    if (isLastStep() && solved && !state.lessonCompleted) {
       await maybeAutoCompleteLesson();
     }
   }
 
   function openLessonCompleteModal() {
     if (elements.lessonCompleteCopy) {
-      elements.lessonCompleteCopy.textContent = "You completed " + String((state.lesson && state.lesson.title) || "this lesson") + ". Go back to hub or retake right away.";
+      elements.lessonCompleteCopy.textContent = "You completed " + String((state.lesson && state.lesson.title) || "this lesson") + ". Go back to the hub or retake it right away.";
     }
-    setReflectionFeedback("", "");
     if (elements.lessonCompleteOverlay) {
       elements.lessonCompleteOverlay._opener = document.activeElement;
       elements.lessonCompleteOverlay.classList.add("is-open");
@@ -1155,6 +1281,8 @@ function renderLessonPath() {
       if (updateError) throw updateError;
 
       state.lessonCompleted = true;
+      refreshProgressBar();
+      updateStartGate();
       setJoinFeedback("Lesson complete. Excellent work, keep your streak alive.", "success");
       if (!state.completionModalShown || options.autoTriggered) {
         openLessonCompleteModal();
@@ -1208,9 +1336,7 @@ function renderLessonPath() {
     state.justUnlockedIndex = -1;
     state.lessonCompleted = false;
     state.completionModalShown = false;
-    if (elements.modalReflectionInput) {
-      elements.modalReflectionInput.value = "";
-    }
+    state.gateDismissed = false;
     closeLessonCompleteModal();
     updateGamificationChips();
     renderSection();
@@ -1235,35 +1361,6 @@ function renderLessonPath() {
 
     await saveProgress(false);
     await loadAssessmentLibrary();
-  }
-
-  async function saveReflection() {
-    if (!state.lesson || !state.user) {
-      setReflectionFeedback("Join a lesson first.", "error");
-      return;
-    }
-
-    const message = String((elements.modalReflectionInput && elements.modalReflectionInput.value) || "").trim();
-    if (!message) {
-      setReflectionFeedback("Write a short reflection before saving.", "error");
-      return;
-    }
-
-    try {
-      const { error } = await window.supabase.from("lesson_feedback").insert({
-        user_id: state.user.uid,
-        lesson_id: state.lesson.id,
-        content_id: (state.lesson.sections[state.currentSectionIndex] && state.lesson.sections[state.currentSectionIndex].content_id) || "",
-        feedback_type: "reflection",
-        feedback_text: message,
-        status: "submitted"
-      });
-      if (error) throw error;
-      setReflectionFeedback("Reflection saved.", "success");
-    } catch (error) {
-      console.error("Unable to save reflection:", error);
-      setReflectionFeedback("Unable to save reflection right now.", "error");
-    }
   }
 
   function applyPrefilledCode() {
@@ -1352,18 +1449,11 @@ function renderLessonPath() {
     }
     elements.nextSectionBtn.addEventListener("click", function () {
       if (!state.lesson) return;
-      const maxIndex = (state.lesson.sections || []).length - 1;
-      if (state.currentSectionIndex < maxIndex) {
-        state.currentSectionIndex += 1;
-        renderSection();
-      }
+      moveStep(1);
     });
     elements.prevSectionBtn.addEventListener("click", function () {
       if (!state.lesson) return;
-      if (state.currentSectionIndex > 0) {
-        state.currentSectionIndex -= 1;
-        renderSection();
-      }
+      moveStep(-1);
     });
     if (elements.completeLessonBtn) {
       elements.completeLessonBtn.addEventListener("click", markLessonComplete);
@@ -1393,8 +1483,17 @@ function renderLessonPath() {
       });
     }
     document.addEventListener("keydown", trapCompleteModalKeys);
-    if (elements.saveModalFeedbackBtn) {
-      elements.saveModalFeedbackBtn.addEventListener("click", saveReflection);
+    if (elements.doStartBtn) {
+      elements.doStartBtn.addEventListener("click", function () {
+        state.gateDismissed = true;
+        updateStartGate();
+        var box = elements.challengeBox;
+        var target = box && box.querySelector("#challengePrompt");
+        if (target) {
+          target.setAttribute("tabindex", "-1");
+          try { target.focus({ preventScroll: true }); } catch (e) {}
+        }
+      });
     }
     elements.checkChallengeBtn.addEventListener("click", function () {
       checkCurrentChallenge().catch(function () {

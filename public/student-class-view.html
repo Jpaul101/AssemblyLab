@@ -3,10 +3,10 @@
 <head>
     <script>try{if(localStorage.getItem('dashboardTheme')==='dark')document.documentElement.classList.add('dark-mode')}catch(e){}</script>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Class | AssemblyLab</title>
-  <link rel="stylesheet" href="css/dashboard.css?v=20260915c">
-  <link rel="stylesheet" href="css/shared-sidebar.css?v=20260915c">
+  <link rel="stylesheet" href="css/dashboard.css?v=20260923e">
+  <link rel="stylesheet" href="css/shared-sidebar.css?v=20260922a">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
@@ -150,17 +150,8 @@
     .back-link:hover { color: var(--blue-deep); }
     .status-note { color: var(--muted); font-size: 13px; }
     .myclass-work { display: grid; gap: 8px; }
-    /* Sample programs (read-only student section; Signal Blue for actions only) */
-    .programs-panel {
-      background: var(--card); border: 1px solid var(--card-border);
-      border-radius: var(--card-radius); box-shadow: var(--card-shadow);
-      padding: 16px 16px 2rem;
-    }
-    .programs-title {
-      margin: 0 0 12px; font-size: 15px; font-weight: 800; color: var(--ink);
-      display: flex; align-items: center; gap: 8px;
-    }
-    .programs-title i { color: var(--blue-deep); }
+    /* Sample programs (read-only student cards; Signal Blue for actions only).
+       They live in the Programs tab beside Lessons/Quizzes. */
     .program-card-full {
       display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
       background: #ffffff; border: 1px solid #e2e8f0; border-left: 2px solid transparent;
@@ -186,7 +177,6 @@
       padding: 10px 12px; overflow-x: auto; white-space: pre;
     }
     .program-cta { text-decoration: none; font-size: 13px; padding: 9px 14px; min-height: 40px; }
-    .assign-none { color: var(--muted); font-size: 13px; margin: 0; }
     .work-row {
       display: flex; align-items: center; gap: 12px;
       background: #ffffff; border: 1px solid #e2e8f0; border-left: 2px solid transparent;
@@ -195,6 +185,28 @@
     }
     .work-row:hover { background: #f8fafc; border-color: #e2e8f0; border-left-color: #3b82f6; }
     .work-row[data-href] { cursor: pointer; }
+    /* Assigned but unpublished: still listed, deliberately not openable. No hover
+       affordance, a lock chip instead of the Open link, and a muted dashed edge. */
+    .work-row.is-locked, .program-card-full.is-locked {
+      background: #f8fafc; border-style: dashed; cursor: default;
+    }
+    .work-row.is-locked:hover { background: #f8fafc; border-left-color: transparent; }
+    .work-row .locked-note { font-size: 12px; color: #94a3b8; }
+    /* Updated in place: still openable, but the class is holding an older copy
+       until the student looks again. Progress is kept, so this prompts, not blocks. */
+    .updated-chip {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 11px; font-weight: 800; letter-spacing: .02em;
+      color: #92400e; background: #fef3c7; border: 1px solid #fde68a;
+      border-radius: 999px; padding: 2px 8px; vertical-align: middle;
+    }
+    .updated-note { font-size: 12px; color: #b45309; font-weight: 600; }
+    .locked-chip {
+      display: inline-flex; align-items: center; gap: 6px; flex: none;
+      font-size: 12px; font-weight: 700; color: #64748b;
+      background: #f1f5f9; border: 1px solid #e2e8f0;
+      border-radius: 999px; padding: 5px 10px;
+    }
     .work-row .work-copy { flex: 1; min-width: 0; display: grid; gap: 2px; }
     .work-row strong {
       font-size: 13.5px; color: #0f172a;
@@ -267,11 +279,16 @@
     html.dark-mode body.dashboard .btn-hero-primary, html.dark-mode body.dashboard .btn-hero-primary:hover { box-shadow: none; }
     html.dark-mode body.dashboard .work-row { background: #232629; border-color: #36393e; }
     html.dark-mode body.dashboard .work-row:hover { background: #2a2d33; }
-    html.dark-mode body.dashboard .programs-panel { background: #232629; border-color: #36393e; }
     html.dark-mode body.dashboard .program-card-full { background: #232629; border-color: #36393e; }
     html.dark-mode body.dashboard .program-card-full:hover { background: #2a2d33; }
     html.dark-mode body.dashboard .program-preview pre { background: #1a1c1f; border-color: #36393e; }
+    html.dark-mode body.dashboard .work-row.is-locked,
+    html.dark-mode body.dashboard .program-card-full.is-locked { background: #1f2226; }
+    html.dark-mode body.dashboard .work-row.is-locked:hover { background: #1f2226; }
+    html.dark-mode body.dashboard .locked-chip { background: #1a1c1f; border-color: #36393e; color: #9aa1a8; }
+    html.dark-mode body.dashboard .work-row .locked-note { color: #8b9299; }
   </style>
+  <link rel="stylesheet" href="css/mobile.css?v=20260922a">
 </head>
 <body class="dashboard student-theme" data-role="student">
   <div class="student-app emulator-app sidebar-collapsed">
@@ -280,7 +297,7 @@
       <a href="my-class.html" class="back-link"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>Back to My classes</a>
       <section class="page-header" aria-label="Class detail">
         <div class="page-head-left">
-          <h1 id="classViewTitle"><span id="classTitleText">Loading…</span></h1>
+          <h1 id="classViewTitle"><span id="classTitleText">Loading&hellip;</span></h1>
           <p class="page-sub" id="classTeacherMeta"></p>
           <p class="page-sub" id="classMeta"></p>
         </div>
@@ -292,7 +309,7 @@
       <section class="lesson-toolbar" aria-label="Search class work">
         <label class="toolbar-search" for="classWorkSearchInput">
           <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-          <input id="classWorkSearchInput" type="search" maxlength="120" placeholder="Search lessons and quizzes" autocomplete="off">
+          <input id="classWorkSearchInput" type="search" maxlength="120" placeholder="Search lessons, quizzes and programs" autocomplete="off">
         </label>
       </section>
       <section class="tabbed-manager-card" aria-label="Class content manager">
@@ -300,16 +317,16 @@
           <button class="tab-btn is-active" type="button" role="tab" aria-selected="true" data-filter="all">All <span class="tab-count" id="tabCountAll">0</span></button>
           <button class="tab-btn" type="button" role="tab" aria-selected="false" data-filter="lesson">Lessons <span class="tab-count" id="tabCountLessons">0</span></button>
           <button class="tab-btn" type="button" role="tab" aria-selected="false" data-filter="quiz">Quizzes <span class="tab-count" id="tabCountQuizzes">0</span></button>
+          <button class="tab-btn" type="button" role="tab" aria-selected="false" data-filter="program">Programs <span class="tab-count" id="tabCountPrograms">0</span></button>
         </div>
         <div class="tab-panels">
-          <div class="tab-panel" role="tabpanel" aria-label="Class work" style="display:block;">
+          <div class="tab-panel" role="tabpanel" aria-label="Class work" data-panel="work" style="display:block;">
             <div id="classWorkList" class="myclass-work" aria-live="polite"></div>
           </div>
+          <div class="tab-panel" role="tabpanel" aria-label="Sample programs" data-panel="programs" style="display:none;">
+            <div id="classPrograms" class="myclass-work" aria-live="polite"></div>
+          </div>
         </div>
-      </section>
-      <section class="programs-panel" aria-label="Sample programs">
-        <h2 class="programs-title"><i class="fa-solid fa-code" aria-hidden="true"></i>Sample programs</h2>
-        <div id="classPrograms" class="myclass-work" aria-live="polite"></div>
       </section>
     </main>
   </div>
@@ -325,16 +342,20 @@
   </div>
   <script src="vendor/supabase-2.110.3.min.js"></script>
   <script src="supabase-config.min.js"></script>
-  <script src="js/sections.js"></script>
-  <script src="js/shared-sidebar.js"></script>
+  <script src="js/sections.js?v=20260924e"></script>
+  <script src="js/notifications.js?v=20260924b"></script>
+  <script src="js/shared-sidebar.js?v=20260922a"></script>
   <script src="js/grading-rules.js?v=20260915a"></script>
   <script src="js/dashboard.js?v=20260915c"></script>
-  <script src="js/student-class-view.js"></script>
+  <script src="js/student-class-view.js?v=20260924a"></script>
   <script>
     (function () {
       var activeFilter = 'all';
       var searchEl = document.getElementById('classWorkSearchInput');
       var box = document.getElementById('classWorkList');
+      var programsBox = document.getElementById('classPrograms');
+      var workPanel = document.querySelector('.tab-panel[data-panel="work"]');
+      var programsPanel = document.querySelector('.tab-panel[data-panel="programs"]');
       function kindOf(row) {
         var t = (row.textContent || '').toLowerCase();
         var sr = row.querySelector('.sr-only');
@@ -343,20 +364,35 @@
         if (s.indexOf('lesson') !== -1) return 'lesson';
         return t.indexOf('quiz') !== -1 && t.indexOf('lesson') === -1 ? 'quiz' : 'lesson';
       }
+      function matches(node, q) {
+        return !q || (node.textContent || '').toLowerCase().indexOf(q) !== -1;
+      }
       function applyFilter() {
-        if (!box) return;
         var q = searchEl ? (searchEl.value || '').toLowerCase().trim() : '';
-        var counts = { all: 0, lesson: 0, quiz: 0 };
-        box.querySelectorAll('.work-row').forEach(function (r) {
-          var k = kindOf(r);
-          counts[k] = (counts[k] || 0) + 1;
-          counts.all++;
-          var okKind = activeFilter === 'all' || k === activeFilter;
-          var okText = !q || r.textContent.toLowerCase().indexOf(q) !== -1;
-          r.style.display = okKind && okText ? '' : 'none';
-        });
+        // Lessons and quizzes share one list; programs are their own panel, so
+        // "All" keeps meaning "all class work" (lessons + quizzes) and programs
+        // are reached through their own tab instead of a stacked panel below.
+        var onPrograms = activeFilter === 'program';
+        var counts = { all: 0, lesson: 0, quiz: 0, program: 0 };
+        if (box) {
+          box.querySelectorAll('.work-row').forEach(function (r) {
+            var k = kindOf(r);
+            counts[k] = (counts[k] || 0) + 1;
+            counts.all++;
+            var okKind = !onPrograms && (activeFilter === 'all' || k === activeFilter);
+            r.style.display = okKind && matches(r, q) ? '' : 'none';
+          });
+        }
+        if (programsBox) {
+          programsBox.querySelectorAll('.program-card-full').forEach(function (c) {
+            counts.program++;
+            c.style.display = (!onPrograms || matches(c, q)) ? '' : 'none';
+          });
+        }
+        if (workPanel) workPanel.style.display = onPrograms ? 'none' : 'block';
+        if (programsPanel) programsPanel.style.display = onPrograms ? 'block' : 'none';
         var set = function (id, v) { var n = document.getElementById(id); if (n) n.textContent = String(v); };
-        set('tabCountAll', counts.all); set('tabCountLessons', counts.lesson); set('tabCountQuizzes', counts.quiz);
+        set('tabCountAll', counts.all); set('tabCountLessons', counts.lesson); set('tabCountQuizzes', counts.quiz); set('tabCountPrograms', counts.program);
       }
       document.querySelectorAll('.tab-btn[data-filter]').forEach(function (btn) {
         btn.addEventListener('click', function () {
@@ -370,7 +406,14 @@
         });
       });
       if (searchEl) searchEl.addEventListener('input', applyFilter);
-      if (box && 'MutationObserver' in window) new MutationObserver(applyFilter).observe(box, { childList: true, subtree: true });
+      if ('MutationObserver' in window) {
+        var observer = new MutationObserver(applyFilter);
+        // Both lists fill in after the fetch, so the tab counts need to react to
+        // whichever one rendered.
+        if (box) observer.observe(box, { childList: true, subtree: true });
+        if (programsBox) observer.observe(programsBox, { childList: true, subtree: true });
+      }
+      applyFilter();
     })();
   </script>
 </body>

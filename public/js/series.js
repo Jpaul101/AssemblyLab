@@ -61,5 +61,64 @@
     return unlocked;
   }
 
-  global.AssemblyLabSeries = { mySeries, createSeries, seriesLessons, setLessonSeries, myProgressMap, maxUnlockedIndex };
+  // ---- Topic publish cascade (shared by the library and the builder) ----
+  // Publishing a topic must publish the lessons inside it: 029 makes the
+  // student-visible branch require lessons.status='published', so a lesson added
+  // to a published topic stayed invisible however the teacher published the
+  // topic. The library's own publish path did cascade but refused the whole
+  // topic if any lesson failed the bar; the builder did not cascade at all. One
+  // routine, one rule: ready lessons go live, the rest are named and reported,
+  // never left silently draft.
+  function biteIssues(lesson) {
+    var content = Array.isArray(lesson && lesson.lesson_content) ? lesson.lesson_content : [];
+    var problems = [];
+    var hasContent = content.some(function (x, i) {
+      return (i === 0 || !x.interaction || String(x.interaction.type || 'none') === 'none') && String(x.content || '').trim();
+    });
+    if (!hasContent) problems.push('missing content');
+    var nq = content.filter(function (x) { return x && x.interaction && String(x.interaction.type || 'none') !== 'none'; }).length;
+    if (nq < 5) problems.push('only ' + nq + '/5 questions');
+    return problems;
+  }
+
+  async function publishTopicWithLessons(seriesId) {
+    if (!seriesId) throw new Error('Missing topic');
+    // Fetch the bodies too: the readiness bar needs the lesson_content, and the
+    // list projections used elsewhere deliberately omit it.
+    const { data, error } = await sb().from('lessons')
+      .select('id,title,status,order_index,lesson_content')
+      .eq('series_id', seriesId).order('order_index', { ascending: true });
+    if (error) throw error;
+    const lessons = data || [];
+    if (!lessons.length) return { seriesPublished: false, noLessons: true, published: [], skipped: [] };
+    const published = [], skipped = [];
+    lessons.forEach(function (l) {
+      const issues = biteIssues(l);
+      if (issues.length) skipped.push({ id: l.id, title: l.title || 'Untitled lesson', issues: issues });
+      else published.push({ id: l.id, title: l.title || 'Untitled lesson' });
+    });
+    // Publish the topic even when some lessons are not ready, so the ready ones
+    // go live with it instead of the whole topic being refused.
+    const { error: sErr } = await sb().from('lesson_series').update({ status: 'published', is_active: true }).eq('id', seriesId);
+    if (sErr) throw sErr;
+    if (published.length) {
+      const { error: lErr } = await sb().from('lessons').update({ status: 'published', is_active: true })
+        .in('id', published.map(function (l) { return l.id; }));
+      if (lErr) throw lErr;
+    }
+    return { seriesPublished: true, noLessons: false, published: published, skipped: skipped };
+  }
+
+  function publishSummaryText(result) {
+    if (!result || result.noLessons) return 'Add at least one lesson before publishing this topic.';
+    const live = result.published.length;
+    const base = 'Topic published. ' + live + ' lesson' + (live === 1 ? '' : 's') + ' live';
+    if (!result.skipped.length) return base + '.';
+    const names = result.skipped.map(function (s) { return s.title; });
+    const shown = names.slice(0, 3).join('; ');
+    const more = names.length > 3 ? ' (+' + (names.length - 3) + ' more)' : '';
+    return base + '; ' + result.skipped.length + ' still need' + (result.skipped.length === 1 ? 's' : '') + ' attention: ' + shown + more + '.';
+  }
+
+  global.AssemblyLabSeries = { mySeries, createSeries, seriesLessons, setLessonSeries, myProgressMap, maxUnlockedIndex, biteIssues, publishTopicWithLessons, publishSummaryText };
 })(typeof window !== 'undefined' ? window : globalThis);

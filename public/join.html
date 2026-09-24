@@ -3,10 +3,10 @@
 <head>
   <script>try{if(localStorage.getItem('dashboardTheme')==='dark')document.documentElement.classList.add('dark-mode')}catch(e){}</script>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Join class | AssemblyLab</title>
-  <link rel="stylesheet" href="css/dashboard.css?v=20260915c">
-  <link rel="stylesheet" href="css/shared-sidebar.css?v=20260915c">
+  <link rel="stylesheet" href="css/dashboard.css?v=20260923e">
+  <link rel="stylesheet" href="css/shared-sidebar.css?v=20260922a">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
@@ -55,6 +55,7 @@
       .join-actions > * { flex: 1 1 auto; justify-content: center; }
     }
   </style>
+  <link rel="stylesheet" href="css/mobile.css?v=20260922a">
 </head>
 <body class="dashboard student-theme" data-role="student">
   <!-- minimal top bar for unauth users -->
@@ -91,13 +92,14 @@
         <p id="joinFeedback" class="status-note" role="status" aria-live="polite" style="margin:8px 0 0;"></p>
       </div>
 
-      <p class="join-sub" style="margin-top:4px; font-size:12px;">Tip: teachers can also share a direct link — it looks like <code id="exampleLink" style="font-family:'JetBrains Mono',monospace; background:#f1f5f9; border:1px solid #e2e8f0; border-radius:6px; padding:1px 6px;">/join.html?code=ABC123</code>. Opening it will prefill the code.</p>
+      <p class="join-sub" style="margin-top:4px; font-size:12px;">Tip: teachers can also share a direct link &mdash; it looks like <code id="exampleLink" style="font-family:'JetBrains Mono',monospace; background:#f1f5f9; border:1px solid #e2e8f0; border-radius:6px; padding:1px 6px;">/join.html?code=ABC123</code>. Opening it will prefill the code.</p>
     </section>
   </main>
 
   <script src="vendor/supabase-2.110.3.min.js"></script>
   <script src="supabase-config.min.js"></script>
-  <script src="js/sections.js"></script>
+  <script src="js/notifications.js?v=20260924b"></script>
+  <script src="js/sections.js?v=20260924e"></script>
   <script>
   (function(){
     const el = id => document.getElementById(id);
@@ -147,7 +149,7 @@
         if(error) throw error;
         if(data){
           if(nameEl) nameEl.textContent = data.title || 'Class ' + code;
-          const meta = [data.program, data.year_level].filter(Boolean).join(' • ');
+          const meta = [data.program, data.year_level].filter(Boolean).join(' \u2022 ');
           if(metaEl) metaEl.textContent = meta ? meta : 'Invite code ' + code;
           if(preview) preview.hidden=false;
           // fetch teacher name
@@ -156,7 +158,7 @@
               const { data: prof } = await window.supabase.from('user_profiles').select('firstname,lastname,email').eq('id', data.professor_id).maybeSingle();
               if(prof && metaEl){
                 const teacher = ((prof.firstname||'')+' '+(prof.lastname||'')).trim() || prof.email || '';
-                if(teacher) metaEl.textContent = (meta ? meta + ' • ' : '') + teacher;
+                if(teacher) metaEl.textContent = (meta ? meta + ' \u2022 ' : '') + teacher;
               }
             } catch(e){}
           }
@@ -179,10 +181,10 @@
       input.removeAttribute('aria-invalid');
       input.style.borderColor = '#16a34a';
       btn.disabled=true;
-      setFeedback('Joining…');
+      setFeedback('Joining\u2026');
       try {
         await window.AssemblyLabSections.joinClassByCode(code);
-        setFeedback('Joined — redirecting to My class…');
+        setFeedback('Joined \u2014 redirecting to My class\u2026');
         await updatePreview(code);
         setTimeout(()=>{ window.location.href='my-class.html'; }, 900);
       } catch(e){
@@ -198,7 +200,7 @@
         input.value=urlCode;
         await updatePreview(urlCode);
         // if logged in, auto-enable join button focus
-        setFeedback('Invite link detected — press Join to enroll.', false);
+        setFeedback('Invite link detected \u2014 press Join to enroll.', false);
       } else if(input){
         await updatePreview(normalize(input.value));
       }
@@ -252,7 +254,7 @@
       const label = document.querySelector('label[for="joinCodeInput"]');
       if (label) label.hidden = true;
       const sub = el('joinSub');
-      if (sub) sub.textContent = 'You\u2019re in guest mode — classes need a real account.';
+      if (sub) sub.textContent = 'You\u2019re in guest mode \u2014 classes need a real account.';
       const card = document.querySelector('.join-card');
       if (!card || document.getElementById('joinGuestPrompt')) return;
       const next = 'join.html' + (urlCode ? '?code=' + encodeURIComponent(urlCode) : '');
