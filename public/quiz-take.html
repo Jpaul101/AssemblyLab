@@ -326,6 +326,11 @@
     })();
   </script>
   <div class="cockpit-topbar max-w-4xl mx-auto">
+    <div id="teacherPreviewBanner" class="teacher-preview-banner hidden" role="status" aria-live="polite" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px;padding:10px 14px;border-radius:12px;background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8;font-size:13px;font-weight:700;">
+      <span><i class="fa-solid fa-eye" aria-hidden="true"></i> Preview as student — answers are not saved.</span>
+      <button id="teacherPreviewExitBtn" type="button" style="border:1px solid #bfdbfe;background:#fff;border-radius:8px;padding:7px 12px;font-size:12.5px;font-weight:800;cursor:pointer;color:#1d4ed8;">Exit preview</button>
+    </div>
+    <style>.teacher-preview-banner.hidden{display:none !important;}</style>
     <nav class="topbar-card" aria-label="Quiz navigation">
       <a class="cockpit-back" href="studentQuiz.html" aria-label="Back to quizzes">&larr; <span>Quizzes</span></a>
       <div class="topbar-center">

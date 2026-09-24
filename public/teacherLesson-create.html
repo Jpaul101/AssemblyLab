@@ -694,7 +694,7 @@
   <script src="js/sections.js?v=20260924e"></script>
   <script src="js/generator.js?v=20260924a"></script>
   <script src="js/lesson-import.js?v=20260924a"></script>
-  <script src="js/ai-client.js?v=20260924c"></script>
+  <script src="js/ai-client.js?v=20260924d"></script>
   <script src="js/assign-class-modal.js?v=20260914a"></script>
   <script src="js/notifications.js?v=20260924b"></script>
   <script src="js/shared-sidebar.js?v=20260922a"></script>
@@ -785,6 +785,8 @@
       function newQuestion(){
         return { type:'quiz', title:'', content:'', code:'', bloom:'Remember', options:['','',''], correctIndex:0, quizQuestion:'', codeTask:'', codeExpected:'', codeBlank:'' };
       }
+      // Real 8086 mnemonics, so material scans never read prose as a line.
+      const MNEMONICS = new Set(['MOV','ADD','SUB','INC','DEC','CMP','XOR','AND','OR','NOT','NEG','MUL','IMUL','DIV','IDIV','PUSH','POP','LEA','JMP','JZ','JNZ','JC','JNC','JO','JS','LOOP','INT','CALL','RET','NOP','HLT','SHL','SHR','ROL','ROR','ADC','SBB','TEST','XCHG','CBW','CWD']);
       // "MOV AX, 5" -> { blank: "MOV __, 5", answer: "AX" }. Blanks the first
       // operand so a code question is always a fill-in-the-blank, never a whole
       // line the student would have to retype (which leaks the answer).
@@ -798,7 +800,8 @@
         if(!s || s.type !== 'code') return;
         const blank = String(s.codeBlank || '').trim();
         const answer = String(s.codeExpected || '').trim();
-        const usable = blank.indexOf('__') !== -1 && answer && answer.split(/\s+/).length === 1;
+        const firstWord = blank.split(/\s+/)[0].toUpperCase();
+        const usable = blank.indexOf('__') !== -1 && MNEMONICS.has(firstWord) && answer && answer.split(/\s+/).length === 1;
         if(usable) return;
         const line = answer && answer.indexOf('__') === -1 ? answer : blank;
         let derived = answer.split(/\s+/).length > 1 ? blankFromLine(line) : null;
@@ -808,7 +811,8 @@
       }
       // Model sometimes sends only the missing token ("AX") with no code line.
       // Rebuild the instruction from the lesson material, preferring the one the
-      // prompt describes ("the addition ..." -> ADD).
+      // prompt describes ("the addition ..." -> ADD). Only real mnemonics count,
+      // so prose like "AX is the accumulator" is never mistaken for a line.
       function blankFromMaterial(material, prompt, answer){
         const token = String(answer || '').trim();
         if(!/^[A-Za-z0-9]+$/.test(token)) return null;
@@ -821,6 +825,7 @@
         const re = /\b([A-Za-z][A-Za-z0-9]{1,5})\s+([A-Za-z0-9[\]+\-*]+(?:\s*,\s*[A-Za-z0-9[\]+\-*]+)*)/g;
         let best = null, bestScore = -1, m;
         while((m = re.exec(text)) !== null){
+          if(!MNEMONICS.has(m[1].toUpperCase())) continue;
           const line = m[1] + ' ' + m[2];
           if(!whole.test(line)) continue;
           const first = String(m[2].split(',')[0] || '').trim().toUpperCase();

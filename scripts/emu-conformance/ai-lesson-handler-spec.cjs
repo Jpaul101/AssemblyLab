@@ -201,6 +201,20 @@ const ECHO_CODE = 'MOV AH, 08h\nINT 21h\nMOV DL, AL\nMOV AH, 02h\nINT 21h\nMOV A
     && rebuilt[0].codeBlank === 'ADD __,BX' && rebuilt[0].codeExpected === 'AX',
     rebuilt.map(function (q) { return { blank: q.codeBlank, answer: q.codeExpected }; }));
 
+  // Prose alone must never be read as an instruction ("AX is ..." -> "__ is").
+  // With no real line in the prose, the assembly example is what gets blanked.
+  askAIResult = JSON.stringify([{ type: 'code', codeTask: 'Complete the instruction that loads 5 into the accumulator register.', codeExpected: 'AX' }]);
+  res = await call({
+    mode: 'questions',
+    content: 'AX is the accumulator, used for most arithmetic and data moves. BX is the base register, often used for addressing memory.',
+    code: 'MOV AX, 0005H',
+  });
+  const prose = (res.body && res.body.questions) || [];
+  check('prose is not mistaken for a code line; the example is blanked',
+    res.statusCode === 200 && prose.length === 1
+    && prose[0].codeBlank === 'MOV __, 0005H' && prose[0].codeExpected === 'AX',
+    prose.map(function (q) { return { blank: q.codeBlank, answer: q.codeExpected }; }));
+
   // ---- 8. auth gate unchanged ----
   const noAuthReq = { method: 'POST', headers: {}, body: { mode: 'quiz', material: MATERIAL, plan: { total: 1, types: { mc: 1 } } } };
   const noAuthRes = makeRes();

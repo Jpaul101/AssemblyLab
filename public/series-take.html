@@ -226,6 +226,11 @@
     <div id="sharedSidebarMount" data-active-page="lesson" style="display: contents;"></div>
     <main class="student-main series-main">
       <a class="back-link" href="studentLesson.html"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Lesson hub</a>
+      <div id="teacherPreviewBanner" class="teacher-preview-banner" hidden role="status" aria-live="polite" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 14px;border-radius:12px;background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8;font-size:13px;font-weight:700;">
+        <span><i class="fa-solid fa-eye" aria-hidden="true"></i> Preview as student — progress is not saved.</span>
+        <button id="teacherPreviewExitBtn" type="button" style="border:1px solid #bfdbfe;background:#fff;border-radius:8px;padding:7px 12px;font-size:12.5px;font-weight:800;cursor:pointer;color:#1d4ed8;">Exit preview</button>
+      </div>
+      <style>.teacher-preview-banner[hidden]{display:none !important;}</style>
 
       <header class="series-head">
         <div>
@@ -326,7 +331,18 @@
       async function init() {
         var q = new URLSearchParams(window.location.search);
         var seriesId = (q.get('seriesId') || '').trim();
+        var isTeacherPreview = q.get('preview') === 'teacher';
         var box = document.getElementById('seriesMap');
+        if (isTeacherPreview) {
+          try {
+            var banner = document.getElementById('teacherPreviewBanner');
+            if (banner) banner.hidden = false;
+            var exit = document.getElementById('teacherPreviewExitBtn');
+            if (exit) exit.addEventListener('click', function () { window.location.href = 'teacherLesson.html'; });
+            var back = document.querySelector('.back-link');
+            if (back) { back.setAttribute('href', 'teacherLesson.html'); back.innerHTML = '<i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Back to lessons'; }
+          } catch (e) {}
+        }
         if (!seriesId) {
           document.getElementById('seriesTitle').textContent = 'Topic';
           feedback('This link is missing its topic id, so there is nothing to open.', true);
@@ -349,9 +365,9 @@
 
         document.getElementById('seriesTitle').textContent = series.title || 'Untitled Topic';
 
-        var lessons = await window.AssemblyLabSeries.seriesLessons(seriesId, true);
-        var pmap = await window.AssemblyLabSeries.myProgressMap(session.user.id, lessons.map(function (l) { return l.id; }));
-        var maxU = window.AssemblyLabSeries.maxUnlockedIndex(lessons, pmap);
+        var lessons = await window.AssemblyLabSeries.seriesLessons(seriesId, !isTeacherPreview);
+        var pmap = isTeacherPreview ? {} : await window.AssemblyLabSeries.myProgressMap(session.user.id, lessons.map(function (l) { return l.id; }));
+        var maxU = isTeacherPreview ? (lessons.length - 1) : window.AssemblyLabSeries.maxUnlockedIndex(lessons, pmap);
 
         if (!lessons.length) {
           document.getElementById('journeyStats').innerHTML = '<strong>0</strong> lessons';
@@ -364,8 +380,10 @@
 
         var stats = document.getElementById('journeyStats');
         if (stats) {
-          stats.innerHTML = '<strong>' + doneCount + '</strong> of <strong>' + lessons.length
-            + '</strong> lesson' + (lessons.length === 1 ? '' : 's') + ' done';
+          stats.innerHTML = isTeacherPreview
+            ? '<strong>' + lessons.length + '</strong> lesson' + (lessons.length === 1 ? '' : 's') + ' • preview'
+            : '<strong>' + doneCount + '</strong> of <strong>' + lessons.length
+              + '</strong> lesson' + (lessons.length === 1 ? '' : 's') + ' done';
         }
         var pctEl = document.getElementById('journeyPct');
         if (pctEl) pctEl.textContent = pct + '%';
@@ -378,14 +396,14 @@
 
         var steps = lessons.map(function (l, i) {
           var record = pmap[l.id];
-          var done = !!(record && record.completed);
-          var unlocked = i <= maxU;
-          var isCurrent = !done && unlocked && i === currentIdx;
+          var done = !isTeacherPreview && !!(record && record.completed);
+          var unlocked = isTeacherPreview ? true : i <= maxU;
+          var isCurrent = isTeacherPreview ? true : (!done && unlocked && i === currentIdx);
           var cls = done ? 'done' : (isCurrent ? 'current' : 'locked');
           var icon = done
             ? '<i class="fa-solid fa-check" aria-hidden="true"></i>'
             : (isCurrent ? '<i class="fa-solid fa-star" aria-hidden="true"></i>' : '<i class="fa-solid fa-lock" aria-hidden="true"></i>');
-          var stateLabel = done ? 'Completed' : (isCurrent ? 'Up next' : 'Locked');
+          var stateLabel = done ? 'Completed' : (isCurrent ? (isTeacherPreview ? 'Preview' : 'Up next') : 'Locked');
           var desc = String(l.description || '').slice(0, 200);
           var aria = 'Lesson ' + (i + 1) + ': ' + (l.title || 'Untitled') + ', ' + stateLabel.toLowerCase()
             + (unlocked ? '' : '. Finish lesson ' + i + ' to unlock this one');
@@ -398,7 +416,7 @@
             pop += "<button type='button' class='duo-cta review' data-goto='" + esc(l.id) + "'>Review lesson</button>";
           } else if (isCurrent) {
             pop += "<button type='button' class='duo-cta' data-goto='" + esc(l.id) + "'>"
-              + (doneCount > 0 ? 'Continue' : 'Start lesson') + '</button>';
+              + (isTeacherPreview ? 'Open lesson' : (doneCount > 0 ? 'Continue' : 'Start lesson')) + '</button>';
           } else {
             pop += "<span class='duo-lock'><i class='fa-solid fa-lock' aria-hidden='true'></i> Finish lesson "
               + i + ' to unlock</span>';
@@ -467,7 +485,8 @@
           c.addEventListener('click', function (e) {
             e.stopPropagation();
             window.location.href = 'lesson-take.html?lessonId=' + encodeURIComponent(c.dataset.goto)
-              + '&seriesId=' + encodeURIComponent(seriesId);
+              + '&seriesId=' + encodeURIComponent(seriesId)
+              + (isTeacherPreview ? '&preview=teacher' : '');
           });
         });
 

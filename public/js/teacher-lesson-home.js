@@ -220,6 +220,7 @@
         + "<p class='library-desc'>" + sectionCount + " Lessons &bull; " + questionCount + " Questions</p>"
         + "<p class='library-meta'><span>" + escapeHtml(fmtShort(item.updated_at)) + "</span></p>"
         + "<span class='assign-badges' data-assign-for='lesson:" + escapeHtml(item.id || "") + "'></span>"
+        + "<div class='card-actions'><button type='button' class='mini-btn lesson-preview-btn' data-preview-lesson-id='" + escapeHtml(item.id || "") + "' data-preview-series-id='" + escapeHtml(item.series_id || "") + "' aria-label='Preview as student: " + cardLabel + "'><i class='fa-solid fa-eye' aria-hidden='true'></i>Preview</button></div>"
         + "</div>"
         + "</article>";
     }).join("");
@@ -297,6 +298,13 @@ title: "Archive lesson?",
       button.addEventListener("click", function () {
         const attemptId = button.getAttribute("data-id") || "";
         window.location.href = "teacherLesson-progress.html?attemptId=" + encodeURIComponent(attemptId);
+      });
+    });
+
+    container.querySelectorAll("[data-preview-lesson-id]").forEach(function (button) {
+      button.addEventListener("click", function (e) {
+        try { e.stopPropagation(); } catch (err) {}
+        openLessonPreview(button.getAttribute("data-preview-lesson-id") || "", button.getAttribute("data-preview-series-id") || "");
       });
     });
 
@@ -1027,6 +1035,7 @@ title: "Archive lesson?",
       pillRow: document.getElementById("drawerPillRow"),
       title: document.getElementById("drawerTitle"),
       edit: document.getElementById("drawerEditBtn"),
+      preview: document.getElementById("drawerPreviewBtn"),
       publish: document.getElementById("drawerPublishBtn"),
       quiz: document.getElementById("drawerQuizBtn"),
       assign: document.getElementById("drawerAssignBtn"),
@@ -1403,6 +1412,21 @@ title: "Archive lesson?",
     } catch (e) { setActionFeedback("Quiz draft failed.", "error"); }
   }
 
+  function openLessonPreview(id, seriesId) {
+    var lessonId = String(id || "").trim();
+    if (!lessonId) return;
+    var url = "lesson-take.html?lessonId=" + encodeURIComponent(lessonId);
+    var sid = String(seriesId || "").trim();
+    if (sid) url += "&seriesId=" + encodeURIComponent(sid);
+    url += "&preview=teacher";
+    window.open(url, "_blank", "noopener");
+  }
+  function openSeriesPreview(seriesId) {
+    var sid = String(seriesId || "").trim();
+    if (!sid) return;
+    window.open("series-take.html?seriesId=" + encodeURIComponent(sid) + "&preview=teacher", "_blank", "noopener");
+  }
+
   function bindDrawerChrome() {
     var d = drawerEls();
     if (!d.drawer || d.drawer.dataset.chromeBound) return;
@@ -1419,6 +1443,15 @@ title: "Archive lesson?",
       if (isCtxArchived(ctx)) { setActionFeedback("Restore to edit this.", "error"); return; }
       if (ctx.kind === "series") window.location.href = "teacherSeries-build.html?seriesId=" + encodeURIComponent(ctx.series.id) + "&v=20260924h";
       else window.location.href = "teacherLesson-create.html?lessonId=" + encodeURIComponent(ctx.lesson.id) + "&v=20260924h" + (ctx.lesson.series_id ? "&seriesId=" + encodeURIComponent(ctx.lesson.series_id) : "");
+    });
+    if (d.preview) d.preview.addEventListener("click", function () {
+      var ctx = drawerContext();
+      if (!ctx) return;
+      if (ctx.kind === "series") {
+        openSeriesPreview(ctx.series.id);
+      } else {
+        openLessonPreview(ctx.lesson.id, ctx.lesson.series_id);
+      }
     });
     if (d.publish) d.publish.addEventListener("click", function () {
       var ctx = drawerContext();

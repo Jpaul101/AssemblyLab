@@ -68,6 +68,12 @@ const state = {
 
   state.sampleReady = null;
 
+  function openQuizPreview(id) {
+    var quizId = String(id || "").trim();
+    if (!quizId) return;
+    window.open("quiz-take.html?quiz=" + encodeURIComponent(quizId) + "&preview=teacher", "_blank", "noopener");
+  }
+
   function injectSkeleton() {
     const boxes = [elements.ongoingList, elements.endedList, elements.draftList, elements.archiveList].filter(Boolean);
     boxes.forEach(box => {
@@ -200,6 +206,7 @@ const state = {
         + "<h3>" + escapeHtml(item.title || "Untitled Quiz") + "</h3>"
         + "<p class='quiz-author'>" + meta + "</p>"
         + (sectionChips ? "<div class='assign-badges has-tags'>" + sectionChips + "</div>" : "")
+        + "<div class='quiz-actions'><button type='button' class='ghost-btn quiz-preview-btn' data-preview-quiz-id='" + escapeHtml(item.id) + "' aria-label='Preview as student: " + escapeHtml(item.title || "Untitled Quiz") + "'><i class='fa-solid fa-eye' aria-hidden='true'></i>Preview</button></div>"
         + "</div>"
         + "</article>";
     }).join("");
@@ -216,8 +223,8 @@ const state = {
       var id = card.getAttribute("data-id");
       if (!id) return;
       function goEdit(e) {
-        // ignore clicks on checkbox
-        if (e.target && e.target.closest && e.target.closest('input[type=\"checkbox\"]')) return;
+        // ignore clicks on checkbox or preview button
+        if (e.target && e.target.closest && (e.target.closest('input[type="checkbox"]') || e.target.closest('[data-preview-quiz-id]'))) return;
         if (state.quizSelecting) {
           var cb = card.querySelector('input[data-select-quiz]');
           if (cb) { cb.checked = !cb.checked; cb.dispatchEvent(new Event('change', { bubbles: true })); }
@@ -557,6 +564,12 @@ const state = {
   }
   function bindQuizCardButtons(container) {
     if (!container) return;
+    container.querySelectorAll("[data-preview-quiz-id]").forEach(function (button) {
+      button.addEventListener("click", function (e) {
+        try { e.stopPropagation(); } catch (err) {}
+        openQuizPreview(button.getAttribute("data-preview-quiz-id") || "");
+      });
+    });
     container.querySelectorAll(".quiz-edit-btn").forEach(function (button) {
       button.addEventListener("click", function () {
         var quizId = button.getAttribute("data-id") || "";
@@ -951,6 +964,7 @@ const state = {
       submissions: document.getElementById("quizDrawerSubmissionList"),
       sectionFilter: document.getElementById("quizDrawerSectionFilter"),
       publish: document.getElementById("quizDrawerPublishBtn"),
+      preview: document.getElementById("quizDrawerPreviewBtn"),
       archive: document.getElementById("quizDrawerArchiveBtn"),
       restore: document.getElementById("quizDrawerRestoreBtn"),
       edit: document.getElementById("quizDrawerEditBtn"),
@@ -1238,6 +1252,10 @@ const state = {
       if (!state.drawerQuizId) return;
       if (isQuizArchived(currentDrawerQuiz())) { setActionFeedback("Restore to edit this.", "error"); return; }
       window.location.href = "teacherQuiz-create.html?quizId=" + encodeURIComponent(state.drawerQuizId) + "&v=20260923f";
+    });
+    if (d.preview) d.preview.addEventListener("click", function () {
+      if (!state.drawerQuizId) return;
+      openQuizPreview(state.drawerQuizId);
     });
     if (d.assign) d.assign.addEventListener("click", function () {
       var q = currentDrawerQuiz();

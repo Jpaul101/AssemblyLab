@@ -13,6 +13,28 @@
     joinLoading: false
   };
 
+  // Teacher "Preview as student" (?preview=teacher): same take UI, no class
+  // join, no persistence. Drafts open, gates are bypassed, submit is local-only.
+  function isTeacherPreview() {
+    try {
+      return new URLSearchParams(window.location.search).get("preview") === "teacher";
+    } catch (e) { return false; }
+  }
+  function showTeacherPreviewBanner() {
+    try {
+      var banner = document.getElementById("teacherPreviewBanner");
+      if (!banner) return;
+      banner.classList.remove("hidden");
+      var exit = document.getElementById("teacherPreviewExitBtn");
+      if (exit && !exit.dataset.bound) {
+        exit.dataset.bound = "1";
+        exit.addEventListener("click", function () {
+          window.location.href = "teacherQuiz.html";
+        });
+      }
+    } catch (e) {}
+  }
+
   // Uniform 60s SWR .  same as lesson/class hubs
   const QUIZ_CACHE_KEY = "al_student_quiz_cache_v1";
   const QUIZ_CACHE_TTL = 60000;
@@ -643,6 +665,7 @@
     if (!quiz) {
       return { ok: false, reason: "Quiz not found." };
     }
+    if (isTeacherPreview()) return { ok: true, reason: "" };
 
     const status = String(quiz.status || "").trim().toLowerCase();
     if (status && status !== "published") {
@@ -724,6 +747,7 @@
   }
 
   function saveDraftToStorage() {
+    if (isTeacherPreview()) return;
     if (!state.currentQuiz) {
       return;
     }
@@ -853,6 +877,7 @@
 
   async function fetchUserSessions(quizId) {
     try {
+      if (isTeacherPreview()) return [];
       if (!state.user || !window.supabase) return [];
       var query = window.supabase
         .from("quiz_attempts")
@@ -922,6 +947,7 @@
   }
 
   async function insertSessionRow(quiz) {
+    if (isTeacherPreview()) return null;
     try {
       if (!state.user || !quiz || !window.supabase) return null;
       var nowIso = new Date().toISOString();
@@ -988,6 +1014,7 @@
   // Returns { allowed, reason, resumeRow }.
   async function checkStartPermission(quiz) {
     try {
+      if (isTeacherPreview()) return { allowed: true };
       if (!quiz) return { allowed: false, reason: "Quiz not found." };
       var allowedCount = normalizeAttemptsAllowed(quiz.settings);
       var sessions = await fetchUserSessions(quiz.id);
@@ -1041,6 +1068,9 @@
   // ready line then stays empty instead of showing a possibly wrong number.
   async function getAttemptInfo(quiz) {
     try {
+      if (isTeacherPreview()) {
+        return { allowedCount: 0, used: 0, remaining: null, unlimited: true, resumable: false, allowed: true, reason: "" };
+      }
       if (!quiz) return null;
       var allowedCount = normalizeAttemptsAllowed(quiz.settings);
       var sessions = await fetchUserSessions(quiz.id);
@@ -1935,6 +1965,19 @@
       }
 
       const result = calculateSubmissionResult();
+      // Teacher preview: grade locally, never write quiz_attempts.
+      if (isTeacherPreview()) {
+        state.submitting = false;
+        if (elements.submitBtn) {
+          elements.submitBtn.disabled = false;
+          elements.submitBtn.classList.remove("opacity-60", "cursor-not-allowed");
+          elements.submitBtn.textContent = "Submit Quiz";
+        }
+        var previewLine = "Preview score: " + result.earnedPoints + "/" + result.autoGradablePoints
+          + (result.percent == null ? "" : " (" + result.percent + "%)") + ". Nothing was saved.";
+        showResultModal(result, previewLine, function () {});
+        return;
+      }
       const durationSeconds = Math.max(1, Math.floor((Date.now() - state.startedAtMs) / 1000));
       const quizAuthorName =
         cleanAuthorName(state.currentQuiz.quizAuthorName)
@@ -2959,23 +3002,25 @@
       localStorage.getItem("assemblyLabActiveWorkspace") || "student"
     ).trim().toLowerCase();
     const isApprovedTeacher = (role === "professor" || role === "teacher") && userData.approved !== false;
+    const teacherPreview = isTeacherPreview();
 
-    // Pending requests and approved teachers using the student workspace may
-    // take quizzes. Only an explicitly selected teacher workspace is blocked.
-    if (activeWorkspace === "professor" && isApprovedTeacher) {
+    // Preview as student: a teacher stays on the take page (no workspace
+    // switch, no class join) to try drafts.
+    if (activeWorkspace === "professor" && isApprovedTeacher && !teacherPreview) {
       window.location.href = "professor-dashboard.html";
       return;
     }
 
-    if (role !== "student" && role !== "teacher_pending" && role !== "guest" && !isApprovedTeacher) {
+    if (!teacherPreview && role !== "student" && role !== "teacher_pending" && role !== "guest" && !isApprovedTeacher) {
       window.location.href = "/";
       return;
     }
 
     state.userData = userData;
+    if (teacherPreview) showTeacherPreviewBanner();
     updateStudentIdentity(userData, user);
     await loadEntryStateData();
-    startPastAttemptsAutoRefresh();
+    if (!teacherPreview) startPastAttemptsAutoRefresh();
     try {
       if (typeof window.__refreshSessionBanner === "function") {
         window.__refreshSessionBanner();

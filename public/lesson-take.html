@@ -321,6 +321,16 @@
         <p id="joinFeedback" class="status-note" role="status" aria-live="polite">Loading lesson...</p>
       </header>
 
+      <div id="teacherPreviewBanner" class="teacher-preview-banner" hidden role="status" aria-live="polite">
+        <span><i class="fa-solid fa-eye" aria-hidden="true"></i> Preview as student — progress is not saved.</span>
+        <button id="teacherPreviewExitBtn" class="ghost-btn" type="button">Exit preview</button>
+      </div>
+      <style>
+        .teacher-preview-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:12px clamp(16px,3vw,28px) 0;padding:10px 14px;border-radius:12px;background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8;font-size:13px;font-weight:700}
+        .teacher-preview-banner[hidden]{display:none}
+        .teacher-preview-banner.is-visible{display:flex}
+      </style>
+
       <div id="lessonSkeletonOverlay" class="lesson-skeleton-overlay hidden" role="status" aria-live="polite">
         <span class="visually-hidden">Loading lesson&hellip;</span>
         <div class="lesson-skeleton-card" aria-hidden="true">

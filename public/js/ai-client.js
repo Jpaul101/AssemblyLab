@@ -141,9 +141,12 @@
     return { blank: m[1] + '__' + m[3], answer: m[2] };
   }
 
+  var MNEMONICS = ['MOV','ADD','SUB','INC','DEC','CMP','XOR','AND','OR','NOT','NEG','MUL','IMUL','DIV','IDIV','PUSH','POP','LEA','JMP','JZ','JNZ','JC','JNC','JO','JS','LOOP','INT','CALL','RET','NOP','HLT','SHL','SHR','ROL','ROR','ADC','SBB','TEST','XCHG','CBW','CWD'];
+
   // When the model hands back only the missing token (e.g. "AX") and no code
   // line, build the blank from an instruction it appears in inside the lesson
   // material: content mentions "ADD AX,BX ..." + answer "AX" -> "ADD __,BX".
+  // Only real mnemonics count, so prose like "AX is the accumulator" is skipped.
   function blankFromContent(content, answer) {
     var token = String(answer == null ? '' : answer).trim();
     if (!token || !/^[A-Za-z0-9]+$/.test(token)) return null;
@@ -155,6 +158,7 @@
     var bestScore = -1;
     var m;
     while ((m = re.exec(text)) !== null) {
+      if (MNEMONICS.indexOf(m[1].toUpperCase()) === -1) continue;
       var line = m[1] + ' ' + m[2];
       if (!whole.test(line)) continue;
       var firstOperand = String(m[2].split(',')[0] || '').trim();
@@ -177,7 +181,7 @@
         if (!blank || blank.indexOf('__') === -1 || answer.split(/\s+/).length > 1) {
           var derived = answer.split(/\s+/).length > 1
             ? blankFromCodeLine(answer.indexOf('__') !== -1 ? blank : answer)
-            : (blankFromContent(content, answer) || blankFromCodeLine(answer.indexOf('__') !== -1 ? blank : answer));
+            : (blankFromContent(String(content || '') + ' ' + String(code || ''), answer) || blankFromCodeLine(answer.indexOf('__') !== -1 ? blank : answer));
           if (derived) { blank = derived.blank; answer = derived.answer; }
         }
         return { type: 'code', title: '', content: '', code: '', bloom: 'Remember', options: ['', '', ''], correctIndex: 0, quizQuestion: '', codeTask: q.codeTask || '', codeExpected: answer, codeBlank: blank };

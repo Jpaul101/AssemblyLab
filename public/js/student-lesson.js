@@ -22,6 +22,31 @@
     joinLoading: false
   };
 
+  // Teacher "Preview as student" (?preview=teacher): same student UI, no
+  // class join, no persistence. Teacher can try drafts without publishing.
+  function isTeacherPreview() {
+    try {
+      return new URLSearchParams(window.location.search).get("preview") === "teacher";
+    } catch (e) { return false; }
+  }
+  function showTeacherPreviewBanner() {
+    try {
+      var banner = document.getElementById("teacherPreviewBanner");
+      if (!banner) return;
+      banner.hidden = false;
+      banner.classList.add("is-visible");
+      var exit = document.getElementById("teacherPreviewExitBtn");
+      if (exit && !exit.dataset.bound) {
+        exit.dataset.bound = "1";
+        exit.addEventListener("click", function () {
+          window.location.href = "teacherLesson.html";
+        });
+      }
+      var back = document.getElementById("topBackToHubBtn");
+      if (back) back.innerHTML = '<i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Back to lessons';
+    } catch (e) {}
+  }
+
   // Uniform 60s SWR — same as class/quiz hubs
   const LESSON_CACHE_KEY = "al_student_lesson_cache_v1";
   const LESSON_CACHE_TTL = 60000;
@@ -730,11 +755,13 @@ function renderLessonPath() {
       .eq("id", id)
       .maybeSingle();
     if (error || !data) return null;
-    if (String(data.status || "").toLowerCase() !== "published") {
-      return null;
-    }
-    if (data.is_active === false) {
-      return null;
+    if (!isTeacherPreview()) {
+      if (String(data.status || "").toLowerCase() !== "published") {
+        return null;
+      }
+      if (data.is_active === false) {
+        return null;
+      }
     }
     try { localStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), data })); } catch (e) {}
     return hydrateLesson(data.id, data);
@@ -909,6 +936,7 @@ function renderLessonPath() {
 
   async function ensureLessonAttempt() {
     if (!state.lesson || !state.user) return;
+    if (isTeacherPreview()) { state.attemptId = "preview"; return; }
 
     const payload = {
       lesson_id: state.lesson.id,
@@ -933,6 +961,7 @@ function renderLessonPath() {
 
   async function saveProgress(completed) {
     if (!state.lesson || !state.user) return;
+    if (isTeacherPreview()) return;
 
     const sections = state.lesson.sections || [];
     const total = sections.length || 1;
@@ -985,6 +1014,7 @@ function renderLessonPath() {
 
   async function loadSavedProgress() {
     if (!state.lesson || !state.user) return;
+    if (isTeacherPreview()) return;
 
     const { data: row, error } = await window.supabase
       .from("lesson_progress")
@@ -1260,6 +1290,18 @@ function renderLessonPath() {
     try {
       await saveProgress(true);
 
+      if (isTeacherPreview()) {
+        state.lessonCompleted = true;
+        refreshProgressBar();
+        updateStartGate();
+        setJoinFeedback("Preview complete — nothing was saved.", "success");
+        if (!state.completionModalShown || options.autoTriggered) {
+          openLessonCompleteModal();
+          state.completionModalShown = true;
+        }
+        return;
+      }
+
       // Move the attempt to pending_review and attach per-challenge answers
       // so the attempt appears in the teacher's review queue with data.
       const answers = buildAttemptAnswers();
@@ -1308,7 +1350,10 @@ function renderLessonPath() {
   function returnToLessonHub() {
     try {
       const q = new URLSearchParams(window.location.search);
+      const isPreview = q.get("preview") === "teacher";
       const sid = (q.get("seriesId") || "").trim();
+      if (isPreview && sid) { window.location.href = "series-take.html?seriesId=" + encodeURIComponent(sid) + "&preview=teacher"; return; }
+      if (isPreview) { window.location.href = "teacherLesson.html"; return; }
       if (sid) { window.location.href = "series-take.html?seriesId=" + encodeURIComponent(sid); return; }
     } catch (e) {}
     window.location.href = "studentLesson.html";
@@ -1340,9 +1385,9 @@ function renderLessonPath() {
     closeLessonCompleteModal();
     updateGamificationChips();
     renderSection();
-    setJoinFeedback("Retake started. Good luck.", "success");
+    setJoinFeedback(isTeacherPreview() ? "Preview restarted — nothing is saved." : "Retake started. Good luck.", "success");
 
-    if (state.attemptId) {
+    if (state.attemptId && !isTeacherPreview()) {
       const { error } = await window.supabase
         .from("lesson_attempts")
         .update({
@@ -1573,22 +1618,26 @@ function renderLessonPath() {
     var role = String(userData.role || "student").trim().toLowerCase();
     var activeWorkspace = String(localStorage.getItem("assemblyLabActiveWorkspace") || "student").trim().toLowerCase();
     var isApprovedTeacher = (role === "professor" || role === "teacher") && userData.approved !== false;
-    // Keep student features available while an administrator reviews the request.
-    if (activeWorkspace === "professor" && isApprovedTeacher) {
+    var teacherPreview = isTeacherPreview();
+    // Preview as student: a teacher stays on the take page (no workspace
+    // switch, no class join) to try drafts.
+    if (activeWorkspace === "professor" && isApprovedTeacher && !teacherPreview) {
       window.location.href = "professor-dashboard.html";
       return;
     }
-    if (role !== "student" && role !== "teacher_pending" && role !== "guest" && !isApprovedTeacher) {
+    if (!teacherPreview && role !== "student" && role !== "teacher_pending" && role !== "guest" && !isApprovedTeacher) {
       window.location.href = "/";
       return;
     }
 
     state.userData = userData;
+    if (teacherPreview) showTeacherPreviewBanner();
     attachEvents();
     // If the page was opened with a code or lessonId in the URL, start the join check
     // before loading the (non-critical) assessment library so the user sees the
     // checking/loading UI immediately instead of a blank workspace.
     applyPrefilledCode();
+    if (teacherPreview) return;
     await loadAssessmentLibrary();
   }
 

@@ -111,6 +111,11 @@ const MNEMONIC_HINTS = [
   [/\bxor\b/i, "XOR"],
 ];
 
+function startsWithMnemonic(line) {
+  const m = String(line == null ? "" : line).trim().match(/^([A-Za-z][A-Za-z0-9]*)/);
+  return !!m && MNEMONICS.has(m[1].toUpperCase());
+}
+
 function hasWholeToken(text, token) {
   const escaped = String(token).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return new RegExp("(^|[^A-Za-z0-9_])" + escaped + "($|[^A-Za-z0-9_])", "i").test(String(text || ""));
@@ -162,11 +167,13 @@ function sanitizeQuestions(arr, maxCount, material) {
       const codeTask = asText(q.codeTask || q.prompt, 200);
       let codeBlank = asCode(q.codeBlank || q.codeTemplate, 200);
       let codeExpected = asCode(q.codeExpected || q.answer, 200);
-      // Students must fill a gap, never retype a whole line. If the model gave
-      // no template, or gave the whole line as the answer, derive a consistent
-      // "instruction with __ / missing token" pair from the line — or, when it
-      // only sent the token, from the material the question came from.
-      if (!codeBlank || codeBlank.indexOf("__") === -1 || codeExpected.split(/\s+/).length > 1) {
+      // Students must fill a gap, never retype a whole line. Reject a blank that
+      // is not a real instruction (e.g. prose "__ is"), and derive a consistent
+      // "instruction with __ / missing token" pair from the line — or, when the
+      // model only sent the token, from the material the question came from.
+      const tokenOnly = !!codeExpected && codeExpected.split(/\s+/).length === 1;
+      const blankOk = codeBlank.indexOf("__") !== -1 && startsWithMnemonic(codeBlank);
+      if (!blankOk || !tokenOnly) {
         const line = codeExpected.indexOf("__") !== -1 ? codeBlank : codeExpected;
         let derived = codeExpected.split(/\s+/).length > 1 ? deriveBlank(line) : null;
         if (!derived) derived = deriveBlankFromMaterial(material, codeTask, codeExpected);
