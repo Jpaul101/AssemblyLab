@@ -2998,9 +2998,9 @@
 
     const userData = profile;
     const role = String(userData.role || "student").trim().toLowerCase();
-    const activeWorkspace = String(
-      localStorage.getItem("assemblyLabActiveWorkspace") || "student"
-    ).trim().toLowerCase();
+    const activeWorkspace = (window.AssemblyLabWorkspace && typeof window.AssemblyLabWorkspace.getActive === "function")
+      ? window.AssemblyLabWorkspace.getActive(role)
+      : String(localStorage.getItem("assemblyLabActiveWorkspace") || "student").trim().toLowerCase();
     const isApprovedTeacher = (role === "professor" || role === "teacher") && userData.approved !== false;
     const teacherPreview = isTeacherPreview();
 

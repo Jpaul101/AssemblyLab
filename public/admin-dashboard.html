@@ -8,7 +8,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
   <link rel="stylesheet" href="css/dashboard.css?v=20260923e">
-  <link rel="stylesheet" href="css/admin-dashboard.css?v=20260916f" />
+  <link rel="stylesheet" href="css/admin-dashboard.css?v=20260925a" />
   <link rel="stylesheet" href="css/mobile.css?v=20260922a">
 </head>
 
@@ -103,6 +103,11 @@
           aria-controls="mainTabUsers" type="button">
           <i class="fas fa-address-book" aria-hidden="true"></i>
           <span>Users</span>
+        </button>
+        <button class="main-tab" data-main-tab="reports" role="tab" aria-selected="false"
+          aria-controls="mainTabReports" type="button">
+          <i class="fas fa-file-export" aria-hidden="true"></i>
+          <span>Reports</span>
         </button>
         <button class="main-tab" data-main-tab="activity" role="tab" aria-selected="false"
           aria-controls="mainTabActivity" type="button">
@@ -490,6 +495,81 @@
         </div>
       </section>
 
+      <!-- ============ REPORTS TAB ============ -->
+      <section id="mainTabReports" class="main-tab-section hidden" role="tabpanel" aria-label="Reports">
+        <div class="content-grid">
+          <!-- Report builder: one report type today (system user accounts). -->
+          <article class="panel-card import-panel report-builder-panel">
+            <div class="panel-head">
+              <h3><i class="fas fa-file-export"></i> Generate Report</h3>
+              <span class="tag">Excel &amp; PDF</span>
+            </div>
+            <p class="import-help">Build a snapshot report over system user accounts. Every run is saved to the
+              report history below, so it can be re-downloaded later and the trail records which administrator
+              generated it.</p>
+
+            <div class="report-builder">
+              <div class="report-field">
+                <label for="reportTypeSelect" class="report-label">Report</label>
+                <select id="reportTypeSelect" class="queue-sort">
+                  <option value="user_accounts">System User Accounts</option>
+                </select>
+              </div>
+              <div class="report-field">
+                <label for="reportRoleFilter" class="report-label">Role</label>
+                <select id="reportRoleFilter" class="queue-sort">
+                  <option value="all">All roles</option>
+                  <option value="student">Students</option>
+                  <option value="educator">Teachers</option>
+                  <option value="teacher_pending">Pending teachers</option>
+                  <option value="admin">Administrators</option>
+                  <option value="guest">Guests</option>
+                </select>
+              </div>
+              <div class="report-field">
+                <label for="reportStatusFilter" class="report-label">Account status</label>
+                <select id="reportStatusFilter" class="queue-sort">
+                  <option value="all">All statuses</option>
+                  <option value="active">Active</option>
+                  <option value="suspended">Suspended</option>
+                </select>
+              </div>
+              <div class="report-field report-field-wide">
+                <label for="reportSearchInput" class="report-label">Search</label>
+                <input id="reportSearchInput" class="queue-search report-search" type="search" maxlength="120"
+                  placeholder="Name or email" aria-label="Filter report by name or email" />
+              </div>
+            </div>
+
+            <div class="report-builder-actions">
+              <button id="generateReportBtn" class="solid-btn" type="button">
+                <i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i> Generate report
+              </button>
+              <span id="reportBuilderStatus" class="report-status" role="status" aria-live="polite"></span>
+            </div>
+          </article>
+
+          <!-- Report history: re-downloadable runs. -->
+          <article class="panel-card users-panel report-history-panel">
+            <div class="panel-head">
+              <h3><i class="fas fa-clock-rotate-left"></i> Report History</h3>
+              <div class="panel-head-actions">
+                <span class="tag" id="reportTotalTag">No reports yet</span>
+                <button id="refreshReportsBtn" class="icon-btn" type="button" title="Refresh report history"
+                  aria-label="Refresh report history">
+                  <i class="fas fa-rotate"></i>
+                </button>
+              </div>
+            </div>
+            <p class="import-help">Each saved run keeps its filters and the administrator who generated it.
+              Download any run as a designed Excel or PDF file.</p>
+            <div id="reportHistoryList" class="queue-list report-history-list">
+              <div class="queue-item queue-loading">Loading report history...</div>
+            </div>
+          </article>
+        </div>
+      </section>
+
       <!-- ============ ACTIVITY LOG TAB ============ -->
       <section id="mainTabActivity" class="main-tab-section hidden" role="tabpanel" aria-label="Activity log">
         <div class="content-grid">
@@ -532,9 +612,12 @@
   <script src="vendor/supabase-2.110.3.min.js"></script>
   <script src="supabase-config.min.js?v=20260916b"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <!-- jsPDF + AutoTable render the designed Excel/PDF report downloads -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
   <!-- Chart.js for the Overview analytics charts -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-  <script src="js/admin.js"></script>
+  <script src="js/admin.js?v=20260925a"></script>
   <script>console.info('[admin-dashboard] page rev 20260916e (HTML is fresh)');</script>
   <script src="js/admin-analytics.js?v=20260916e"></script>
 </body>

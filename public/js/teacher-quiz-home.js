@@ -23,7 +23,6 @@
     quizSelectAllBox: document.getElementById("quizSelectAllBox"),
     quizSelectCount: document.getElementById("quizSelectCount"),
     quizBulkArchiveBtn: document.getElementById("quizBulkArchiveBtn"),
-    quizBulkDeleteBtn: document.getElementById("quizBulkDeleteBtn"),
     quizBulkCancelBtn: document.getElementById("quizBulkCancelBtn"),
     quizConfirmModal: document.getElementById("quizConfirmModal"),
     quizConfirmTitle: document.getElementById("quizConfirmTitle"),
@@ -336,15 +335,6 @@ const state = {
   function updateQuizBulkUI() {
     var n = state.quizSelected.size;
     if (elements.quizSelectCount) elements.quizSelectCount.textContent = n + " selected";
-    // Delete lives on the Archive tab only: permanent removal should always
-    // go through archiving first. This re-runs on every tab switch, so the
-    // button follows automatically.
-    var showDelete = activeQuizTabIsArchive();
-    if (elements.quizBulkDeleteBtn) {
-      elements.quizBulkDeleteBtn.style.display = showDelete ? "" : "none";
-      elements.quizBulkDeleteBtn.disabled = n === 0;
-      elements.quizBulkDeleteBtn.style.opacity = n === 0 ? "0.55" : "";
-    }
     if (elements.quizBulkArchiveBtn) {
       elements.quizBulkArchiveBtn.disabled = n === 0;
       elements.quizBulkArchiveBtn.style.opacity = n === 0 ? "0.55" : "";
@@ -392,41 +382,6 @@ const state = {
   function closeQuizConfirm(result) {
     if (elements.quizConfirmModal) elements.quizConfirmModal.classList.add("hidden");
     if (state.quizConfirmResolve) { state.quizConfirmResolve(result); state.quizConfirmResolve = null; }
-  }
-  async function quizBulkDelete() {
-    if (!state.quizSelected.size) return;
-    // Selection carries across tabs by design, so enforce archive-only
-    // deletion here too: only archived quizzes in the selection may go.
-    var ids = Array.from(state.quizSelected).filter(function (id) {
-      var q = (state.quizzes || []).find(function (item) { return String(item.id) === String(id); });
-      return isQuizArchived(q);
-    });
-    if (!ids.length) {
-      setActionFeedback("Only archived quizzes can be deleted .  archive them first.", "error");
-      return;
-    }
-    var go = await quizConfirmDialog({
-      title: "Permanently delete " + ids.length + " selected quiz" + (ids.length === 1 ? "" : "zes") + "?",
-      body: "This cannot be undone. Quizzes with student records may fail to delete.",
-      confirmText: "Delete"
-    });
-    if (!go) return;
-    setActionFeedback("Deleting...", "ok");
-    var gone = 0, kept = [];
-    for (var i = 0; i < ids.length; i++) {
-      try {
-        var res = await window.supabase.from("quizzes").delete().eq("id", ids[i]);
-        if (res.error) throw res.error;
-        gone++;
-      } catch (e) { kept.push(ids[i]); }
-    }
-    setActionFeedback(
-      kept.length ? ("Deleted " + gone + ", kept " + kept.length + " (likely has student records).") : ("Deleted " + gone + " quiz" + (gone === 1 ? "" : "zes") + "."),
-      kept.length ? "error" : "success"
-    );
-    setQuizSelectMode(false);
-    await loadQuizzes();
-    renderHome();
   }
   async function archiveQuiz(id) {
     var quiz = (state.quizzes || []).find(function (q) { return String(q.id) === String(id); });
@@ -540,7 +495,6 @@ const state = {
       });
       updateQuizBulkUI();
     });
-    if (elements.quizBulkDeleteBtn) elements.quizBulkDeleteBtn.addEventListener("click", quizBulkDelete);
     if (elements.quizBulkArchiveBtn) elements.quizBulkArchiveBtn.addEventListener("click", quizBulkArchive);
     // Selection persists across tabs, so re-sync the bulk bar label and the
     // select-all checkbox whenever the active tab changes.
@@ -1046,9 +1000,10 @@ const state = {
       if (label) label.textContent = status.toLowerCase() === "published" ? "Unpublish" : "Publish";
     }
     if (d.archive) {
-      d.archive.innerHTML = status.toLowerCase() === "archived"
-        ? "<i class='fa-solid fa-trash' aria-hidden='true'></i>Delete"
-        : "<i class='fa-solid fa-box-archive' aria-hidden='true'></i>Archive";
+      d.archive.innerHTML = "<i class='fa-solid fa-box-archive' aria-hidden='true'></i>Archive";
+      // Archive-only: an archived quiz has nothing left to archive — Restore
+      // (below) is the way back. The button hides so delete is unreachable.
+      d.archive.style.display = status.toLowerCase() === "archived" ? "none" : "";
     }
     if (d.restore) d.restore.hidden = status.toLowerCase() !== "archived";
     syncQuizDrawerLock(quiz);
@@ -1285,19 +1240,13 @@ const state = {
     if (d.archive) d.archive.addEventListener("click", async function () {
       var quiz = currentDrawerQuiz();
       if (!quiz) return;
-      var archived = String(quiz.status).toLowerCase() === "archived";
+      // Archive-only: an archived quiz stays archived (Restore brings it
+      // back). Nothing is ever permanently deleted from here.
+      if (isQuizArchived(quiz)) return;
       try {
-        if (archived) {
-          if (!confirm("Permanently delete this quiz? This cannot be undone.")) return;
-          var del = await window.supabase.from("quizzes").delete().eq("id", quiz.id);
-          if (del && del.error) throw del.error;
-          setActionFeedback("Quiz deleted.", "ok");
-          closeQuizDrawer();
-        } else {
-          await setQuizStatus(quiz.id, "archived");
-          setActionFeedback("Quiz archived.", "ok");
-          closeQuizDrawer();
-        }
+        await setQuizStatus(quiz.id, "archived");
+        setActionFeedback("Quiz archived.", "ok");
+        closeQuizDrawer();
       } catch (e) { setActionFeedback("Could not archive this quiz.", "error"); }
     });
     if (d.sectionFilter) {

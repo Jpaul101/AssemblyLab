@@ -834,8 +834,11 @@
 
     const role = String(userData.role || "student").toLowerCase();
     // Pending requests and approved teachers using the student workspace can
-    // continue to use the student lesson hub.
-    var activeWorkspace = String(localStorage.getItem("assemblyLabActiveWorkspace") || "student").trim().toLowerCase();
+    // continue to use the student lesson hub. Teachers are pinned to the teacher
+    // workspace, so resolve through the canonical workspace helper.
+    var activeWorkspace = (window.AssemblyLabWorkspace && typeof window.AssemblyLabWorkspace.getActive === "function")
+      ? window.AssemblyLabWorkspace.getActive(role)
+      : String(localStorage.getItem("assemblyLabActiveWorkspace") || "student").trim().toLowerCase();
     var isApprovedTeacher = (role === "professor" || role === "teacher") && userData.approved !== false;
     if (activeWorkspace === "professor" && isApprovedTeacher) {
       window.location.href = "professor-dashboard.html";

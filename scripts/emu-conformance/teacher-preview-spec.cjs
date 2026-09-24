@@ -62,5 +62,18 @@ check('lesson preview preserves seriesId alongside preview=teacher',
   /lesson-take\.html\?lessonId.*seriesId.*preview=teacher|seriesId.*lesson-take.*preview=teacher|openLessonPreview\([^)]*series/i.test(teacherLessonHome),
   'lesson preview URL must carry seriesId when the lesson belongs to a topic');
 
+// 5. Library consistency: topics and solo lessons share the same preview entry
+check('topic cards expose a card-level preview button',
+  (function () {
+    var i = teacherLessonHome.indexOf('function seriesCardHTML');
+    if (i === -1) return false;
+    var block = teacherLessonHome.slice(i, i + 3000);
+    return /data-preview-series-id|openSeriesPreview/i.test(block);
+  })(),
+  'seriesCardHTML must carry a preview button like solo lesson cards do');
+check('solo lesson cards do not masquerade as topics',
+  !/sectionCount \+ " Lessons/i.test(teacherLessonHome),
+  'solo card wording must not say "N Lessons" (that is the topic wording)');
+
 console.log(failures === 0 ? 'ALL PASS' : failures + ' FAILURES');
 process.exit(failures === 0 ? 0 : 1);

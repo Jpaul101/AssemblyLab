@@ -58,21 +58,28 @@
     return normalizeRole(localStorage.getItem('userRole') || sessionStorage.getItem('cachedRole') || 'student');
   }
 
-  // Guests may use the teacher workspace (that is the point of guest mode),
-  // so their active workspace is honored like an approved teacher's.
+  // Guests may use the teacher workspace (that is the point of guest mode).
+  // Approved teachers always work in the teacher workspace: they can no longer
+  // switch to the student workspace.
   function canUseTeacherWorkspace(databaseRole) {
     return isApprovedTeacherRole(databaseRole) || isGuestRole(databaseRole);
+  }
+
+  // Only guests get the workspace switch; teachers are pinned to their own.
+  function workspaceSwitchAllowed(databaseRole) {
+    return isGuestRole(databaseRole);
   }
 
   function getActiveWorkspace(databaseRole) {
     var dbRole = normalizeRole(databaseRole || getDatabaseRole());
     if (!canUseTeacherWorkspace(dbRole)) return 'student';
+    if (isApprovedTeacherRole(dbRole)) return 'professor';
     return localStorage.getItem('assemblyLabActiveWorkspace') === 'student' ? 'student' : 'professor';
   }
 
   function switchWorkspace(workspace) {
     var dbRole = getDatabaseRole();
-    if (!canUseTeacherWorkspace(dbRole)) return;
+    if (!workspaceSwitchAllowed(dbRole)) return;
     var next = workspace === 'student' ? 'student' : 'professor';
     localStorage.setItem('assemblyLabActiveWorkspace', next);
     window.location.href = next === 'student' ? 'student-home.html' : 'professor-dashboard.html';
@@ -191,7 +198,7 @@
     const isProfessor = role === "professor" || role === "teacher";
     const databaseRole = getDatabaseRole();
     const isGuest = isGuestRole(databaseRole);
-    const canSwitchWorkspace = canUseTeacherWorkspace(databaseRole);
+    const canSwitchWorkspace = workspaceSwitchAllowed(databaseRole);
     const brandSub = isProfessor ? "Teacher workspace" : "Student workspace";
 
     const links = isProfessor

@@ -1543,8 +1543,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     showToast('Sample template downloaded.', 'success');
   });
 
-  // === Main dashboard tabs (Overview / Teachers / Users / Activity Log) ===
-  const MAIN_TABS = ['overview', 'teachers', 'users', 'activity'];
+  // === Main dashboard tabs (Overview / Teachers / Users / Reports / Activity Log) ===
+  const MAIN_TABS = ['overview', 'teachers', 'users', 'reports', 'activity'];
 
   function switchMainTab(name) {
     if (!MAIN_TABS.includes(name)) return;
@@ -1571,6 +1571,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (name === 'overview' && window.AdminAnalytics?.refresh) {
       window.AdminAnalytics.refresh();
     }
+    // Report history loads the first time the Reports tab is opened (and only
+    // then), so opening the dashboard never pays for a report query.
+    if (name === 'reports') loadReportHistory();
   }
 
   document.querySelectorAll('.main-tab').forEach(btn => {
@@ -2078,6 +2081,356 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
   document.getElementById('refreshAuditBtn')?.addEventListener('click', loadAuditTrail);
   loadAuditTrail();
+
+  // === Reports (generate + history + designed Excel/PDF export) ===
+  // Reports are built server-side so they can snapshot every account, then
+  // persisted in generated_reports (migration 037). This page only asks for a
+  // run and renders the stored payload as a download, so a past run can be
+  // re-downloaded without touching live data.
+  const REPORTS_API = ((window.SUPABASE_CONFIG && window.SUPABASE_CONFIG.apiBase) || '') + '/api/admin-reports';
+  const reportTypeSelect = document.getElementById('reportTypeSelect');
+  const reportRoleFilter = document.getElementById('reportRoleFilter');
+  const reportStatusFilter = document.getElementById('reportStatusFilter');
+  const reportSearchInput = document.getElementById('reportSearchInput');
+  const generateReportBtn = document.getElementById('generateReportBtn');
+  const refreshReportsBtn = document.getElementById('refreshReportsBtn');
+  const reportBuilderStatus = document.getElementById('reportBuilderStatus');
+  const reportHistoryList = document.getElementById('reportHistoryList');
+  const reportTotalTag = document.getElementById('reportTotalTag');
+
+  const REPORT_ROLE_NAMES = {
+    student: 'Students',
+    educator: 'Teachers',
+    teacher_pending: 'Pending teachers',
+    admin: 'Administrators',
+    guest: 'Guests'
+  };
+
+  let reportHistoryCache = [];
+  let reportsLoading = false;
+
+  async function reportsRequest(query = '', body = null) {
+    const response = await fetch(REPORTS_API + query, {
+      method: body ? 'POST' : 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + session.access_token
+      },
+      ...(body ? { body: JSON.stringify(body) } : {})
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.error || 'Report request failed');
+    return payload;
+  }
+
+  function setReportStatus(text, kind) {
+    if (!reportBuilderStatus) return;
+    reportBuilderStatus.textContent = text || '';
+    reportBuilderStatus.classList.remove('is-busy', 'is-error', 'is-success');
+    if (kind) reportBuilderStatus.classList.add('is-' + kind);
+  }
+
+  function currentReportFilters() {
+    const filters = {};
+    const role = reportRoleFilter?.value;
+    const status = reportStatusFilter?.value;
+    const search = String(reportSearchInput?.value || '').trim();
+    if (role && role !== 'all') filters.role = role;
+    if (status && status !== 'all') filters.status = status;
+    if (search) filters.search = search;
+    return filters;
+  }
+
+  function describeReportFilters(filters = {}) {
+    const parts = [];
+    if (filters.role) parts.push('Role: ' + (REPORT_ROLE_NAMES[filters.role] || filters.role.replace(/_/g, ' ')));
+    if (filters.status) parts.push('Status: ' + filters.status.charAt(0).toUpperCase() + filters.status.slice(1));
+    if (filters.search) parts.push('Search: "' + filters.search + '"');
+    return parts.join(' · ') || 'All accounts';
+  }
+
+  async function loadReportHistory() {
+    if (!reportHistoryList || reportsLoading) return;
+    reportsLoading = true;
+    if (!reportHistoryCache.length) {
+      reportHistoryList.innerHTML = '<div class="queue-item queue-loading">Loading report history...</div>';
+    }
+    try {
+      const result = await reportsRequest('?resource=history&limit=50');
+      reportHistoryCache = result.reports || [];
+      renderReportHistory();
+    } catch (error) {
+      console.error('Report history failed:', error);
+      reportHistoryList.innerHTML = '<div class="queue-item queue-empty">Failed to load report history: '
+        + escapeHtml(error.message) + '</div>';
+    } finally {
+      reportsLoading = false;
+    }
+  }
+
+  function renderReportHistory() {
+    if (!reportHistoryList) return;
+    if (reportTotalTag) {
+      reportTotalTag.textContent = reportHistoryCache.length + (reportHistoryCache.length === 1 ? ' report' : ' reports');
+    }
+    if (!reportHistoryCache.length) {
+      reportHistoryList.innerHTML = '<div class="queue-item queue-empty">No reports generated yet. '
+        + 'Use Generate report above to create the first one.</div>';
+      return;
+    }
+
+    reportHistoryList.innerHTML = reportHistoryCache.map(report => {
+      const failed = String(report.status || '').toLowerCase() === 'failed';
+      const rows = Number(report.row_count || 0);
+      const id = escapeHtml(String(report.id));
+      const chips = failed
+        ? '<span class="report-chip is-failed"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i>Failed</span>'
+        : '<span class="report-chip"><i class="fas fa-table-list" aria-hidden="true"></i>' + rows
+          + ' row' + (rows === 1 ? '' : 's') + '</span>';
+      const meta = [
+        chips,
+        '<span class="report-chip"><i class="fas fa-filter" aria-hidden="true"></i>'
+          + escapeHtml(describeReportFilters(report.filters || {})) + '</span>',
+        '<span><i class="fas fa-user-shield" aria-hidden="true"></i> '
+          + escapeHtml(report.generated_by_name || report.generated_by_email || 'Administrator') + '</span>',
+        '<span><i class="fas fa-clock" aria-hidden="true"></i> ' + escapeHtml(formatDate(report.created_at)) + '</span>'
+      ].join('');
+      const downloads = failed ? '' :
+        '<div class="report-downloads">'
+        + '<button class="btn btn-ghost report-dl-btn" type="button" data-report-download="excel" data-report-id="' + id + '">'
+        + '<i class="fas fa-file-excel" aria-hidden="true"></i> Excel</button>'
+        + '<button class="btn btn-ghost report-dl-btn" type="button" data-report-download="pdf" data-report-id="' + id + '">'
+        + '<i class="fas fa-file-pdf" aria-hidden="true"></i> PDF</button>'
+        + '</div>';
+      return '<div class="report-history-item' + (failed ? ' is-failed' : '') + '" id="reportRow-' + id + '">'
+        + '<div class="report-history-main">'
+        + '<p class="report-history-title">' + escapeHtml(report.report_title || report.report_type || 'Report') + '</p>'
+        + '<p class="report-history-meta">' + meta + '</p>'
+        + '</div>' + downloads + '</div>';
+    }).join('');
+  }
+
+  async function generateUserAccountsReport() {
+    if (!generateReportBtn) return;
+    const reportType = reportTypeSelect?.value || 'user_accounts';
+    generateReportBtn.disabled = true;
+    setReportStatus('Generating report…', 'busy');
+    try {
+      const result = await reportsRequest('', {
+        action: 'generate',
+        reportType,
+        filters: currentReportFilters()
+      });
+      const report = result.report || {};
+      setReportStatus('Report ready — ' + (report.row_count ?? 0) + ' accounts. Download it from the history below.', 'success');
+      showToast('Report generated with ' + (report.row_count ?? 0) + ' accounts.', 'success');
+      await loadReportHistory();
+      document.getElementById('reportRow-' + report.id)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    } catch (error) {
+      setReportStatus('Report failed: ' + error.message, 'error');
+      showToast('Report generation failed: ' + error.message, 'error');
+    } finally {
+      generateReportBtn.disabled = false;
+    }
+  }
+
+  // --- Download helpers: shared blob writer, then per-format renderers. ---
+  function downloadBlob(filename, content, mimeType) {
+    const blob = new Blob(['\ufeff' + content], { type: mimeType + ';charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { try { URL.revokeObjectURL(url); a.remove(); } catch (e) { /* already gone */ } }, 500);
+  }
+
+  function reportFileStamp(report) {
+    const raw = report.created_at || (report.payload && report.payload.generatedAt) || new Date().toISOString();
+    const date = new Date(raw);
+    return (Number.isNaN(date.getTime()) ? new Date() : date).toISOString().slice(0, 10);
+  }
+
+  function reportColumnWidth(index) {
+    return [220, 260, 110, 110][index] || 140;
+  }
+
+  // Excel export is a styled HTML table saved as .xls (the same approach as the
+  // teacher Reports page): it keeps the brand header band, summary line and
+  // zebra striping that a plain SheetJS sheet cannot style.
+  function downloadReportExcel(report) {
+    const payload = report.payload || {};
+    const columns = payload.columns || [];
+    const rows = payload.rows || [];
+    const colCount = Math.max(columns.length, 1);
+    const title = report.report_title || 'Report';
+    const generated = payload.generatedAt ? formatDate(payload.generatedAt) : formatDate(report.created_at);
+    const summary = payload.summary || { total: rows.length };
+    const summaryText = Object.entries(summary.byStatus || {}).map(([k, v]) => k + ': ' + v).join(' · ');
+    const brand = '#1d4ed8';
+    const brandSoft = '#eff6ff';
+    const ink = '#0f172a';
+    const stripe = '#f1f5f9';
+    const border = '#cbd5e1';
+
+    const head = '<tr><td colspan="' + colCount + '" style="background:' + brand
+      + ';color:#ffffff;font:700 16px Calibri, Arial, sans-serif;padding:12px 14px;">AssemblyLab — '
+      + escapeHtml(title) + '</td></tr>'
+      + '<tr><td colspan="' + colCount + '" style="background:' + brandSoft
+      + ';color:#1e3a8a;font:600 11px Calibri, Arial, sans-serif;padding:8px 14px;">Generated '
+      + escapeHtml(generated) + ' by ' + escapeHtml(payload.generatedBy || report.generated_by_name || 'Administrator')
+      + ' · ' + escapeHtml(describeReportFilters(payload.filters || report.filters || {}))
+      + ' · Total: ' + escapeHtml(String(summary.total ?? rows.length))
+      + (summaryText ? ' · ' + escapeHtml(summaryText) : '') + '</td></tr>'
+      + '<tr><td colspan="' + colCount + '" style="height:6px;"></td></tr>'
+      + '<tr>' + columns.map(c => '<td style="background:' + brand
+        + ';color:#ffffff;font:700 11px Calibri, Arial, sans-serif;padding:9px 12px;border:1px solid #1e40af;">'
+        + escapeHtml(c.label) + '</td>').join('') + '</tr>';
+
+    const body = rows.length
+      ? rows.map((row, index) => {
+        const bg = index % 2 ? stripe : '#ffffff';
+        return '<tr>' + columns.map(c => '<td style="background:' + bg + ';color:' + ink
+          + ';font:400 11px Calibri, Arial, sans-serif;padding:7px 12px;border:1px solid ' + border + ';">'
+          + escapeHtml(String(row[c.key] ?? '')) + '</td>').join('') + '</tr>';
+      }).join('')
+      : '<tr><td colspan="' + colCount + '" style="color:#64748b;font:italic 11px Calibri, Arial, sans-serif;padding:14px;">'
+        + 'No accounts matched these filters.</td></tr>';
+
+    const table = '<table border="0" cellspacing="0" cellpadding="0" style="border-collapse:collapse;width:100%;">'
+      + '<colgroup>' + columns.map((c, i) => '<col width="' + reportColumnWidth(i) + '">').join('') + '</colgroup>'
+      + head + body + '</table>';
+
+    const html = '<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="UTF-8">'
+      + '<!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>'
+      + escapeHtml(String(title).slice(0, 28) || 'Report')
+      + '</x:Name><x:WorksheetOptions><x:DisplayGridlines/></x:WorksheetOptions></x:ExcelWorksheet>'
+      + '</x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]--></head><body>' + table + '</body></html>';
+
+    downloadBlob('user-accounts-report-' + reportFileStamp(report) + '.xls', html, 'application/vnd.ms-excel');
+  }
+
+  // PDF export draws a designed cover band, summary chips and a striped table
+  // with jsPDF + AutoTable, with a page footer on every page.
+  function downloadReportPdf(report) {
+    const JsPDF = window.jspdf && window.jspdf.jsPDF;
+    if (!JsPDF) {
+      setReportStatus('PDF library is unavailable — check your connection and reload.', 'error');
+      showToast('PDF library failed to load.', 'error');
+      return;
+    }
+
+    const payload = report.payload || {};
+    const columns = payload.columns || [];
+    const rows = payload.rows || [];
+    const title = report.report_title || 'Report';
+    const generated = payload.generatedAt ? formatDate(payload.generatedAt) : formatDate(report.created_at);
+    const summary = payload.summary || { total: rows.length };
+    const brand = [29, 78, 216];
+    const brandLight = [59, 130, 246];
+    const ink = [15, 23, 42];
+    const muted = [100, 116, 139];
+    const doc = new JsPDF({ unit: 'pt', format: 'a4' });
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const pageHeight = doc.internal.pageSize.getHeight();
+    const margin = 40;
+    const setFill = (color) => doc.setFillColor(color[0], color[1], color[2]);
+    const setInk = (color) => doc.setTextColor(color[0], color[1], color[2]);
+
+    // Cover band
+    setFill(brand);
+    doc.rect(0, 0, pageWidth, 90, 'F');
+    setFill(brandLight);
+    doc.rect(0, 86, pageWidth, 4, 'F');
+    setInk([255, 255, 255]);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(18);
+    doc.text('AssemblyLab', margin, 38);
+    doc.setFontSize(13);
+    doc.text(title, margin, 60);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9);
+    doc.text('Generated ' + generated + '  ·  ' + (payload.generatedBy || report.generated_by_name || 'Administrator'), margin, 77);
+
+    // Summary chips (total, then status then role breakdowns)
+    let y = 116;
+    const chips = [['Total accounts', summary.total ?? rows.length]];
+    Object.entries(summary.byStatus || {}).forEach(([k, v]) => chips.push([k, v]));
+    Object.entries(summary.byRole || {}).forEach(([k, v]) => chips.push([k, v]));
+    const chipHeight = 34;
+    let x = margin;
+    doc.setFontSize(9);
+    chips.forEach(([label, value]) => {
+      const width = Math.max(96, doc.getTextWidth(String(label)) + 40);
+      if (x + width > pageWidth - margin) { x = margin; y += chipHeight + 8; }
+      doc.setDrawColor(226, 232, 240);
+      setFill([244, 247, 251]);
+      doc.roundedRect(x, y, width, chipHeight, 6, 6, 'FD');
+      setInk(muted);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7);
+      doc.text(String(label).toUpperCase(), x + 10, y + 13);
+      setInk(ink);
+      doc.setFontSize(13);
+      doc.text(String(value), x + 10, y + 28);
+      x += width + 8;
+    });
+    y += chipHeight + 24;
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9);
+    setInk(muted);
+    doc.text('Filters: ' + describeReportFilters(payload.filters || report.filters || {}), margin, y);
+
+    const rowCount = (summary.total ?? rows.length);
+    doc.autoTable({
+      startY: y + 12,
+      head: [columns.map(c => c.label)],
+      body: rows.length
+        ? rows.map(row => columns.map(c => String(row[c.key] ?? '')))
+        : [[columns.length ? 'No accounts matched these filters.' : 'No report columns available.', '', '', ''].slice(0, Math.max(columns.length, 1))],
+      margin: { left: margin, right: margin, top: 60, bottom: 48 },
+      styles: { font: 'helvetica', fontSize: 9, cellPadding: 6, textColor: ink, lineColor: [226, 232, 240], lineWidth: 0.5, overflow: 'linebreak' },
+      headStyles: { fillColor: brand, textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 9 },
+      alternateRowStyles: { fillColor: [244, 247, 251] },
+      columnStyles: { 0: { cellWidth: 150 }, 1: { cellWidth: 170 }, 2: { cellWidth: 95 }, 3: { cellWidth: 80 } },
+      didDrawPage: () => {
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8);
+        setInk(muted);
+        const page = doc.internal.getCurrentPageInfo().pageNumber;
+        doc.text('AssemblyLab · System user accounts report · ' + rowCount + ' rows · Page ' + page, margin, pageHeight - 24);
+        doc.text('Confidential — administrative use only', pageWidth - margin, pageHeight - 24, { align: 'right' });
+      }
+    });
+
+    doc.save('user-accounts-report-' + reportFileStamp(report) + '.pdf');
+  }
+
+  reportHistoryList?.addEventListener('click', async (event) => {
+    const button = event.target.closest('[data-report-download]');
+    if (!button) return;
+    const id = button.dataset.reportId;
+    const kind = button.dataset.reportDownload;
+    button.disabled = true;
+    setReportStatus('Preparing ' + kind.toUpperCase() + ' download…', 'busy');
+    try {
+      const result = await reportsRequest('?resource=report&id=' + encodeURIComponent(id));
+      const report = result.report;
+      if (kind === 'pdf') downloadReportPdf(report);
+      else downloadReportExcel(report);
+      setReportStatus('Downloaded ' + kind.toUpperCase() + '.', 'success');
+    } catch (error) {
+      setReportStatus('Download failed: ' + error.message, 'error');
+      showToast('Download failed: ' + error.message, 'error');
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  generateReportBtn?.addEventListener('click', generateUserAccountsReport);
+  refreshReportsBtn?.addEventListener('click', () => loadReportHistory());
 
   // Sign out with confirmation modal
   signOutBtn?.addEventListener('click', () => {

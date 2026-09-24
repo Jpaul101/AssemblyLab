@@ -1216,7 +1216,6 @@
         <label class="bulk-select-all"><input type="checkbox" id="selectAllBox"> <span id="selectCount">0 selected</span></label>
         <div class="bulk-actions">
           <button id="bulkActionBtn" class="drawer-btn primary" type="button">Archive selected</button>
-          <button id="bulkDeleteBtn" class="drawer-btn danger" type="button" style="display:none;">Delete selected</button>
           <button id="bulkCancelBtn" class="drawer-btn" type="button">Cancel</button>
         </div>
       </section>
@@ -1266,6 +1265,7 @@
         <button class="drawer-btn" id="drawerPublishBtn" type="button"><i class="fa-solid fa-paper-plane" aria-hidden="true"></i><span>Publish</span></button>
         <button class="drawer-btn" id="drawerQuizBtn" type="button"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>Generate Quiz</button>
         <button class="drawer-btn" id="drawerAssignBtn" type="button"><i class="fa-solid fa-users" aria-hidden="true"></i>Assign</button>
+        <button class="drawer-btn" id="drawerTopicBtn" type="button"><i class="fa-solid fa-layer-group" aria-hidden="true"></i>Move to topic</button>
 
       </div>
     </div>
@@ -1298,6 +1298,21 @@
       <div class="modal-actions">
         <button id="lessonConfirmCancelBtn" class="ghost-btn" type="button">Cancel</button>
         <button id="lessonConfirmOkBtn" class="solid-btn" type="button">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Move to topic modal (attach a standalone lesson to a topic) -->
+  <div class="modal-overlay hidden" id="topicMoveModal" role="dialog" aria-modal="true" aria-labelledby="topicMoveTitle">
+    <div class="modal-box">
+      <h3 class="modal-title" id="topicMoveTitle">Move to topic</h3>
+      <p class="modal-body" id="topicMoveBody">Choose the topic this lesson should live in. It becomes the last lesson of that topic.</p>
+      <label class="visually-hidden" for="topicMoveSelect">Choose a topic</label>
+      <select id="topicMoveSelect" class="drawer-section-select" style="width:100%;max-width:none;min-height:44px;" aria-label="Choose a topic"></select>
+      <p class="modal-body status-note" id="topicMoveFeedback" role="status" aria-live="polite" style="min-height:1.2em;"></p>
+      <div class="modal-actions">
+        <button id="topicMoveCancelBtn" class="ghost-btn" type="button">Cancel</button>
+        <button id="topicMoveOkBtn" class="solid-btn" type="button">Move lesson</button>
       </div>
     </div>
   </div>

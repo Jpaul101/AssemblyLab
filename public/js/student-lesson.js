@@ -1616,7 +1616,9 @@ function renderLessonPath() {
 
     const userData = profile;
     var role = String(userData.role || "student").trim().toLowerCase();
-    var activeWorkspace = String(localStorage.getItem("assemblyLabActiveWorkspace") || "student").trim().toLowerCase();
+    var activeWorkspace = (window.AssemblyLabWorkspace && typeof window.AssemblyLabWorkspace.getActive === "function")
+      ? window.AssemblyLabWorkspace.getActive(role)
+      : String(localStorage.getItem("assemblyLabActiveWorkspace") || "student").trim().toLowerCase();
     var isApprovedTeacher = (role === "professor" || role === "teacher") && userData.approved !== false;
     var teacherPreview = isTeacherPreview();
     // Preview as student: a teacher stays on the take page (no workspace

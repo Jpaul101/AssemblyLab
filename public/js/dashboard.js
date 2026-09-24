@@ -1137,28 +1137,61 @@ function renderStudentDashboard(data) {
     // teacher Lessons page (pastel cover band, title, progress, Continue).
     // Same deterministic cover hash so the art matches everywhere.
     const lessonCover = "cover-" + dashboardCoverIndex(nextLesson.lesson_id || nextLesson.lesson_title);
-    const lessonHref = "lesson-take.html?lessonId=" + encodeURIComponent(nextLesson.lesson_id || "");
+    // A continued lesson inside a POSTED topic is represented by its topic
+    // (the lesson-hub rule): the card shows the topic title, whole-topic
+    // progress, and opens the series. Anything else keeps the lone-lesson
+    // card that opens the lesson directly.
+    const nextSeriesId = String(dashLessonSeries[nextLessonId] || "");
+    const dashSeriesTotals = (data.seriesLessonTotals && typeof data.seriesLessonTotals === "object") ? data.seriesLessonTotals : {};
+    var continueSeries = null;
+    if (nextSeriesId && assigned && Array.isArray(assigned.series)) {
+      continueSeries = assigned.series.filter(function (s) { return s && String(s.id) === nextSeriesId; })[0] || null;
+    }
     const lessonOrigin = railOrigin("lesson", nextLesson.lesson_id);
-    // "Complete" means the lesson is finished. An opened-but-unfinished lesson
-    // reads as in progress so a partial section count is not mistaken for a
-    // finished lesson.
-    const lessonDesc = nextLesson.completed
-      ? "Completed. Review the lesson anytime."
-      : (progressPercent > 0
-        ? progressPercent + "% done \u00b7 Last opened " + dashboardTimestamp(nextLesson.last_accessed_at)
-        : "In progress \u00b7 Last opened " + dashboardTimestamp(nextLesson.last_accessed_at));
     var lessonMeta = [];
     if (lessonOrigin.author) lessonMeta.push("By " + escDashHtml(lessonOrigin.author));
     if (lessonOrigin.section) lessonMeta.push("Class: " + escDashHtml(lessonOrigin.section));
     if (lessonOrigin.at) lessonMeta.push((lessonOrigin.word === "updated" ? "Updated " : "Posted ") + dashboardTimestamp(lessonOrigin.at));
-    setContinueCard(
-      "<a class='dashboard-lesson-card' href='" + lessonHref + "' aria-label='" + (nextLesson.completed ? "Review lesson: " : "Continue lesson: ") + escDashHtml(nextLesson.lesson_title || "Untitled Lesson") + "'>"
-      + "<div class='lesson-card-cover " + lessonCover + "' aria-hidden='true'><i class='fa-solid fa-book-open'></i></div>"
-      + "<div class='lesson-card-main'>"
-      + "<h4 class='library-title'>" + escDashHtml(nextLesson.lesson_title || "Untitled Lesson") + "</h4>"
-      + "<p class='library-desc'>" + lessonDesc + "</p>"
-      + (lessonMeta.length ? "<p class='card-meta'>" + lessonMeta.join(" \u00b7 ") + "</p>" : "")
-      + "</div></a>", true);
+    var seriesMemberRows = [];
+    if (continueSeries) {
+      seriesMemberRows = progress.filter(function (r) { return String(dashLessonSeries[String((r && r.lesson_id) || "")] || "") === nextSeriesId; });
+    }
+    var seriesTotal = continueSeries ? (Number(dashSeriesTotals[nextSeriesId]) || seriesMemberRows.length) : 0;
+    if (continueSeries && seriesTotal > 0) {
+      const seriesDone = seriesMemberRows.filter(function (r) { return !!r.completed; }).length;
+      const seriesComplete = seriesDone >= seriesTotal;
+      const seriesLatestMs = seriesMemberRows.reduce(function (acc, r) { return Math.max(acc, getSubmittedMs(r.last_accessed_at || r.updated_at)); }, 0);
+      const seriesTitle = String(continueSeries.title || "Untitled topic");
+      const seriesDesc = seriesComplete
+        ? "Completed. Review the topic anytime."
+        : (seriesDone + " of " + seriesTotal + " lessons done" + (seriesLatestMs ? " \u00b7 Last opened " + dashboardTimestamp(seriesLatestMs) : ""));
+      setContinueCard(
+        "<a class='dashboard-lesson-card' href='series-take.html?seriesId=" + encodeURIComponent(nextSeriesId) + "' aria-label='" + (seriesComplete ? "Review topic: " : "Continue topic: ") + escDashHtml(seriesTitle) + "'>"
+        + "<div class='lesson-card-cover cover-" + dashboardCoverIndex("series:" + nextSeriesId) + "' aria-hidden='true'><i class='fa-solid fa-book-open'></i></div>"
+        + "<div class='lesson-card-main'>"
+        + "<h4 class='library-title'>" + escDashHtml(seriesTitle) + "</h4>"
+        + "<p class='library-desc'>" + seriesDesc + "</p>"
+        + (lessonMeta.length ? "<p class='card-meta'>" + lessonMeta.join(" \u00b7 ") + "</p>" : "")
+        + "</div></a>", true);
+    } else {
+      const lessonHref = "lesson-take.html?lessonId=" + encodeURIComponent(nextLesson.lesson_id || "");
+      // "Complete" means the lesson is finished. An opened-but-unfinished lesson
+      // reads as in progress so a partial section count is not mistaken for a
+      // finished lesson.
+      const lessonDesc = nextLesson.completed
+        ? "Completed. Review the lesson anytime."
+        : (progressPercent > 0
+          ? progressPercent + "% done \u00b7 Last opened " + dashboardTimestamp(nextLesson.last_accessed_at)
+          : "In progress \u00b7 Last opened " + dashboardTimestamp(nextLesson.last_accessed_at));
+      setContinueCard(
+        "<a class='dashboard-lesson-card' href='" + lessonHref + "' aria-label='" + (nextLesson.completed ? "Review lesson: " : "Continue lesson: ") + escDashHtml(nextLesson.lesson_title || "Untitled Lesson") + "'>"
+        + "<div class='lesson-card-cover " + lessonCover + "' aria-hidden='true'><i class='fa-solid fa-book-open'></i></div>"
+        + "<div class='lesson-card-main'>"
+        + "<h4 class='library-title'>" + escDashHtml(nextLesson.lesson_title || "Untitled Lesson") + "</h4>"
+        + "<p class='library-desc'>" + lessonDesc + "</p>"
+        + (lessonMeta.length ? "<p class='card-meta'>" + lessonMeta.join(" \u00b7 ") + "</p>" : "")
+        + "</div></a>", true);
+    }
   } else {
     setContinueCard("<div class='continue-card-icon' aria-hidden='true'>" + dashboardFeatherSvg("<circle cx=\"12\" cy=\"12\" r=\"10\"></circle><polygon points=\"16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76\"></polygon>", 21) + "</div><div class='continue-card-copy'><strong>Start your first lesson</strong><span>Join a lesson from the Lessons hub to begin building your learning history.</span></div><a class='dashboard-btn dashboard-btn-primary dashboard-btn-small' href='studentLesson.html'>Browse lessons " + dashboardFeatherSvg("<line x1=\"5\" y1=\"12\" x2=\"19\" y2=\"12\"></line><polyline points=\"12 5 19 12 12 19\"></polyline>", 14) + "</a>", false);
   }
@@ -1349,13 +1382,33 @@ async function loadStudentStats(userId, supabaseClient) {
       });
     }
   } catch (e) { lessonSeries = {}; lessonProgress = {}; }
+  // Total published lessons per topic, so a continued lesson inside a topic
+  // can roll up to whole-topic progress ("N of M lessons done", the same rule
+  // series-take.html uses). Same query shape as the lesson hub; without the
+  // counts the card falls back to the lessons the student has opened.
+  var seriesLessonTotals = {};
+  try {
+    var touchedSeriesIds = [];
+    Object.keys(lessonSeries).forEach(function (lid) {
+      var sid = String(lessonSeries[lid] || "");
+      if (sid && touchedSeriesIds.indexOf(sid) === -1) touchedSeriesIds.push(sid);
+    });
+    if (touchedSeriesIds.length) {
+      const totalsRes = await supabaseClient.from("lessons").select("id,series_id").in("series_id", touchedSeriesIds).eq("status", "published");
+      (totalsRes && totalsRes.data ? totalsRes.data : []).forEach(function (row) {
+        if (!row || !row.series_id) return;
+        var key = String(row.series_id);
+        seriesLessonTotals[key] = (seriesLessonTotals[key] || 0) + 1;
+      });
+    }
+  } catch (e) { seriesLessonTotals = {}; }
   var assignments = null;
   try {
     if (window.AssemblyLabSections && typeof window.AssemblyLabSections.myAssignments === "function") {
       assignments = await window.AssemblyLabSections.myAssignments(userId);
     }
   } catch (e) { assignments = null; }
-  renderStudentDashboard({ progress: progressRows, attempts: attemptRows, assignments: assignments, lessonSeries: lessonSeries, lessonProgress: lessonProgress });
+  renderStudentDashboard({ progress: progressRows, attempts: attemptRows, assignments: assignments, lessonSeries: lessonSeries, lessonProgress: lessonProgress, seriesLessonTotals: seriesLessonTotals });
   if (attemptsError) {
     var aerr = dashboardFailureCopy("Grades", results[1].error || results[2].error);
     renderDashboardListError("studentGradesList", "Could not load recent grades", "Check your connection and try again.", aerr.details);
@@ -2019,15 +2072,14 @@ async function initDashboard() {
     const activeWorkspace = String(localStorage.getItem("assemblyLabActiveWorkspace") || "").trim().toLowerCase();
 
     // Resolve the dashboard target once from the database role and the
-    // selected workspace. Do not let the database role override a deliberate
-    // student-workspace selection for an approved teacher. Guests may use
-    // both workspaces (teacher tools are the point of guest mode) but always
-    // start on the student home.
+    // selected workspace. Approved teachers are pinned to the teacher
+    // workspace (they can no longer switch to the student one); guests keep the
+    // stored selection because teacher tools are the point of guest mode.
     const isApprovedTeacher = isProfessorRole(role) && profileData.approved !== false;
     const canUseTeacherWorkspace = isApprovedTeacher || role === "guest";
-    const effectiveWorkspace = canUseTeacherWorkspace
-      ? (activeWorkspace === "student" ? "student" : "professor")
-      : "student";
+    let effectiveWorkspace = "student";
+    if (isApprovedTeacher) effectiveWorkspace = "professor";
+    else if (canUseTeacherWorkspace) effectiveWorkspace = activeWorkspace === "student" ? "student" : "professor";
     const targetDashboard = effectiveWorkspace === "professor"
       ? "professor-dashboard.html"
       : "student-home.html";

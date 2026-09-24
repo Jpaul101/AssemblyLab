@@ -592,24 +592,37 @@
           try {
             for (var i = 0; i < localStorage.length; i++) {
               var key = localStorage.key(i);
+              // Drafts are keyed studentQuizDraft_<uid>_<quizId>. Only those are
+              // resume candidates — never any other JSON that happens to hold a
+              // quizId.
+              if (!key || key.indexOf('studentQuizDraft_') !== 0) continue;
               try {
                 var raw = localStorage.getItem(key);
                 if (!raw) continue;
                 var payload = JSON.parse(raw);
-                if (payload && payload.quizId === quiz.id) {
-                  const params = new URLSearchParams(window.location.search);
-                  const overrideDuration = Number(params.get("duration") || 0);
-                  const teacherDuration = Number(quiz && quiz.durationMinutes ? quiz.durationMinutes : 0);
-                  const duration = overrideDuration > 0 ? overrideDuration : (teacherDuration > 0 ? teacherDuration : 60);
-                  // hide loading/ready and begin session
-                  if (window.__QUIZ_TAKE_WATCHDOG) { clearTimeout(window.__QUIZ_TAKE_WATCHDOG); window.__QUIZ_TAKE_WATCHDOG = null; }
-                  if (loadingScreen) loadingScreen.classList.add('hidden');
-                  if (readyScreen) readyScreen.classList.add('hidden');
-                  startFn();
-                  resumeCountdownFrom(payload.startedAtMs || Date.now(), duration);
-                  resumedAutomatically = true;
-                  break;
+                if (!payload || String(payload.quizId) !== String(quiz.id)) continue;
+                const params = new URLSearchParams(window.location.search);
+                const overrideDuration = Number(params.get("duration") || 0);
+                const teacherDuration = Number(quiz && quiz.durationMinutes ? quiz.durationMinutes : 0);
+                const duration = overrideDuration > 0 ? overrideDuration : (teacherDuration > 0 ? teacherDuration : 60);
+                const startedAt = Number(payload.startedAtMs) || 0;
+                const limitMs = Math.max(60000, Math.floor(duration * 60000));
+                // A draft whose time is already up is stale. Auto-resuming it
+                // would immediately time out and record a scoreless attempt every
+                // time the quiz is opened (e.g. from a past-attempt card). Drop it
+                // and fall through to the ready screen instead.
+                if (!startedAt || (Date.now() - startedAt) >= limitMs) {
+                  try { localStorage.removeItem(key); } catch (e) { /* ignore */ }
+                  continue;
                 }
+                // hide loading/ready and begin session
+                if (window.__QUIZ_TAKE_WATCHDOG) { clearTimeout(window.__QUIZ_TAKE_WATCHDOG); window.__QUIZ_TAKE_WATCHDOG = null; }
+                if (loadingScreen) loadingScreen.classList.add('hidden');
+                if (readyScreen) readyScreen.classList.add('hidden');
+                startFn();
+                resumeCountdownFrom(startedAt, duration);
+                resumedAutomatically = true;
+                break;
               } catch (e) { /* ignore parse errors */ }
             }
           } catch (e) { /* ignore localStorage errors */ }
@@ -698,17 +711,25 @@
                 try {
                   for (var i = 0; i < localStorage.length; i++) {
                     var key = localStorage.key(i);
+                    if (!key || key.indexOf('studentQuizDraft_') !== 0) continue;
                     try {
                       var raw = localStorage.getItem(key);
                       if (!raw) continue;
                       var payload = JSON.parse(raw);
-                      if (payload && payload.quizId === quiz.id) {
-                        // resume using saved startedAtMs
-                        startFn(gate);
-                        resumeCountdownFrom(payload.startedAtMs || Date.now(), duration);
-                        resumed = true;
-                        break;
+                      if (!payload || String(payload.quizId) !== String(quiz.id)) continue;
+                      var startedAt = Number(payload.startedAtMs) || 0;
+                      var limitMs = Math.max(60000, Math.floor(duration * 60000));
+                      // Stale draft: starting from it would time out at once and
+                      // record a scoreless attempt. Drop it and start clean.
+                      if (!startedAt || (Date.now() - startedAt) >= limitMs) {
+                        try { localStorage.removeItem(key); } catch (e) { /* ignore */ }
+                        continue;
                       }
+                      // resume using saved startedAtMs
+                      startFn(gate);
+                      resumeCountdownFrom(startedAt, duration);
+                      resumed = true;
+                      break;
                     } catch (e) { /* ignore parse errors */ }
                   }
                 } catch (e) { /* ignore localStorage access errors */ }

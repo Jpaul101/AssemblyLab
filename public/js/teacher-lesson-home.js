@@ -150,17 +150,16 @@
   }
 
   async function createTopicAndGo() {
+    // Lazy topics: the builder creates the row on the first real content
+    // action, so merely opening it writes nothing and leaves no empty draft.
     try {
       if (elements.createLessonBtn) elements.createLessonBtn.disabled = true;
       const { data: { session } } = await window.supabase.auth.getSession();
       if (!session || !session.user) { window.location.href = "login.html"; return; }
-      const s = await window.AssemblyLabSeries.createSeries(session.user.id, {
-        title: "Untitled Topic", description: "", status: "draft", email: session.user.email || ""
-      });
-      window.location.href = "teacherSeries-build.html?seriesId=" + encodeURIComponent(s.id) + "&new=1&v=20260924h";
+      window.location.href = "teacherSeries-build.html?new=1&v=20260924h";
     } catch (e) {
       console.error(e);
-      setActionFeedback("Unable to create lesson topic right now.", "error");
+      setActionFeedback("Unable to open the topic builder right now.", "error");
       if (elements.createLessonBtn) elements.createLessonBtn.disabled = false;
     }
   }
@@ -217,7 +216,7 @@
         + "<input type='checkbox' class='select-box' data-select-lesson='" + escapeHtml(item.id || "") + "' aria-label='Select " + cardLabel + "'>"
         + "<div class='card-body lesson-card-main'>"
         + "<h4 class='library-title'>" + escapeHtml(item.title || "Untitled Lesson") + "</h4>"
-        + "<p class='library-desc'>" + sectionCount + " Lessons &bull; " + questionCount + " Questions</p>"
+        + "<p class='library-desc'>" + sectionCount + " Sections &bull; " + questionCount + " Questions</p>"
         + "<p class='library-meta'><span>" + escapeHtml(fmtShort(item.updated_at)) + "</span></p>"
         + "<span class='assign-badges' data-assign-for='lesson:" + escapeHtml(item.id || "") + "'></span>"
         + "<div class='card-actions'><button type='button' class='mini-btn lesson-preview-btn' data-preview-lesson-id='" + escapeHtml(item.id || "") + "' data-preview-series-id='" + escapeHtml(item.series_id || "") + "' aria-label='Preview as student: " + cardLabel + "'><i class='fa-solid fa-eye' aria-hidden='true'></i>Preview</button></div>"
@@ -302,6 +301,8 @@ title: "Archive lesson?",
     });
 
     container.querySelectorAll("[data-preview-lesson-id]").forEach(function (button) {
+      if (button.dataset.previewBound) return;
+      button.dataset.previewBound = "1";
       button.addEventListener("click", function (e) {
         try { e.stopPropagation(); } catch (err) {}
         openLessonPreview(button.getAttribute("data-preview-lesson-id") || "", button.getAttribute("data-preview-series-id") || "");
@@ -349,6 +350,7 @@ title: "Archive lesson?",
       + "<p class='library-desc'>" + bites.length + " Lessons &bull; " + totalQ + " Questions</p>"
       + "<p class='library-meta'><span>" + escapeHtml(fmtShort(s.updated_at)) + "</span></p>"
       + "<span class='assign-badges' data-assign-for='series:" + escapeHtml(s.id) + "'></span>"
+      + "<div class='card-actions'><button type='button' class='mini-btn lesson-preview-btn' data-preview-series-id='" + escapeHtml(s.id) + "' aria-label='Preview as student: " + escapeHtml(s.title || "Untitled Topic") + "'><i class='fa-solid fa-eye' aria-hidden='true'></i>Preview</button></div>"
       + "</div>"
       + "</article>";
   }
@@ -379,7 +381,7 @@ title: "Archive lesson?",
       + "<span class='c-title' role='cell'><span class='topic-icon " + iconTone + "'><i class='fa-solid fa-book-open' aria-hidden='true'></i></span><span>" + escapeHtml(s.title || "Untitled Topic") + "</span><span class='assign-badges' data-assign-for='series:" + escapeHtml(s.id) + "'></span></span>"
       + "<span class='c-struct c-meta' role='cell'>" + bites.length + (bites.length === 1 ? " lesson" : " lessons") + "</span>"
       + "<span class='c-modified c-meta' role='cell'>" + escapeHtml(fmtShort(s.updated_at)) + "</span>"
-      + "<span class='c-actions' role='cell'><button type='button' class='row-chevron' data-drawer-series='" + escapeHtml(s.id) + "' aria-label='Open details'>›</button></span>"
+      + "<span class='c-actions' role='cell'><button type='button' class='mini-btn lesson-preview-btn' data-preview-series-id='" + escapeHtml(s.id) + "' aria-label='Preview as student: " + escapeHtml(s.title || "Untitled Topic") + "'><i class='fa-solid fa-eye' aria-hidden='true'></i>Preview</button><button type='button' class='row-chevron' data-drawer-series='" + escapeHtml(s.id) + "' aria-label='Open details'>›</button></span>"
       + "</div>";
   }
 
@@ -392,7 +394,7 @@ title: "Archive lesson?",
       + "<span class='c-title' role='cell'><span class='topic-icon'><i class='fa-solid fa-code' aria-hidden='true'></i></span><span>" + escapeHtml(item.title || "Untitled Lesson") + "</span><span class='assign-badges' data-assign-for='lesson:" + escapeHtml(item.id || "") + "'></span></span>"
       + "<span class='c-struct c-meta' role='cell'>1 lesson</span>"
       + "<span class='c-modified c-meta' role='cell'>" + escapeHtml(fmtShort(item.updated_at)) + "</span>"
-      + "<span class='c-actions' role='cell'><button type='button' class='row-chevron' data-drawer-lesson='" + escapeHtml(item.id || "") + "' aria-label='Open details'>›</button></span>"
+      + "<span class='c-actions' role='cell'><button type='button' class='mini-btn lesson-preview-btn' data-preview-lesson-id='" + escapeHtml(item.id || "") + "' data-preview-series-id='" + escapeHtml(item.series_id || "") + "' aria-label='Preview as student: " + escapeHtml(item.title || "Untitled Lesson") + "'><i class='fa-solid fa-eye' aria-hidden='true'></i>Preview</button><button type='button' class='row-chevron' data-drawer-lesson='" + escapeHtml(item.id || "") + "' aria-label='Open details'>›</button></span>"
       + "</div>";
   }
 
@@ -469,6 +471,26 @@ title: "Archive lesson?",
   }
 
   function bindSeriesActions(container) {
+    container.querySelectorAll("[data-preview-series-id]").forEach(function (button) {
+      if (button.dataset.previewBound) return;
+      button.dataset.previewBound = "1";
+      button.addEventListener("click", function (e) {
+        try { e.stopPropagation(); } catch (err) {}
+        if (button.hasAttribute("data-preview-lesson-id")) {
+          openLessonPreview(button.getAttribute("data-preview-lesson-id") || "", button.getAttribute("data-preview-series-id") || "");
+        } else {
+          openSeriesPreview(button.getAttribute("data-preview-series-id") || "");
+        }
+      });
+    });
+    container.querySelectorAll("[data-preview-lesson-id]:not([data-preview-series-id])").forEach(function (button) {
+      if (button.dataset.previewBound) return;
+      button.dataset.previewBound = "1";
+      button.addEventListener("click", function (e) {
+        try { e.stopPropagation(); } catch (err) {}
+        openLessonPreview(button.getAttribute("data-preview-lesson-id") || "", "");
+      });
+    });
     // Whole-card click (and keyboard) opens the detail drawer. Guarded .  safe to call twice.
     container.querySelectorAll("[data-drawer-series]").forEach(function (node) {
       if (node.dataset.drawerBound) return;
@@ -580,7 +602,6 @@ title: "Archive lesson?",
   function updateBulkUI() {
     var count = document.getElementById("selectCount");
     var actionBtn = document.getElementById("bulkActionBtn");
-    var deleteBtn = document.getElementById("bulkDeleteBtn");
     var allBox = document.getElementById("selectAllBox");
     var n = state.selected.size;
     var isArchive = activeTabIsArchive();
@@ -589,11 +610,6 @@ title: "Archive lesson?",
       actionBtn.textContent = isArchive ? "Restore selected" : "Archive selected";
       actionBtn.disabled = n === 0;
       actionBtn.style.opacity = n === 0 ? "0.55" : "";
-    }
-    if (deleteBtn) {
-      deleteBtn.style.display = isArchive ? "" : "none";
-      deleteBtn.disabled = n === 0;
-      deleteBtn.style.opacity = n === 0 ? "0.55" : "";
     }
     if (allBox) {
       var boxes = visibleBoxes();
@@ -644,8 +660,6 @@ title: "Archive lesson?",
     });
     var actionBtn = document.getElementById("bulkActionBtn");
     if (actionBtn) actionBtn.addEventListener("click", bulkAction);
-    var deleteBtn = document.getElementById("bulkDeleteBtn");
-    if (deleteBtn) deleteBtn.addEventListener("click", bulkDelete);
     document.querySelectorAll(".tab-btn").forEach(function (btn) {
       btn.addEventListener("click", function () {
         if (state.selecting) {
@@ -743,68 +757,9 @@ title: "Archive lesson?",
     }
   }
 
-  // Permanent delete helpers. Assignments cascade; quizzes keep working
-  // (provenance nulls out). Bites that students have touched can't be deleted:
-  // lesson_progress / lesson_attempts / lesson_feedback reference lessons(id)
-  // with the default NO ACTION FK, so Postgres rejects the delete (23503).
-  // Those rows stay archived and are reported, never lost.
-  async function tryDeleteLesson(id) {
-    const { error } = await window.supabase.from("lessons").delete().eq("id", id);
-    if (error) throw error;
-  }
-
-  // Force delete (migration 027): the student rows that block a plain delete
-  // (lesson_progress / lesson_attempts / lesson_feedback, NO ACTION FKs) are
-  // counted first so the confirm dialog can say exactly what will be removed.
-  async function lessonRecordTotals(ids) {
-    var list = (ids || []).filter(Boolean);
-    if (!list.length) return { progress: 0, attempts: 0, feedback: 0, total: 0 };
-    try {
-      const { data, error } = await window.supabase.rpc("lesson_record_counts", { p_lesson_ids: list });
-      if (error) throw error;
-      var d = data || {};
-      var progress = Number(d.progress || 0);
-      var attempts = Number(d.attempts || 0);
-      var feedback = Number(d.feedback || 0);
-      return { progress: progress, attempts: attempts, feedback: feedback, total: progress + attempts + feedback };
-    } catch (e) {
-      console.error("Record count failed:", e);
-      return { progress: 0, attempts: 0, feedback: 0, total: 0, unknown: true };
-    }
-  }
-
-  async function forceDeleteLesson(id) {
-    const { error } = await window.supabase.rpc("delete_lesson_force", { p_lesson_id: id });
-    if (error) throw error;
-  }
-
-  // Takes precomputed totals (see lessonRecordTotals) and asks before student
-  // work is destroyed. Returns true to force-delete; false keeps today's
-  // behaviour (the protected lessons stay archived instead).
-  async function confirmRecordRemoval(totals) {
-    if (!totals || totals.unknown || !totals.total) return false;
-    var parts = [];
-    if (totals.progress) parts.push(totals.progress + " progress entr" + (totals.progress === 1 ? "y" : "ies"));
-    if (totals.attempts) parts.push(totals.attempts + " submission" + (totals.attempts === 1 ? "" : "s"));
-    if (totals.feedback) parts.push(totals.feedback + " feedback");
-    return await confirmDialog({
-      title: "Delete student records too?",
-      body: "Students have already worked on this: " + parts.join(", ") + ". Those records are removed with the lesson and cannot be recovered. Choose Cancel to keep the lesson archived instead.",
-      confirmText: "Delete everything",
-      danger: true
-    });
-  }
-
-  // Surfaced in the first confirm dialog when the force-delete RPCs are missing,
-  // so a silent "it didn't delete" never happens again.
-  function forceDeleteUnavailableNote(totals) {
-    return (totals && totals.unknown)
-      ? " Heads up: the force-delete helper (migration 027) is not installed, so lessons students have worked on can only be archived."
-      : "";
-  }
-
-  // ---- Local state helpers: optimistic updates so archive/publish/delete
-  // feel instant. The server stays authoritative: any failure reloads truth.
+  // Permanent deletion is intentionally unavailable: archiving keeps every
+  // row, so a removed topic can never orphan its lessons again
+  // (`lessons.series_id on delete set null`). Restore brings things back.
   function applyLessonStatusLocal(ids, status) {
     var set = {};
     (ids || []).forEach(function (id) { set[String(id)] = true; });
@@ -815,149 +770,9 @@ title: "Archive lesson?",
     (ids || []).forEach(function (id) { set[String(id)] = true; });
     state.series.forEach(function (s) { if (set[String(s.id)]) s.status = status; });
   }
-  function removeLessonsLocal(ids) {
-    var set = {};
-    (ids || []).forEach(function (id) { set[String(id)] = true; });
-    state.lessons = state.lessons.filter(function (l) { return !set[String(l.id)]; });
-  }
-  function removeSeriesLocal(ids) {
-    var set = {};
-    (ids || []).forEach(function (id) { set[String(id)] = true; });
-    state.series = state.series.filter(function (s) { return !set[String(s.id)]; });
-  }
   async function reloadLibrary() {
     await Promise.all([loadLessons(), loadSeries()]);
     renderLessonHome();
-  }
-  // Parallel delete with a single batched archive fallback for rows that
-  // cannot be deleted (e.g. student records block them via RLS).
-  async function deleteLessonsParallel(ids, force) {
-    var list = (ids || []).slice();
-    if (!list.length) return { goneIds: [], keptIds: [] };
-    var outcomes = await Promise.all(list.map(function (id) {
-      var attempt = force ? forceDeleteLesson(id) : tryDeleteLesson(id);
-      return attempt.then(
-        function () { return { id: id, ok: true }; },
-        function () { return { id: id, ok: false }; }
-      );
-    }));
-    var keptIds = outcomes.filter(function (o) { return !o.ok; }).map(function (o) { return o.id; });
-    var goneIds = outcomes.filter(function (o) { return o.ok; }).map(function (o) { return o.id; });
-    if (keptIds.length) {
-      const { error } = await window.supabase.from("lessons").update({ status: "archived", is_active: false }).in("id", keptIds);
-      if (error) throw error;
-    }
-    return { goneIds: goneIds, keptIds: keptIds };
-  }
-
-  async function deleteSeriesEverywhere(seriesId, biteIds, force) {
-    var res = await deleteLessonsParallel(biteIds, force);
-    // A bite students have touched can't be deleted (lesson_progress /
-    // lesson_attempts / lesson_feedback FK with NO ACTION). When that happens
-    // the topic is KEPT (archived) rather than deleted: lessons.series_id is
-    // `on delete set null`, so removing the series would orphan the surviving
-    // bite and it would show up in the Archive tab as a standalone lesson.
-    if (res.keptIds.length) {
-      const { error } = await window.supabase.from("lesson_series").update({ status: "archived", is_active: false }).eq("id", seriesId);
-      if (error) console.error(error);
-      return { gone: res.goneIds.length, kept: res.keptIds.length, seriesGone: false, keptIds: res.keptIds };
-    }
-    try {
-      const { error } = await window.supabase.from("lesson_series").delete().eq("id", seriesId);
-      if (error) throw error;
-      return { gone: res.goneIds.length, kept: 0, seriesGone: true, keptIds: [] };
-    } catch (e) {
-      await window.supabase.from("lesson_series").update({ status: "archived", is_active: false }).eq("id", seriesId);
-      return { gone: res.goneIds.length, kept: 0, seriesGone: false, keptIds: [] };
-    }
-  }
-
-  function selectedTargets() {
-    var seriesIds = [], lessonIds = [];
-    state.selected.forEach(function (k) {
-      var i = k.indexOf(":");
-      var kind = k.slice(0, i), id = k.slice(i + 1);
-      if (kind === "series") seriesIds.push(id);
-      else lessonIds.push(id);
-    });
-    var biteIds = [];
-    seriesIds.forEach(function (sid) {
-      state.lessons.forEach(function (l) {
-        if (String(l.series_id || "") === String(sid)) biteIds.push(l.id);
-      });
-    });
-    return { seriesIds: seriesIds, lessonIds: lessonIds, biteIds: biteIds };
-  }
-
-  async function bulkDelete() {
-    if (!state.selected.size) return;
-    var n = state.selected.size;
-    var t = selectedTargets();
-    var recTotals = await lessonRecordTotals(t.biteIds.concat(t.lessonIds));
-    var go = await confirmDialog({
-      title: "Permanently delete " + n + " selected item" + (n === 1 ? "" : "s") + "?",
-      body: "This cannot be undone." + forceDeleteUnavailableNote(recTotals),
-      confirmText: "Delete",
-      danger: true
-    });
-    if (!go) return;
-    var force = await confirmRecordRemoval(recTotals);
-    var snapLessons = {};
-    state.lessons.forEach(function (l) { snapLessons[String(l.id)] = l; });
-    var snapSeries = {};
-    state.series.forEach(function (s) { snapSeries[String(s.id)] = s; });
-    removeLessonsLocal(t.biteIds.concat(t.lessonIds));
-    removeSeriesLocal(t.seriesIds);
-    setSelectMode(false);
-    renderLessonHome();
-    setActionFeedback("Deleting...", "ok");
-    try {
-      var gone = 0, kept = 0;
-      var restoreKeptBite = function (bid) {
-        var l = snapLessons[String(bid)];
-        if (l) { l.status = "archived"; state.lessons.push(l); }
-      };
-      var seriesOutcomes = await Promise.all(t.seriesIds.map(function (sid) {
-        var bites = [];
-        t.biteIds.forEach(function (bid) {
-          var l = snapLessons[String(bid)];
-          if (l && String(l.series_id || "") === String(sid)) bites.push(bid);
-        });
-        return deleteSeriesEverywhere(sid, bites, force).then(function (r) { return { sid: sid, r: r }; });
-      }));
-      seriesOutcomes.forEach(function (o) {
-        gone += o.r.gone + (o.r.seriesGone ? 1 : 0);
-        kept += o.r.kept + (o.r.seriesGone ? 0 : 1);
-        (o.r.keptIds || []).forEach(restoreKeptBite);
-        if (!o.r.seriesGone && snapSeries[String(o.sid)]) {
-          snapSeries[String(o.sid)].status = "archived";
-          state.series.push(snapSeries[String(o.sid)]);
-        }
-      });
-      var lidOutcomes = await Promise.all(t.lessonIds.map(function (lid) {
-        return (force ? forceDeleteLesson(lid) : tryDeleteLesson(lid)).then(
-          function () { return { id: lid, ok: true }; },
-          function () { return { id: lid, ok: false }; }
-        );
-      }));
-      var lidFailed = lidOutcomes.filter(function (o) { return !o.ok; }).map(function (o) { return o.id; });
-      gone += lidOutcomes.length - lidFailed.length;
-      if (lidFailed.length) {
-        const { error: archErr } = await window.supabase.from("lessons").update({ status: "archived", is_active: false }).in("id", lidFailed);
-        if (archErr) throw archErr;
-        lidFailed.forEach(restoreKeptBite);
-        kept += lidFailed.length;
-      }
-      setActionFeedback(
-        kept ? ("Deleted " + gone + ". Kept " + kept + " with student records \u2014 still archived inside their topic.") : ("Deleted " + gone + " item" + (gone === 1 ? "" : "s") + "."),
-        "success"
-      );
-      renderLessonHome();
-    } catch (e) {
-      console.error(e);
-      setActionFeedback("Delete failed. Please try again.", "error");
-      await reloadLibrary();
-    }
   }
 
   async function publishSeries(seriesId) {
@@ -1039,6 +854,7 @@ title: "Archive lesson?",
       publish: document.getElementById("drawerPublishBtn"),
       quiz: document.getElementById("drawerQuizBtn"),
       assign: document.getElementById("drawerAssignBtn"),
+      topic: document.getElementById("drawerTopicBtn"),
       archive: document.getElementById("drawerArchiveBtn"),
       restore: document.getElementById("drawerRestoreBtn"),
       sectionFilter: document.getElementById("lessonDrawerSectionFilter"),
@@ -1107,13 +923,15 @@ title: "Archive lesson?",
     if (d.origin) d.origin.innerHTML = "";
     var pubLabel = d.publish.querySelector("span");
     if (pubLabel) pubLabel.textContent = String(status).toLowerCase() === "published" ? "Unpublish" : "Publish";
-    if (d.archive) d.archive.innerHTML = String(status).toLowerCase() === "archived"
-      ? "<i class='fa-solid fa-trash' aria-hidden='true'></i>Delete"
-      : "<i class='fa-solid fa-box-archive' aria-hidden='true'></i>Archive";
+    if (d.archive) d.archive.innerHTML = "<i class='fa-solid fa-box-archive' aria-hidden='true'></i>Archive";
     var archived = isCtxArchived(ctx);
     if (d.restore) d.restore.hidden = !archived;
-    if (d.archive && archived) d.archive.innerHTML = "<i class='fa-solid fa-trash' aria-hidden='true'></i>Delete";
-    [["edit", "Restore to edit"], ["publish", "Restore to change status"], ["quiz", "Restore to create quiz"], ["assign", "Restore to post"]].forEach(function (pair) {
+    // Archive-only: an archived item has nothing left to archive — Restore
+    // (above) is the way back. The button hides so delete is unreachable.
+    if (d.archive) d.archive.style.display = archived ? "none" : "";
+    // Move-to-topic only applies to lessons; a topic already is one.
+    if (d.topic) d.topic.style.display = isSeries ? "none" : "";
+    [["edit", "Restore to edit"], ["publish", "Restore to change status"], ["quiz", "Restore to create quiz"], ["assign", "Restore to post"], ["topic", "Restore to move"]].forEach(function (pair) {
       var btn = d[pair[0]];
       if (!btn) return;
       btn.disabled = archived;
@@ -1427,6 +1245,92 @@ title: "Archive lesson?",
     window.open("series-take.html?seriesId=" + encodeURIComponent(sid) + "&preview=teacher", "_blank", "noopener");
   }
 
+  // ---- Move to topic: attach a lesson drawer item to a topic ----
+  // Standalone lessons (series_id null — removed from a topic or created
+  // solo) otherwise have no path into any topic builder. The picker lists
+  // the teacher's topics plus a New-topic option; on confirm the lesson is
+  // appended via setLessonSeries and the series builder opens so more
+  // lessons can be added right away.
+  function topicMoveEls() {
+    return {
+      modal: document.getElementById("topicMoveModal"),
+      select: document.getElementById("topicMoveSelect"),
+      feedback: document.getElementById("topicMoveFeedback"),
+      ok: document.getElementById("topicMoveOkBtn"),
+      cancel: document.getElementById("topicMoveCancelBtn")
+    };
+  }
+  function topicMoveFeedback(msg, isErr) {
+    var m = topicMoveEls();
+    if (!m.feedback) return;
+    m.feedback.textContent = msg || "";
+    m.feedback.style.color = isErr ? "#b91c1c" : "";
+  }
+  function openTopicMove() {
+    var ctx = drawerContext();
+    if (!ctx || ctx.kind !== "lesson") return;
+    if (isCtxArchived(ctx)) { setActionFeedback("Restore to move this.", "error"); return; }
+    var m = topicMoveEls();
+    if (!m.modal || !m.select) return;
+    var currentSid = String(ctx.lesson.series_id || "");
+    var opts = "<option value=''>Choose a topic…</option>"
+      + "<option value='__new__'>+ New topic</option>"
+      + (state.series || []).filter(function (s) {
+        return String(s.status || "").toLowerCase() !== "archived" && String(s.id) !== currentSid;
+      }).map(function (s) {
+        return "<option value='" + escapeHtml(s.id) + "'>" + escapeHtml(s.title || "Untitled Topic") + "</option>";
+      }).join("");
+    m.select.innerHTML = opts;
+    topicMoveFeedback("");
+    m.modal.classList.remove("hidden");
+    if (m.ok && !m.ok.dataset.bound) {
+      m.ok.dataset.bound = "1";
+      m.ok.addEventListener("click", confirmTopicMove);
+    }
+    if (m.cancel && !m.cancel.dataset.bound) {
+      m.cancel.dataset.bound = "1";
+      m.cancel.addEventListener("click", closeTopicMove);
+    }
+    m.select.focus();
+  }
+  function closeTopicMove() {
+    var m = topicMoveEls();
+    if (m.modal) m.modal.classList.add("hidden");
+  }
+  async function confirmTopicMove() {
+    var ctx = drawerContext();
+    if (!ctx || ctx.kind !== "lesson") { closeTopicMove(); return; }
+    var m = topicMoveEls();
+    var val = m.select ? String(m.select.value || "") : "";
+    if (!val) { topicMoveFeedback("Pick a topic first.", true); return; }
+    topicMoveFeedback("Moving…");
+    if (m.ok) m.ok.disabled = true;
+    try {
+      var seriesId = val;
+      if (val === "__new__") {
+        var created = await window.AssemblyLabSeries.createSeries(state.user.uid, {
+          title: (ctx.lesson.title ? ctx.lesson.title + " Topic" : "Untitled Topic"),
+          description: "", status: "draft", email: (state.user && state.user.email) || ""
+        });
+        seriesId = created.id;
+      }
+      var order = 1;
+      try {
+        var bites = await window.AssemblyLabSeries.seriesLessons(seriesId, false);
+        order = bites.length + 1;
+      } catch (e) {}
+      await window.AssemblyLabSeries.setLessonSeries(ctx.lesson.id, seriesId, order);
+      closeTopicMove();
+      setActionFeedback("Lesson moved to topic.", "success");
+      window.location.href = "teacherSeries-build.html?seriesId=" + encodeURIComponent(seriesId) + "&v=20260924h";
+    } catch (e) {
+      console.error(e);
+      topicMoveFeedback("Could not move this lesson right now.", true);
+    } finally {
+      if (m.ok) m.ok.disabled = false;
+    }
+  }
+
   function bindDrawerChrome() {
     var d = drawerEls();
     if (!d.drawer || d.drawer.dataset.chromeBound) return;
@@ -1435,7 +1339,11 @@ title: "Archive lesson?",
     if (close) close.addEventListener("click", closeDrawer);
     if (d.backdrop) d.backdrop.addEventListener("click", closeDrawer);
     document.addEventListener("keydown", function (e) {
-      if (e.key === "Escape" && d.drawer.classList.contains("is-open")) closeDrawer();
+      if (e.key === "Escape" && d.drawer.classList.contains("is-open")) {
+        var mm = document.getElementById("topicMoveModal");
+        if (mm && !mm.classList.contains("hidden")) { closeTopicMove(); return; }
+        closeDrawer();
+      }
     });
     if (d.edit) d.edit.addEventListener("click", function () {
       var ctx = drawerContext();
@@ -1471,6 +1379,9 @@ title: "Archive lesson?",
       if (ctx.kind === "series") window.location.href = "professor-sections.html?seriesId=" + encodeURIComponent(ctx.series.id);
       else window.location.href = "professor-sections.html?lessonId=" + encodeURIComponent(ctx.lesson.id);
     });
+    if (d.topic) d.topic.addEventListener("click", function () {
+      openTopicMove();
+    });
     if (d.restore && !d.restore.dataset.bound) {
       d.restore.dataset.bound = "1";
       d.restore.addEventListener("click", function () { restoreDrawerItem(); });
@@ -1485,57 +1396,9 @@ title: "Archive lesson?",
     if (d.archive) d.archive.addEventListener("click", async function () {
       var ctx = drawerContext();
       if (!ctx) return;
-      var alreadyArchived = (ctx.kind === "series" ? String(ctx.series.status || "") : String(ctx.lesson.status || "")).toLowerCase() === "archived";
-      if (alreadyArchived) {
-        var forceTargets = ctx.kind === "series" ? ctx.bites.map(function (b) { return b.id; }) : [ctx.lesson.id];
-        var recTotals = await lessonRecordTotals(forceTargets);
-        if (!await confirmDialog({
-          title: "Permanently delete this " + (ctx.kind === "series" ? "topic and all its lessons" : "lesson") + "?",
-          body: "This cannot be undone." + forceDeleteUnavailableNote(recTotals),
-          confirmText: "Delete",
-          danger: true
-        })) return;
-        var force = await confirmRecordRemoval(recTotals);
-        try {
-          if (ctx.kind === "series") {
-            var delBites = ctx.bites.map(function (b) { return b.id; });
-            var delSeries = ctx.series;
-            var snapBites = ctx.bites.slice();
-            removeLessonsLocal(delBites);
-            removeSeriesLocal([delSeries.id]);
-            closeDrawer();
-            renderLessonHome();
-            var r = await deleteSeriesEverywhere(delSeries.id, delBites, force);
-            (r.keptIds || []).forEach(function (bid) {
-              for (var i = 0; i < snapBites.length; i++) {
-                if (String(snapBites[i].id) === String(bid)) { snapBites[i].status = "archived"; state.lessons.push(snapBites[i]); }
-              }
-            });
-            if (!r.seriesGone) { delSeries.status = "archived"; state.series.push(delSeries); }
-            renderLessonHome();
-            setActionFeedback(r.kept ? ("Topic kept in Archive \u2014 " + r.kept + " lesson(s) have student records and can't be removed.") : "Topic deleted.", "success");
-          } else {
-            var doomed = ctx.lesson;
-            removeLessonsLocal([doomed.id]);
-            closeDrawer();
-            renderLessonHome();
-            try { await (force ? forceDeleteLesson(doomed.id) : tryDeleteLesson(doomed.id)); setActionFeedback("Lesson deleted.", "success"); }
-            catch (eDelete) {
-              const { error: archErr } = await window.supabase.from("lessons").update({ status: "archived", is_active: false }).eq("id", doomed.id);
-              if (archErr) throw archErr;
-              doomed.status = "archived";
-              state.lessons.push(doomed);
-              renderLessonHome();
-              setActionFeedback("Has student records .  kept archived instead.", "success");
-            }
-          }
-        } catch (e) {
-          console.error(e);
-          await reloadLibrary();
-          setActionFeedback("Delete failed. Please try again.", "error");
-        }
-        return;
-      }
+      // Archive-only: already-archived items stay archived (Restore brings
+      // them back). Nothing is ever permanently deleted from here.
+      if (isCtxArchived(ctx)) return;
       if (!await confirmDialog({
         title: "Archive this " + (ctx.kind === "series" ? "topic and all its lessons" : "lesson") + "?",
         body: "Find it anytime in the Archive tab. You can restore it from there.",

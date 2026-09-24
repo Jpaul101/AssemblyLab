@@ -590,6 +590,9 @@
         window.location.href = dest;
       }
       async function discardNewSessionRows() {
+        // Lazy mode may never have created the row: then there is nothing to
+        // remove at all.
+        if (!state.seriesId) return;
         // Only rows born with/after this series in this session: own lessons
         // under this series created at/after the series itself (pre-existing
         // moved-in lessons are older and stay untouched).
@@ -597,6 +600,22 @@
         const { error: lerr } = await window.supabase.from('lessons').delete()
           .eq('series_id', state.seriesId).eq('created_by', state.user.id).gte('created_at', bornAt);
         if (lerr) throw lerr;
+        // Verify zero survivors in the same window: a silently-missed delete
+        // followed by the series delete below would orphan lessons via
+        // `on delete set null`, and they would surface as standalone drafts.
+        async function sessionBornLessonIds() {
+          const { data, error } = await window.supabase.from('lessons').select('id')
+            .eq('series_id', state.seriesId).eq('created_by', state.user.id).gte('created_at', bornAt).limit(200);
+          if (error) throw error;
+          return (data || []).map(function (r) { return r.id; }).filter(Boolean);
+        }
+        let survivors = await sessionBornLessonIds();
+        if (survivors.length) {
+          const { error: sweepErr } = await window.supabase.from('lessons').delete().in('id', survivors);
+          if (sweepErr) throw sweepErr;
+          survivors = await sessionBornLessonIds();
+        }
+        if (survivors.length) throw new Error(survivors.length + ' lesson(s) could not be removed; the topic was kept so nothing is orphaned.');
         const { error: serr } = await window.supabase.from('lesson_series').delete().eq('id', state.seriesId);
         if (serr) throw serr;
         // RLS can make deletes match zero rows WITHOUT erroring ;  verify the
@@ -648,47 +667,28 @@
         state.isNew = (q.get('new') || '') === '1';
         state.sessionStart = new Date().toISOString();
         if (!state.seriesId) {
-          // Standalone entry (e.g. the dashboard "Write a lesson" tile):
-          // auto-create a draft topic and continue, mirroring Lesson Home's
-          // createTopicAndGo(). Falls back to the old hint on failure.
-          try {
-            const { data: { session: bootSession } } = await window.supabase.auth.getSession();
-            if (!bootSession || !bootSession.user) { window.location.href = 'login.html'; return; }
-            state.user = bootSession.user;
-            const created = await window.AssemblyLabSeries.createSeries(bootSession.user.id, {
-              title: 'Untitled Topic', description: '', status: 'draft', email: bootSession.user.email || ''
-            });
-            state.seriesId = created.id;
-            state.isNew = true;
-            try {
-              history.replaceState(null, '', 'teacherSeries-build.html?seriesId=' + encodeURIComponent(created.id) + '&new=1');
-            } catch (e) {}
-          } catch (err) {
-            console.error(err);
-            fb('Missing seriesId. Create the topic from Lesson Home first.', true);
-            mapError('Missing topic. Create the topic from Lesson Home first.');
-            const n = el('buildFeedback');
-            if (n) {
-              const a = document.createElement('a');
-              a.href = 'teacherLesson.html';
-              a.textContent = 'Back to Lesson Home';
-              a.className = 'btn-secondary';
-              a.style.cssText = 'display:inline-flex;margin-top:8px;text-decoration:none;';
-              n.appendChild(document.createElement('br'));
-              n.appendChild(a);
-            }
-            return;
-          }
+          // Lazy mode (?new=1, nothing saved yet): the topic row is created
+          // on the first real content action (Save / Add lesson / Generate),
+          // so backing out now writes nothing and leaves no empty draft.
+          const { data: { session: lazySession } } = await window.supabase.auth.getSession();
+          if (!lazySession || !lazySession.user) { window.location.href = 'login.html'; return; }
+          state.user = lazySession.user;
+          state.series = null;
+          state.isNew = true;
+          state.lessons = [];
+          el('topicTitleInput').value = '';
+          el('overviewTitle').textContent = 'Untitled';
+        } else {
+          const { data: { session } } = await window.supabase.auth.getSession();
+          if (!session || !session.user) { window.location.href = 'login.html'; return; }
+          state.user = session.user;
+          const { data } = await window.supabase.from('lesson_series').select('*').eq('id', state.seriesId).maybeSingle();
+          if (!data) { fb('Series not found.', true); mapError('Topic not found. It may have been deleted.'); return; }
+          state.series = data;
+          if (!state.isNew && looksLikeFreshAutoDraft(data, state.user.id)) state.isNew = true;
+          el('topicTitleInput').value = data.title || '';
+          el('overviewTitle').textContent = data.title || 'Untitled';
         }
-        const { data: { session } } = await window.supabase.auth.getSession();
-        if (!session || !session.user) { window.location.href = 'login.html'; return; }
-        state.user = session.user;
-        const { data } = await window.supabase.from('lesson_series').select('*').eq('id', state.seriesId).maybeSingle();
-        if (!data) { fb('Series not found.', true); mapError('Topic not found. It may have been deleted.'); return; }
-        state.series = data;
-        if (!state.isNew && looksLikeFreshAutoDraft(data, state.user.id)) state.isNew = true;
-        el('topicTitleInput').value = data.title || '';
-        el('overviewTitle').textContent = data.title || 'Untitled';
         el('saveTopicBtn').addEventListener('click', () => saveTopic(null));
         el('publishTopicBtn').addEventListener('click', () => saveTopic('published'));
         el('topicTitleInput').addEventListener('input', () => {
@@ -717,7 +717,8 @@
           var href = a.getAttribute('href') || '';
           if (!href || href.charAt(0) === '#') return;
           if (exitModalOpen()) { e.preventDefault(); return; }
-          if (state.isNew || hasUnsavedWork()) {
+          // No series row, no saved work: leaving writes nothing, no questions.
+          if (state.seriesId && (state.isNew || hasUnsavedWork())) {
             e.preventDefault();
             if (e.stopPropagation) e.stopPropagation();
             pendingNav = href;
@@ -738,7 +739,7 @@
           if (!state.dirty) { closeExitModal(); goPendingNav(); }
         });
         el('exitDiscardBtn').addEventListener('click', async () => {
-          if (state.isNew) {
+          if (state.isNew && state.seriesId) {
             try { await discardNewSessionRows(); }
             catch (err) { closeExitModal(); fb('Could not remove the draft: ' + ((err && err.message) || 'try again'), true); return; }
           }
@@ -748,7 +749,9 @@
         window.addEventListener('beforeunload', (e) => {
           if (!suppressUnloadWarn && hasUnsavedWork()) { e.preventDefault(); e.returnValue = ''; }
         });
-        el('addBiteBtn').addEventListener('click', () => {
+        el('addBiteBtn').addEventListener('click', async () => {
+          try { await ensureSeries(); }
+          catch (e) { fb('Could not prepare this topic: ' + ((e && e.message) || 'try again'), true); return; }
           window.location.href = 'teacherLesson-create.html?seriesId=' + encodeURIComponent(state.seriesId) + '&lessonId=new&v=20260924g';
         });
         el('genQuizSeriesBtn').addEventListener('click', genQuiz);
@@ -767,7 +770,7 @@
         if (backLink) {
           backLink.addEventListener('click', (e) => {
             if (exitModalOpen()) { e.preventDefault(); return; }
-            if (state.isNew || hasUnsavedWork()) {
+            if (state.seriesId && (state.isNew || hasUnsavedWork())) {
               e.preventDefault();
               pendingNav = 'teacherLesson.html';
               openExitModal();
@@ -858,6 +861,10 @@
             }
           text = window.AssemblyLabImport.cleanText(text);
           if (text.length < 200) { fb('Could not find enough readable text .  try a longer file.', true); return; }
+          // The batch below attaches to the topic: make sure the row exists
+          // first, otherwise the lessons would land as standalone drafts.
+          try { await ensureSeries(); }
+          catch (e) { fb('Could not prepare this topic: ' + ((e && e.message) || 'try again'), true); return; }
           const choice = (el('aiBiteCount') || {}).value || 'auto';
           const maxBites = choice === 'auto' ? 8 : Math.max(1, Math.min(6, Number(choice) || 3));
           // AI first: simplified bites + questions in a single call.
@@ -1201,7 +1208,10 @@
         box.innerHTML = '<div class="empty-state"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i><p>' + esc(msg || 'Could not load lessons.') + '</p></div>';
       }
       async function reload() {
-        state.lessons = await window.AssemblyLabSeries.seriesLessons(state.seriesId, false);
+        // Uncreated (lazy) mode: no row, no lessons yet. Never query with a
+        // null series id — that could match unrelated standalone lessons.
+        if (!state.seriesId) state.lessons = [];
+        else state.lessons = await window.AssemblyLabSeries.seriesLessons(state.seriesId, false);
         const box = el('buildMap');
         box.removeAttribute('aria-busy');
         if (!state.lessons.length) { if (state.reordering) exitReorderMode(); box.innerHTML = '<div class="empty-state"><i class="fa-solid fa-route" aria-hidden="true"></i><p>No lessons yet.<br>Add one from the sidebar, or generate drafts with AI.</p><button class="btn-secondary" id="emptyAddBtn" type="button" style="margin-top:12px;"><i class="fa-solid fa-plus" aria-hidden="true"></i>Add lesson</button></div>'; renderJourneyStats([], {}); state.counts = {}; state.kinds = {}; const nv = el('quickNav'); if (nv) nv.innerHTML = ''; const eb = el('emptyAddBtn'); if (eb) eb.addEventListener('click', () => el('addBiteBtn').click()); return; }
@@ -1498,11 +1508,33 @@
           if (document.fonts && document.fonts.ready) document.fonts.ready.then(drawRoute).catch(() => {});
         }
       }
+      // Lazy creation: the topic row only comes into existence on the first
+      // real content action, so an abandoned builder visit leaves no rows.
+      async function ensureSeries() {
+        if (state.seriesId) return state.seriesId;
+        if (!state.user) throw new Error('Sign in again to save this topic.');
+        const created = await window.AssemblyLabSeries.createSeries(state.user.id, {
+          title: (el('topicTitleInput').value || '').trim() || 'Untitled Topic',
+          description: '', status: 'draft', email: (state.user && state.user.email) || ''
+        });
+        state.seriesId = created.id;
+        state.series = created;
+        state.isNew = true;
+        state.sessionStart = new Date().toISOString();
+        try {
+          history.replaceState(null, '', 'teacherSeries-build.html?seriesId=' + encodeURIComponent(created.id) + '&new=1');
+        } catch (e) {}
+        return state.seriesId;
+      }
       async function saveTopic(status, opts) {
         // The exit guard saves before navigating; that path must not redirect.
         const stayHere = !!(opts && opts.stay);
         const wasDirty = !!state.dirty;
         try {
+          // Publishing needs lessons first: check BEFORE ensureSeries so a
+          // publish attempt on an empty builder cannot bank an empty topic.
+          if (String(status || '').toLowerCase() === 'published' && !state.lessons.length) { fb('Add at least one lesson before publishing.', true); return; }
+          await ensureSeries();
           // Save preserves the live status; Publish pushes (or re-pushes) edits live.
           const next = status || (state.series ? state.series.status : 'draft') || 'draft';
           const willPublish = String(next).toLowerCase() === 'published';

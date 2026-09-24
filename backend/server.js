@@ -10,9 +10,15 @@ const { decideTeachers } = require("../api/_teacher-decisions");
 const { makeTemporaryPassword, validateStudentInput } = require("../api/_import-validation");
 const adminGovernanceHandler = require("../api/admin-governance");
 const adminAnalyticsHandler = require("../api/admin-analytics");
+const adminReportsHandler = require("../api/admin-reports");
 const { writeAudit } = require("../api/_admin-governance");
 const aiLessonHandler = require("../api/ai-lesson");
 const tutorHandler = require("../api/tutor");
+const {
+  roleRequestStore,
+  checkRoleRequestRateLimit,
+  recordRoleRequestAttempt,
+} = require("../api/_role-request-limit");
 
 const app = express();
 
@@ -165,9 +171,11 @@ app.options("/api/import-students", cors());
 app.options("/api/decide-teacher", cors());
 app.options("/api/admin-governance", cors());
 app.options("/api/admin-analytics", cors());
+app.options("/api/admin-reports", cors());
 
 app.all("/api/admin-governance", adminGovernanceHandler);
 app.all("/api/admin-analytics", adminAnalyticsHandler);
+app.all("/api/admin-reports", adminReportsHandler);
 
 app.post("/api/decide-teacher", requireAdmin, async (req, res) => {
   try {
@@ -394,18 +402,18 @@ app.post("/api/request-teacher-role", async (req, res) => {
       return res.status(400).json({ error: "You already have a pending teacher request" });
     }
 
-    // 4. Rate-limiting / Flood prevention: 5-minute cooldown between requests.
-    //    Keyed on updated_at, which every request and every admin decision
-    //    bumps — so this also gates re-application right after a rejection.
-    const cooldownMs = 5 * 60 * 1000; // 5 minutes
-    const lastRequestTime = profile.updated_at ? new Date(profile.updated_at).getTime() : 0;
-    const now = Date.now();
-    if (now - lastRequestTime < cooldownMs) {
-      const remainingSeconds = Math.ceil((cooldownMs - (now - lastRequestTime)) / 1000);
+    // 4. Rate-limiting / Flood prevention: 3 requests per 5-minute window
+    //    per user (in-memory; best-effort). Only eligible attempts reach here
+    //    — 400s above never consume quota — so a fresh account's first try
+    //    always passes.
+    const limit = checkRoleRequestRateLimit(roleRequestStore, user.id, Date.now());
+    if (!limit.allowed) {
       return res.status(429).json({
-        error: `Please wait ${remainingSeconds} seconds before submitting another request.`
+        error: `Too many requests. Please wait ${limit.retryAfterSec} seconds before trying again.`,
+        retryAfterSec: limit.retryAfterSec
       });
     }
+    recordRoleRequestAttempt(roleRequestStore, user.id, Date.now());
 
     // 5. Securely update the user profile in database
     // IMPORTANT: We set role="teacher_pending" instead of "professor" so the user
