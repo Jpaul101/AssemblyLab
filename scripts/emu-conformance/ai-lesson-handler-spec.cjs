@@ -176,6 +176,21 @@ const ECHO_CODE = 'MOV AH, 08h\nINT 21h\nMOV DL, AL\nMOV AH, 02h\nINT 21h\nMOV A
     && res.body.questions[0].options.length === 3,
     { status: res.statusCode, options: res.body && res.body.questions && res.body.questions[0] && res.body.questions[0].options });
 
+  // Auto-generated code questions must arrive as a fill-in-the-blank, never as
+  // a whole instruction line the student would have to retype (that shows the
+  // answer in the code tab).
+  askAIResult = JSON.stringify([
+    { type: 'code', codeTask: 'Write the instruction that loads 10 into BX.', codeExpected: 'MOV BX, 10' },
+    { type: 'code', codeTask: 'Complete the move.', codeBlank: 'MOV __, 5', codeExpected: 'AX' },
+  ]);
+  res = await call({ mode: 'questions', content: MATERIAL });
+  const codeQs = (res.body && res.body.questions) || [];
+  check('auto-generated code questions become fill-in-the-blank',
+    res.statusCode === 200 && codeQs.length === 2
+    && codeQs[0].codeBlank === 'MOV __, 10' && codeQs[0].codeExpected === 'BX'
+    && codeQs[1].codeBlank === 'MOV __, 5' && codeQs[1].codeExpected === 'AX',
+    codeQs.map(function (q) { return { blank: q.codeBlank, answer: q.codeExpected }; }));
+
   // ---- 8. auth gate unchanged ----
   const noAuthReq = { method: 'POST', headers: {}, body: { mode: 'quiz', material: MATERIAL, plan: { total: 1, types: { mc: 1 } } } };
   const noAuthRes = makeRes();

@@ -10,7 +10,7 @@
 //       -> { bites: [{ title, points[], code, explain }] }
 //   { mode: "questions", content, code?, count? }
 //       -> { questions: [{ type:"quiz", quizQuestion, options[3], correctIndex }
-//                        | { type:"code", codeTask, codeExpected }] }
+//                        | { type:"code", codeTask, codeBlank, codeExpected }] }
 //   { mode: "quiz",      material, plan:{ total, types:{mc,tf,sa,code}, codeMode, topics:[{name,count}] } }
 //       -> { questions: [{ type:"mc", prompt, options[4], correctIndex, topic }
 //                        | { type:"tf", prompt, answer:boolean, topic }
@@ -53,8 +53,7 @@ const QUESTION_RULES = [
   "- Every question must be answerable from that bite's points and code alone.",
   '- Type "quiz": a direct question (e.g. "What does MOV AX, 5 do?"), EXACTLY 3 options, one clearly correct, plausible but wrong distractors. No "all of the above".',
   "- correctIndex: 0-based index of the correct option. Vary it across questions.",
-  "- No fill-in-the-blank or cloze puzzles.",
-  '- At most one type "code" question per bite: "codeTask" says what to type, "codeExpected" is the exact expected instruction line.',
+  '- At most one type "code" question per bite, written as a fill-in-the-blank: "codeTask" says what the student should do; "codeBlank" is ONE 8086 instruction line with the missing part replaced by "__" (e.g. "MOV __, 5"); "codeExpected" is ONLY the missing token, never the whole line (e.g. "AX").',
 ].join("\n");
 
 const SYSTEM_BITES = SHARED_RULES +
@@ -65,7 +64,7 @@ function systemLesson(questionsPerBite) {
   return SHARED_RULES + "\n\n" + QUESTION_RULES +
     "\nWrite exactly " + questionsPerBite + " questions per bite.\n" +
     "Return ONLY valid JSON, no markdown fences, no commentary, exactly this shape:\n" +
-    '[{"title":"...","points":["..."],"code":"","explain":"","questions":[{"type":"quiz","quizQuestion":"...","options":["...","...","..."],"correctIndex":0},{"type":"code","codeTask":"...","codeExpected":"..."}]}]';
+    '[{"title":"...","points":["..."],"code":"","explain":"","questions":[{"type":"quiz","quizQuestion":"...","options":["...","...","..."],"correctIndex":0},{"type":"code","codeTask":"...","codeBlank":"MOV __, 5","codeExpected":"AX"}]}]';
 }
 
 const SYSTEM_QUESTIONS = [
@@ -73,10 +72,9 @@ const SYSTEM_QUESTIONS = [
   "Every question must be answerable from the material alone.",
   '- Type "quiz": a direct question (e.g. "What does MOV AX, 5 do?"), EXACTLY 3 options, one clearly correct, plausible but wrong distractors. No "all of the above".',
   "- correctIndex: 0-based index of the correct option. Vary it across questions.",
-  "- No fill-in-the-blank or cloze puzzles.",
-  '- At most one type "code" question if the material shows an instruction: "codeTask" says what to type, "codeExpected" is the exact expected instruction line.',
+  '- Type "code": ONE instruction line with the missing part replaced by "__", plus "codeExpected" holding ONLY the missing token. No whole-line answers.',
   "Return ONLY valid JSON, no markdown fences, no commentary, exactly this shape:",
-  '[{"type":"quiz","quizQuestion":"...","options":["...","...","..."],"correctIndex":0},{"type":"code","codeTask":"...","codeExpected":"..."}]',
+  '[{"type":"quiz","quizQuestion":"...","options":["...","...","..."],"correctIndex":0},{"type":"code","codeTask":"...","codeBlank":"MOV __, 5","codeExpected":"AX"}]',
 ].join("\n");
 
 // ---- sanitizers (never trust model output) ----
@@ -88,6 +86,17 @@ function asCode(v, max) {
   return String(v == null ? "" : v).replace(/\r/g, "").trim().slice(0, max);
 }
 
+// Turn a full instruction line into a fill-in-the-blank: blank the first operand
+// after the mnemonic so the answer is the token the student must supply.
+// "MOV AX, 5" -> { codeBlank: "MOV __, 5", codeExpected: "AX" }. Returns null
+// when there is no operand to blank.
+function deriveBlank(line) {
+  const text = String(line == null ? "" : line).replace(/\s+/g, " ").trim();
+  const parts = text.match(/^([A-Za-z][A-Za-z0-9]*\s+)([A-Za-z0-9]+)([\s\S]*)$/);
+  if (!parts) return null;
+  return { codeBlank: parts[1] + "__" + parts[3], codeExpected: parts[2] };
+}
+
 function sanitizeQuestions(arr, maxCount) {
   const out = [];
   if (!Array.isArray(arr)) return out;
@@ -96,9 +105,20 @@ function sanitizeQuestions(arr, maxCount) {
     const type = String((q && q.type) || "quiz").toLowerCase() === "code" ? "code" : "quiz";
     if (type === "code") {
       const codeTask = asText(q.codeTask || q.prompt, 200);
-      const codeExpected = asCode(q.codeExpected || q.answer, 200);
-      if (!codeTask || !codeExpected) continue;
-      out.push({ type: "code", quizQuestion: "", options: [], correctIndex: 0, codeTask: codeTask, codeExpected: codeExpected });
+      let codeBlank = asCode(q.codeBlank || q.codeTemplate, 200);
+      let codeExpected = asCode(q.codeExpected || q.answer, 200);
+      // Students must fill a gap, never retype a whole line. If the model gave
+      // no template, or gave the whole line as the answer, derive a consistent
+      // "instruction with __ / missing token" pair from the line we have.
+      if (!codeBlank || codeBlank.indexOf("__") === -1 || codeExpected.split(/\s+/).length > 1) {
+        const derived = deriveBlank(codeExpected.indexOf("__") !== -1 ? codeBlank : codeExpected);
+        if (!derived) continue;
+        codeBlank = derived.codeBlank;
+        codeExpected = derived.codeExpected;
+      }
+      if (!codeTask || !codeBlank || codeBlank.indexOf("__") === -1) continue;
+      if (!codeExpected || codeExpected.indexOf("__") !== -1) continue;
+      out.push({ type: "code", quizQuestion: "", options: [], correctIndex: 0, codeTask: codeTask, codeBlank: codeBlank, codeExpected: codeExpected });
       continue;
     }
     const prompt = asText(q.quizQuestion || q.prompt || q.question, 240);
@@ -108,7 +128,7 @@ function sanitizeQuestions(arr, maxCount) {
     while (options.length < 3) options.push("");
     let ci = Number(q.correctIndex);
     if (!Number.isInteger(ci) || ci < 0 || ci >= options.length) ci = 0;
-    out.push({ type: "quiz", quizQuestion: prompt, options: options, correctIndex: ci, codeTask: "", codeExpected: "" });
+    out.push({ type: "quiz", quizQuestion: prompt, options: options, correctIndex: ci, codeTask: "", codeBlank: "", codeExpected: "" });
   }
   return out;
 }
