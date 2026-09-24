@@ -130,13 +130,30 @@
     return data.bites || [];
   }
 
+  // A code answer must become a fill-in-the-blank, never a whole line the
+  // student would retype (that leaks the answer in the code tab). The server
+  // derives this too, but the client derives as well so an older deployed API
+  // still yields a usable blank.
+  function blankFromCodeLine(line) {
+    var text = String(line == null ? '' : line).replace(/\s+/g, ' ').trim();
+    var m = text.match(/^([A-Za-z][A-Za-z0-9]*\s+)([A-Za-z0-9]+)([\s\S]*)$/);
+    if (!m) return null;
+    return { blank: m[1] + '__' + m[3], answer: m[2] };
+  }
+
   // (content, code, count) -> question slides in the teacherLesson-create
   // inline shape, so callers can push them straight into slides[].
   async function generateQuestions(content, code, count) {
     var data = await callAI({ mode: 'questions', content: String(content || ''), code: String(code || ''), count: count });
     return (data.questions || []).map(function (q) {
       if (q.type === 'code') {
-        return { type: 'code', title: '', content: '', code: '', bloom: 'Remember', options: ['', '', ''], correctIndex: 0, quizQuestion: '', codeTask: q.codeTask || '', codeExpected: q.codeExpected || '', codeBlank: q.codeBlank || '' };
+        var blank = String(q.codeBlank || '');
+        var answer = String(q.codeExpected || '');
+        if (!blank || blank.indexOf('__') === -1 || answer.split(/\s+/).length > 1) {
+          var derived = blankFromCodeLine(answer.indexOf('__') !== -1 ? blank : answer);
+          if (derived) { blank = derived.blank; answer = derived.answer; }
+        }
+        return { type: 'code', title: '', content: '', code: '', bloom: 'Remember', options: ['', '', ''], correctIndex: 0, quizQuestion: '', codeTask: q.codeTask || '', codeExpected: answer, codeBlank: blank };
       }
       var options = (q.options || []).map(function (o) { return String(o || ''); }).slice(0, 3);
       while (options.length < 3) options.push('');

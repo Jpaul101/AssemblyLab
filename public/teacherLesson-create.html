@@ -694,7 +694,7 @@
   <script src="js/sections.js?v=20260924e"></script>
   <script src="js/generator.js?v=20260924a"></script>
   <script src="js/lesson-import.js?v=20260924a"></script>
-  <script src="js/ai-client.js?v=20260924a"></script>
+  <script src="js/ai-client.js?v=20260924b"></script>
   <script src="js/assign-class-modal.js?v=20260914a"></script>
   <script src="js/notifications.js?v=20260924b"></script>
   <script src="js/shared-sidebar.js?v=20260922a"></script>
@@ -784,6 +784,24 @@
       }
       function newQuestion(){
         return { type:'quiz', title:'', content:'', code:'', bloom:'Remember', options:['','',''], correctIndex:0, quizQuestion:'', codeTask:'', codeExpected:'', codeBlank:'' };
+      }
+      // "MOV AX, 5" -> { blank: "MOV __, 5", answer: "AX" }. Blanks the first
+      // operand so a code question is always a fill-in-the-blank, never a whole
+      // line the student would have to retype (which leaks the answer).
+      function blankFromLine(line){
+        const text = String(line == null ? '' : line).replace(/\s+/g, ' ').trim();
+        const m = text.match(/^([A-Za-z][A-Za-z0-9]*\s+)([A-Za-z0-9]+)([\s\S]*)$/);
+        if(!m) return null;
+        return { blank: m[1] + '__' + m[3], answer: m[2] };
+      }
+      function ensureCodeBlank(s){
+        if(!s || s.type !== 'code') return;
+        const blank = String(s.codeBlank || '').trim();
+        const answer = String(s.codeExpected || '').trim();
+        const usable = blank.indexOf('__') !== -1 && answer && answer.split(/\s+/).length === 1;
+        if(usable) return;
+        const derived = blankFromLine(answer && answer.indexOf('__') === -1 ? answer : blank);
+        if(derived){ s.codeBlank = derived.blank; s.codeExpected = derived.answer; }
       }
       function questionValid(s){
         if(!isQuestion(s)) return false;
@@ -1116,7 +1134,7 @@
             if (!aiNote) aiNote = ' ;  OFFLINE drafts, the AI returned no usable questions';
           }
           if (!fresh.length) { setFb('Could not draft questions from this content.', true); return; }
-          fresh.forEach(s => slides.push(s));
+          fresh.forEach(s => { ensureCodeBlank(s); slides.push(s); });
           mergeConcepts(slides); ensureContentSlide();
           selectSlide(slides.length - 1);
           syncSlidesToWindow();
@@ -1280,11 +1298,13 @@
           }
           if(itype==='fill_blank'){
             // Older lessons stored the whole code as both template and answer.
-            // Treat that as "no blank yet" so the teacher adds the gap instead
-            // of the student being shown the full solution.
+            // Prefer a real template; otherwise derive a blank from the line so
+            // the student sees a gap instead of the full solution.
             const tpl = String(inter.codeTemplate || '');
             const ans = String(inter.answer || inter.codeTemplate || '');
-            out.push({ type:'code', title:String(it.title||('Q'+(out.length+1))), content:'', code:'', bloom:'Remember', options:['','',''], correctIndex:0, quizQuestion:'', codeTask:String(inter.prompt||it.content||''), codeExpected:ans, codeBlank: (tpl && tpl !== ans) ? tpl : '' });
+            const slide = { type:'code', title:String(it.title||('Q'+(out.length+1))), content:'', code:'', bloom:'Remember', options:['','',''], correctIndex:0, quizQuestion:'', codeTask:String(inter.prompt||it.content||''), codeExpected:ans, codeBlank: (tpl && tpl !== ans) ? tpl : '' };
+            ensureCodeBlank(slide);
+            out.push(slide);
             return;
           }
           if(itype==='flag_toggle'){
