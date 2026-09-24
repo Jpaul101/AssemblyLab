@@ -353,7 +353,7 @@
               <small>Required columns:</small>
               <code>email, firstname, lastname, program, section, year_level, student_id</code>
               <button id="downloadTemplateBtn" class="template-link" type="button">
-                <i class="fas fa-file-arrow-down"></i> Download sample CSV template
+                <i class="fas fa-file-arrow-down"></i> Download sample Excel template
               </button>
             </div>
 
@@ -497,77 +497,86 @@
 
       <!-- ============ REPORTS TAB ============ -->
       <section id="mainTabReports" class="main-tab-section hidden" role="tabpanel" aria-label="Reports">
-        <div class="content-grid">
-          <!-- Report builder: one report type today (system user accounts). -->
-          <article class="panel-card import-panel report-builder-panel">
-            <div class="panel-head">
-              <h3><i class="fas fa-file-export"></i> Generate Report</h3>
-              <span class="tag">Excel &amp; PDF</span>
-            </div>
-            <p class="import-help">Build a snapshot report over system user accounts. Every run is saved to the
-              report history below, so it can be re-downloaded later and the trail records which administrator
-              generated it.</p>
+        <!-- Summary KPIs, mirroring the teacher Reports page header cards. -->
+        <section class="rep-kpi-row" aria-label="Report summary">
+          <div class="rep-kpi"><strong id="repKpiTotal">&mdash;</strong><span>Generated reports</span></div>
+          <div class="rep-kpi"><strong id="repKpiLast">&mdash;</strong><span>Last generated</span></div>
+          <div class="rep-kpi"><strong id="repKpiRows">&mdash;</strong><span>Rows in last report</span></div>
+          <div class="rep-kpi"><strong id="repKpiStatus">&mdash;</strong><span>Last run status</span></div>
+        </section>
 
-            <div class="report-builder">
-              <div class="report-field">
-                <label for="reportTypeSelect" class="report-label">Report</label>
-                <select id="reportTypeSelect" class="queue-sort">
-                  <option value="user_accounts">System User Accounts</option>
-                </select>
-              </div>
-              <div class="report-field">
-                <label for="reportRoleFilter" class="report-label">Role</label>
-                <select id="reportRoleFilter" class="queue-sort">
-                  <option value="all">All roles</option>
-                  <option value="student">Students</option>
-                  <option value="educator">Teachers</option>
-                  <option value="teacher_pending">Pending teachers</option>
-                  <option value="admin">Administrators</option>
-                  <option value="guest">Guests</option>
-                </select>
-              </div>
-              <div class="report-field">
-                <label for="reportStatusFilter" class="report-label">Account status</label>
-                <select id="reportStatusFilter" class="queue-sort">
-                  <option value="all">All statuses</option>
-                  <option value="active">Active</option>
-                  <option value="suspended">Suspended</option>
-                </select>
-              </div>
-              <div class="report-field report-field-wide">
-                <label for="reportSearchInput" class="report-label">Search</label>
-                <input id="reportSearchInput" class="queue-search report-search" type="search" maxlength="120"
-                  placeholder="Name or email" aria-label="Filter report by name or email" />
-              </div>
-            </div>
+        <!-- Rounded filter toolbar (teacher Reports .lesson-toolbar language). -->
+        <section class="rep-toolbar" aria-label="Report filters">
+          <label class="rep-search" for="reportSearchInput">
+            <i class="fas fa-magnifying-glass" aria-hidden="true"></i>
+            <input id="reportSearchInput" type="search" maxlength="120" placeholder="Search name or email"
+              aria-label="Filter report by name or email" autocomplete="off" />
+          </label>
+          <select id="reportRoleFilter" class="rep-select" aria-label="Filter report by role">
+            <option value="all">All roles</option>
+            <option value="student">Students</option>
+            <option value="educator">Teachers</option>
+            <option value="teacher_pending">Pending teachers</option>
+            <option value="admin">Administrators</option>
+            <option value="guest">Guests</option>
+          </select>
+          <select id="reportStatusFilter" class="rep-select" aria-label="Filter report by account status">
+            <option value="all">All statuses</option>
+            <option value="active">Active</option>
+            <option value="suspended">Suspended</option>
+          </select>
+          <select id="reportTypeSelect" class="rep-select" aria-label="Report type">
+            <option value="user_accounts">System User Accounts</option>
+          </select>
+        </section>
 
-            <div class="report-builder-actions">
-              <button id="generateReportBtn" class="solid-btn" type="button">
-                <i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i> Generate report
-              </button>
-              <span id="reportBuilderStatus" class="report-status" role="status" aria-live="polite"></span>
+        <!-- Tabbed report manager, like the teacher Reports card. -->
+        <article class="rep-manager-card" aria-label="Reports manager">
+          <div class="rep-tab-bar" role="tablist" aria-label="Report views">
+            <button class="rep-tab-btn is-active" type="button" role="tab" aria-selected="true"
+              data-rep-tab="generate" id="repTabGenerate">Generate</button>
+            <button class="rep-tab-btn" type="button" role="tab" aria-selected="false"
+              data-rep-tab="history" id="repTabHistory">History<span class="rep-tab-count"
+                id="repTabHistoryCount">0</span></button>
+          </div>
+          <div class="rep-tab-panels">
+            <div class="rep-panel" role="tabpanel" aria-label="Generate" id="repPanelGenerate" style="display:block;">
+              <div class="rep-generate">
+                <div class="rep-generate-icon" aria-hidden="true"><i class="fas fa-file-export"></i></div>
+                <div class="rep-generate-copy">
+                  <h3>System User Accounts</h3>
+                  <p>Snapshot of the accounts that match the filters above. Each run is saved to History and
+                    audited to your administrator account, so it can be re-downloaded later.</p>
+                  <div class="rep-column-chips" aria-label="Included columns">
+                    <span class="rep-chip">Name</span><span class="rep-chip">Email</span><span
+                      class="rep-chip">Role</span><span class="rep-chip">Status</span>
+                  </div>
+                </div>
+                <div class="rep-generate-cta">
+                  <button id="generateReportBtn" class="rep-primary-btn" type="button">
+                    <i class="fas fa-file-circle-plus" aria-hidden="true"></i> Generate report
+                  </button>
+                </div>
+              </div>
+              <p id="reportBuilderStatus" class="rep-status" role="status" aria-live="polite"></p>
             </div>
-          </article>
-
-          <!-- Report history: re-downloadable runs. -->
-          <article class="panel-card users-panel report-history-panel">
-            <div class="panel-head">
-              <h3><i class="fas fa-clock-rotate-left"></i> Report History</h3>
-              <div class="panel-head-actions">
-                <span class="tag" id="reportTotalTag">No reports yet</span>
-                <button id="refreshReportsBtn" class="icon-btn" type="button" title="Refresh report history"
-                  aria-label="Refresh report history">
-                  <i class="fas fa-rotate"></i>
-                </button>
+            <div class="rep-panel" role="tabpanel" aria-label="History" id="repPanelHistory" style="display:none;">
+              <div class="rep-list-head">
+                <p class="rep-list-sub">Every generated report, newest first. Download any run as Excel or PDF.</p>
+                <div class="rep-list-head-actions">
+                  <span class="rep-tag" id="reportTotalTag">No reports yet</span>
+                  <button id="refreshReportsBtn" class="rep-icon-btn" type="button" title="Refresh report history"
+                    aria-label="Refresh report history">
+                    <i class="fas fa-rotate"></i>
+                  </button>
+                </div>
+              </div>
+              <div id="reportHistoryList" class="rep-list">
+                <div class="rep-list-empty">Loading report history...</div>
               </div>
             </div>
-            <p class="import-help">Each saved run keeps its filters and the administrator who generated it.
-              Download any run as a designed Excel or PDF file.</p>
-            <div id="reportHistoryList" class="queue-list report-history-list">
-              <div class="queue-item queue-loading">Loading report history...</div>
-            </div>
-          </article>
-        </div>
+          </div>
+        </article>
       </section>
 
       <!-- ============ ACTIVITY LOG TAB ============ -->

@@ -1522,24 +1522,39 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
-  // === Sample CSV template download ===
+  // === Sample template download ===
+  // Designed .xls with the header kept in row 1 so the importer still reads it
+  // as the header row. The birthday column was dropped in migration 024, so no
+  // sample row carries it.
   document.getElementById('downloadTemplateBtn')?.addEventListener('click', () => {
     const headers = ['email', 'firstname', 'lastname', 'program', 'section', 'year_level', 'student_id'];
     const sampleRows = [
-      ['juan.delacruz@example.com', 'Juan', 'Dela Cruz', 'BSIT', '3-1', '3', '2004-05-14', '2021-00123'],
-      ['maria.santos@example.com', 'Maria', 'Santos', 'BSCS', '2-2', '2', '2005-08-22', '2022-00456'],
-      ['pedro.reyes@example.com', 'Pedro', 'Reyes', 'BSIT', '1-1', '1', '2006-01-30', '2023-00789']
+      ['juan.delacruz@example.com', 'Juan', 'Dela Cruz', 'BSIT', '3-1', '3', '2021-00123'],
+      ['maria.santos@example.com', 'Maria', 'Santos', 'BSCS', '2-2', '2', '2022-00456'],
+      ['pedro.reyes@example.com', 'Pedro', 'Reyes', 'BSIT', '1-1', '1', '2023-00789']
     ];
-    const csv = [headers.join(','), ...sampleRows.map(r => r.join(','))].join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const widths = [240, 110, 130, 100, 90, 90, 120];
+    const headerCells = headers.map((header, i) => '<td width="' + widths[i]
+      + '" style="background:#1d4ed8;color:#ffffff;font:700 11px Calibri, Arial, sans-serif;padding:9px 12px;border:1px solid #1e40af;">'
+      + header + '</td>').join('');
+    const bodyRows = sampleRows.map((row, ri) => '<tr>' + row.map((value, i) => '<td width="' + widths[i]
+      + '" style="background:' + (ri % 2 ? '#f1f5f9' : '#ffffff')
+      + ';color:#0f172a;font:400 11px Calibri, Arial, sans-serif;padding:7px 12px;border:1px solid #cbd5e1;mso-number-format:\\@;">'
+      + String(value) + '</td>').join('') + '</tr>').join('');
+    const html = '<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="UTF-8">'
+      + '<!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>Students</x:Name>'
+      + '<x:WorksheetOptions><x:DisplayGridlines/></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets>'
+      + '</x:ExcelWorkbook></xml><![endif]--></head><body>'
+      + '<table border="0" cellspacing="0" cellpadding="0" style="border-collapse:collapse;font-family:Calibri,Arial;font-size:11pt;">'
+      + '<tr>' + headerCells + '</tr>' + bodyRows + '</table></body></html>';
+    const blob = new Blob(['\ufeff' + html], { type: 'application/vnd.ms-excel;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'student-import-template.csv';
+    a.download = 'student-import-template.xls';
     document.body.appendChild(a);
     a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
+    setTimeout(() => { try { URL.revokeObjectURL(url); a.remove(); } catch (e) { /* already gone */ } }, 500);
     showToast('Sample template downloaded.', 'success');
   });
 
@@ -1571,8 +1586,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (name === 'overview' && window.AdminAnalytics?.refresh) {
       window.AdminAnalytics.refresh();
     }
-    // Report history loads the first time the Reports tab is opened (and only
-    // then), so opening the dashboard never pays for a report query.
+    // Report history loads when the Reports tab is opened, so the dashboard's
+    // initial paint never pays for a report query.
     if (name === 'reports') loadReportHistory();
   }
 
@@ -1706,7 +1721,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       return;
     }
 
-    allUsersCache = users || [];
+    // The signed-in administrator is never shown in the directory: they cannot
+    // govern their own account, and the server rejects a self-suspension anyway.
+    allUsersCache = (users || []).filter(user => String(user.id) !== String(session.user.id));
     if (usersTotalTag) usersTotalTag.textContent = allUsersCache.length + ' accounts';
     syncDirectoryAttributeFilters();
     renderUsers();
@@ -1844,9 +1861,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       </dl>
       <div class="user-details-actions">
         ${roleName === 'student' ? '<button class="btn btn-approve" type="button" data-edit-student="' + escapeHtml(String(user.id)) + '"><i class="fas fa-pen"></i> Edit student</button>' : ''}
-        <button class="btn ${user.account_status === 'suspended' ? 'btn-approve' : 'btn-reject'}" type="button" data-toggle-status="${escapeHtml(String(user.id))}" data-next-status="${user.account_status === 'suspended' ? 'active' : 'suspended'}">
-          <i class="fas fa-${user.account_status === 'suspended' ? 'unlock' : 'ban'}"></i> ${user.account_status === 'suspended' ? 'Reactivate' : 'Suspend'}
-        </button>
+        ${String(user.id) === String(session.user.id) ? '' : '<button class="btn ' + (user.account_status === 'suspended' ? 'btn-approve' : 'btn-reject') + '" type="button" data-toggle-status="' + escapeHtml(String(user.id)) + '" data-next-status="' + (user.account_status === 'suspended' ? 'active' : 'suspended') + '">'
+          + '<i class="fas fa-' + (user.account_status === 'suspended' ? 'unlock' : 'ban') + '"></i> ' + (user.account_status === 'suspended' ? 'Reactivate' : 'Suspend') + '</button>'}
         ${roleName === 'student' ? '<button class="btn btn-ghost" type="button" data-toggle-admin="' + escapeHtml(String(user.id)) + '" data-make-admin="true"><i class="fas fa-user-shield"></i> Make admin</button>' : ''}
         ${roleName === 'admin' && String(user.id) !== String(session.user.id) ? '<button class="btn btn-ghost" type="button" data-toggle-admin="' + escapeHtml(String(user.id)) + '" data-make-admin="false"><i class="fas fa-user-minus"></i> Remove admin</button>' : ''}
       </div>
@@ -2097,6 +2113,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   const reportBuilderStatus = document.getElementById('reportBuilderStatus');
   const reportHistoryList = document.getElementById('reportHistoryList');
   const reportTotalTag = document.getElementById('reportTotalTag');
+  const repTabHistoryCount = document.getElementById('repTabHistoryCount');
+  const repKpiTotal = document.getElementById('repKpiTotal');
+  const repKpiLast = document.getElementById('repKpiLast');
+  const repKpiRows = document.getElementById('repKpiRows');
+  const repKpiStatus = document.getElementById('repKpiStatus');
 
   const REPORT_ROLE_NAMES = {
     student: 'Students',
@@ -2130,6 +2151,17 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (kind) reportBuilderStatus.classList.add('is-' + kind);
   }
 
+  function setReportTab(name) {
+    document.querySelectorAll('#mainTabReports .rep-tab-btn').forEach(btn => {
+      const active = btn.dataset.repTab === name;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-selected', String(active));
+    });
+    document.querySelectorAll('#mainTabReports .rep-panel').forEach(panel => {
+      panel.style.display = panel.id === 'repPanel' + name.charAt(0).toUpperCase() + name.slice(1) ? 'block' : 'none';
+    });
+  }
+
   function currentReportFilters() {
     const filters = {};
     const role = reportRoleFilter?.value;
@@ -2153,7 +2185,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!reportHistoryList || reportsLoading) return;
     reportsLoading = true;
     if (!reportHistoryCache.length) {
-      reportHistoryList.innerHTML = '<div class="queue-item queue-loading">Loading report history...</div>';
+      reportHistoryList.innerHTML = '<div class="rep-list-empty">Loading report history...</div>';
     }
     try {
       const result = await reportsRequest('?resource=history&limit=50');
@@ -2161,21 +2193,38 @@ document.addEventListener('DOMContentLoaded', async () => {
       renderReportHistory();
     } catch (error) {
       console.error('Report history failed:', error);
-      reportHistoryList.innerHTML = '<div class="queue-item queue-empty">Failed to load report history: '
+      reportHistoryList.innerHTML = '<div class="rep-list-empty">Failed to load report history: '
         + escapeHtml(error.message) + '</div>';
     } finally {
       reportsLoading = false;
     }
   }
 
+  function setReportKpi(el, value) {
+    if (!el) return;
+    el.textContent = value === null || value === undefined || value === '' ? '—' : String(value);
+  }
+
+  function renderReportKpis() {
+    const latest = reportHistoryCache[0] || null;
+    setReportKpi(repKpiTotal, reportHistoryCache.length);
+    setReportKpi(repKpiLast, latest ? formatDateRelative(latest.created_at) : '—');
+    setReportKpi(repKpiRows, latest ? Number(latest.row_count || 0) : '—');
+    const status = latest ? String(latest.status || 'completed') : '';
+    setReportKpi(repKpiStatus, status ? status.charAt(0).toUpperCase() + status.slice(1) : '—');
+    if (repKpiStatus) repKpiStatus.style.color = status === 'failed' ? '#b91c1c' : '';
+  }
+
   function renderReportHistory() {
-    if (!reportHistoryList) return;
+    if (repTabHistoryCount) repTabHistoryCount.textContent = String(reportHistoryCache.length);
     if (reportTotalTag) {
       reportTotalTag.textContent = reportHistoryCache.length + (reportHistoryCache.length === 1 ? ' report' : ' reports');
     }
+    renderReportKpis();
+    if (!reportHistoryList) return;
     if (!reportHistoryCache.length) {
-      reportHistoryList.innerHTML = '<div class="queue-item queue-empty">No reports generated yet. '
-        + 'Use Generate report above to create the first one.</div>';
+      reportHistoryList.innerHTML = '<div class="rep-list-empty">No reports generated yet. '
+        + 'Open the Generate tab to create the first one.</div>';
       return;
     }
 
@@ -2183,30 +2232,29 @@ document.addEventListener('DOMContentLoaded', async () => {
       const failed = String(report.status || '').toLowerCase() === 'failed';
       const rows = Number(report.row_count || 0);
       const id = escapeHtml(String(report.id));
-      const chips = failed
-        ? '<span class="report-chip is-failed"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i>Failed</span>'
-        : '<span class="report-chip"><i class="fas fa-table-list" aria-hidden="true"></i>' + rows
-          + ' row' + (rows === 1 ? '' : 's') + '</span>';
-      const meta = [
-        chips,
-        '<span class="report-chip"><i class="fas fa-filter" aria-hidden="true"></i>'
-          + escapeHtml(describeReportFilters(report.filters || {})) + '</span>',
-        '<span><i class="fas fa-user-shield" aria-hidden="true"></i> '
-          + escapeHtml(report.generated_by_name || report.generated_by_email || 'Administrator') + '</span>',
-        '<span><i class="fas fa-clock" aria-hidden="true"></i> ' + escapeHtml(formatDate(report.created_at)) + '</span>'
-      ].join('');
-      const downloads = failed ? '' :
-        '<div class="report-downloads">'
-        + '<button class="btn btn-ghost report-dl-btn" type="button" data-report-download="excel" data-report-id="' + id + '">'
+      const summary = failed
+        ? 'Failed' + (report.error_message ? ' · ' + report.error_message : '')
+        : rows + ' row' + (rows === 1 ? '' : 's');
+      const what = [
+        summary,
+        describeReportFilters(report.filters || {}),
+        report.generated_by_name || report.generated_by_email || 'Administrator',
+        formatDate(report.created_at)
+      ].join(' · ');
+      const actions = failed ? '' :
+        '<span class="rep-item-actions">'
+        + '<button class="rep-link" type="button" data-report-download="excel" data-report-id="' + id + '">'
         + '<i class="fas fa-file-excel" aria-hidden="true"></i> Excel</button>'
-        + '<button class="btn btn-ghost report-dl-btn" type="button" data-report-download="pdf" data-report-id="' + id + '">'
+        + '<button class="rep-link" type="button" data-report-download="pdf" data-report-id="' + id + '">'
         + '<i class="fas fa-file-pdf" aria-hidden="true"></i> PDF</button>'
-        + '</div>';
-      return '<div class="report-history-item' + (failed ? ' is-failed' : '') + '" id="reportRow-' + id + '">'
-        + '<div class="report-history-main">'
-        + '<p class="report-history-title">' + escapeHtml(report.report_title || report.report_type || 'Report') + '</p>'
-        + '<p class="report-history-meta">' + meta + '</p>'
-        + '</div>' + downloads + '</div>';
+        + '</span>';
+      return '<div class="rep-list-item' + (failed ? ' is-failed' : '') + '" id="reportRow-' + id + '">'
+        + '<span class="rep-item-icon" aria-hidden="true"><i class="fas '
+        + (failed ? 'fa-triangle-exclamation' : 'fa-file-lines') + '"></i></span>'
+        + '<span class="rep-item-main">'
+        + '<span class="who">' + escapeHtml(report.report_title || report.report_type || 'Report') + '</span>'
+        + '<span class="what">' + escapeHtml(what) + '</span>'
+        + '</span>' + actions + '</div>';
     }).join('');
   }
 
@@ -2222,9 +2270,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         filters: currentReportFilters()
       });
       const report = result.report || {};
-      setReportStatus('Report ready — ' + (report.row_count ?? 0) + ' accounts. Download it from the history below.', 'success');
+      setReportStatus('Report ready — ' + (report.row_count ?? 0) + ' accounts. Download it from History.', 'success');
       showToast('Report generated with ' + (report.row_count ?? 0) + ' accounts.', 'success');
       await loadReportHistory();
+      setReportTab('history');
       document.getElementById('reportRow-' + report.id)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     } catch (error) {
       setReportStatus('Report failed: ' + error.message, 'error');
@@ -2431,6 +2480,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   generateReportBtn?.addEventListener('click', generateUserAccountsReport);
   refreshReportsBtn?.addEventListener('click', () => loadReportHistory());
+  document.querySelectorAll('#mainTabReports .rep-tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => setReportTab(btn.dataset.repTab));
+  });
 
   // Sign out with confirmation modal
   signOutBtn?.addEventListener('click', () => {

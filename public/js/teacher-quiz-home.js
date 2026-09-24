@@ -1168,8 +1168,8 @@ const state = {
       var avatar = avatarFor(sid, name, photos);
       var info = byStudent[sid];
       if (!info) {
-        return "<div class='submission-row is-empty'><span class='submission-name'>" + avatar + escapeHtml(name)
-          + "</span><span class='submission-meta'><span class='status-note'>Not submitted</span></span></div>";
+      return "<div class='submission-row is-empty'><span class='submission-name spv-open' data-student-id='" + escapeHtml(sid) + "' tabindex='0' role='button' aria-label='View profile: " + escapeHtml(name) + "' style='cursor:pointer;'>" + avatar + escapeHtml(name)
+        + "</span><span class='submission-meta'><span class='status-note'>Not submitted</span></span></div>";
       }
       var pct = info.pct;
       var tone = pct == null ? "" : (window.AssemblyLabGrading && window.AssemblyLabGrading.isPass(pct)
@@ -1178,7 +1178,7 @@ const state = {
       var when = formatDate(info.row.submittedAt || info.row.finished_at || info.row.startedAt);
       return "<button type='button' class='submission-row' data-attempt-id='" + escapeHtml(info.attemptId)
         + "' data-student-name='" + escapeHtml(name) + "' aria-label='View " + escapeHtml(name) + " answers'>"
-        + "<span class='submission-name'>" + avatar + escapeHtml(name) + "</span>"
+        + "<span class='submission-name spv-open' data-student-id='" + escapeHtml(sid) + "' tabindex='0' role='button' aria-label='View profile: " + escapeHtml(name) + "' style='cursor:pointer;'>" + avatar + escapeHtml(name) + "</span>"
         + "<span class='submission-meta'>"
         + "<span class='submission-score " + tone + "'>" + escapeHtml(scoreText) + "</span>"
         + "<span class='status-note' style='white-space:nowrap;'>" + escapeHtml(when) + "</span>"
@@ -1256,7 +1256,27 @@ const state = {
       });
     }
     if (d.submissions) {
+      // Avatar/name opens the read-only student profile; the row body still
+      // opens the answers review. Profile check runs first so a row click
+      // never navigates away from under the modal.
+      if (!d.submissions.dataset.spvBound) {
+        d.submissions.dataset.spvBound = "1";
+        d.submissions.addEventListener("keydown", function (event) {
+          if (event.key !== "Enter" && event.key !== " ") return;
+          var who = event.target && event.target.closest ? event.target.closest(".spv-open[data-student-id]") : null;
+          if (!who || !d.submissions.contains(who)) return;
+          event.preventDefault();
+          var sid = who.getAttribute("data-student-id") || "";
+          if (sid && window.AssemblyLabStudentProfile) window.AssemblyLabStudentProfile.open(sid);
+        });
+      }
       d.submissions.addEventListener("click", function (event) {
+        var who = event.target && event.target.closest ? event.target.closest(".spv-open[data-student-id]") : null;
+        if (who && d.submissions.contains(who)) {
+          var sid = who.getAttribute("data-student-id") || "";
+          if (sid && window.AssemblyLabStudentProfile) window.AssemblyLabStudentProfile.open(sid);
+          return;
+        }
         var row = event.target && event.target.closest ? event.target.closest(".submission-row[data-attempt-id]") : null;
         if (!row) return;
         var attemptId = row.getAttribute("data-attempt-id") || "";

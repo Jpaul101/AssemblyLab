@@ -4,7 +4,7 @@
 
 | Data | Stored in | Keep until | Afterwards |
 |---|---|---|---|
-| `user_profiles` (email, names, program, section, year, birthday, student_id, role) | Supabase `user_profiles` | Active enrollment + `[1 AY or school records period]` | Delete auth user (`supabase.auth.admin.deleteUser`) + profile row |
+| `user_profiles` (email, names, program, section, year, student_id, role) | Supabase `user_profiles` | Active enrollment + `[1 AY or school records period]` | Delete auth user (`supabase.auth.admin.deleteUser`) + profile row |
 | Class enrollments (`classes`, `class_students`) | Supabase | Same as profile | Delete enrollment rows |
 | Quiz answers, scores, results history | Supabase quiz tables | Same as profile (needed for grade appeals: `[1 semester]` minimum) | Delete or anonymize (replace with `deleted-user`) |
 | Teacher requests (pending/approved/rejected) + audit log | Supabase governance tables | `[3 years]` for accountability, then archive | Archive offline, remove PII |

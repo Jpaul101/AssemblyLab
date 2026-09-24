@@ -210,66 +210,123 @@ function dlXls(name, title, headers, rows, colWidths) {
   document.body.appendChild(a); a.click();
   setTimeout(function () { try { URL.revokeObjectURL(a.href); a.remove(); } catch (e) {} }, 500);
 }
-function exportCsv() {
-  var ids = visIds(), stamp = new Date().toISOString().slice(0, 10);
+function currentClassTitle() {
   var cls = '';
   S.classes.forEach(function (c) { if (String(c.id) === String(S.classId)) cls = c.title || ''; });
+  return cls;
+}
+// One description of the export table, shared by the Excel and PDF renderers so
+// both downloads always contain the same rows. Excel cells may be {v,t}
+// objects for color; plainCell() flattens them for PDF.
+function buildExportTable() {
+  var ids = visIds(), stamp = new Date().toISOString().slice(0, 10);
+  var cls = currentClassTitle();
+  var t = { name: '', title: '', headers: [], rows: [] };
   if (S.tab === 'quizzes' && S.openQuiz) {
     var qTitle = 'Quiz';
     S.quizzes.forEach(function (q) { if (String(q.id) === String(S.openQuiz)) qTitle = q.title || 'Quiz'; });
-    dlXls('reports-quiz-' + stamp + '.xls', cls + ' — ' + qTitle,
-      ['Student', 'Best', 'First', 'Attempts', 'Status'],
-      ids.map(function (sid) {
-        var g = S.quiz[qk(sid, S.openQuiz)];
-        if (!g || g.best == null) return [S.names[sid] || 'Student', '—', '—', '0', { v: 'Missing', t: 'bad' }];
-        var t = window.AssemblyLabGrading.isPass(g.best) ? 'good' : g.best >= 40 ? 'warn' : 'bad';
-        return [S.names[sid] || 'Student', { v: g.best + '%', t: t }, g.first + '%', String(g.count), { v: 'Submitted', t: 'good' }];
-      }));
+    t.name = 'reports-quiz-' + stamp + '.xls';
+    t.title = cls + ' — ' + qTitle;
+    t.headers = ['Student', 'Best', 'First', 'Attempts', 'Status'];
+    t.rows = ids.map(function (sid) {
+      var g = S.quiz[qk(sid, S.openQuiz)];
+      if (!g || g.best == null) return [S.names[sid] || 'Student', '—', '—', '0', { v: 'Missing', t: 'bad' }];
+      var tg = window.AssemblyLabGrading.isPass(g.best) ? 'good' : g.best >= 40 ? 'warn' : 'bad';
+      return [S.names[sid] || 'Student', { v: g.best + '%', t: tg }, g.first + '%', String(g.count), { v: 'Submitted', t: 'good' }];
+    });
   } else if (S.tab === 'lessons' && S.openTopic) {
     var tp = null, k;
     for (k = 0; k < S.topics.length; k++) { if (String(S.topics[k].id) === String(S.openTopic)) tp = S.topics[k]; }
     var bites = tp ? (tp.bites || []) : [];
     if (!tp) S.standalone.forEach(function (b) { if (String(b.id) === String(S.openTopic)) bites = [b]; });
     var tTitle = tp ? (tp.title || 'Topic') : ((bites[0] && bites[0].title) || 'Lesson');
-    dlXls('reports-topic-' + stamp + '.xls', cls + ' — ' + tTitle,
-      ['Student'].concat(bites.map(function (b) { return b.title || 'Lesson'; })),
-      ids.map(function (sid) {
-        return [S.names[sid] || 'Student'].concat(bites.map(function (b) {
-          var r = S.prog[lk(sid, b.id)];
-          if (!r) return { v: 'Not started', t: '' };
-          var p = Number(r.progress_percent || 0);
-          return { v: p + '%' + (r.completed ? ' ✓' : ''), t: r.completed ? 'good' : p > 0 ? 'warn' : '' };
-        }));
+    t.name = 'reports-topic-' + stamp + '.xls';
+    t.title = cls + ' — ' + tTitle;
+    t.headers = ['Student'].concat(bites.map(function (b) { return b.title || 'Lesson'; }));
+    t.rows = ids.map(function (sid) {
+      return [S.names[sid] || 'Student'].concat(bites.map(function (b) {
+        var r = S.prog[lk(sid, b.id)];
+        if (!r) return { v: 'Not started', t: '' };
+        var p = Number(r.progress_percent || 0);
+        return { v: p + '%' + (r.completed ? ' ✓' : ''), t: r.completed ? 'good' : p > 0 ? 'warn' : '' };
       }));
+    });
   } else if (S.tab === 'quizzes') {
-    dlXls('reports-quizzes-' + stamp + '.xls', cls + ' — Quizzes',
-      ['Quiz', 'Submitted', 'Missing quizzes', 'Avg best'],
-      S.quizzes.map(function (q) {
-        var gd = 0, ms = 0, sm = 0;
-        ids.forEach(function (sid) {
-          var g2 = S.quiz[qk(sid, q.id)];
-          if (g2 && g2.best != null) { gd++; sm += g2.best; } else ms++;
-        });
-        return [q.title || 'Quiz', String(gd), ms ? { v: String(ms), t: 'bad' } : '0', gd ? Math.round(sm / gd) + '%' : '—'];
-      }));
+    t.name = 'reports-quizzes-' + stamp + '.xls';
+    t.title = cls + ' — Quizzes';
+    t.headers = ['Quiz', 'Submitted', 'Missing quizzes', 'Avg best'];
+    t.rows = S.quizzes.map(function (q) {
+      var gd = 0, ms = 0, sm = 0;
+      ids.forEach(function (sid) {
+        var g2 = S.quiz[qk(sid, q.id)];
+        if (g2 && g2.best != null) { gd++; sm += g2.best; } else ms++;
+      });
+      return [q.title || 'Quiz', String(gd), ms ? { v: String(ms), t: 'bad' } : '0', gd ? Math.round(sm / gd) + '%' : '—'];
+    });
   } else {
-    dlXls('reports-topics-' + stamp + '.xls', cls + ' — Lessons',
-      ['Topic', 'Bites', 'Finished', 'Started'],
-      S.topics.map(function (t) {
-        var fin = 0, st = 0;
-        ids.forEach(function (sid) {
-          var started = false, all = (t.bites || []).length > 0;
-          (t.bites || []).forEach(function (b) {
-            var r = S.prog[lk(sid, b.id)];
-            if (r) started = true; else all = false;
-            if (r && !r.completed) all = false;
-          });
-          if (started) st++;
-          if (all && (t.bites || []).length) fin++;
+    t.name = 'reports-topics-' + stamp + '.xls';
+    t.title = cls + ' — Lessons';
+    t.headers = ['Topic', 'Bites', 'Finished', 'Started'];
+    t.rows = S.topics.map(function (topic) {
+      var fin = 0, st = 0;
+      ids.forEach(function (sid) {
+        var started = false, all = (topic.bites || []).length > 0;
+        (topic.bites || []).forEach(function (b) {
+          var r = S.prog[lk(sid, b.id)];
+          if (r) started = true; else all = false;
+          if (r && !r.completed) all = false;
         });
-        return [t.title || 'Topic', String((t.bites || []).length), fin + ' / ' + ids.length, st + ' / ' + ids.length];
-      }));
+        if (started) st++;
+        if (all && (topic.bites || []).length) fin++;
+      });
+      return [topic.title || 'Topic', String((topic.bites || []).length), fin + ' / ' + ids.length, st + ' / ' + ids.length];
+    });
   }
+  return t;
+}
+function exportCsv() {
+  var t = buildExportTable();
+  dlXls(t.name, t.title, t.headers, t.rows);
+}
+function plainCell(c) {
+  return String(c && typeof c === 'object' ? (c.v == null ? '' : c.v) : (c == null ? '' : c));
+}
+function exportPdf() {
+  var JsPDF = window.jspdf && window.jspdf.jsPDF;
+  if (!JsPDF) { fb('PDF export is unavailable. Check your connection and reload.', true); return; }
+  var t = buildExportTable();
+  var brand = [37, 99, 235], accent = [96, 165, 250], ink = [15, 23, 42], muted = [100, 116, 139];
+  var doc = new JsPDF({ unit: 'pt', format: 'a4' });
+  var pw = doc.internal.pageSize.getWidth(), ph = doc.internal.pageSize.getHeight(), m = 40;
+  var setFill = function (c) { doc.setFillColor(c[0], c[1], c[2]); };
+  var setInk = function (c) { doc.setTextColor(c[0], c[1], c[2]); };
+  var classTitle = currentClassTitle() || 'Class';
+  var generated = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date());
+
+  // Cover band
+  setFill(brand); doc.rect(0, 0, pw, 88, 'F');
+  setFill(accent); doc.rect(0, 84, pw, 4, 'F');
+  setInk([255, 255, 255]);
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(18); doc.text('AssemblyLab', m, 36);
+  doc.setFontSize(13); doc.text(t.title, m, 58);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(9);
+  doc.text('Class report · ' + classTitle + ' · Generated ' + generated, m, 75);
+
+  doc.autoTable({
+    startY: 112,
+    head: [t.headers],
+    body: t.rows.map(function (r) { return r.map(plainCell); }),
+    margin: { left: m, right: m, top: 60, bottom: 46 },
+    styles: { font: 'helvetica', fontSize: 9, cellPadding: 6, textColor: ink, lineColor: [226, 232, 240], lineWidth: 0.5, overflow: 'linebreak' },
+    headStyles: { fillColor: brand, textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 9 },
+    alternateRowStyles: { fillColor: [244, 247, 251] },
+    didDrawPage: function () {
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(8); setInk(muted);
+      doc.text('AssemblyLab · ' + classTitle + ' · Page ' + doc.internal.getCurrentPageInfo().pageNumber, m, ph - 24);
+      doc.text('Confidential — classroom use only', pw - m, ph - 24, { align: 'right' });
+    }
+  });
+  doc.save(t.name.replace(/\.xls$/, '.pdf'));
 }
 function openDrawer(sid) {
   el('drawerName').textContent = S.names[sid] || 'Student';
@@ -423,6 +480,7 @@ async function init() {
     el('tabBtnLessons').addEventListener('click', function () { setTab('lessons'); });
     el('tabBtnQuizzes').addEventListener('click', function () { setTab('quizzes'); });
     el('exportCsvBtn').addEventListener('click', exportCsv);
+    el('exportPdfBtn').addEventListener('click', exportPdf);
     el('printBtn').addEventListener('click', function () { window.print(); });
     el('lessonBackBtn').addEventListener('click', function () { S.openTopic = ''; renderLessonView(); });
     el('quizBackBtn').addEventListener('click', function () { S.openQuiz = ''; renderQuizView(); });

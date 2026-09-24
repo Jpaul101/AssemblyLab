@@ -1,3 +1,3 @@
-email,firstname,lastname,program,section,year_level,birthday,student_id
-student1@example.edu,John,Doe,Computer Science,CS1,1,2005-08-15,STU001
-student2@example.edu,Jane,Smith,Information Tech,IT2,2,2004-05-20,STU002
+email,firstname,lastname,program,section,year_level,student_id
+student1@example.edu,John,Doe,Computer Science,CS1,1,STU001
+student2@example.edu,Jane,Smith,Information Tech,IT2,2,STU002

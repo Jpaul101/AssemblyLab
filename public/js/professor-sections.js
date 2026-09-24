@@ -155,6 +155,7 @@
       document.querySelectorAll('#postPicker [data-picktype]').forEach(b =>
         b.addEventListener('click', () => choosePickType(b.dataset.picktype)));
       wireTabs();
+      wireStudentProfileViewer();
       on('archiveCancelBtn', 'click', () => closeArchiveModal(true));
       on('archiveModal', 'click', (e) => {
         if (e.target === el('archiveModal')) closeArchiveModal(false);
@@ -621,6 +622,21 @@
     if (photos[p.id]) return `<img class="roster-avatar-img" src="${esc(photos[p.id])}" alt="" loading="lazy">`;
     return `<span class="roster-avatar" data-has-photo="false" aria-hidden="true"><i class="fa-solid fa-user" aria-hidden="true"></i></span>`;
   }
+
+  // Student profile viewer: avatar/name buttons across the class lists open
+  // the read-only profile card. One document-level listener covers every
+  // dynamically rendered list; action buttons (mail, remove) carry no
+  // .spv-open marker so their own handlers are never disturbed.
+  function wireStudentProfileViewer() {
+    if (window.__secSpvWired) return;
+    window.__secSpvWired = true;
+    document.addEventListener('click', function (e) {
+      var t = e.target && e.target.closest ? e.target.closest('.spv-open[data-student-id]') : null;
+      if (!t) return;
+      var sid = t.getAttribute('data-student-id') || '';
+      if (sid && window.AssemblyLabStudentProfile) window.AssemblyLabStudentProfile.open(sid);
+    });
+  }
   function wireTabs() {
     const btns = CLASS_TABS.map(t => el('tab' + t.charAt(0).toUpperCase() + t.slice(1) + 'Btn')).filter(Boolean);
     if (!btns.length) return;
@@ -1034,7 +1050,7 @@
       + `<div><strong>${total}</strong><span>assigned</span></div></div>`;
   }
   function statStudentRow(p, name, statusHtml) {
-    return `<li>${avatarHtml(p, name)}<span>${esc(name)}</span><span class="roster-stats">${statusHtml}</span></li>`;
+    return `<li><button type="button" class="spv-open" data-student-id="${esc(p.id)}" aria-label="View profile: ${esc(name)}" style="background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer;display:inline-flex;align-items:center;gap:8px;text-align:left;min-width:0;">${avatarHtml(p, name)}<span>${esc(name)}</span></button><span class="roster-stats">${statusHtml}</span></li>`;
   }
   async function fetchPostDetail(assignId) {
     const profiles = ((state.roster && state.roster.profiles) || []);
@@ -1844,7 +1860,7 @@
       const mail = p.email
         ? ` <a class="icon-btn" href="https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(p.email)}" target="_blank" rel="noopener" aria-label="Email ${esc(name)} in Gmail" title="${esc(p.email)}"><i class="fa-solid fa-envelope" aria-hidden="true"></i></a>`
         : '';
-      return `<li>${avatar}<span>${esc(name)}<span class="sr-only">${esc(p.email || '')}</span></span>`
+      return `<li><button type="button" class="spv-open" data-student-id="${esc(p.id)}" aria-label="View profile: ${esc(name)}" style="background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer;display:inline-flex;align-items:center;gap:8px;text-align:left;min-width:0;">${avatar}<span>${esc(name)}<span class="sr-only">${esc(p.email || '')}</span></span></button>`
         + `<span class="roster-stats">${mail}${rm}</span></li>`;
     }).join('');
     el('secRoster').innerHTML = profs || '<li class="status-note">No students enrolled yet.</li>';

@@ -78,6 +78,7 @@ check('dashboard has a Reports tab', /data-main-tab="reports"/.test(html) && /id
 check('dashboard has the generate form controls', /id="reportRoleFilter"/.test(html) && /id="reportStatusFilter"/.test(html) && /id="generateReportBtn"/.test(html));
 check('dashboard has report history mount', /id="reportHistoryList"/.test(html));
 check('dashboard loads jsPDF + AutoTable for PDF export', /jspdf\.umd\.min\.js/.test(html) && /jspdf\.plugin\.autotable\.min\.js/.test(html));
+check('reports tab mirrors the teacher KPI + tabbed layout', /class="rep-kpi-row"/.test(html) && /class="rep-tab-bar"/.test(html) && /data-rep-tab="history"/.test(html));
 
 const adminJs = read('public/js/admin.js');
 check('admin.js registers the reports tab', /MAIN_TABS\s*=\s*\[[^\]]*'reports'/.test(adminJs));
@@ -85,9 +86,10 @@ check('admin.js calls the reports API', /\/api\/admin-reports/.test(adminJs));
 check('admin.js renders designed Excel export', /function downloadReportExcel/.test(adminJs));
 check('admin.js renders designed PDF export', /function downloadReportPdf/.test(adminJs));
 check('admin.js loads history lazily on tab open', /name === 'reports'[\s\S]{0,80}loadReportHistory\(\)/.test(adminJs));
+check('admin.js drives the inner report tabs', /function setReportTab/.test(adminJs));
 
 const css = read('public/css/admin-dashboard.css');
-check('report styles are shipped', /\.report-history-item/.test(css) && /\.report-dl-btn/.test(css));
+check('report styles are shipped', /\.rep-list-item/.test(css) && /\.rep-link/.test(css) && /\.rep-kpi-row/.test(css));
 
 // ── 2. Pure helpers ─────────────────────────────────────────────────
 check('cleanSearch strips PostgREST syntax characters', _internals.cleanSearch('a,b(c)%*') === 'a b c');

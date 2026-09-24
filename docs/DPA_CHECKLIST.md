@@ -14,7 +14,7 @@
 ## 2. Roster import hygiene (every import)
 
 - [ ] Accept only the official registrar file — never receive rosters via personal email/chat.
-- [ ] Minimum fields only: `email, firstname, lastname, program, section, year_level, birthday, student_id`. Do not add photo, address, phone, or grades.
+- [ ] Minimum fields only: `email, firstname, lastname, program, section, year_level, student_id`. No birthday, photo, address, phone, or grades.
 - [ ] Delete the source Excel/CSV from the admin laptop after import (or archive it encrypted with an access log).
 - [ ] Is `Send temporary password` unchecked when distributing manually? If checked, remind students it is single-use.
 - [ ] The import is logged in the audit trail (`account.student_imported` — automatic in `api/import-students.js`).

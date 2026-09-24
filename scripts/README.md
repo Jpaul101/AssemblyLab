@@ -47,9 +47,9 @@ This feature allows administrators to bulk-import students from Excel/CSV files 
 Create a CSV file with the following columns:
 
 ```csv
-email,firstname,lastname,program,section,year_level,birthday,student_id
-john@example.edu,John,Doe,Computer Science,CS1,1,2005-08-15,STU001
-jane@example.edu,Jane,Smith,Information Tech,IT2,2,2004-05-20,STU002
+email,firstname,lastname,program,section,year_level,student_id
+john@example.edu,John,Doe,Computer Science,CS1,1,STU001
+jane@example.edu,Jane,Smith,Information Tech,IT2,2,STU002
 ```
 
 ### Database Setup
@@ -81,7 +81,6 @@ This adds the required columns (`firstname`, `lastname`, `role`, `approved`, etc
 | program | No | Academic program (e.g., "Computer Science") |
 | section | No | Section (e.g., "CS1") |
 | year_level | No | Year level (1-4) |
-| birthday | No | Birthday (YYYY-MM-DD or MM-DD-YYYY format) |
 | student_id | No | Student ID number |
 
 ### Command Line Import (Alternative)

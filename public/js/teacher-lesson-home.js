@@ -1077,13 +1077,13 @@ title: "Archive lesson?",
         var avatar = url
           ? "<span class='avatar-circle' aria-hidden='true'><img src='" + escapeHtml(url) + "' alt='' loading='lazy'></span>"
           : "<span class='avatar-circle' aria-hidden='true'>" + escapeHtml(String(name).trim().split(/\s+/).map(function (w) { return w.charAt(0); }).join("").slice(0, 2).toUpperCase() || "?") + "</span>";
-        return { name: name, avatar: avatar, st: st, done: done, pct: pct };
+        return { sid: sid, name: name, avatar: avatar, st: st, done: done, pct: pct };
       }).sort(function (a, b) { return b.pct - a.pct; });
       var pctAll = studentIds.length ? Math.round((doneCount / studentIds.length) * 100) : 0;
       d.rosterSummary.innerHTML = "<span class='roster-summary'>" + doneCount + "/" + studentIds.length + " Students Completed (" + pctAll + "%)</span>";
       d.roster.innerHTML = "<table class='roster-table'><thead><tr><th>Student</th><th>Status</th><th>Progress</th></tr></thead><tbody>"
         + rows.map(function (r) {
-          return "<tr><td><span style='display:inline-flex;align-items:center;gap:8px;'>" + r.avatar + escapeHtml(r.name) + "</span></td>"
+          return "<tr><td><button type='button' class='spv-open' data-student-id='" + escapeHtml(r.sid) + "' aria-label='View profile: " + escapeHtml(r.name) + "' style='background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer;display:inline-flex;align-items:center;gap:8px;text-align:left;'>" + r.avatar + escapeHtml(r.name) + "</button></td>"
             + "<td><span class='roster-pill " + r.st[0] + "'>" + r.st[1] + "</span></td>"
             + "<td>" + r.pct + "% &bull; " + r.done + "/" + total + " lessons</td></tr>";
         }).join("") + "</tbody></table>";
@@ -1338,6 +1338,17 @@ title: "Archive lesson?",
     var close = document.getElementById("drawerCloseBtn");
     if (close) close.addEventListener("click", closeDrawer);
     if (d.backdrop) d.backdrop.addEventListener("click", closeDrawer);
+    // Student profile viewer: avatar/name buttons in the roster open the
+    // read-only profile card (program, year, section + own-section signal).
+    if (d.roster && !d.roster.dataset.spvBound) {
+      d.roster.dataset.spvBound = "1";
+      d.roster.addEventListener("click", function (e) {
+        var t = e.target && e.target.closest ? e.target.closest(".spv-open[data-student-id]") : null;
+        if (!t || !d.roster.contains(t)) return;
+        var sid = t.getAttribute("data-student-id") || "";
+        if (sid && window.AssemblyLabStudentProfile) window.AssemblyLabStudentProfile.open(sid);
+      });
+    }
     document.addEventListener("keydown", function (e) {
       if (e.key === "Escape" && d.drawer.classList.contains("is-open")) {
         var mm = document.getElementById("topicMoveModal");

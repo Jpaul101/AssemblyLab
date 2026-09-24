@@ -21,7 +21,8 @@
     "test:grading": "node scripts/emu-conformance/grading-rules-spec.cjs && node scripts/emu-conformance/grading-wiring-spec.cjs && node scripts/emu-conformance/judge-spec.cjs && node scripts/emu-conformance/quiz-items-gradable-spec.cjs && node scripts/emu-conformance/judge-runloop-parity-spec.cjs && node scripts/emu-conformance/grading-doc-claims-spec.cjs",
     "audit:grading-data": "node scripts/audit-grading-data.cjs",
     "test:presence": "node scripts/tmp-presence-recovery-check.cjs && node scripts/tmp-admin-presence-stall-check.cjs",
-    "test:reports": "node scripts/emu-conformance/admin-reports-spec.cjs"
+    "test:reports": "node scripts/emu-conformance/admin-reports-spec.cjs && node scripts/emu-conformance/teacher-reports-pdf-spec.cjs && node scripts/emu-conformance/student-import-template-spec.cjs",
+    "test:admin": "node scripts/emu-conformance/admin-user-directory-spec.cjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.110.3",

@@ -14,7 +14,7 @@ AssemblyLab (`public/`) is an institutional 8086 teaching workspace. There is no
 
 ## 1. Shared data (minimum necessary)
 
-`email, firstname, lastname, program, section, year_level, birthday, student_id` — no photo, address, phone, or grades. No additional fields may be added without an amendment.
+`email, firstname, lastname, program, section, year_level, student_id` — no birthday, photo, address, phone, or grades. No additional fields may be added without an amendment.
 
 ## 2. Purpose (only)
 

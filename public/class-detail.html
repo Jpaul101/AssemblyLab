@@ -511,9 +511,17 @@
         width: 100% !important;
       }
       #panelPosted[hidden], #panelStudents[hidden] { display: none !important; }
-      #postedWorkList, #secRoster {
+      .tab-panels {
         flex: 1 1 auto !important;
         min-height: 0 !important;
+        display: flex !important;
+        flex-direction: column !important;
+        overflow: hidden !important;
+        box-sizing: border-box !important;
+      }
+      #postedWorkList, #secRoster {
+        flex: 1 1 auto !important;
+        min-height: clamp(120px, 28vh, 280px) !important;
         overflow-y: auto !important;
         -webkit-overflow-scrolling: touch;
         padding-right: 4px;
@@ -521,12 +529,15 @@
         justify-content: start !important;
       }
       #postedWorkList.assigned-list {
-        display: grid !important;
-        grid-template-columns: minmax(0, 1fr) !important;
-        gap: 8px !important;
-        align-content: start !important;
-        align-items: stretch !important;
+        /* Block, not grid: grid auto-tracks resolve to the row's
+           min-height when several rows are expanded at once, so the
+           expanded stats paint underneath the next card. Block stacks
+           each row at its full content height inside the scrolling list. */
+        display: block !important;
         width: 100% !important;
+      }
+      #postedWorkList li.posted-row + li.posted-row {
+        margin-top: 8px !important;
       }
       .assigned-list li.posted-row {
         display: flex !important;
@@ -550,7 +561,7 @@
       }
       .posted-head { min-height: 44px; }
       .post-stats { padding: 6px 2px 8px 30px !important; }
-      .sec-tabs, .invite-strip, .back-link, .sec-row, .sec-posted { flex: none !important; }
+      .sec-tabs, .invite-strip, .back-link, .sec-row, .sec-posted, .page-header, .lesson-toolbar { flex: none !important; }
     }
     @media (max-width: 900px) {
       body.dashboard main.student-main { padding: 20px 16px 40px !important; }
