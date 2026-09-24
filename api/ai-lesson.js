@@ -97,7 +97,62 @@ function deriveBlank(line) {
   return { codeBlank: parts[1] + "__" + parts[3], codeExpected: parts[2] };
 }
 
-function sanitizeQuestions(arr, maxCount) {
+const MNEMONICS = new Set(["MOV", "ADD", "SUB", "INC", "DEC", "CMP", "XOR", "AND", "OR", "NOT", "NEG", "MUL", "IMUL", "DIV", "IDIV", "PUSH", "POP", "LEA", "JMP", "JZ", "JNZ", "JC", "JNC", "JO", "JS", "LOOP", "INT", "CALL", "RET", "NOP", "HLT", "SHL", "SHR", "ROL", "ROR", "ADC", "SBB", "TEST", "XCHG", "CBW", "CWD"]);
+
+// What the prompt says the student is doing, so we blank the instruction it
+// means when the material holds several ("the addition ..." -> ADD).
+const MNEMONIC_HINTS = [
+  [/\b(add|addition|adds|sum)\b/i, "ADD"],
+  [/\b(sub|subtract|subtracts|difference)\b/i, "SUB"],
+  [/\b(mov|move|moves|copy|copies|load|loads|store|stores)\b/i, "MOV"],
+  [/\b(inc|increment|increments)\b/i, "INC"],
+  [/\b(dec|decrement|decrements)\b/i, "DEC"],
+  [/\b(cmp|compare|compares)\b/i, "CMP"],
+  [/\bxor\b/i, "XOR"],
+];
+
+function hasWholeToken(text, token) {
+  const escaped = String(token).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp("(^|[^A-Za-z0-9_])" + escaped + "($|[^A-Za-z0-9_])", "i").test(String(text || ""));
+}
+
+// The model sometimes returns only the missing token ("AX") with no code line.
+// Rebuild the instruction from the lesson material itself: "MOV AX,5 ...
+// ADD AX,BX ..." + answer "AX" + prompt about "addition" -> "ADD __,BX".
+function deriveBlankFromMaterial(material, prompt, answer) {
+  const token = String(answer || "").trim();
+  if (!token || !/^[A-Za-z0-9]+$/.test(token)) return null;
+  const text = String(material || "");
+  const re = /\b([A-Za-z][A-Za-z0-9]{1,5})\s+([A-Za-z0-9[\]+\-*]+(?:\s*,\s*[A-Za-z0-9[\]+\-*]+)*)/g;
+  const candidates = [];
+  let m;
+  while ((m = re.exec(text)) !== null) {
+    const mnem = m[1].toUpperCase();
+    if (!MNEMONICS.has(mnem)) continue;
+    const line = m[1] + " " + m[2];
+    if (hasWholeToken(line, token)) candidates.push({ mnem: mnem, line: line });
+  }
+  if (!candidates.length) return null;
+  const wanted = (function () {
+    for (const [pattern, mnem] of MNEMONIC_HINTS) if (pattern.test(String(prompt || ""))) return mnem;
+    return "";
+  })();
+  function score(c) {
+    let s = 0;
+    if (wanted && c.mnem === wanted) s += 5;
+    const firstOperand = String(c.line.split(/\s+/)[1] || "").split(",")[0].trim();
+    if (firstOperand.toUpperCase() === token.toUpperCase()) s += 3;
+    if (c.line.indexOf(",") !== -1) s += 1;
+    return s;
+  }
+  candidates.sort((a, b) => score(b) - score(a));
+  const escaped = token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const blanked = candidates[0].line.replace(new RegExp(escaped, "i"), "__");
+  if (blanked.indexOf("__") === -1) return null;
+  return { codeBlank: blanked, codeExpected: token };
+}
+
+function sanitizeQuestions(arr, maxCount, material) {
   const out = [];
   if (!Array.isArray(arr)) return out;
   for (const q of arr) {
@@ -109,9 +164,13 @@ function sanitizeQuestions(arr, maxCount) {
       let codeExpected = asCode(q.codeExpected || q.answer, 200);
       // Students must fill a gap, never retype a whole line. If the model gave
       // no template, or gave the whole line as the answer, derive a consistent
-      // "instruction with __ / missing token" pair from the line we have.
+      // "instruction with __ / missing token" pair from the line — or, when it
+      // only sent the token, from the material the question came from.
       if (!codeBlank || codeBlank.indexOf("__") === -1 || codeExpected.split(/\s+/).length > 1) {
-        const derived = deriveBlank(codeExpected.indexOf("__") !== -1 ? codeBlank : codeExpected);
+        const line = codeExpected.indexOf("__") !== -1 ? codeBlank : codeExpected;
+        let derived = codeExpected.split(/\s+/).length > 1 ? deriveBlank(line) : null;
+        if (!derived) derived = deriveBlankFromMaterial(material, codeTask, codeExpected);
+        if (!derived) derived = deriveBlank(line);
         if (!derived) continue;
         codeBlank = derived.codeBlank;
         codeExpected = derived.codeExpected;
@@ -146,7 +205,7 @@ function sanitizeBites(arr, opts) {
     const code = asCode(item && item.code, 300);
     const explain = asText(item && item.explain, 240);
     const bite = { title: title, points: points, code: code, explain: explain };
-    if (o.withQuestions) bite.questions = sanitizeQuestions(item && item.questions, o.questionsPerBite || 5);
+    if (o.withQuestions) bite.questions = sanitizeQuestions(item && item.questions, o.questionsPerBite || 5, points.join(" ") + " " + code);
     out.push(bite);
   }
   return out;
@@ -259,7 +318,7 @@ module.exports = async (req, res) => {
 
       const raw = await askAI({ ns: "lesson", system: SYSTEM_QUESTIONS, user: userPayload, temperature: 0.4, maxOutputTokens: 4096, timeoutMs: TIMEOUT_MS });
       const parsed = extractJson(raw);
-      const questions = sanitizeQuestions(Array.isArray(parsed) ? parsed : (parsed && parsed.questions), count);
+      const questions = sanitizeQuestions(Array.isArray(parsed) ? parsed : (parsed && parsed.questions), count, content + "\n" + code);
       if (!questions.length) return sendJson(res, 502, { error: "AI returned an unusable response — try again." });
       return sendJson(res, 200, { success: true, mode: mode, provider: resolveProvider("lesson"), model: resolveModel("lesson"), questions: questions });
     }

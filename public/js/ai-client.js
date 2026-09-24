@@ -141,6 +141,31 @@
     return { blank: m[1] + '__' + m[3], answer: m[2] };
   }
 
+  // When the model hands back only the missing token (e.g. "AX") and no code
+  // line, build the blank from an instruction it appears in inside the lesson
+  // material: content mentions "ADD AX,BX ..." + answer "AX" -> "ADD __,BX".
+  function blankFromContent(content, answer) {
+    var token = String(answer == null ? '' : answer).trim();
+    if (!token || !/^[A-Za-z0-9]+$/.test(token)) return null;
+    var escaped = token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    var whole = new RegExp('(^|[^A-Za-z0-9_])' + escaped + '($|[^A-Za-z0-9_])', 'i');
+    var re = /\b([A-Za-z][A-Za-z0-9]{1,5})\s+([A-Za-z0-9[\]+\-*]+(?:\s*,\s*[A-Za-z0-9[\]+\-*]+)*)/g;
+    var text = String(content || '');
+    var best = null;
+    var bestScore = -1;
+    var m;
+    while ((m = re.exec(text)) !== null) {
+      var line = m[1] + ' ' + m[2];
+      if (!whole.test(line)) continue;
+      var firstOperand = String(m[2].split(',')[0] || '').trim();
+      var score = (firstOperand.toUpperCase() === token.toUpperCase() ? 2 : 0) + (line.indexOf(',') !== -1 ? 1 : 0);
+      if (score > bestScore) { bestScore = score; best = line; }
+    }
+    if (!best) return null;
+    var blanked = best.replace(new RegExp(escaped, 'i'), '__');
+    return blanked.indexOf('__') !== -1 ? { blank: blanked, answer: token } : null;
+  }
+
   // (content, code, count) -> question slides in the teacherLesson-create
   // inline shape, so callers can push them straight into slides[].
   async function generateQuestions(content, code, count) {
@@ -150,7 +175,9 @@
         var blank = String(q.codeBlank || '');
         var answer = String(q.codeExpected || '');
         if (!blank || blank.indexOf('__') === -1 || answer.split(/\s+/).length > 1) {
-          var derived = blankFromCodeLine(answer.indexOf('__') !== -1 ? blank : answer);
+          var derived = answer.split(/\s+/).length > 1
+            ? blankFromCodeLine(answer.indexOf('__') !== -1 ? blank : answer)
+            : (blankFromContent(content, answer) || blankFromCodeLine(answer.indexOf('__') !== -1 ? blank : answer));
           if (derived) { blank = derived.blank; answer = derived.answer; }
         }
         return { type: 'code', title: '', content: '', code: '', bloom: 'Remember', options: ['', '', ''], correctIndex: 0, quizQuestion: '', codeTask: q.codeTask || '', codeExpected: answer, codeBlank: blank };

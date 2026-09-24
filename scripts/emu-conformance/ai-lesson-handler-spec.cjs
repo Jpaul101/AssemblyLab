@@ -191,6 +191,16 @@ const ECHO_CODE = 'MOV AH, 08h\nINT 21h\nMOV DL, AL\nMOV AH, 02h\nINT 21h\nMOV A
     && codeQs[1].codeBlank === 'MOV __, 5' && codeQs[1].codeExpected === 'AX',
     codeQs.map(function (q) { return { blank: q.codeBlank, answer: q.codeExpected }; }));
 
+  // The model often sends only the missing token. Rebuild the instruction from
+  // the lesson material so the student still gets a code line with a gap.
+  askAIResult = JSON.stringify([{ type: 'code', codeTask: 'Replace the blank so the addition stores the result in AX.', codeExpected: 'AX' }]);
+  res = await call({ mode: 'questions', content: 'MOV AX,5 loads 5 into AX. MOV BX,3 loads 3 into BX. ADD AX,BX adds BX to AX.' });
+  const rebuilt = (res.body && res.body.questions) || [];
+  check('a bare answer token is rebuilt from the material',
+    res.statusCode === 200 && rebuilt.length === 1
+    && rebuilt[0].codeBlank === 'ADD __,BX' && rebuilt[0].codeExpected === 'AX',
+    rebuilt.map(function (q) { return { blank: q.codeBlank, answer: q.codeExpected }; }));
+
   // ---- 8. auth gate unchanged ----
   const noAuthReq = { method: 'POST', headers: {}, body: { mode: 'quiz', material: MATERIAL, plan: { total: 1, types: { mc: 1 } } } };
   const noAuthRes = makeRes();
